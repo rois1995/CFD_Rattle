@@ -19,7 +19,7 @@ Deliver Phase 0 exit items **(a)** (minimal scalar arithmetic crate), **(c)** (w
 ### Exact Claims and Assumptions
 1. **Whole-program verified `-O3` binary without whole-build retry fallback (`phase0/scalar_smoke/BUILD.bazel`):**
    - `phase0/scalar_smoke/BUILD.bazel` must match the exact canonical `rattle_binary` definition (`o3 = True`, `fallback = False`, `deps = ["@rattle//library/std"]`, default `proved = True`, no `unproved`, no `axioms`, no `cc_deps`/`rust_deps`). Setting `fallback = False` passes `--no-fallback`, so a passing verdict requires an empty whole-build retry list (`rattle/rattle/bazel/rules.bzl:316`, `rattle/rattle/compiler/cli/rattle/src/proved.rt:159-165`). Individual functions (including in upstream stdlib) may still fall back to baseline codegen or reduced optimization (`rattle/rattle/compiler/backend/fallback/src/lib.rt:61-72`); we do not claim zero per-function fallback notes, and any notes printed by `-O3` are preserved in the replay log for inspection.
-   - **Unproved modules in upstream stdlib:** Upstream `@rattle//library/core` (`rattle/rattle/library/core/BUILD.bazel:11-16`) and `@rattle//library/std` (`rattle/rattle/library/std/BUILD.bazel:12-18`) declare `unproved` modules for specific unused library APIs. `phase0/scalar_smoke` declares no `unproved` modules of its own, and Rattle's whole-program verdict rejects any program that can reach an unproved module (`rattle/rattle/library/std/README.md:36`, `rattle/rattle/docs/THREAT_MODEL_DETAILS.md:36`); thus a passing verdict establishes that `scalar_smoke`'s reachable dependency closure contains zero unproved bodies.
+   - **Unproved modules in upstream stdlib:** Upstream `@rattle//library/core` (`rattle/rattle/library/core/BUILD.bazel:11-16`), `@rattle//library/alloc` (`rattle/rattle/library/alloc/BUILD.bazel:11-15`), and `@rattle//library/std` (`rattle/rattle/library/std/BUILD.bazel:12-18`) declare `unproved` modules for specific unused library APIs. `phase0/scalar_smoke` declares no `unproved` modules of its own, and Rattle's whole-program verdict rejects any program that can reach an unproved module at runtime (`rattle/rattle/library/std/README.md:36`, `rattle/rattle/docs/THREAT_MODEL_DETAILS.md:36,167`); thus a passing verdict establishes that `scalar_smoke`'s runtime-reachable dependency closure contains zero unproved bodies. *(Updated per round-7 `[NOTE]`.)*
 2. **Exact contracts (`phase0/scalar_smoke/src/main.rt`, `#![targets("x86_64-linux")]`, `#![total]`):**
    - `bounded_add(a: u64, b: u64) -> u64` with `requires { a + b < 18446744073709551616 }` and `ensures { result ≡ a + b }`. The precondition is satisfiable (witness: `a = 40`, `b = 2`, `40 + 2 = 42 < 2^64`).
    - `max_u64(a: u64, b: u64) -> u64` (no precondition) with `ensures { result ≡ specs.larger a b }`, where `specs.larger : ℕ → ℕ → ℕ` in `phase0/scalar_smoke/specs/Lib.antt` returns `cond (ltb x y) y x`.
@@ -74,10 +74,21 @@ taskset -c 0,1 bazel-bin/phase0/scalar_smoke/scalar_smoke
 ```
 
 ## Frozen SHA
-*TBD (recorded upon `VERDICT: ACCEPT` of proposal gate)*
+`e8ab7a61a6983d7b629bdac54bca1e1bf09e4a25` (`VERDICT: ACCEPT` in `reviews/P0-A.proposal-7.md`; round-7 `[NOTE]` fixed in `Proposal` §1 above)
 
 ## Evidence
-*TBD (recorded after `check` commands are executed)*
+- **Clean-cache verified build (2 cores, `taskset -c 0,1`, 2026-12-22):**
+  - Command: `bazel --nohome_rc --nosystem_rc shutdown`, `bazel --nohome_rc --nosystem_rc clean`, `bazel --nohome_rc --nosystem_rc build --disk_cache= --remote_cache= --define checked=off --lockfile_mode=off //phase0/scalar_smoke:scalar_smoke` (all under `taskset -c 0,1`).
+  - **Whole-program verdict:** `INFO: Build completed successfully, 59 total actions` (`Checking the verdict of //phase0/scalar_smoke:scalar_smoke` passed; zero warnings, zero per-function fallback notes, zero conditional-verdict headings).
+  - **Artifacts:** `bazel-bin/phase0/scalar_smoke/scalar_smoke` (63,416 B, executable) and `bazel-bin/phase0/scalar_smoke/scalar_smoke.verdict` (63,416 B, executable); `scalar_smoke.verdict.axioms` absent.
+  - **Axiom list:** Empty (`∅`). No axioms declared or emitted.
+  - **Runtime execution:** `taskset -c 0,1 bazel-bin/phase0/scalar_smoke/scalar_smoke` exited with code `0`.
+  - **Build time (cold clean at 2 cores):** `40m 49.88s` (`2448.379s`, critical path `2117.47s`, 59 actions; `@rattle//library/core:core` + `@rattle//library/std:std` theorem checks dominate; `scalar_smoke` verdict step `~33s`).
+  - **Peak RAM:** Bazel server + 2 concurrent theorem-checking actions peaked at `~17 GiB` above idle baseline (host used RAM peaked at `~35 GiB / 62 GiB` during `@rattle//library/core:core`; Bazel client max RSS `12.1 MiB`).
+  - **Disk after build:** `/media/rausa/4TB` = `87 GiB` free (down from `93 GiB`, ~6 GiB cache footprint); `/` = `7.2 GiB` free; `/home` = `8.7 GiB` free.
+- **Round-7 `[NOTE]` resolution:** Fixed in `Proposal` §1 (added `@rattle//library/alloc` and clarified runtime-reachable exclusion per `THREAT_MODEL_DETAILS.md:167`).
+- **Environment fix (`scripts/env.sh`):** Added `common --repo_contents_cache=` to the generated `.toolchain/local.bazelrc` because Bazel 9.3.1 rejects a repo contents cache inside the main repo (Review 1 Item 6 could not run live `bazel` while the bootstrap was running).
+- **Independent replay:** Executed automatically by `scripts/review.sh P0-A implementation` into `reviews/P0-A.replay-1.log`.
 
 ## Acceptance
 *TBD*
