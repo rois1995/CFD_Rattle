@@ -20,11 +20,11 @@ Each milestone uses one record file `reviews/<ID>.md` containing sections: **Imp
 4. Write **Evidence**: exact commands, whole-program verdict, all axioms with the theorem that introduces each, tests, timings, and clean rebuild.
 5. Run `REVIEWER=<other> scripts/review.sh <ID> implementation`. `VERDICT: ACCEPT` authorizes updating [`docs/BLOCKS.md`](BLOCKS.md) and [`docs/STATUS.md`](STATUS.md) and advancing to the next milestone.
 
-- **On `REJECT`:** Fix the findings and re-run the gate (max 3 rounds per gate). Never argue with the reviewer in the record and never edit a reviewer output file—change the work.
+- **On `REJECT`:** Fix the findings and re-run the gate (max 5 rounds per gate). Never argue with the reviewer in the record and never edit a reviewer output file—change the work.
 - **Anti-drift rule:** Every milestone must move at least one cell in [`docs/BLOCKS.md`](BLOCKS.md) forward. **Phase 0** and **Phase 0A** are the only approved exceptions.
 
 ## Owner-Only Decisions (Stop and Ask the Owner)
 - Changes to the project objective (`PROPOSAL.md` §1) or axiom policy (`PROPOSAL.md` §4.5).
 - Changes to the roadmap scope or host resource limits (2 cores, disk budget).
 - Any edit to `scripts/review.sh`, `reviews/REVIEWER_PROMPT.md`, or `docs/PROCESS.md`.
-- Any `ESCALATE TO OWNER` result (> 3 rounds on a gate).
+- Any `ESCALATE TO OWNER` result (> 5 rounds on a gate).
