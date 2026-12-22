@@ -1,0 +1,50 @@
+//! Phase 0 (P0-B) smoke test: verified scalar f64 arithmetic with quantitative
+//! exact-real rounding bound and NaN-free / finite square root.
+
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { from RattleFloats.Rounds use real };
+ghost { from RattleFloats.Value use IsFinite };
+ghost { from RattleIeee.Float use binary64 };
+ghost { use RattleIeee.Arithmetic as Ieee };
+ghost { use reals.Field.CompleteField as Real };
+ghost { from reals.Dedekind.Real use ℝ_field };
+
+#[total]
+pub fn add_bounded_f64(a: f64, b: f64) -> f64
+    requires {
+        IsFinite a
+            × IsFinite b
+            × (Real.abs (real a) Real.≤ Real.whole 1024)
+            × (Real.abs (real b) Real.≤ Real.whole 1024)
+    }
+    ensures {
+        IsFinite result
+            × (result ≡ Ieee.add binary64 a b)
+            × (Real.abs (real result Real.- (real a Real.+ real b)) Real.≤ specs.err_bound)
+    }
+{
+    a + b
+}
+
+#[total]
+pub fn sqrt_nonneg_f64(x: f64) -> f64
+    requires {
+        IsFinite x × (Real.𝟘 Real.≤ real x)
+    }
+    ensures {
+        IsFinite result × (result ≡ Ieee.sqrt binary64 x)
+    }
+{
+    x.sqrt()
+}
+
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    let s = add_bounded_f64(1.5, 2.5);
+    let r = sqrt_nonneg_f64(s);
+    if s == 4.0 && r == 2.0 { 0 } else { 1 }
+}

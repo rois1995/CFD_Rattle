@@ -67,10 +67,42 @@ scripts/verified_build.sh //phase0/float_smoke:float_smoke phase0/float_smoke/fl
 ```
 
 ## Frozen SHA
-*TBD (recorded upon `VERDICT: ACCEPT` of proposal gate)*
+`6108f8912a495e91d285d95297cf8c976b3cafec` (accepted by `reviews/P0-B.proposal-2.md`)
 
 ## Evidence
-*TBD*
+
+### Files Delivered (all within frozen scope)
+- `scripts/verified_build.sh` (executable, `bash -n` clean)
+- `phase0/float_smoke/BUILD.bazel` (exact canonical `rattle_binary` with `o3 = True, fallback = False, deps = ["@rattle//library/std"]`)
+- `phase0/float_smoke/src/main.rt` (`#![targets("x86_64-linux")]`, `#![total]`, `add_bounded_f64`, `sqrt_nonneg_f64`, `main`)
+- `phase0/float_smoke/specs/Lib.antt` (`err_bound = rat (1 // (2 ^ 42))`)
+- `phase0/float_smoke/proofs/Lib.antt` (discharges all 7 generated proof obligations with zero axioms)
+
+### Upstream Lemmas Used for the `2⁻⁴²` Rounding Bound and `sqrt` Finiteness
+- `add_val` — `rattle/rattle/logic/floats/src/Proofs/FloatOps.antt:219-224`
+- `fl_error_in_binade` — `rattle/rattle/logic/floats/src/Proofs/Rounding.antt:236-241` (applied at binade `j = 1033`, where `reach binary64 1033 = 2^12 = 4096 > 2048 ≥ |val a + val b|` and `1/2 * step binary64 1033 = 2^-42`)
+- `reach` — `rattle/rattle/logic/floats/src/Proofs/Rounding.antt:58`; `step` — `rattle/rattle/logic/floats/src/Value.antt:52`
+- `sqrt_val` — `rattle/rattle/logic/floats/src/Proofs/FloatOps.antt:258-271`
+- `Good_in_range` — `rattle/rattle/logic/floats/src/Proofs/Patterns.antt:170-173`
+- `root_nonneg`, `root_squares`, `root_to_round_near` — `rattle/rattle/logic/floats/src/Proofs/FloatOps.antt:17` (re-exported from `RattleFloats.Proofs.Sqrt`)
+- `abs_le`, `of_abs_le`, `rat-add`, `rat-sub`, `rat_mono`, `rat_reflects` — `rattle/rattle/logic/floats/src/Proofs/Real.antt:44-65`
+
+### Build, Verdict, Axioms, and Runtime Check
+- Incremental verified build at 2 cores (`taskset -c 0,1 bazel --nohome_rc --nosystem_rc build --disk_cache= --remote_cache= --define checked=off --lockfile_mode=off //phase0/float_smoke:float_smoke`):
+  - `INFO: Build completed successfully, 6 total actions`, elapsed `14.245s` (critical path `13.62s`).
+  - `bazel-bin/phase0/float_smoke/float_smoke`: executable (`63,408` B).
+  - `bazel-bin/phase0/float_smoke/float_smoke.verdict`: executable (`63,408` B).
+  - `bazel-bin/phase0/float_smoke/float_smoke.verdict.axioms`: absent.
+  - Axiom list: **empty (`∅`)**; no theorem introduces any axiom.
+  - Runtime check (`taskset -c 0,1 bazel-bin/phase0/float_smoke/float_smoke`): exited `0`.
+- Clean-cache cold rebuild at 2 cores: executed at this SHA by the implementation gate via `scripts/verified_build.sh //phase0/float_smoke:float_smoke phase0/float_smoke/float_smoke` (see `reviews/P0-B.replay-1.log`).
+
+### Negative Test
+- Temporarily dropped `Real.𝟘 Real.≤ real x` from `sqrt_nonneg_f64` in `phase0/float_smoke/src/main.rt` and replaced the two `sqrt_nonneg_f64` goals with `grind_qf` (then restored both files).
+- Result: `bazel build` failed with exit code `1` in `7.376s` (`Checking the theorem of //phase0/float_smoke:float_smoke failed`), reporting counterexample `is_nan (sqrt known.args.x) = true`, `sqrt known.args.x = nan false true 0` for `sqrt_nonneg_f64-sqrt-requires` and `finite (Ieee.sqrt binary64 known.args.x) = false` for `sqrt_nonneg_f64-returns`.
+
+### Earlier Round Notes
+- Round 1 `[NOTE]` (documenting `source scripts/env.sh`) was fixed in Frozen SHA `6108f89`; Round 2 (`reviews/P0-B.proposal-2.md`) returned `VERDICT: ACCEPT` with zero findings.
 
 ## Acceptance
 *TBD*

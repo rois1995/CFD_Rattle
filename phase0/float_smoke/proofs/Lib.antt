@@ -1,0 +1,186 @@
+-- Phase 0 (P0-B) floating-point smoke proofs.
+
+from Prim.Native.Nat use ◌^◌
+from Rattle.float_smoke.crate.needs use
+    add_bounded_f64-not_nan_add-result-goal, add_bounded_f64-returns-goal,
+    main-add_bounded_f64-s-requires-goal, main-returns-goal,
+    main-sqrt_nonneg_f64-r-requires-goal, sqrt_nonneg_f64-returns-goal,
+    sqrt_nonneg_f64-sqrt-requires-goal
+from Rattle.float_smoke.specs use err_bound
+from RattleFloats.Ieee use Float, binary64, fin, fits, is_nan
+from RattleFloats.Proofs.FloatOps use
+    InRange, add_val, root_nonneg, root_squares, root_to_round_near, sqrt_val
+from RattleFloats.Proofs.Patterns use Good_in_range
+from RattleFloats.Proofs.Real use
+    abs_le, of_abs_le, rat-add, rat-sub, rat_mono, rat_reflects
+from RattleFloats.Proofs.Rounding use fl_error_in_binade, reach
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use IsFinite, fl, largest, root, root_to_round, step, val
+from RattleGenerated.Prelude use ThisTarget
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use operations
+use reals.Field.RatField
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ, ◌//◌
+from reals.Rational.RatLaws use stable, ℚ_algebra
+from reals.Solver.Order use abs-≤
+from std.Bool use false, not, true
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+rat-neg : (q : ℚ) → Real.rat {R = ℝ} (Q.neg q) ≡ Real.neg (Real.rat q)
+rat-neg = unfold operations ℚ_field in RatField.rat-neg ℝ
+
+-- Finite floats are never NaN.
+finite_not_nan : (x : Float) → IsFinite x → is_nan x ≡ false
+finite_not_nan (fin _ _ _) _ = refl
+finite_not_nan _ never = absurd never
+
+finite_not_nan_T : (x : Float) → IsFinite x → T (not (is_nan x))
+finite_not_nan_T (fin _ _ _) _ = tt
+finite_not_nan_T _ never = absurd never
+
+-- Helper: bounded f64 addition is finite and within 2^-42 of the exact real sum.
+add_bounded_lemma : (a b : Float)
+    → IsFinite a
+    → IsFinite b
+    → Real.◌≤◌ (Real.abs (real a)) (Real.whole 1024)
+    → Real.◌≤◌ (Real.abs (real b)) (Real.whole 1024)
+    → IsFinite (Ieee.add binary64 a b)
+      × Real.◌≤◌ (Real.abs (Real.◌-◌ (real (Ieee.add binary64 a b)) (Real.◌+◌ (real a) (real b)))) err_bound
+add_bounded_lemma a b a_fin b_fin a_le b_le =
+    let (a_lo_r, a_hi_r) = of_abs_le (real a) (Real.whole 1024) a_le in
+    let (b_lo_r, b_hi_r) = of_abs_le (real b) (Real.whole 1024) b_le in
+    let a_lo : Q.◌≤◌ (Q.neg (nat 1024)) (val a) =
+      rat_reflects _ _ (subst (λ z. Real.◌≤◌ z (real a)) (sym (rat-neg (nat 1024))) a_lo_r) in
+    let a_hi : Q.◌≤◌ (val a) (nat 1024) = rat_reflects _ _ a_hi_r in
+    let b_lo : Q.◌≤◌ (Q.neg (nat 1024)) (val b) =
+      rat_reflects _ _ (subst (λ z. Real.◌≤◌ z (real b)) (sym (rat-neg (nat 1024))) b_lo_r) in
+    let b_hi : Q.◌≤◌ (val b) (nat 1024) = rat_reflects _ _ b_hi_r in
+    let sum_range : InRange binary64 (Q.◌+◌ (val a) (val b)) =
+      lin (a_lo & a_hi & b_lo & b_hi) (reify atom) unfold follows in tt in
+    let (r_fin, r_val) = add_val binary64 a b a_fin b_fin sum_range in
+    let sum_abs : Q.◌≤◌ (Q.abs (Q.◌+◌ (val a) (val b))) (nat 2048) =
+      abs-≤ ℚ_algebra (Q.◌+◌ (val a) (val b)) (nat 2048)
+        (lin (a_hi & b_hi) (reify atom) unfold follows in tt)
+        (lin (a_lo & b_lo) (reify atom) unfold follows in tt) in
+    let sum_small : Q.◌<◌ (Q.abs (Q.◌+◌ (val a) (val b))) (reach binary64 1033) =
+      lin sum_abs (reify atom) unfold follows in tt in
+    let err_fl = fl_error_in_binade binary64 1033 (Q.◌+◌ (val a) (val b)) sum_small in
+    let err_q = subst (λ z. (Q.◌≤◌ z (Q.◌+◌ (Q.◌+◌ (val a) (val b)) (Q.◌*◌ (1 // 2) (step binary64 1033))))
+                          × (Q.◌≤◌ (Q.◌+◌ (val a) (val b)) (Q.◌+◌ z (Q.◌*◌ (1 // 2) (step binary64 1033)))))
+                      (sym r_val) err_fl in
+    let q_lo : Q.◌≤◌ (Q.neg (1 // (2 ^ 42))) (Q.◌-◌ (val (Ieee.add binary64 a b)) (Q.◌+◌ (val a) (val b))) =
+      lin err_q (reify atom) unfold follows in tt in
+    let q_hi : Q.◌≤◌ (Q.◌-◌ (val (Ieee.add binary64 a b)) (Q.◌+◌ (val a) (val b))) (1 // (2 ^ 42)) =
+      lin err_q (reify atom) unfold follows in tt in
+    let diff_eq : Real.rat {R = ℝ} (Q.◌-◌ (val (Ieee.add binary64 a b)) (Q.◌+◌ (val a) (val b)))
+                ≡ Real.◌-◌ (real (Ieee.add binary64 a b)) (Real.◌+◌ (real a) (real b)) =
+      rat-sub _ _ ∙ ap (Real.◌-◌ (real (Ieee.add binary64 a b))) (rat-add _ _) in
+    let r_lo : Real.◌≤◌ (Real.neg err_bound)
+                        (Real.◌-◌ (real (Ieee.add binary64 a b)) (Real.◌+◌ (real a) (real b))) =
+      subst (λ z. Real.◌≤◌ z (Real.◌-◌ (real (Ieee.add binary64 a b)) (Real.◌+◌ (real a) (real b))))
+        (rat-neg (1 // (2 ^ 42)))
+        (subst (λ z. Real.◌≤◌ (Real.rat {R = ℝ} (Q.neg (1 // (2 ^ 42)))) z) diff_eq (rat_mono _ _ q_lo)) in
+    let r_hi : Real.◌≤◌ (Real.◌-◌ (real (Ieee.add binary64 a b)) (Real.◌+◌ (real a) (real b)))
+                        err_bound =
+      subst (λ z. Real.◌≤◌ z err_bound) diff_eq (rat_mono _ _ q_hi) in
+    (r_fin, abs_le _ err_bound r_lo r_hi)
+
+-- Helper: sqrt of any finite non-negative binary64 float is finite.
+sqrt_nonneg_lemma : (x : Float)
+    → IsFinite x
+    → T (fits binary64 x)
+    → Real.◌≤◌ Real.𝟘 (real x)
+    → IsFinite (Ieee.sqrt binary64 x)
+sqrt_nonneg_lemma x x_fin x_fits x_nonneg =
+    let x_nonneg_q : Q.◌≤◌ Q.𝟘 (val x) = rat_reflects Q.𝟘 (val x) x_nonneg in
+    let x_range = Good_in_range x (x_fin, x_fits) in
+    let r_nonneg = root_nonneg (val x) in
+    let (r_sq_le, _) = root_squares (val x) x_nonneg_q in
+    let r_near = root_to_round_near (val x) in
+    let r_le_M : Q.◌≤◌ (root (val x)) (nat (2 ^ 600)) =
+      stable _ _ λ beyond.
+        lin (beyond & beyond ✕ r_nonneg & r_sq_le & x_range) (reify atom) unfold follows in tt in
+    let rtr_range : InRange binary64 (root_to_round (val x)) =
+      lin (r_nonneg & r_le_M & r_near) (reify atom) unfold follows in tt in
+    (sqrt_val binary64 x x_fin x_nonneg_q rtr_range).0
+
+mod _ ⦃this_target : ThisTarget⦄ where
+
+  pub add_bounded_f64-not_nan_add-result {𝓁} : add_bounded_f64-not_nan_add-result-goal {𝓁}
+  add_bounded_f64-not_nan_add-result known =
+      let (a_fin, b_fin, a_le, b_le) = known.requires in
+      finite_not_nan_T _ (add_bounded_lemma known.args.a known.args.b a_fin b_fin a_le b_le).0
+
+  pub add_bounded_f64-returns {𝓁} : add_bounded_f64-returns-goal {𝓁}
+  add_bounded_f64-returns known =
+      let (a_fin, b_fin, a_le, b_le) = known.requires in
+      let (r_fin, r_err) = add_bounded_lemma known.args.a known.args.b a_fin b_fin a_le b_le in
+      (r_fin, refl, r_err)
+
+  pub sqrt_nonneg_f64-sqrt-requires {𝓁} : sqrt_nonneg_f64-sqrt-requires-goal {𝓁}
+  sqrt_nonneg_f64-sqrt-requires known =
+      let (x_fin, x_nonneg) = known.requires in
+      finite_not_nan _ (sqrt_nonneg_lemma known.args.x x_fin known.ranges.x.0 x_nonneg)
+
+  pub sqrt_nonneg_f64-returns {𝓁} : sqrt_nonneg_f64-returns-goal {𝓁}
+  sqrt_nonneg_f64-returns known =
+      let (x_fin, x_nonneg) = known.requires in
+      let s_fin = sqrt_nonneg_lemma known.args.x x_fin known.ranges.x.0 x_nonneg in
+      (subst IsFinite (sym known.sqrt.ensures.value) s_fin, known.sqrt.ensures.value)
+
+  pub main-add_bounded_f64-s-requires {𝓁} : main-add_bounded_f64-s-requires-goal {𝓁}
+  unfolding val
+  main-add_bounded_f64-s-requires _ =
+      let f15 = Bits.of_bits binary64 4609434218613702656 in
+      let f25 = Bits.of_bits binary64 4612811918334230528 in
+      let bound_15 : Real.◌≤◌ (Real.abs (real f15)) (Real.whole 1024) =
+        abs_le _ _
+          (subst (λ z. Real.◌≤◌ z (real f15)) (rat-neg (nat 1024))
+            (rat_mono (Q.neg (nat 1024)) (val f15) (lin tt (reify atom) unfold follows in tt)))
+          (rat_mono (val f15) (nat 1024) (lin tt (reify atom) unfold follows in tt)) in
+      let bound_25 : Real.◌≤◌ (Real.abs (real f25)) (Real.whole 1024) =
+        abs_le _ _
+          (subst (λ z. Real.◌≤◌ z (real f25)) (rat-neg (nat 1024))
+            (rat_mono (Q.neg (nat 1024)) (val f25) (lin tt (reify atom) unfold follows in tt)))
+          (rat_mono (val f25) (nat 1024) (lin tt (reify atom) unfold follows in tt)) in
+      (tt, tt, bound_15, bound_25)
+
+  pub main-sqrt_nonneg_f64-r-requires {𝓁} : main-sqrt_nonneg_f64-r-requires-goal {𝓁}
+  unfolding val
+  main-sqrt_nonneg_f64-r-requires known =
+      let (s_fin, s_eq, _) = known.add_bounded_f64-s.ensures.value in
+      (s_fin, subst (λ z. Real.◌≤◌ Real.𝟘 (real z)) (sym s_eq)
+        (rat_mono _ _ (lin tt (reify atom) unfold follows in tt)))
+
+  pub main-returns {𝓁} : main-returns-goal {𝓁}
+  main-returns known =
+      let (_, s_eq, _) = known.add_bounded_f64-s.ensures.value in
+      let (_, r_eq) = known.sqrt_nonneg_f64-r.ensures.value in
+      elim known.after-if-s-eq.branch [
+        | inl ok ↦ ok.value-is
+        | inr bad ↦
+            elim bad.not-then-s-eq.branch [
+              | inl s_ne ↦
+                  let contra : true ≡ false =
+                    subst (λ z. Compare.eq z (Bits.of_bits binary64 4616189618054758400) ≡ false)
+                      s_eq s_ne.if-s-eq.is in
+                  grind_qf
+              | inr r_ne ↦
+                  let r_val : known.sqrt_nonneg_f64-r.result ≡ Ieee.sqrt binary64 (Ieee.add binary64 (Bits.of_bits binary64 4609434218613702656) (Bits.of_bits binary64 4612811918334230528)) =
+                    r_eq ∙ ap (Ieee.sqrt binary64) s_eq in
+                  let contra : true ≡ false =
+                    subst (λ z. Compare.eq z (Bits.of_bits binary64 4611686018427387904) ≡ false)
+                      r_val r_ne.if-r-eq.is in
+                  grind_qf
+            ]
+      ]

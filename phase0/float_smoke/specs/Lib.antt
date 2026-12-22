@@ -1,0 +1,14 @@
+-- Phase 0 (P0-B) floating-point smoke specifications and exact-real lemmas.
+
+from Prim.Native.Nat use ◌^◌
+pub from RattleFloats.Ieee use Float, binary64, fits, is_nan
+pub from RattleFloats.Rounds use real
+pub from RattleFloats.Value use IsFinite
+pub use RattleIeee.Arithmetic as Ieee
+pub from reals.Dedekind use ℝ
+pub from reals.Dedekind.Real use ℝ_field
+pub from reals.Field.CompleteField use abs, rat, whole, 𝟘, ◌+◌, ◌-◌, ◌≤◌
+pub from reals.Rational.Rat use ◌//◌
+
+abbrev pub err_bound : ℝ
+err_bound = rat (1 // (2 ^ 42))
