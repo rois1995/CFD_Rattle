@@ -1,0 +1,30 @@
+# CFD_Rattle Development & Gate Process
+
+**Objective (`PROPOSAL.md` §1):** *Verified Finite-Volume Scheme to Machine Code.*  
+**Nearest Target:** Whole-program verified Burgers 1D executable (**Phase 0.5**).
+
+## Roles
+- **Owner:** Holds authority over owner-only decisions below; does not approve milestones by hand.
+- **Implementation Agent:** Proposes, implements, verifies, and fixes rejected work.
+- **Gate Reviewer (`scripts/review.sh`):** Automated read-only independent reviewer enforcing proposal and implementation gates using [`reviews/REVIEWER_PROMPT.md`](../reviews/REVIEWER_PROMPT.md).
+- **External Reviewer:** Periodically audits completed samples and owns `reviews/REVIEWER_PROMPT.md`.
+
+## Independence Rule
+Every milestone record states the implementer's model family. `REVIEWER` must be the **other** family (`codex` vs. `claude`). Use the same family only if the other cannot start, and record that fact in the milestone record.
+
+## Milestone Workflow (`reviews/<ID>.md`)
+Each milestone uses one record file `reviews/<ID>.md` containing sections: **Implementer**, **Base SHA**, **Proposal**, **Frozen SHA**, **Evidence**, **Acceptance**.
+1. Write the **Proposal** (with a fenced ` ```check ` block) and commit.
+2. Run `REVIEWER=<other> scripts/review.sh <ID> proposal`. `VERDICT: ACCEPT` freezes the Proposal (record **Frozen SHA**).
+3. Implement strictly inside the frozen scope. Any scope change restarts at step 1.
+4. Write **Evidence**: exact commands, whole-program verdict, all axioms with the theorem that introduces each, tests, timings, and clean rebuild.
+5. Run `REVIEWER=<other> scripts/review.sh <ID> implementation`. `VERDICT: ACCEPT` authorizes updating [`docs/BLOCKS.md`](BLOCKS.md) and [`docs/STATUS.md`](STATUS.md) and advancing to the next milestone.
+
+- **On `REJECT`:** Fix the findings and re-run the gate (max 3 rounds per gate). Never argue with the reviewer in the record and never edit a reviewer output file—change the work.
+- **Anti-drift rule:** Every milestone must move at least one cell in [`docs/BLOCKS.md`](BLOCKS.md) forward. **Phase 0** and **Phase 0A** are the only approved exceptions.
+
+## Owner-Only Decisions (Stop and Ask the Owner)
+- Changes to the project objective (`PROPOSAL.md` §1) or axiom policy (`PROPOSAL.md` §4.5).
+- Changes to the roadmap scope or host resource limits (2 cores, disk budget).
+- Any edit to `scripts/review.sh`, `reviews/REVIEWER_PROMPT.md`, or `docs/PROCESS.md`.
+- Any `ESCALATE TO OWNER` result (> 3 rounds on a gate).

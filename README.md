@@ -10,6 +10,8 @@ Formally verified, high-performance finite-volume Computational Fluid Dynamics (
 - **[DEPENDENCIES.md](DEPENDENCIES.md)** — Pinned commit SHAs for `anthropics/rattle` (`3237c149`) and read-only reference `rois1995/CFD_Lean` (`ae314335`).
 - **[docs/TCB.md](docs/TCB.md)** — Trusted Computing Base, threat model, and verification composition.
 - **[docs/CORRESPONDENCE.md](docs/CORRESPONDENCE.md)** — Lean (`CFD_Lean`) ↔ AnTT (`CFD_Rattle`) mathematical correspondence registry.
+- **[docs/BLOCKS.md](docs/BLOCKS.md)** — Finite-volume block map and verification status matrix.
+- **[docs/PROCESS.md](docs/PROCESS.md)** — Milestone gate workflow, independence rule, and owner-only decisions ([`scripts/review.sh`](scripts/review.sh), [`reviews/REVIEWER_PROMPT.md`](reviews/REVIEWER_PROMPT.md)).
 - **[docs/STATUS.md](docs/STATUS.md)** — Current milestone verification status and host resource log.
 - **[docs/REVIEW_LOG.md](docs/REVIEW_LOG.md)** — External review log, findings, and resolutions.
 

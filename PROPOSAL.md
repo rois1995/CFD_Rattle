@@ -210,7 +210,7 @@ No hidden assumptions, undeclared axioms, vacuous preconditions, arbitrary toler
 3. Reproducible build commands, whole-program verdict, and axiom inspection.
 4. Numerical regression, negative/adversarial tests, and performance/proof-cost metrics.
 5. Known limitations, open obligations, `CFD_Lean` correspondence mapping, and clean rebuild replay.
-6. Independent reviewer handoff before claiming independent acceptance.
+6. Passing automated proposal and implementation gates via [`scripts/review.sh`](scripts/review.sh) and [`reviews/REVIEWER_PROMPT.md`](reviews/REVIEWER_PROMPT.md) per [`docs/PROCESS.md`](docs/PROCESS.md), moving at least one cell in [`docs/BLOCKS.md`](docs/BLOCKS.md) (except Phase 0 and Phase 0A).
 
 Verification status is always reported using the precise taxonomy:
 `Planned` · `Implemented` · `Numerically tested` · `Formally specified` · `Partially proved` · `Fully proved under documented assumptions` · `Whole-program verified` · `Independently replayed`.
