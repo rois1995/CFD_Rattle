@@ -1,0 +1,365 @@
+-- Phase 0.5 (B-1) Burgers 1D exact-real theorems and f64 kernel proofs.
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+from Prim.Native.Nat use ℕ, ◌+◌
+from Rattle.burgers1d.crate.needs use
+    main-rusanov_flux_f64-f_const-requires-goal, main-rusanov_flux_f64-f_jump-requires-goal,
+    physical_flux_f64-returns-goal, rusanov_flux_f64-not_nan_mul-result-3-goal,
+    rusanov_flux_f64-not_nan_sub-result-2-goal, rusanov_flux_f64-returns-goal,
+    wave_speed_f64-returns-goal
+from Rattle.burgers1d.specs use
+    BoundedState, half_f64, physical_flux, physical_flux_ieee, rusanov_flux, rusanov_flux_ieee,
+    wave_speed, wave_speed_ieee
+from RattleFloats.Ieee use Float, binary64, fin, is_nan, with_sign
+from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
+from RattleFloats.Proofs.FloatOps use InRange, abs_val, add_val, lt_iff, mul_val, sub_val
+from RattleFloats.Proofs.Real use
+    abs_le, of_abs_le, rat_mono, rat_reflects, stable as r_stable, total as r_total, ℝ_algebra
+from RattleFloats.Proofs.Rounding use fl_error
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom as q_atom, follows as q_follows, lin as q_lin, ◌&◌, ◌✕◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, largest, underflow_error, unit_error, val
+from RattleGenerated.Prelude use ThisTarget
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use operations
+from reals.Field.FieldLaws use max-eq_left, max-eq_right
+use reals.Field.RatField
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ, ◌//◌
+from reals.Rational.RatLaws use ℚ_algebra
+from reals.Solver.Order use abs-≤, abs_nonneg, abs_of_nonneg, ≤_refl
+from std.Bool use false, not, true
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+rat-neg : (q : ℚ) → Real.rat {R = ℝ} (Q.neg q) ≡ Real.neg (Real.rat q)
+rat-neg = unfold operations ℚ_field in RatField.rat-neg ℝ
+
+rat-abs : (q : ℚ) → Real.rat {R = ℝ} (Q.abs q) ≡ Real.abs (Real.rat q)
+rat-abs q =
+    (unfold operations ℚ_field in RatField.rat-max ℝ q (Q.neg q))
+    ∙ ap (Real.max (Real.rat q)) (rat-neg q)
+
+finite_not_nan_T : (x : Float) → IsFinite x → T (not (is_nan x))
+finite_not_nan_T (fin _ _ _) _ = tt
+finite_not_nan_T _ never = absurd never
+
+-- =========================================================================
+-- Exact-real Burgers 1D & Rusanov theorems (native ℝ, zero axioms)
+-- =========================================================================
+
+pub rusanov_consistent : (u : ℝ) → rusanov_flux u u ≡ physical_flux u
+rusanov_consistent u = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+pub physical_flux_even : (u : ℝ) → physical_flux (Real.neg u) ≡ physical_flux u
+physical_flux_even u = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+pub physical_flux_nonneg : (u : ℝ) → Real.◌≤◌ Real.𝟘 (physical_flux u)
+physical_flux_nonneg u =
+    r_stable _ _ λ neg_pf.
+      let neg_u : Real.◌≤◌ u Real.𝟘 = r_total Real.𝟘 u λ nonneg_u.
+        RS.lin (RS.◌&◌ neg_pf (RS.◌✕◌ nonneg_u nonneg_u)) (reify RS.atom) unfold RS.follows in tt in
+      RS.lin (RS.◌&◌ neg_pf (RS.◌✕◌ neg_u neg_u)) (reify RS.atom) unfold RS.follows in tt
+
+pub rusanov_flux_2_0 : rusanov_flux (Real.whole 2) Real.𝟘 ≡ Real.whole 3
+rusanov_flux_2_0 =
+    let a2 : Real.abs (Real.whole {R = ℝ} 2) ≡ Real.whole 2 =
+      abs_of_nonneg ℝ_algebra (Real.whole 2) (RS.lin tt (reify RS.atom) unfold RS.follows in tt) in
+    let a0 : Real.abs (Real.𝟘 {R = ℝ}) ≡ Real.𝟘 =
+      abs_of_nonneg ℝ_algebra Real.𝟘 (≤_refl ℝ_algebra Real.𝟘) in
+    let ws : wave_speed (Real.whole 2) Real.𝟘 ≡ Real.whole 2 =
+      rw (a2, a0) (max-eq_left ℝ (Real.whole 2) Real.𝟘
+        (RS.lin tt (reify RS.atom) unfold RS.follows in tt)) in
+    rw ws (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+-- =========================================================================
+-- Bounded-f64 rational helpers (for finiteness / no-overflow)
+-- =========================================================================
+
+bounded_to_q : (u : Float) (M : ℕ)
+    → Real.◌≤◌ (Real.abs (real u)) (Real.whole M)
+    → Q.◌≤◌ (Q.neg (nat M)) (val u) × Q.◌≤◌ (val u) (nat M)
+bounded_to_q u M h =
+    let (lo_r, hi_r) = of_abs_le (real u) (Real.whole M) h in
+    (rat_reflects _ _ (subst (λ z. Real.◌≤◌ z (real u)) (sym (rat-neg (nat M))) lo_r),
+     rat_reflects _ _ hi_r)
+
+-- If |q| <= M (with 0 <= M), then |fl binary64 q| <= 2 * M + 1.
+fl_bounded : (q M : ℚ)
+    → Q.◌≤◌ (Q.neg M) q
+    → Q.◌≤◌ q M
+    → Q.◌≤◌ (Q.neg (Q.◌+◌ (Q.◌+◌ M M) (nat 1))) (fl binary64 q)
+      × Q.◌≤◌ (fl binary64 q) (Q.◌+◌ (Q.◌+◌ M M) (nat 1))
+fl_bounded q M lo hi =
+    let qa : Q.◌≤◌ (Q.abs q) M = abs-≤ ℚ_algebra q M hi (q_lin lo (reify q_atom) unfold q_follows in tt) in
+    let err = fl_error binary64 q in
+    q_lin (lo & hi & qa & err) (reify q_atom) unfold q_follows in tt
+
+half_val : HasVal half_f64 (1 // 2)
+unfolding val
+half_val = (tt, refl)
+
+-- Physical flux of a |u| <= 1024 state is finite and |val| <= 2^23.
+physical_flux_ok : (u : Float)
+    → BoundedState u
+    → IsFinite (physical_flux_ieee u)
+      × Q.◌≤◌ (Q.neg (nat 8388608)) (val (physical_flux_ieee u))
+      × Q.◌≤◌ (val (physical_flux_ieee u)) (nat 8388608)
+physical_flux_ok u (u_fin, u_le) =
+    let (u_lo, u_hi) = bounded_to_q u 1024 u_le in
+    let sq_lo : Q.◌≤◌ (Q.neg (nat 1048576)) (Q.◌*◌ (val u) (val u)) =
+      q_lin (u_lo & u_hi & u_lo ✕ u_lo & u_hi ✕ u_hi & u_lo ✕ u_hi)
+        (reify q_atom) unfold q_follows in tt in
+    let sq_hi : Q.◌≤◌ (Q.◌*◌ (val u) (val u)) (nat 1048576) =
+      q_lin (u_lo & u_hi & u_lo ✕ u_lo & u_hi ✕ u_hi & u_lo ✕ u_hi)
+        (reify q_atom) unfold q_follows in tt in
+    let sq_in : InRange binary64 (Q.◌*◌ (val u) (val u)) =
+      q_lin (sq_lo & sq_hi) (reify q_atom) unfold q_follows in tt in
+    let (sq_fin, sq_v) = mul_val binary64 u u u_fin u_fin sq_in in
+    let (sqf_lo, sqf_hi) = fl_bounded (Q.◌*◌ (val u) (val u)) (nat 1048576) sq_lo sq_hi in
+    let sq_v_lo : Q.◌≤◌ (Q.neg (nat 2097153)) (val (Ieee.mul binary64 u u)) =
+      subst (λ z. Q.◌≤◌ (Q.neg (nat 2097153)) z) (sym sq_v) (q_lin sqf_lo (reify q_atom) unfold q_follows in tt) in
+    let sq_v_hi : Q.◌≤◌ (val (Ieee.mul binary64 u u)) (nat 2097153) =
+      subst (λ z. Q.◌≤◌ z (nat 2097153)) (sym sq_v) (q_lin sqf_hi (reify q_atom) unfold q_follows in tt) in
+    let h_lo : Q.◌≤◌ (Q.neg (nat 2097153)) (Q.◌*◌ (val (Ieee.mul binary64 u u)) (val half_f64)) =
+      subst (λ z. Q.◌≤◌ (Q.neg (nat 2097153)) (Q.◌*◌ (val (Ieee.mul binary64 u u)) z)) (sym half_val.1)
+        (q_lin (sq_v_lo & sq_v_hi) (reify q_atom) unfold q_follows in tt) in
+    let h_hi : Q.◌≤◌ (Q.◌*◌ (val (Ieee.mul binary64 u u)) (val half_f64)) (nat 2097153) =
+      subst (λ z. Q.◌≤◌ (Q.◌*◌ (val (Ieee.mul binary64 u u)) z) (nat 2097153)) (sym half_val.1)
+        (q_lin (sq_v_lo & sq_v_hi) (reify q_atom) unfold q_follows in tt) in
+    let h_in : InRange binary64 (Q.◌*◌ (val (Ieee.mul binary64 u u)) (val half_f64)) =
+      q_lin (h_lo & h_hi) (reify q_atom) unfold q_follows in tt in
+    let (pf_fin, pf_v) = mul_val binary64 (Ieee.mul binary64 u u) half_f64 sq_fin half_val.0 h_in in
+    let (pff_lo, pff_hi) = fl_bounded _ (nat 2097153) h_lo h_hi in
+    let pf_v_lo : Q.◌≤◌ (Q.neg (nat 4194307)) (val (physical_flux_ieee u)) =
+      subst (λ z. Q.◌≤◌ (Q.neg (nat 4194307)) z) (sym pf_v) (q_lin pff_lo (reify q_atom) unfold q_follows in tt) in
+    let pf_v_hi : Q.◌≤◌ (val (physical_flux_ieee u)) (nat 4194307) =
+      subst (λ z. Q.◌≤◌ z (nat 4194307)) (sym pf_v) (q_lin pff_hi (reify q_atom) unfold q_follows in tt) in
+    (pf_fin, q_lin pf_v_lo (reify q_atom) unfold q_follows in tt,
+     q_lin pf_v_hi (reify q_atom) unfold q_follows in tt)
+
+-- Wave speed of two |u| <= 1024 states is finite and |val| <= 1024.
+wave_speed_ok : (u_l u_r : Float)
+    → BoundedState u_l
+    → BoundedState u_r
+    → IsFinite (wave_speed_ieee u_l u_r)
+      × Q.◌≤◌ (Q.neg (nat 1024)) (val (wave_speed_ieee u_l u_r))
+      × Q.◌≤◌ (val (wave_speed_ieee u_l u_r)) (nat 1024)
+wave_speed_ok u_l u_r (ul_fin, ul_le) (ur_fin, ur_le) =
+    let (al_fin, al_v) = abs_val u_l ul_fin in
+    let (ar_fin, ar_v) = abs_val u_r ur_fin in
+    let (ul_lo, ul_hi) = bounded_to_q u_l 1024 ul_le in
+    let (ur_lo, ur_hi) = bounded_to_q u_r 1024 ur_le in
+    let al_b : Q.◌≤◌ (Q.neg (nat 1024)) (val (with_sign false u_l)) × Q.◌≤◌ (val (with_sign false u_l)) (nat 1024) =
+      subst (λ z. Q.◌≤◌ (Q.neg (nat 1024)) z × Q.◌≤◌ z (nat 1024)) (sym al_v)
+        (q_lin (abs_nonneg ℚ_algebra (val u_l) & abs-≤ ℚ_algebra (val u_l) (nat 1024) ul_hi (q_lin ul_lo (reify q_atom) unfold q_follows in tt)) (reify q_atom) unfold q_follows in tt) in
+    let ar_b : Q.◌≤◌ (Q.neg (nat 1024)) (val (with_sign false u_r)) × Q.◌≤◌ (val (with_sign false u_r)) (nat 1024) =
+      subst (λ z. Q.◌≤◌ (Q.neg (nat 1024)) z × Q.◌≤◌ z (nat 1024)) (sym ar_v)
+        (q_lin (abs_nonneg ℚ_algebra (val u_r) & abs-≤ ℚ_algebra (val u_r) (nat 1024) ur_hi (q_lin ur_lo (reify q_atom) unfold q_follows in tt)) (reify q_atom) unfold q_follows in tt) in
+    elim (Compare.lt (with_sign false u_l) (with_sign false u_r))
+      as (λ b. IsFinite (std.Bool.cond b (with_sign false u_r) (with_sign false u_l))
+               × Q.◌≤◌ (Q.neg (nat 1024)) (val (std.Bool.cond b (with_sign false u_r) (with_sign false u_l)))
+               × Q.◌≤◌ (val (std.Bool.cond b (with_sign false u_r) (with_sign false u_l))) (nat 1024)) [
+      | true ↦ (ar_fin, ar_b.0, ar_b.1)
+      | false ↦ (al_fin, al_b.0, al_b.1)
+    ]
+
+-- Full Rusanov flux finiteness on |u_l|, |u_r| <= 1024.
+rusanov_flux_ok : (u_l u_r : Float)
+    → BoundedState u_l
+    → BoundedState u_r
+    → IsFinite (Ieee.mul binary64 (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64) (Ieee.sub binary64 u_r u_l))
+      × IsFinite (rusanov_flux_ieee u_l u_r)
+rusanov_flux_ok u_l u_r bl br =
+    let (ul_fin, ul_le) = bl in
+    let (ur_fin, ur_le) = br in
+    let (ul_lo, ul_hi) = bounded_to_q u_l 1024 ul_le in
+    let (ur_lo, ur_hi) = bounded_to_q u_r 1024 ur_le in
+    let (fl_fin, fl_lo, fl_hi) = physical_flux_ok u_l bl in
+    let (fr_fin, fr_lo, fr_hi) = physical_flux_ok u_r br in
+    let (a_fin, a_lo, a_hi) = wave_speed_ok u_l u_r bl br in
+    -- fl + fr
+    let fsum_lo : Q.◌≤◌ (Q.neg (nat 16777216)) (Q.◌+◌ (val (physical_flux_ieee u_l)) (val (physical_flux_ieee u_r))) =
+      q_lin (fl_lo & fr_lo) (reify q_atom) unfold q_follows in tt in
+    let fsum_hi : Q.◌≤◌ (Q.◌+◌ (val (physical_flux_ieee u_l)) (val (physical_flux_ieee u_r))) (nat 16777216) =
+      q_lin (fl_hi & fr_hi) (reify q_atom) unfold q_follows in tt in
+    let (fsum_fin, fsum_v) = add_val binary64 _ _ fl_fin fr_fin (q_lin (fsum_lo & fsum_hi) (reify q_atom) unfold q_follows in tt) in
+    let (fsumf_lo, fsumf_hi) = fl_bounded _ (nat 16777216) fsum_lo fsum_hi in
+    let fsum_v_lo = subst (λ z. Q.◌≤◌ (Q.neg (nat 33554433)) z) (sym fsum_v) (q_lin fsumf_lo (reify q_atom) unfold q_follows in tt) in
+    let fsum_v_hi = subst (λ z. Q.◌≤◌ z (nat 33554433)) (sym fsum_v) (q_lin fsumf_hi (reify q_atom) unfold q_follows in tt) in
+    -- (fl + fr) * 0.5
+    let avg_lo : Q.◌≤◌ (Q.neg (nat 33554433)) (Q.◌*◌ (val (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))) (val half_f64)) =
+      subst (λ z. Q.◌≤◌ (Q.neg (nat 33554433)) (Q.◌*◌ (val (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))) z)) (sym half_val.1)
+        (q_lin (fsum_v_lo & fsum_v_hi) (reify q_atom) unfold q_follows in tt) in
+    let avg_hi : Q.◌≤◌ (Q.◌*◌ (val (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))) (val half_f64)) (nat 33554433) =
+      subst (λ z. Q.◌≤◌ (Q.◌*◌ (val (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))) z) (nat 33554433)) (sym half_val.1)
+        (q_lin (fsum_v_lo & fsum_v_hi) (reify q_atom) unfold q_follows in tt) in
+    let (avg_fin, avg_v) = mul_val binary64 _ half_f64 fsum_fin half_val.0 (q_lin (avg_lo & avg_hi) (reify q_atom) unfold q_follows in tt) in
+    let (avgf_lo, avgf_hi) = fl_bounded _ (nat 33554433) avg_lo avg_hi in
+    let avg_v_lo = subst (λ z. Q.◌≤◌ (Q.neg (nat 67108867)) z) (sym avg_v) (q_lin avgf_lo (reify q_atom) unfold q_follows in tt) in
+    let avg_v_hi = subst (λ z. Q.◌≤◌ z (nat 67108867)) (sym avg_v) (q_lin avgf_hi (reify q_atom) unfold q_follows in tt) in
+    -- a * 0.5
+    let ha_lo : Q.◌≤◌ (Q.neg (nat 1024)) (Q.◌*◌ (val (wave_speed_ieee u_l u_r)) (val half_f64)) =
+      subst (λ z. Q.◌≤◌ (Q.neg (nat 1024)) (Q.◌*◌ (val (wave_speed_ieee u_l u_r)) z)) (sym half_val.1)
+        (q_lin (a_lo & a_hi) (reify q_atom) unfold q_follows in tt) in
+    let ha_hi : Q.◌≤◌ (Q.◌*◌ (val (wave_speed_ieee u_l u_r)) (val half_f64)) (nat 1024) =
+      subst (λ z. Q.◌≤◌ (Q.◌*◌ (val (wave_speed_ieee u_l u_r)) z) (nat 1024)) (sym half_val.1)
+        (q_lin (a_lo & a_hi) (reify q_atom) unfold q_follows in tt) in
+    let (ha_fin, ha_v) = mul_val binary64 _ half_f64 a_fin half_val.0 (q_lin (ha_lo & ha_hi) (reify q_atom) unfold q_follows in tt) in
+    let (haf_lo, haf_hi) = fl_bounded _ (nat 1024) ha_lo ha_hi in
+    let ha_v_lo = subst (λ z. Q.◌≤◌ (Q.neg (nat 2049)) z) (sym ha_v) (q_lin haf_lo (reify q_atom) unfold q_follows in tt) in
+    let ha_v_hi = subst (λ z. Q.◌≤◌ z (nat 2049)) (sym ha_v) (q_lin haf_hi (reify q_atom) unfold q_follows in tt) in
+    -- u_r - u_l
+    let du_lo : Q.◌≤◌ (Q.neg (nat 2048)) (Q.◌-◌ (val u_r) (val u_l)) =
+      q_lin (ur_lo & ul_hi) (reify q_atom) unfold q_follows in tt in
+    let du_hi : Q.◌≤◌ (Q.◌-◌ (val u_r) (val u_l)) (nat 2048) =
+      q_lin (ur_hi & ul_lo) (reify q_atom) unfold q_follows in tt in
+    let (du_fin, du_v) = sub_val binary64 u_r u_l ur_fin ul_fin (q_lin (du_lo & du_hi) (reify q_atom) unfold q_follows in tt) in
+    let (duf_lo, duf_hi) = fl_bounded _ (nat 2048) du_lo du_hi in
+    let du_v_lo = subst (λ z. Q.◌≤◌ (Q.neg (nat 4097)) z) (sym du_v) (q_lin duf_lo (reify q_atom) unfold q_follows in tt) in
+    let du_v_hi = subst (λ z. Q.◌≤◌ z (nat 4097)) (sym du_v) (q_lin duf_hi (reify q_atom) unfold q_follows in tt) in
+    -- (a * 0.5) * (u_r - u_l)
+    let diss_lo : Q.◌≤◌ (Q.neg (nat 8394753)) (Q.◌*◌ (val (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64)) (val (Ieee.sub binary64 u_r u_l))) =
+      q_lin (ha_v_lo & ha_v_hi & du_v_lo & du_v_hi
+             & ha_v_lo ✕ du_v_lo & ha_v_hi ✕ du_v_hi
+             & ha_v_lo ✕ du_v_hi & ha_v_hi ✕ du_v_lo)
+        (reify q_atom) unfold q_follows in tt in
+    let diss_hi : Q.◌≤◌ (Q.◌*◌ (val (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64)) (val (Ieee.sub binary64 u_r u_l))) (nat 8394753) =
+      q_lin (ha_v_lo & ha_v_hi & du_v_lo & du_v_hi
+             & ha_v_lo ✕ du_v_lo & ha_v_hi ✕ du_v_hi
+             & ha_v_lo ✕ du_v_hi & ha_v_hi ✕ du_v_lo)
+        (reify q_atom) unfold q_follows in tt in
+    let (diss_fin, diss_v) = mul_val binary64 _ _ ha_fin du_fin (q_lin (diss_lo & diss_hi) (reify q_atom) unfold q_follows in tt) in
+    let (dissf_lo, dissf_hi) = fl_bounded _ (nat 8394753) diss_lo diss_hi in
+    let diss_v_lo = subst (λ z. Q.◌≤◌ (Q.neg (nat 16789507)) z) (sym diss_v) (q_lin dissf_lo (reify q_atom) unfold q_follows in tt) in
+    let diss_v_hi = subst (λ z. Q.◌≤◌ z (nat 16789507)) (sym diss_v) (q_lin dissf_hi (reify q_atom) unfold q_follows in tt) in
+    -- avg - diss
+    let res_in : InRange binary64 (Q.◌-◌ (val (Ieee.mul binary64 (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r)) half_f64))
+                                         (val (Ieee.mul binary64 (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64) (Ieee.sub binary64 u_r u_l)))) =
+      q_lin (avg_v_lo & avg_v_hi & diss_v_lo & diss_v_hi) (reify q_atom) unfold q_follows in tt in
+    let (res_fin, _) = sub_val binary64 _ _ avg_fin diss_fin res_in in
+    (diss_fin, res_fin)
+
+bounded_const : (bits : ℕ)
+    → Q.◌≤◌ (Q.neg (nat 1024)) (val (Bits.of_bits binary64 bits))
+    → Q.◌≤◌ (val (Bits.of_bits binary64 bits)) (nat 1024)
+    → Real.◌≤◌ (Real.abs (real (Bits.of_bits binary64 bits))) (Real.whole 1024)
+bounded_const bits lo hi =
+    abs_le _ _
+      (subst (λ z. Real.◌≤◌ z (real (Bits.of_bits binary64 bits))) (rat-neg (nat 1024)) (rat_mono _ _ lo))
+      (rat_mono _ _ hi)
+
+mod _ ⦃this_target : ThisTarget⦄ where
+
+  pub physical_flux_f64-returns {𝓁} : physical_flux_f64-returns-goal {𝓁}
+  physical_flux_f64-returns known =
+      ((physical_flux_ok known.args.u known.requires).0, refl)
+
+  pub wave_speed_f64-returns {𝓁} : wave_speed_f64-returns-goal {𝓁}
+  wave_speed_f64-returns known =
+      let ((ul_fin, _), (ur_fin, _)) = known.requires in
+      let al = with_sign false known.args.u_l in
+      let ar = with_sign false known.args.u_r in
+      let (al_fin, al_v) = abs_val known.args.u_l ul_fin in
+      let (ar_fin, ar_v) = abs_val known.args.u_r ur_fin in
+      let al_r : real al ≡ Real.abs (real known.args.u_l) = ap Real.rat al_v ∙ rat-abs (val known.args.u_l) in
+      let ar_r : real ar ≡ Real.abs (real known.args.u_r) = ap Real.rat ar_v ∙ rat-abs (val known.args.u_r) in
+      let al_eq = known.abs-al.ensures.value in
+      let ar_eq = known.abs-ar.ensures.value in
+      elim known.if-al-ar.branch [
+        | inl lt_true ↦
+            let cmp_t : Compare.lt al ar ≡ true =
+              subst (λ z. Compare.lt z ar ≡ true) al_eq
+                (subst (λ z. Compare.lt known.abs-al.result z ≡ true) ar_eq lt_true.if-al-ar.is) in
+            let q_lt : Q.◌<◌ (val al) (val ar) = (lt_iff al ar al_fin ar_fin).0 (T_of_true _ cmp_t) in
+            let r_le : Real.◌≤◌ (Real.abs (real known.args.u_l)) (Real.abs (real known.args.u_r)) =
+              subst (λ z. Real.◌≤◌ z (Real.abs (real known.args.u_r))) al_r
+                (subst (λ z. Real.◌≤◌ (real al) z) ar_r
+                  (rat_mono _ _ (q_lin q_lt (reify q_atom) unfold q_follows in tt))) in
+            let res_eq_ar : known.if-al-ar.value ≡ ar = lt_true.value-is ∙ ar_eq in
+            let ws_eq : wave_speed_ieee known.args.u_l known.args.u_r ≡ ar =
+              ap (λ b. std.Bool.cond b ar al) cmp_t in
+            (subst IsFinite (sym res_eq_ar) ar_fin,
+             res_eq_ar ∙ sym ws_eq,
+             ap real res_eq_ar ∙ ar_r ∙ sym (max-eq_right ℝ _ _ r_le))
+        | inr lt_false ↦
+            let cmp_f : Compare.lt al ar ≡ false =
+              subst (λ z. Compare.lt z ar ≡ false) al_eq
+                (subst (λ z. Compare.lt known.abs-al.result z ≡ false) ar_eq lt_false.if-al-ar.is) in
+            let q_le : Q.◌≤◌ (val ar) (val al) =
+              reals.Rational.RatLaws.stable _ _ λ h.
+                let ht : Compare.lt al ar ≡ true =
+                  true_of_T (Compare.lt al ar) ((lt_iff al ar al_fin ar_fin).1 h) in
+                grind_qf in
+            let r_le : Real.◌≤◌ (Real.abs (real known.args.u_r)) (Real.abs (real known.args.u_l)) =
+              subst (λ z. Real.◌≤◌ z (Real.abs (real known.args.u_l))) ar_r
+                (subst (λ z. Real.◌≤◌ (real ar) z) al_r (rat_mono _ _ q_le)) in
+            let res_eq_al : known.if-al-ar.value ≡ al = lt_false.value-is ∙ al_eq in
+            let ws_eq : wave_speed_ieee known.args.u_l known.args.u_r ≡ al =
+              ap (λ b. std.Bool.cond b ar al) cmp_f in
+            (subst IsFinite (sym res_eq_al) al_fin,
+             res_eq_al ∙ sym ws_eq,
+             ap real res_eq_al ∙ al_r ∙ sym (max-eq_left ℝ _ _ r_le))
+      ]
+
+  pub rusanov_flux_f64-not_nan_mul-result-3 {𝓁} : rusanov_flux_f64-not_nan_mul-result-3-goal {𝓁}
+  rusanov_flux_f64-not_nan_mul-result-3 known =
+      let (bl, br) = known.requires in
+      let (_, a_eq, _) = known.wave_speed_f64-a.ensures.value in
+      let diss_fin = (rusanov_flux_ok known.args.u_l known.args.u_r bl br).0 in
+      finite_not_nan_T _
+        (subst (λ z. IsFinite (Ieee.mul binary64 (Ieee.mul binary64 z half_f64) (Ieee.sub binary64 known.args.u_r known.args.u_l)))
+          (sym a_eq) diss_fin)
+
+  pub rusanov_flux_f64-not_nan_sub-result-2 {𝓁} : rusanov_flux_f64-not_nan_sub-result-2-goal {𝓁}
+  rusanov_flux_f64-not_nan_sub-result-2 known =
+      let (bl, br) = known.requires in
+      let (_, fl_eq) = known.physical_flux_f64-fl.ensures.value in
+      let (_, fr_eq) = known.physical_flux_f64-fr.ensures.value in
+      let (_, a_eq, _) = known.wave_speed_f64-a.ensures.value in
+      let res_fin = (rusanov_flux_ok known.args.u_l known.args.u_r bl br).1 in
+      let res_eq : Ieee.sub binary64
+                     (Ieee.mul binary64 (Ieee.add binary64 known.physical_flux_f64-fl.result known.physical_flux_f64-fr.result) half_f64)
+                     (Ieee.mul binary64 (Ieee.mul binary64 known.wave_speed_f64-a.result half_f64) (Ieee.sub binary64 known.args.u_r known.args.u_l))
+                   ≡ rusanov_flux_ieee known.args.u_l known.args.u_r =
+        rw (fl_eq, fr_eq, a_eq) refl in
+      finite_not_nan_T _ (subst IsFinite (sym res_eq) res_fin)
+
+  pub rusanov_flux_f64-returns {𝓁} : rusanov_flux_f64-returns-goal {𝓁}
+  rusanov_flux_f64-returns known =
+      let (bl, br) = known.requires in
+      let (_, fl_eq) = known.physical_flux_f64-fl.ensures.value in
+      let (_, fr_eq) = known.physical_flux_f64-fr.ensures.value in
+      let (_, a_eq, _) = known.wave_speed_f64-a.ensures.value in
+      let res_fin = (rusanov_flux_ok known.args.u_l known.args.u_r bl br).1 in
+      let res_eq : Ieee.sub binary64
+                     (Ieee.mul binary64 (Ieee.add binary64 known.physical_flux_f64-fl.result known.physical_flux_f64-fr.result) half_f64)
+                     (Ieee.mul binary64 (Ieee.mul binary64 known.wave_speed_f64-a.result half_f64) (Ieee.sub binary64 known.args.u_r known.args.u_l))
+                   ≡ rusanov_flux_ieee known.args.u_l known.args.u_r =
+        rw (fl_eq, fr_eq, a_eq) refl in
+      (subst IsFinite (sym res_eq) res_fin, res_eq)
+
+  pub main-rusanov_flux_f64-f_const-requires {𝓁} : main-rusanov_flux_f64-f_const-requires-goal {𝓁}
+  unfolding val
+  main-rusanov_flux_f64-f_const-requires _ =
+      let b2 : BoundedState (Bits.of_bits binary64 4611686018427387904) =
+        (tt, bounded_const 4611686018427387904 (q_lin tt (reify q_atom) unfold q_follows in tt) (q_lin tt (reify q_atom) unfold q_follows in tt)) in
+      (b2, b2)
+
+  pub main-rusanov_flux_f64-f_jump-requires {𝓁} : main-rusanov_flux_f64-f_jump-requires-goal {𝓁}
+  unfolding val
+  main-rusanov_flux_f64-f_jump-requires _ =
+      let b2 : BoundedState (Bits.of_bits binary64 4611686018427387904) =
+        (tt, bounded_const 4611686018427387904 (q_lin tt (reify q_atom) unfold q_follows in tt) (q_lin tt (reify q_atom) unfold q_follows in tt)) in
+      let b0 : BoundedState (Bits.of_bits binary64 0) =
+        (tt, bounded_const 0 (q_lin tt (reify q_atom) unfold q_follows in tt) (q_lin tt (reify q_atom) unfold q_follows in tt)) in
+      (b2, b0)

@@ -1,0 +1,55 @@
+//! Phase 0.5 (B-1): Concrete scalar f64 Burgers 1D physical flux and Rusanov numerical flux.
+
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { from RattleFloats.Rounds use real };
+ghost { from RattleFloats.Value use IsFinite };
+
+#[total]
+pub fn physical_flux_f64(u: f64) -> f64
+    requires { specs.BoundedState u }
+    ensures { IsFinite result × (result ≡ specs.physical_flux_ieee u) }
+{
+    (u * u) * 0.5
+}
+
+#[total]
+pub fn wave_speed_f64<level l>(u_l: f64, u_r: f64) -> f64
+where
+    l >= 1,
+    logic l
+    requires { specs.BoundedState u_l × specs.BoundedState u_r }
+    ensures {
+        IsFinite result
+            × (result ≡ specs.wave_speed_ieee u_l u_r)
+            × (real result ≡ specs.wave_speed (real u_l) (real u_r))
+    }
+{
+    let al = u_l.abs();
+    let ar = u_r.abs();
+    if al < ar { ar } else { al }
+}
+
+#[total]
+pub fn rusanov_flux_f64<level l>(u_l: f64, u_r: f64) -> f64
+where
+    l >= 1,
+    logic l
+    requires { specs.BoundedState u_l × specs.BoundedState u_r }
+    ensures { IsFinite result × (result ≡ specs.rusanov_flux_ieee u_l u_r) }
+{
+    let fl = physical_flux_f64(u_l);
+    let fr = physical_flux_f64(u_r);
+    let a = wave_speed_f64::<l>(u_l, u_r);
+    (fl + fr) * 0.5 - (a * 0.5) * (u_r - u_l)
+}
+
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    let f_const = rusanov_flux_f64::<_>(2.0, 2.0);
+    let f_jump = rusanov_flux_f64::<_>(2.0, 0.0);
+    if f_const == 2.0 && f_jump == 3.0 { 0 } else { 1 }
+}
