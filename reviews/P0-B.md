@@ -105,4 +105,7 @@ scripts/verified_build.sh //phase0/float_smoke:float_smoke phase0/float_smoke/fl
 - Round 1 `[NOTE]` (documenting `source scripts/env.sh`) was fixed in Frozen SHA `6108f89`; Round 2 (`reviews/P0-B.proposal-2.md`) returned `VERDICT: ACCEPT` with zero findings.
 
 ## Acceptance
-*TBD*
+- **Implementation gate:** `VERDICT: ACCEPT` (`reviews/P0-B.implementation-1.md`, round 1, `codex-poli` / `gpt-6.3-astra`, reviewed SHA `0fbbb61f7316523a00110004f71e1b8a14818fe1`).
+- **Clean-cache cold replay (`reviews/P0-B.replay-1.log`):** `INFO: Build completed successfully, 59 total actions`, elapsed `1445.660s` (`24m 05.66s`), critical path `1247.60s`, runtime exit `0`, zero axioms (`float_smoke.verdict.axioms` absent); free disk on `/media/rausa/4TB` = `99 GiB`.
+- **Answer to implementation round-1 `[NOTE]` (`reviews/P0-B.md:31`):** Acknowledged — per `rattle/rattle/docs/REFERENCE.md:72`, Rattle excludes unproved **bodies** rather than entire modules listed under `unproved`, so definitions used by proved modules still require proof.
+- **Status:** Closed (`Whole-program verified` for `//phase0/float_smoke:float_smoke`; Phase 0 remains `Planned` until item (e) passes).
