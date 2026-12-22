@@ -22,7 +22,7 @@ Out of scope: SIMD/threading (`P0-E`), Phase 0A translation, `docs/STATUS.md` up
 
 ### Exact Claims and Assumptions
 1. **Shared verified-build script (`scripts/verified_build.sh`):**
-   - Usage: `scripts/verified_build.sh <bazel_target> <binary_relpath>`.
+   - Usage: `scripts/verified_build.sh <bazel_target> <binary_relpath>` (requires `source scripts/env.sh` when invoked standalone, or sources `scripts/env.sh` itself so `.toolchain/local.bazelrc` is guaranteed present).
    - Runs `test -x rattle/rattle/build/rattle`, `taskset -c 0,1 bazel --nohome_rc --nosystem_rc shutdown`, `taskset -c 0,1 bazel --nohome_rc --nosystem_rc clean`, and `taskset -c 0,1 bazel --nohome_rc --nosystem_rc build --disk_cache= --remote_cache= --define checked=off --lockfile_mode=off <bazel_target>`.
    - Never passes `--noworkspace_rc` or `--ignore_all_rc_files`, preserving `.bazelrc` → `.toolchain/local.bazelrc` so caches stay on `/media/rausa/4TB` (not `/home`).
    - Verifies `test -x bazel-bin/<binary_relpath>`, `test -x bazel-bin/<binary_relpath>.verdict`, `test ! -e bazel-bin/<binary_relpath>.verdict.axioms`, rejects any build-log match for `(this verdict is conditional|may use these axioms|Prim\.Axiom\.|coded\.Choice\.|axioms?:)`, and executes `taskset -c 0,1 bazel-bin/<binary_relpath>`.
@@ -32,7 +32,7 @@ Out of scope: SIMD/threading (`P0-E`), Phase 0A translation, `docs/STATUS.md` up
 3. **Exact `f64` contracts (`phase0/float_smoke/src/main.rt`, `#![targets("x86_64-linux")]`, `#![total]`):**
    - `add_bounded_f64(a: f64, b: f64) -> f64`:
      - `requires`: `a` and `b` are finite `binary64` floats with `|real a| ≤ 1024` and `|real b| ≤ 1024` (satisfiable witness: `a = 1.5`, `b = 2.5`).
-     - `ensures`: `result` is finite (`IsFinite result`) and equals `RattleIeee.Arithmetic.add binary64 a b` (ruling out both NaN and infinity for bounded inputs).
+     - `ensures`: `result` is finite (`IsFinite result`), equals `RattleIeee.Arithmetic.add binary64 a b`, and satisfies the quantitative exact-real rounding bound `|real result - (real a + real b)| ≤ 2⁻⁴²` (derived from `|real a + real b| ≤ 2048 = 2¹¹` and binary64 round-to-nearest-even half-ULP bound $\frac{1}{2}\operatorname{ulp}(2^{11}) = 2^{11 - 52 - 1} = 2^{-42}$, ruling out NaN, infinity, and unquantified rounding error).
    - `sqrt_nonneg_f64(x: f64) -> f64`:
      - `requires`: `x` is a finite `binary64` float with `0 ≤ real x` (satisfiable witness: `x = 4.0`).
      - `ensures`: `result` is finite (`IsFinite result`) and equals `RattleIeee.Arithmetic.sqrt binary64 x` (proving both NaN-freedom and finiteness of `f64::sqrt`).
