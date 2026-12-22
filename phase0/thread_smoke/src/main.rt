@@ -1,0 +1,49 @@
+//! Phase 0 (P0-E) smoke test: verified two-thread fork-join computation whose
+//! postcondition depends on the outputs of both threads.
+
+#![targets("x86_64-linux")]
+
+use std::thread;
+
+#[total]
+pub fn sum4(xs: &[u64; 4]) -> u64
+    requires { specs.sum4_spec xs.now < 18446744073709551616 }
+    ensures { result ≡ specs.sum4_spec xs.now }
+{
+    xs[0] + xs[1] + xs[2] + xs[3]
+}
+
+pub fn parallel_sum_pair(a: [u64; 4], b: [u64; 4]) -> u64
+    requires { specs.sum4_spec a + specs.sum4_spec b < 18446744073709551616 }
+    ensures { result ≡ specs.sum4_spec a + specs.sum4_spec b }
+    total_if { 2 < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let (s1, s2) = thread::join(
+        ||
+            requires { specs.sum4_spec a.now < 18446744073709551616 }
+            ensures { result ≡ specs.sum4_spec a.now }
+            total_if { ⊤ }
+            panics_only_if { ⊥ }
+        {
+            sum4(&a)
+        },
+        ||
+            requires { specs.sum4_spec b.now < 18446744073709551616 }
+            ensures { result ≡ specs.sum4_spec b.now }
+            total_if { ⊤ }
+            panics_only_if { ⊥ }
+        {
+            sum4(&b)
+        },
+    );
+    s1 + s2
+}
+
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    let total = parallel_sum_pair([1, 2, 3, 4], [10, 20, 30, 40]);
+    if total == 110 { 0 } else { 1 }
+}

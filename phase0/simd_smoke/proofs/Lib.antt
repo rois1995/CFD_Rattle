@@ -1,0 +1,194 @@
+-- Phase 0 (P0-E) SIMD smoke proofs.
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌
+from Rattle.simd_smoke.crate.needs use
+    main-returns-goal, main-simd_add_f64x4-requires-goal, simd_add_f64x4-returns-goal
+from Rattle.simd_smoke.specs use AllBounded4, LaneWiseAdd4, lane
+from RattleFloats.Ieee use Float, binary64, canonicalize, fin, inf, nan
+from RattleFloats.Proofs.FloatOps use InRange, add_val
+from RattleFloats.Proofs.Real use abs_le, of_abs_le, rat_mono, rat_reflects
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleFloats.Value use IsFinite, val
+from RattleGenerated.Prelude use ThisTarget
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use operations
+use reals.Field.RatField
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ
+from std.Bool use false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+rat-neg : (q : ℚ) → Real.rat {R = ℝ} (Q.neg q) ≡ Real.neg (Real.rat q)
+rat-neg = unfold operations ℚ_field in RatField.rat-neg ℝ
+
+-- If canonicalize x equals a finite float y, then x itself equals y.
+eq_of_canonicalize_finite : (x y : Float) → canonicalize x ≡ y → IsFinite y → x ≡ y
+eq_of_canonicalize_finite (fin _ _ _) _ eq _ = eq
+eq_of_canonicalize_finite (inf _) _ eq _ = eq
+eq_of_canonicalize_finite (nan _ _ _) _ eq y_fin = absurd (subst IsFinite (sym eq) y_fin)
+
+-- Bounded binary64 addition is finite.
+add_bounded_finite : (a b : Float)
+    → IsFinite a
+    → IsFinite b
+    → Real.◌≤◌ (Real.abs (real a)) (Real.whole 1024)
+    → Real.◌≤◌ (Real.abs (real b)) (Real.whole 1024)
+    → IsFinite (Ieee.add binary64 a b)
+add_bounded_finite a b a_fin b_fin a_le b_le =
+    let (a_lo_r, a_hi_r) = of_abs_le (real a) (Real.whole 1024) a_le in
+    let (b_lo_r, b_hi_r) = of_abs_le (real b) (Real.whole 1024) b_le in
+    let a_lo : Q.◌≤◌ (Q.neg (nat 1024)) (val a) =
+      rat_reflects _ _ (subst (λ z. Real.◌≤◌ z (real a)) (sym (rat-neg (nat 1024))) a_lo_r) in
+    let a_hi : Q.◌≤◌ (val a) (nat 1024) = rat_reflects _ _ a_hi_r in
+    let b_lo : Q.◌≤◌ (Q.neg (nat 1024)) (val b) =
+      rat_reflects _ _ (subst (λ z. Real.◌≤◌ z (real b)) (sym (rat-neg (nat 1024))) b_lo_r) in
+    let b_hi : Q.◌≤◌ (val b) (nat 1024) = rat_reflects _ _ b_hi_r in
+    let sum_range : InRange binary64 (Q.◌+◌ (val a) (val b)) =
+      lin (a_lo & a_hi & b_lo & b_hi) (reify atom) unfold follows in tt in
+    (add_val binary64 a b a_fin b_fin sum_range).0
+
+-- Extracting lane i of map canonicalize r ≡ zip_with add a b.
+lane_canon_eq : (a b r : List Float)
+    → Rattle.core.specs.Numbers.Simd.floats r ≡ Rattle.core.specs.Numbers.Simd.zip_with (Ieee.add binary64) a b
+    → (i : ℕ)
+    → i < 4
+    → (length_a : native.List.length a ≡ 4)
+    → (length_b : native.List.length b ≡ 4)
+    → (length_r : native.List.length r ≡ 4)
+    → canonicalize (lane r i) ≡ Ieee.add binary64 (lane a i) (lane b i)
+unfolding std.List.zip_with
+lane_canon_eq (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) eq zero _ _ _ _ = ap (λ xs. lane xs 0) eq
+lane_canon_eq (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) eq (suc zero) _ _ _ _ = ap (λ xs. lane xs 1) eq
+lane_canon_eq (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) eq (suc (suc zero)) _ _ _ _ = ap (λ xs. lane xs 2) eq
+lane_canon_eq (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) eq (suc (suc (suc zero))) _ _ _ _ = ap (λ xs. lane xs 3) eq
+lane_canon_eq (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) _ (suc (suc (suc (suc _)))) lt _ _ _ = absurd (omega only lt)
+lane_canon_eq _ _ _ _ _ _ la lb lr = absurd (omega only (la, lb, lr))
+
+-- Helper for concrete constant lane bounds.
+bounded_const : (bits : ℕ)
+    → Q.◌≤◌ (Q.neg (nat 1024)) (val (Bits.of_bits binary64 bits))
+    → Q.◌≤◌ (val (Bits.of_bits binary64 bits)) (nat 1024)
+    → Real.◌≤◌ (Real.abs (real (Bits.of_bits binary64 bits))) (Real.whole 1024)
+bounded_const bits lo hi =
+    abs_le _ _
+      (subst (λ z. Real.◌≤◌ z (real (Bits.of_bits binary64 bits))) (rat-neg (nat 1024)) (rat_mono _ _ lo))
+      (rat_mono _ _ hi)
+
+-- Link get_elem? to lane for length-4 lists.
+elem_is_lane : (xs : List Float) (i : ℕ) (v : Float)
+    → native.List.length xs ≡ 4
+    → i < 4
+    → native.List.get_elem? xs i ≡ some v
+    → v ≡ lane xs i
+elem_is_lane (x0 ∷ x1 ∷ x2 ∷ x3 ∷ []) zero v _ _ eq = grind_qf
+elem_is_lane (x0 ∷ x1 ∷ x2 ∷ x3 ∷ []) (suc zero) v _ _ eq = grind_qf
+elem_is_lane (x0 ∷ x1 ∷ x2 ∷ x3 ∷ []) (suc (suc zero)) v _ _ eq = grind_qf
+elem_is_lane (x0 ∷ x1 ∷ x2 ∷ x3 ∷ []) (suc (suc (suc zero))) v _ _ eq = grind_qf
+elem_is_lane (x0 ∷ x1 ∷ x2 ∷ x3 ∷ []) (suc (suc (suc (suc _)))) _ _ lt _ = absurd (omega only lt)
+elem_is_lane _ _ _ lx _ _ = absurd (omega only lx)
+
+all_bounded_const4 : (b0 b1 b2 b3 : ℕ)
+    → (IsFinite (Bits.of_bits binary64 b0) × Real.◌≤◌ (Real.abs (real (Bits.of_bits binary64 b0))) (Real.whole 1024))
+    → (IsFinite (Bits.of_bits binary64 b1) × Real.◌≤◌ (Real.abs (real (Bits.of_bits binary64 b1))) (Real.whole 1024))
+    → (IsFinite (Bits.of_bits binary64 b2) × Real.◌≤◌ (Real.abs (real (Bits.of_bits binary64 b2))) (Real.whole 1024))
+    → (IsFinite (Bits.of_bits binary64 b3) × Real.◌≤◌ (Real.abs (real (Bits.of_bits binary64 b3))) (Real.whole 1024))
+    → AllBounded4 (Bits.of_bits binary64 b0 ∷ Bits.of_bits binary64 b1 ∷ Bits.of_bits binary64 b2 ∷ Bits.of_bits binary64 b3 ∷ [])
+all_bounded_const4 _ _ _ _ p0 _ _ _ zero _ = p0
+all_bounded_const4 _ _ _ _ _ p1 _ _ (suc zero) _ = p1
+all_bounded_const4 _ _ _ _ _ _ p2 _ (suc (suc zero)) _ = p2
+all_bounded_const4 _ _ _ _ _ _ _ p3 (suc (suc (suc zero))) _ = p3
+all_bounded_const4 _ _ _ _ _ _ _ _ (suc (suc (suc (suc _)))) lt = absurd (omega only lt)
+
+mod _ ⦃this_target : ThisTarget⦄ where
+
+  pub simd_add_f64x4-returns {𝓁} : simd_add_f64x4-returns-goal {𝓁}
+  simd_add_f64x4-returns known i lt =
+      let (a_ok, b_ok) = known.requires in
+      let (a_fin, a_le) = a_ok i lt in
+      let (b_fin, b_le) = b_ok i lt in
+      let sum_fin = add_bounded_finite (lane known.args.a i) (lane known.args.b i) a_fin b_fin a_le b_le in
+      let canon_eq = lane_canon_eq known.args.a known.args.b known.add.result
+                       known.add.ensures.value i lt
+                       known.ranges.a-length known.ranges.b-length known.add.range-length in
+      let lane_eq = eq_of_canonicalize_finite (lane known.add.result i)
+                      (Ieee.add binary64 (lane known.args.a i) (lane known.args.b i))
+                      canon_eq sum_fin in
+      (subst IsFinite (sym lane_eq) sum_fin, lane_eq)
+
+  pub main-simd_add_f64x4-requires {𝓁} : main-simd_add_f64x4-requires-goal {𝓁}
+  unfolding val
+  main-simd_add_f64x4-requires known =
+      let a_eq = known.from_array-a.ensures.value in
+      let b_eq = known.from_array-b.ensures.value in
+      let a_ok : AllBounded4 known.from_array-a.result =
+        subst AllBounded4 (sym a_eq)
+          (all_bounded_const4 4607182418800017408 4611686018427387904 4613937818241073152 4616189618054758400
+            (tt, bounded_const 4607182418800017408 (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt))
+            (tt, bounded_const 4611686018427387904 (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt))
+            (tt, bounded_const 4613937818241073152 (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt))
+            (tt, bounded_const 4616189618054758400 (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt))) in
+      let b_ok : AllBounded4 known.from_array-b.result =
+        subst AllBounded4 (sym b_eq)
+          (all_bounded_const4 4621819117588971520 4626322717216342016 4629137466983448576 4630826316843712512
+            (tt, bounded_const 4621819117588971520 (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt))
+            (tt, bounded_const 4626322717216342016 (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt))
+            (tt, bounded_const 4629137466983448576 (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt))
+            (tt, bounded_const 4630826316843712512 (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt))) in
+      (a_ok, b_ok)
+
+  pub main-returns {𝓁} : main-returns-goal {𝓁}
+  main-returns known =
+      let a_eq = known.from_array-a.ensures.value in
+      let b_eq = known.from_array-b.ensures.value in
+      let c_eq = known.to_array-c.ensures.value in
+      let lw = known.simd_add_f64x4.ensures.value in
+      let c_len : native.List.length known.to_array-c.result ≡ 4 =
+        subst (λ xs. native.List.length xs ≡ 4) (sym c_eq) known.simd_add_f64x4.range-length in
+      let lane_val : (i : ℕ) → i < 4 → lane known.to_array-c.result i ≡ Ieee.add binary64 (lane known.from_array-a.result i) (lane known.from_array-b.result i) =
+        λ i lt. ap (λ xs. lane xs i) c_eq ∙ (lw i lt).1 in
+      elim known.after-if-c-eq.branch [
+        | inl ok ↦ ok.value-is
+        | inr bad ↦
+            elim bad.not-then-c-eq.branch [
+              | inl c0_ne ↦
+                  let e0 = elem_is_lane known.to_array-c.result 0 known.element-c.value c_len omega known.element-c.is in
+                  let v0 = e0 ∙ lane_val 0 omega ∙ ap (λ xs. Ieee.add binary64 (lane xs 0) (lane known.from_array-b.result 0)) a_eq
+                             ∙ ap (λ xs. Ieee.add binary64 (Bits.of_bits binary64 4607182418800017408) (lane xs 0)) b_eq in
+                  let contra : true ≡ false =
+                    subst (λ z. Compare.eq z (Bits.of_bits binary64 4622382067542392832) ≡ false) v0 c0_ne.if-c-eq.is in
+                  grind_qf
+              | inr (inl c1_ne) ↦
+                  let e1 = elem_is_lane known.to_array-c.result 1 c1_ne.element-c-2.value c_len omega c1_ne.element-c-2.is in
+                  let v1 = e1 ∙ lane_val 1 omega ∙ ap (λ xs. Ieee.add binary64 (lane xs 1) (lane known.from_array-b.result 1)) a_eq
+                             ∙ ap (λ xs. Ieee.add binary64 (Bits.of_bits binary64 4611686018427387904) (lane xs 1)) b_eq in
+                  let contra : true ≡ false =
+                    subst (λ z. Compare.eq z (Bits.of_bits binary64 4626885667169763328) ≡ false) v1 c1_ne.if-c-eq-then-c-eq.is in
+                  grind_qf
+              | inr (inr (inl c2_ne)) ↦
+                  let e2 = elem_is_lane known.to_array-c.result 2 c2_ne.element-c-3.value c_len omega c2_ne.element-c-3.is in
+                  let v2 = e2 ∙ lane_val 2 omega ∙ ap (λ xs. Ieee.add binary64 (lane xs 2) (lane known.from_array-b.result 2)) a_eq
+                             ∙ ap (λ xs. Ieee.add binary64 (Bits.of_bits binary64 4613937818241073152) (lane xs 2)) b_eq in
+                  let contra : true ≡ false =
+                    subst (λ z. Compare.eq z (Bits.of_bits binary64 4629841154425225216) ≡ false) v2 c2_ne.if-c-eq-then-c-eq-2.is in
+                  grind_qf
+              | inr (inr (inr c3_ne)) ↦
+                  let e3 = elem_is_lane known.to_array-c.result 3 c3_ne.element-c-4.value c_len omega c3_ne.element-c-4.is in
+                  let v3 = e3 ∙ lane_val 3 omega ∙ ap (λ xs. Ieee.add binary64 (lane xs 3) (lane known.from_array-b.result 3)) a_eq
+                             ∙ ap (λ xs. Ieee.add binary64 (Bits.of_bits binary64 4616189618054758400) (lane xs 3)) b_eq in
+                  let contra : true ≡ false =
+                    subst (λ z. Compare.eq z (Bits.of_bits binary64 4631389266797133824) ≡ false) v3 c3_ne.if-c-eq-then-c-eq-3.is in
+                  grind_qf
+            ]
+      ]

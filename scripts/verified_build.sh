@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
-# Shared clean-cache, 2-core verified-build runner for CFD_Rattle milestones.
-# Usage: scripts/verified_build.sh <bazel_target> <binary_relpath>
-# Prerequisite: `source scripts/env.sh` (or this script sources it automatically).
+# Shared verified-build runner for CFD_Rattle milestones (2-core, zero-axiom).
+# Usage: scripts/verified_build.sh [--warm] <bazel_target> <binary_relpath>
+# With --warm: skips `bazel shutdown` and `bazel clean`; all other checks are identical.
+# Without --warm: performs a full cold clean rebuild under taskset -c 0,1.
 set -euo pipefail
 
+WARM=0
+if [ "${1:-}" = "--warm" ]; then
+  WARM=1
+  shift
+fi
+
 if [ $# -ne 2 ]; then
-  echo "Usage: $0 <bazel_target> <binary_relpath>" >&2
+  echo "Usage: $0 [--warm] <bazel_target> <binary_relpath>" >&2
   exit 2
 fi
 
@@ -19,8 +26,10 @@ source "$REPO_ROOT/scripts/env.sh"
 
 test -x rattle/rattle/build/rattle
 
-taskset -c 0,1 bazel --nohome_rc --nosystem_rc shutdown
-taskset -c 0,1 bazel --nohome_rc --nosystem_rc clean
+if [ "$WARM" -eq 0 ]; then
+  taskset -c 0,1 bazel --nohome_rc --nosystem_rc shutdown
+  taskset -c 0,1 bazel --nohome_rc --nosystem_rc clean
+fi
 
 BUILD_LOG="$(mktemp)"
 trap 'rm -f "$BUILD_LOG"' EXIT

@@ -84,10 +84,34 @@ scripts/verified_build.sh --warm //phase0/thread_smoke:thread_smoke phase0/threa
 ```
 
 ## Frozen SHA
-*TBD (recorded upon `VERDICT: ACCEPT` of proposal gate)*
+`780e22db6559fc5ab4239c9b1bcf6c99fbd86a99` (accepted by `reviews/P0-E.proposal-3.md`)
 
 ## Evidence
-*TBD*
+
+### Files Delivered (all within frozen scope)
+- `scripts/verified_build.sh` (added optional `--warm` flag skipping `bazel shutdown` and `bazel clean` while keeping every other flag, `taskset -c 0,1`, axiom check, verdict check, and binary execution unchanged; behavior without `--warm` unchanged)
+- `phase0/simd_smoke/{BUILD.bazel,src/main.rt,specs/Lib.antt,proofs/Lib.antt}` (`o3 = True, fallback = False`, `a + b` on `Simd<f64, 4>`, lane-by-lane equality to `Ieee.add binary64` and finiteness)
+- `phase0/thread_smoke/{BUILD.bazel,src/main.rt,specs/Lib.antt,proofs/Lib.antt}` (`o3 = True, fallback = False`, `std::thread::join` two-thread fork-join with `total_if { 2 < this-call.lock_limit }` and `panics_only_if { ⊥ }`, `main` `#[total]` with `ensures { result ≡ 0 }`)
+
+### Warm Verified Builds, Verdicts, Axioms, and Runtime Checks (2 cores, `taskset -c 0,1`)
+- `//phase0/simd_smoke:simd_smoke`:
+  - `scripts/verified_build.sh --warm //phase0/simd_smoke:simd_smoke phase0/simd_smoke/simd_smoke`
+  - `INFO: Build completed successfully, 6 total actions`, elapsed `25.106s` (critical path `23.06s`).
+  - `bazel-bin/phase0/simd_smoke/simd_smoke` (`63,408` B) and `simd_smoke.verdict` (`63,408` B) both executable and byte-identical; `simd_smoke.verdict.axioms` absent; runtime exit `0`.
+  - Axiom list: **empty (`∅`)**.
+- `//phase0/thread_smoke:thread_smoke`:
+  - `scripts/verified_build.sh --warm //phase0/thread_smoke:thread_smoke phase0/thread_smoke/thread_smoke`
+  - `INFO: Build completed successfully, 7 total actions`, elapsed `69.134s` (critical path `43.56s`).
+  - `bazel-bin/phase0/thread_smoke/thread_smoke` (`118,904` B) and `thread_smoke.verdict` (`118,904` B) both executable and byte-identical; `thread_smoke.verdict.axioms` absent; runtime exit `0`.
+  - Axiom list: **empty (`∅`)**.
+- Final cold clean replay without `--warm` (with 10s RSS sampling of `bazel` + `rattle` processes) will be executed and saved to `reviews/P0-E.final-replay.log` immediately upon implementation gate `ACCEPT` per `docs/PROCESS.md` step 6.
+
+### Negative Tests
+- **`thread_smoke`:** Temporarily changed `s1 + s2` to `s1` in `parallel_sum_pair` (then restored). `bazel build` failed with exit code `1` in `19.251s` with counterexample `a = [0, 0, 0, 0], b = [1, 0, 0, 0], s1 = 0, s2 = 1`.
+- **`simd_smoke`:** Temporarily dropped `specs.AllBounded4 a × specs.AllBounded4 b` (replaced with `⊤`) and used `default_tactic` (then restored). `bazel build` failed with exit code `1` in `11.463s` on `simd_add_f64x4-returns`.
+
+### Answer to Earlier Round Notes
+- Proposal round-3 `[NOTE]` (`reviews/P0-E.md:45`): Acknowledged — executing both binaries confirms successful completion of those concrete runs; resource-exhaustion (stack/heap/OS thread-creation) abort limitations follow from `IsCompiledFrom` and `docs/TCB.md`.
 
 ## Acceptance
 *TBD*

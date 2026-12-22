@@ -1,0 +1,12 @@
+-- Phase 0 (P0-E) multithreading smoke specifications.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌
+from std.List use List, [], ◌∷◌
+
+abbrev pub at4 : List ℕ → ℕ → ℕ
+at4 [] _ = 0
+at4 (x ∷ _) zero = x
+at4 (_ ∷ xs) (suc i) = at4 xs i
+
+abbrev pub sum4_spec : List ℕ → ℕ
+sum4_spec xs = at4 xs 0 + at4 xs 1 + at4 xs 2 + at4 xs 3

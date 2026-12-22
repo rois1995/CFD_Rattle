@@ -1,0 +1,26 @@
+-- Phase 0 (P0-E) SIMD smoke specifications.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌
+from RattleFloats.Ieee use Float, binary64, fin
+from RattleFloats.Rounds use real
+from RattleFloats.Value use IsFinite
+use RattleIeee.Arithmetic as Ieee
+from RattleIntegers.Integer use pos
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from std.Bool use false
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
+
+abbrev pub lane : List Float → ℕ → Float
+lane [] _ = fin false 0 (pos 0)
+lane (x ∷ _) zero = x
+lane (_ ∷ xs) (suc i) = lane xs i
+
+abbrev pub AllBounded4 : List Float → Type 0
+AllBounded4 v =
+    (i : ℕ) → i < 4 → IsFinite (lane v i) × Real.◌≤◌ (Real.abs (real (lane v i))) (Real.whole 1024)
+
+abbrev pub LaneWiseAdd4 : List Float → List Float → List Float → Type 0
+LaneWiseAdd4 a b r =
+    (i : ℕ) → i < 4 → IsFinite (lane r i) × (lane r i ≡ Ieee.add binary64 (lane a i) (lane b i))

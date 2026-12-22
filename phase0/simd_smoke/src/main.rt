@@ -1,0 +1,29 @@
+//! Phase 0 (P0-E) smoke test: verified Simd<f64, 4> vector addition with
+//! lane-by-lane equality to scalar IEEE-754 addition and finiteness.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use core::simd::Simd;
+
+#[total]
+pub fn simd_add_f64x4(a: Simd<f64, 4>, b: Simd<f64, 4>) -> Simd<f64, 4>
+    requires { specs.AllBounded4 a × specs.AllBounded4 b }
+    ensures { specs.LaneWiseAdd4 a b result }
+{
+    a + b
+}
+
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    let a = Simd::<f64, 4>::from_array([1.0, 2.0, 3.0, 4.0]);
+    let b = Simd::<f64, 4>::from_array([10.0, 20.0, 30.0, 40.0]);
+    let c = simd_add_f64x4(a, b).to_array();
+    if c[0] == 11.0 && c[1] == 22.0 && c[2] == 33.0 && c[3] == 44.0 {
+        0
+    } else {
+        1
+    }
+}
