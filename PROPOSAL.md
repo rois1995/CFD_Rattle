@@ -2,7 +2,7 @@
 
 **Version:** 0.3.0 (Incorporating Phase 0A Automatic Lean-to-AnTT Translation)  
 **Date:** 2026-12-22  
-**Status:** Approved for research and prototype development by the project owner following independent review (see [`docs/REVIEW_LOG.md`](docs/REVIEW_LOG.md); Review 1 currently open)  
+**Status:** Approved for research and prototype development by the project owner following independent review (see [`docs/REVIEW_LOG.md`](docs/REVIEW_LOG.md); Review 1 closed 2026-12-22)  
 **Repository:** `https://github.com/rois1995/CFD_Rattle`
 
 ---
@@ -127,7 +127,7 @@ Each milestone implements **only the smallest architecture needed**—no specula
 | **(a)** | Minimal scalar arithmetic crate (`#[total]`, `requires`/`ensures`) | `bazel build //phase0/scalar_smoke:scalar_smoke` | Exit code `0`; no proof errors or open goals; no axioms printed (empty axiom set). |
 | **(b)** | Minimal `f64` crate with nontrivial `Near`/error contracts | `bazel build //phase0/float_smoke:float_smoke` | Exit code `0`; no proof errors or open goals; printed axioms subset of `{Prim.Axiom.lem, Prim.Axiom.ac, coded.Choice.eps}` (ideally empty). |
 | **(c)** | Whole-program verified executable (`main` verdict + axiom inspection) | `bazel build //phase0/scalar_smoke:scalar_smoke && bazel-bin/phase0/scalar_smoke/scalar_smoke` | Build exit code `0` with whole-program verdict (no `proved = False`, no `unproved` modules, zero axioms printed); binary exits with code `0`. |
-| **(d)** | Compiled `-O3` execution & codegen verification | `bazel build //phase0/scalar_smoke:scalar_smoke && objdump -d bazel-bin/phase0/scalar_smoke/scalar_smoke \| head` | `o3 = True` binary builds cleanly (`0`), executes (`0`), and disassembly confirms x86-64 machine code without runtime panic/overflow trap in `bounded_add`. |
+| **(d)** | Compiled `-O3` execution & verdict artifact check | `bazel build //phase0/scalar_smoke:scalar_smoke && bazel-bin/phase0/scalar_smoke/scalar_smoke && test -f bazel-bin/phase0/scalar_smoke/scalar_smoke.verdict.axioms && test ! -s bazel-bin/phase0/scalar_smoke/scalar_smoke.verdict.axioms` *(exact verdict file names to confirm when `rattle/rattle/build/rattle` exists; see `NAME.verdict.axioms` in `rattle/rattle/bazel/rules.bzl`)* | `o3 = True` binary builds (`0`), executes and exits `0`, and verdict file(s) exist and list no axioms. |
 | **(e)** | Small independent SIMD (`Simd<f64, 4>`) and multithreading smoke tests | `bazel build //phase0/simd_smoke:simd_smoke //phase0/thread_smoke:thread_smoke && bazel-bin/phase0/simd_smoke/simd_smoke && bazel-bin/phase0/thread_smoke/thread_smoke` | Both targets exit `0` with whole-program verdicts, allowed axioms only, and both binaries exit `0`. |
 
 ### Phase 0A — Automatic Lean-to-AnTT Mathematical Translation
