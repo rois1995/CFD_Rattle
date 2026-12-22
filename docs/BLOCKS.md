@@ -27,9 +27,9 @@ Status taxonomy (`docs/STATUS.md`): `Planned` · `Implemented` · `Numerically t
 
 | Block | Instance | Phase | Exact-Real Spec | FP Error | Implementation | Whole-Program Exec | Lean Correspondence | Evidence |
 |---|---|---|---|---|---|---|---|---|
-| **Model** | `Burgers` | 0.5 | `Planned` | `Planned` | `Planned` | `Planned` | `B0-FLUX` (`Planned`) | *TBD* |
+| **Model** | `Burgers` | 0.5 | `Formally specified` | `Planned` | `Implemented` | `Planned` | `B0-FLUX` (`Planned`) | [`B-1`](../reviews/B-1.md) |
 | **Model** | `Euler-ideal-gas-1D` | 1A | `Planned` | `Planned` | `Planned` | `Planned` | `E1-STATE` (`Planned`) | *TBD* |
-| **Flux** | `Rusanov` | 0.5 / 1A | `Planned` | `Planned` | `Planned` | `Planned` | `B0-FLUX`, `E1-FVP` (`Planned`) | *TBD* |
+| **Flux** | `Rusanov` | 0.5 / 1A | `Fully proved under documented assumptions` | `Planned` | `Implemented` | `Planned` | `B0-FLUX`, `E1-FVP` (`Planned`) | [`B-1`](../reviews/B-1.md) |
 | **Mesh** | `periodic-uniform-1D` | 0.5 / 1A | `Planned` | `Planned` | `Planned` | `Planned` | `B0-STEP`, `E1-FVP` (`Planned`) | *TBD* |
 | **Boundary** | `periodic` | 0.5 / 1A | `Planned` | `Planned` | `Planned` | `Planned` | `B0-STEP`, `E1-FVP` (`Planned`) | *TBD* |
 | **Reconstruction** | `piecewise-constant` | 0.5 / 1A | `Planned` | `Planned` | `Planned` | `Planned` | `B0-STEP`, `E1-FVP` (`Planned`) | *TBD* |
