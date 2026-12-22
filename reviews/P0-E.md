@@ -31,15 +31,16 @@ Out of scope: Phase 0.5 Burgers, Phase 0A Lean translation, `docs/STATUS.md` upd
    - Exact canonical `rattle_binary(name = "simd_smoke", o3 = True, fallback = False, deps = ["@rattle//library/std"])`.
    - `phase0/simd_smoke/src/main.rt` (`#![targets("x86_64-linux")]`, `#![total]`):
      - `simd_add_f64x4(a: Simd<f64, 4>, b: Simd<f64, 4>) -> Simd<f64, 4>`:
+       - Implementation computes vector addition directly via `a + b` on `Simd<f64, 4>` operands (no scalar lane decomposition or array reconstruction).
        - `requires`: all 4 lanes of `a` and `b` are finite (`IsFinite`) and `|real| ≤ 1024` (satisfiable witness: `[1.0, 2.0, 3.0, 4.0]` and `[10.0, 20.0, 30.0, 40.0]`).
        - `ensures`: for every lane `i ∈ {0, 1, 2, 3}`, lane `i` of `result` is finite (`IsFinite`) and equals the scalar IEEE-754 sum `RattleIeee.Arithmetic.add binary64 a_i b_i` (lane-by-lane equality to scalar IEEE arithmetic).
      - `main() -> u8` (`ensures { result ≡ 0 }`): builds `Simd::<f64, 4>::from_array([1.0, 2.0, 3.0, 4.0])` and `[10.0, 20.0, 30.0, 40.0]`, calls `simd_add_f64x4`, reads `to_array()`, and returns `0` iff all 4 lanes equal `[11.0, 22.0, 33.0, 44.0]`.
 3. **Whole-program verified `-O3` multithreaded binary (`phase0/thread_smoke/BUILD.bazel`):**
    - Exact canonical `rattle_binary(name = "thread_smoke", o3 = True, fallback = False, deps = ["@rattle//library/std"])`.
-   - `phase0/thread_smoke/src/main.rt` (`#![targets("x86_64-linux")]`, `#![total]`):
-     - `sum4(xs: &[u64; 4]) -> u64`: `requires` that the exact sum fits in `u64` (`< 2^64`), `ensures { result ≡ xs[0] + xs[1] + xs[2] + xs[3] }`.
-     - `parallel_sum_pair(a: [u64; 4], b: [u64; 4]) -> u64`: uses `std::thread::join(|| sum4(&a), || sum4(&b))` to compute the two partial sums concurrently on two threads (one spawned thread + calling thread), `requires` that the combined sum fits in `u64` (`< 2^64`; satisfiable witness: `[1, 2, 3, 4]` and `[10, 20, 30, 40]`), and `ensures { result ≡ (a[0]+a[1]+a[2]+a[3]) + (b[0]+b[1]+b[2]+b[3]) }` (depends on both threads' outputs).
-     - `main() -> u8` (`ensures { result ≡ 0 }`): calls `parallel_sum_pair([1, 2, 3, 4], [10, 20, 30, 40])` and returns `0` iff the combined sum equals `110`.
+   - `phase0/thread_smoke/src/main.rt` (`#![targets("x86_64-linux")]`):
+     - `#[total] sum4(xs: &[u64; 4]) -> u64`: `requires` that the exact sum fits in `u64` (`< 2^64`), `ensures { result ≡ xs[0] + xs[1] + xs[2] + xs[3] }`.
+     - `parallel_sum_pair(a: [u64; 4], b: [u64; 4]) -> u64`: computes `let (s1, s2) = std::thread::join(|| sum4(&a), || sum4(&b)); s1 + s2` so the result directly combines both threads' outputs; `requires` that the combined sum fits in `u64` (`< 2^64`; satisfiable witness: `[1, 2, 3, 4]` and `[10, 20, 30, 40]`), `total_if { 2 < this-call.lock_limit }` (matching `std::thread::join` in `rattle/rattle/library/std/src/thread.rt:56-60`), and `ensures { result ≡ (a[0]+a[1]+a[2]+a[3]) + (b[0]+b[1]+b[2]+b[3]) }`.
+     - `#[total] main() -> u8` (`ensures { result ≡ 0 }`): discharges `2 < this-call.lock_limit` from `main`'s default lock limit, calls `parallel_sum_pair([1, 2, 3, 4], [10, 20, 30, 40])`, and returns `0` iff the combined sum equals `110`.
 4. **Axioms:** Empty set (`∅`) for both targets.
 5. **Assumptions & TCB (`docs/TCB.md`):** Standard Rattle TCB (x86-64-v3 Linux 6.18 with AVX2, trusted frontend, AnTT kernel/elaborator, bootstrapped `rattle/rattle/build/rattle`; stack/heap/OS thread-creation aborts not excluded by `IsCompiledFrom`, confirmed by running both binaries).
 6. **No numerical floors, clipping, or fallback fluxes** are introduced.
@@ -47,8 +48,9 @@ Out of scope: Phase 0.5 Burgers, Phase 0A Lean translation, `docs/STATUS.md` upd
 
 ### Failure Cases
 - Non-canonical `BUILD.bazel` for either target fails the `diff` checks in the `check` block.
+- Invoking `bazel shutdown` or `bazel clean` when `--warm` is passed fails the `bash -x` trace check in the `check` block.
 - Dropping lane finiteness or boundedness from `simd_add_f64x4`, or mismatching any lane index, fails AnTT verification (negative test to be run and recorded in Evidence).
-- Dropping the combined overflow precondition from `parallel_sum_pair`, or returning a value that ignores one thread's output, fails `ensures` verification.
+- Returning only one partial sum (e.g., `s1` instead of `s1 + s2`) in `parallel_sum_pair` fails `ensures` verification; dropping the combined overflow precondition fails a safety or callee-precondition obligation before `ensures`.
 - Any axiom emitted in the build log, presence of `.verdict.axioms`, missing `.verdict`, or non-zero exit of either binary fails `scripts/verified_build.sh`.
 
 ### Check Commands
@@ -75,7 +77,9 @@ rattle_binary(
     deps = ["@rattle//library/std"],
 )
 EOF
-scripts/verified_build.sh --warm //phase0/simd_smoke:simd_smoke phase0/simd_smoke/simd_smoke
+tlog="$(mktemp)"; trap 'rm -f "$tlog"' EXIT
+bash -x scripts/verified_build.sh --warm //phase0/simd_smoke:simd_smoke phase0/simd_smoke/simd_smoke 2>"$tlog"
+set +e; grep -Eq 'bazel.*\b(shutdown|clean)\b' "$tlog"; rc=$?; set -e; test "$rc" -eq 1
 scripts/verified_build.sh --warm //phase0/thread_smoke:thread_smoke phase0/thread_smoke/thread_smoke
 ```
 
