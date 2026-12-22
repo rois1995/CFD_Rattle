@@ -7,7 +7,7 @@
 
 | Milestone | Scope | Current Status | Notes / Artifacts |
 |---|---|---|---|
-| **Phase 0** | Toolchain bootstrap (4TB), external Bazel workspace, scalar + `f64` + whole-program + SIMD/thread smoke tests | `Planned` | Bootstrap running: `rustup` (`nightly-2026-08-15` + `musl`) & `bazel 9.3.1` installed on 4TB; `bootstrap.sh` Stage 1 running under 2-core cap (`taskset -c 0,1`). |
+| **Phase 0** | Toolchain bootstrap (4TB), external Bazel workspace, scalar + `f64` + whole-program + SIMD/thread smoke tests | `Planned` | Bootstrap complete (`build/rattle` 107 MB, SHA-256 `f33002fb...`, Stages 4 & 5 byte-identical); `P0-A` proposal escalated to owner after round 3 (`48f1da4`). |
 | **Phase 0A** | Automatic Lean-to-AnTT translation (`antt/mathlib` pipeline, Lean 4.35/4.36 compat, `CFD_Lean` minimal slice, native `ℝ` bridge, Rattle integration, scalability) | `Planned` | Upstream audit done (`antt/mathlib/{DETAILS,GUIDE,TRUST,NOTICE}.md`, `tools/{run.sh,translate,port}`, `grh/{Statement,Riemann}.antt`); awaiting bootstrap completion to run 0A.1–0A.5 within 2-thread budget. |
 | **Phase 0.5** | Verified Burgers 1D periodic Rusanov + Forward Euler (`f64` scalar) | `Planned` | Waiting for Phase 0 compiler binary (`rattle/rattle/build/rattle`). |
 | **Phase 1A** | Scalar Compressible Euler 1D (Rusanov + FE, periodic uniform) | `Planned` | Target parity case: `CFD_Lean` `cases/euler-density-wave.json`. |
@@ -25,7 +25,7 @@
 - **RAM:** 62 GiB total (~42 GiB available)
 - **Storage:** Toolchain & caches isolated on `/media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/` (70 GiB free before bootstrap; `/` and `/home` untouched)
 - **Concurrency policy:** Max 2 CPU threads (`taskset -c 0,1`, `JOBS=2`, `CARGO_BUILD_JOBS=2`, Bazel `--jobs=2`)
-- **Bootstrap timing & footprint:** *To be recorded upon completion of `bootstrap.sh`.*
+- **Bootstrap timing & footprint:** Complete on 2026-12-22 (`taskset -c 0,1`, `JOBS=2`): Stage 0 (`antt`) 18m 40s + Stages 1–5 ~7h 41m (~8h 00m total). Output `rattle/rattle/build/rattle` (107 MB, SHA-256 `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`, Stages 4 & 5 byte-identical). Footprint: `rattle/rattle/build/` = 7.4 GiB, `.toolchain/` = 1.1 GiB; `/media/rausa/4TB` free space = 93 GiB.
 
 ## Disk Budget & Upstream Target Feasibility (`/media/rausa/4TB`)
 
