@@ -5,7 +5,7 @@
 - Gate reviewer family: `codex` (distinct model family per `docs/PROCESS.md` independence rule)
 
 ## Base SHA
-`8bcd6c4` *(updated after owner-approved round-limit commit `8bcd6c4` so the milestone diff excludes `scripts/review.sh` and `docs/PROCESS.md`)*
+`94d49f2` *(updated after owner-approved prompt/process commit `4620385` and `GATE-TEST` round-4 evidence `94d49f2` so the milestone diff excludes protected files and unrelated gate-test records)*
 
 ## Proposal
 
