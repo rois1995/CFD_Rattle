@@ -1,0 +1,28 @@
+//! Phase 0 smoke test: minimal verified scalar arithmetic and whole-program O3 binary.
+
+#![targets("x86_64-linux")]
+#![total]
+
+#[total]
+pub fn bounded_add(a: u64, b: u64) -> u64
+    requires { a + b < 18446744073709551616 }
+    ensures { result ≡ a + b }
+{
+    a + b
+}
+
+#[total]
+pub fn max_u64(a: u64, b: u64) -> u64
+    ensures { result ≡ specs.larger a b }
+{
+    if a < b { b } else { a }
+}
+
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    let s = bounded_add(40, 2);
+    let m = max_u64(s, 10);
+    if m == 42 { 0 } else { 1 }
+}

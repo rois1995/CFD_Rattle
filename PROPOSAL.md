@@ -1,145 +1,174 @@
-# CFD_Rattle — Project Proposal
+# CFD_Rattle — Project Proposal (Revised)
 
-**Version:** 0.1.0-draft  
+**Version:** 0.2.0 (Post-Independent Review Resolution)  
 **Date:** 2026-12-22  
-**Status:** Draft for independent scientific & engineering review  
+**Status:** Approved for research and prototype development  
 **Repository:** `https://github.com/rois1995/CFD_Rattle`
 
 ---
 
-## 1. Vision and Motivation
+## 1. Strategic Objective and Initial Scope
 
-**CFD_Rattle** is a formally verified, high-performance Computational Fluid Dynamics (CFD) solver written in **Anthropic Rattle** (a Rust-like, dependently-typed systems language) with specifications and proofs in **AnTT** (Anthropic's Cartesian cubical proof assistant).
+**CFD_Rattle** is a formally verified, high-performance finite-volume Computational Fluid Dynamics (CFD) reference solver written in **Anthropic Rattle** (a Rust-like, dependently-typed systems language) with specifications and proofs in **AnTT** (Anthropic's Cartesian cubical proof assistant), targeting **x86-64 Linux** (scalar `f64`, AVX2 SIMD, and shared-memory multithreading).
 
-In [`CFD_Lean`](https://github.com/rois1995/CFD_Lean) (reference revision `ae3143357c1dcd554c7ce694e6f582c64d1b3b1d`), we established an independently reviewed exact-real Lean 4 architecture of composable finite-volume (FV) blocks covering Burgers and compressible ideal-gas Euler equations (1D/2D/3D, Rusanov/HLL/Roe fluxes, MUSCL/WENO reconstructions, Forward Euler / SSP-RK2 / SSP-RK3 time integration, periodic/fixed-mesh/median-dual geometries, and binary64 prefix bounds). However, as explicitly noted in `CFD_Lean`:
+**Initial Project Objective:**
 
-> *"`fv1d` runs the kernel with `Float`. The refinement theorems apply to the kernel instantiated with `ℝ`. The driver, compiler and floating-point error are outside that proof boundary."*
+> **"Verified Finite-Volume Scheme to Machine Code"**
 
-**CFD_Rattle exists to close that exact gap.** Using Rattle's verified stack (`rattle/` + `antt/` + `x86-model/`), CFD_Rattle aims to produce **a real, fast, multi-threaded, AVX2-vectorized x86-64 Linux CFD executable** where the formal guarantee extends continuously:
+Stronger *"Physics-to-Binary"* claims are explicitly reserved for future milestones where the corresponding PDE consistency, stability, entropy admissibility, and convergence theorems have actually been machine-checked.
 
-$$\text{PDE / Exact-Real FV Contracts (AnTT)} \;\longrightarrow\; \text{Bounded-Error Specification (}\texttt{May }\mathbb{R}\text{)} \;\longrightarrow\; \text{SIMD + Multi-threaded Rattle Code (}\texttt{f64}\text{)} \;\longrightarrow\; \text{x86-64 Machine Code (O3, }\texttt{IsCompiledFrom}\text{)}$$
+The long-term objective is to connect five distinct layers:
+1. Exact-real mathematical finite-volume specifications.
+2. Quantitative floating-point error specifications.
+3. Executable numerical algorithms.
+4. Verified memory-safe and parallel implementations.
+5. Verified optimized machine-code compilation.
 
----
-
-## 2. Core Distinguishing Features
-
-What makes CFD_Rattle fundamentally different from both traditional CFD solvers (SU2, OpenFOAM, Fluent, PyFR) and decoupled formalization efforts (Lean 4 + C++/Rust):
-
-1. **End-to-End Physics-to-Binary Verification**: Following the 3-layer verification architecture proven feasible in Rattle's [`ray_tracer`](rattle/rattle/examples/ray_tracer/README.md) demo, mathematical contracts over `ℝ` (aligned with `CFD_Lean`), IEEE-754 rounding tolerance specs (`May ℝ`), high-performance `f64`/AVX2/multi-threaded code, and the compiled x86-64 O3 binary are unified under a single machine-checked theorem (`IsCompiledFrom`).
-2. **Compile-Time Invariant Domains & NaN-Freedom**: Physical admissibility ($\rho > 0$, $p > 0$, $\gamma > 1$) is encoded in `ghost` type invariants (`ConsState`). Rattle's `f64` arithmetic and `f64::sqrt` require static proofs of NaN-freedom by default—eliminating silent NaN propagation and unphysical negative densities/pressures without runtime overhead.
-3. **Zero-Cost Memory Safety on Unstructured & Structured Meshes**: A verified mesh validator produces a `ValidMesh` type whose `ghost` invariants guarantee valid cell/face connectivity (`∀ f, f.left < n_cells ∧ f.right < n_cells`) and positive cell volumes (`∀ i, V_i > 0`). Inner flux and update loops index arrays with **zero runtime bounds checks** and zero unverified `unsafe`.
-4. **Discrete Conservation & Stability as Checked Contracts**: Exact (or $\varepsilon$-bounded IEEE-754) conservation of mass, momentum, and energy, CFL admissibility, and invariant-domain / entropy inequalities are verified as `requires`/`ensures` clauses on every build. Rattle's **linear types (default)** can enforce that every interior interface flux is applied exactly once to both adjacent cells ($-F$ and $+F$).
-5. **High-Performance CPU Execution (Single-Node Multi-Thread + AVX2 SIMD)**:
-   - Data-oriented **AoSoA** (Array-of-Structs-of-Arrays) layouts for `Simd<f64, 4>` (AVX2 + FMA on x86-64-v3).
-   - Multi-threading via `std::thread`, disjoint slice partitioning (`chunks`), and `Mutex<T, Leveled>` (compile-time deadlock freedom and data-race freedom).
-   - Optional verified inline assembly (`asm fn`) for hot flux/SpMV kernels if needed.
-6. **Decoupling Performance Heuristics from Physical Correctness**: Mesh reordering (RCM, Morton/Hilbert curves), graph coloring for parallel edge loops, and domain partitioning can be freely optimized without breaking physical correctness proofs, as long as they preserve the residual/state specification.
+CFD_Rattle is also intended to serve as an independent numerical reference for validating other CFD implementations (including JuliaCFD and SU2), preserving compatibility with the mathematical architecture of [`CFD_Lean`](https://github.com/rois1995/CFD_Lean) (pinned read-only reference `ae3143357c1dcd554c7ce694e6f582c64d1b3b1d`) while maintaining independent verification boundaries.
 
 ---
 
-## 3. Scope, Non-Goals, and Explicitly Acknowledged Limitations
+## 2. Explicit Mathematical Verification Boundaries
 
-### In Scope
-- **Target platform**: x86-64 Linux (x86-64-v3 with AVX2 + FMA).
-- **Parallelism**: Single-node shared-memory multi-threading + SIMD (`Simd<f64, 4>`, optional verified `asm fn`).
-- **Equations & Numerics**: Compressible ideal-gas Euler equations (1D → 2D → 3D), adopting the composable FV block contracts from `CFD_Lean` (`State`, `Flux`, `Reconstruction`, `Geometry/Mesh`, `Boundary`, `Time`).
-- **I/O**: Verified/clean native binary & ASCII I/O (JSON/custom case configs, CSV, VTK legacy/XML for ParaView visualization, numerical parity checks against `CFD_Lean` `fv1d`/`fv2d` fixtures).
+CFD_Rattle strictly distinguishes the following ten verification properties and never conflates them:
 
-### Explicit Non-Goals (Phase 1–3)
-- **No MPI** in the verified core (calling OpenMPI/MPICH via `extern "C"` FFI introduces unverified axioms and drops Rattle's backend theorem `IsCompiledFrom`). A thin, opt-in MPI wrapper may be considered only as a separate unverified/axiomatic layer in a distant future phase.
-- **No GPU backends** (CUDA/HIP/SYCL): Rattle targets x86-64 Linux exclusively.
-- **No production / safety-critical deployment claims**: Rattle and AnTT are unmaintained research previews (not security-audited), the source-to-MIR frontend is trusted, and stack/heap overflows can still abort (`SIGTRAP`/`SIGILL`).
+1. **Mathematical correctness of the discrete scheme** (algebraic identities, conservation, consistency of numerical flux).
+2. **Consistency with the governing PDE** (truncation error / weak-form consistency).
+3. **Stability** (monotonicity, $L^\infty$ / maximum principle, TVD, CFL conditions).
+4. **Invariant-domain preservation** (exact-real and quantitative floating-point admissibility).
+5. **Entropy properties** (discrete entropy inequalities / admissibility).
+6. **Convergence to an appropriate PDE solution** (e.g., Lax-Wendroff / entropy solution convergence).
+7. **Floating-point refinement** (quantitative rounding and propagation bounds relating `f64`/SIMD to `ℝ`).
+8. **Implementation correctness** (memory safety, index validity, flux accounting, data-race/deadlock freedom, termination/`#[total]`).
+9. **Compiler correctness** (MIR-to-x86-64 semantic refinement via Rattle's backend theorem `IsCompiledFrom`).
+10. **Executable correctness** (whole-program verdict on `main` under explicitly documented TCB and OS/hardware assumptions).
 
----
-
-## 4. Reference Architecture
-
-CFD_Rattle mirrors the composable block architecture of `CFD_Lean` while organizing every crate into Rattle's standard triad (`specs/`, `src/`, `proofs/`):
-
-```text
-CFD_Rattle/
-├── PROPOSAL.md                 # This proposal
-├── DEPENDENCIES.md             # Exact pinned commits of Rattle & CFD_Lean
-├── MODULE.bazel / BUILD.bazel  # Bazel workspace referencing local Rattle
-├── crates/
-│   ├── cfd_core/               # Ideal-gas Euler state (ghost ρ>0, p>0), thermo, physical flux
-│   ├── cfd_flux/               # Numerical fluxes: Rusanov, HLL (positivity-preserving), Roe 3D
-│   ├── cfd_mesh/               # ValidMesh (1D periodic/nonuniform, 2D Cartesian & triangles, 3D median-dual)
-│   ├── cfd_recon/              # Piecewise-constant, MUSCL (minmod/van Leer), WENO
-│   ├── cfd_time/               # Forward Euler, SSP-RK2, SSP-RK3 (convex tableaus)
-│   ├── cfd_parallel/           # Disjoint partition / graph-coloring multi-thread & AVX2 AoSoA drivers
-│   ├── cfd_io/                 # Case loader, VTK/CSV writer, parity dump format
-│   └── cfd_cli/                # End-to-end verified executable binary (o3 = True, whole_program = True)
-└── cases/                      # Parity test cases aligned with CFD_Lean (fv1d / fv2d)
-```
-
-### Three-Layer Verification Strategy (per Milestone)
-
-```mermaid
-flowchart TD
-    S1["Layer 1: Exact-Real Physics & FV Contracts (AnTT)\nPorted from CFD_Lean blocks over ℝ"]
-    S2["Layer 2: Non-Deterministic Tolerance Spec (May ℝ)\nAllows IEEE-754 rounding error ≤ ε per operation/step"]
-    S3["Layer 3: High-Performance Rattle Code\nf64 + Simd<f64, 4> (AVX2) + Multi-Threading (chunks/Leveled)"]
-    S4["Layer 4: Verified x86-64 O3 Executable\nGuaranteed by Rattle backend theorem (IsCompiledFrom)"]
-
-    S1 -->|"Consistency / Conservation / Invariant Domain"| S2
-    S2 -->|"Refinement Contract (requires / ensures)"| S3
-    S3 -->|"Verified O3 Backend Compilation"| S4
-```
+Verified compilation alone (`IsCompiledFrom`) **never** establishes PDE convergence, physical correctness, or entropy admissibility.
 
 ---
 
-## 5. Phased Roadmap
+## 3. Lean ↔ AnTT Interoperability Policy
 
-Each milestone follows a **disciplined acceptance gate** inspired by `CFD_Lean`, while enabling fast iteration via Rattle's `--unproved` / incremental checking (`bazel run //pkg:target.dev`) before closing all AnTT proofs.
-
-### Phase 0 — Environment, Toolchain & Smoke Test
-- Install `rustup` and `bazelisk` with caches redirected to high-capacity storage (`/media/rausa/Elements` or `/media/rausa/4TB`, keeping `/` and `/home` clean).
-- Bootstrap `rattle` + `antt` from pinned commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`.
-- Verify an external Bazel module (`tests/outside` pattern) compiling and proving a minimal floating-point + `Simd<f64, 4>` + multithreaded crate.
-
-### Phase 1 — Vertical Slice: 1D Compressible Euler (Rusanov / HLL + Forward Euler & SSP-RK3)
-- **Port from `CFD_Lean`**: `M1` (ideal-gas state & admissibility), `FV1D` / `FVP` (Rusanov & HLL positivity under CFL), `BLK-TIME` (SSP-RK3 convex tableau).
-- **Rattle implementation**:
-  - `ConsState` with `ghost` invariants ($\rho > 0$, $p > 0$).
-  - `#[total]`, NaN-free scalar and `Simd<f64, 4>` (AVX2) flux & update kernels.
-  - Multi-threaded domain sweep via disjoint slice partitioning.
-- **Verification target**:
-  - Zero bounds checks, zero panics, termination (`#[total]`), NaN-freedom.
-  - Discrete conservation and invariant-domain preservation ($\rho > 0, p > 0$) under explicit CFL precondition with IEEE-754 rounding bound $\varepsilon$.
-- **Numerical validation**: Parity against `CFD_Lean` `fv1d` cases (e.g., `euler-density-wave.json`, Sod shock tube).
-
-### Phase 2 — 2D Compressible Euler (Cartesian & Fixed Unstructured Triangles)
-- **Port from `CFD_Lean`**: `MD-MESH`, `E2` (`fixed-euler-triangles.json`), `F8` physical boundaries (wall/symmetry, prescribed exterior).
-- **Rattle implementation**:
-  - Verified `ValidMesh2D` checker (topology validity, positive cell areas, closed boundary loops).
-  - AoSoA cell storage + edge/face coloring for lock-free multi-threaded residual assembly + AVX2 flux batches.
-  - VTK output for ParaView visualization.
-- **Verification target**:
-  - Zero bounds-check face traversal, global boundary balance, data-race/deadlock freedom.
-- **Numerical validation**: Parity against `CFD_Lean` `fv2d` (`fixed-euler-triangles.json`) + performance benchmark vs. C++/Rust baseline.
-
-### Phase 3 — High-Order Reconstruction (MUSCL / WENO) & 3D Median-Dual Roe
-- **Port from `CFD_Lean`**: `BLK-HO` (MUSCL minmod/van Leer, WENO with invariant-domain guards), `M2`–`M5` (3D Roe flux on conforming tetrahedral median-dual meshes).
-- **Rattle implementation**:
-  - Vectorized AVX2 reconstruction + limiter kernels.
-  - 3D edge-based median-dual Roe solver with optional verified `asm fn` AVX2/FMA hot kernel.
-- **Verification target**:
-  - Composable block refinement matching `CFD_Lean` `BLK-HO` and `M2`–`M5` specifications.
+Lean 4 proofs in `CFD_Lean` do not transfer automatically into AnTT.
+- `CFD_Lean` (`ae3143357c1dcd554c7ce694e6f582c64d1b3b1d`) is maintained strictly as a **read-only mathematical reference**.
+- Only the mathematical definitions, lemmas, and theorems required for the active executable verification target are ported into AnTT, preferring small reusable lemmas over large Mathlib ports.
+- Every transferred result is tracked in [`docs/CORRESPONDENCE.md`](docs/CORRESPONDENCE.md) with: original Lean module, theorem/definition, original assumptions, corresponding AnTT definition/theorem, representation differences, assumption differences, verification status, and remaining correspondence obligations.
+- Unless a formally verified translation is established, the Lean ↔ AnTT relationship is explicitly classified as **independently reviewed mathematical correspondence**.
+- Numerical parity tests against `CFD_Lean` (`fv1d`/`fv2d`) are regression/differential checks and **never** establish formal equivalence.
 
 ---
 
-## 6. Dependencies and Provenance
+## 4. Technical Foundations (Validated Against Upstream Rattle)
 
-All upstream dependencies and reference mathematical specifications are pinned in [`DEPENDENCIES.md`](DEPENDENCIES.md):
-- **Compiler & Proof Assistant**: `anthropics/rattle` @ `3237c1496bb7566637d2bacf51c67d8c984d4e56` (Apache-2.0)
-- **Mathematical Reference Specifications**: `rois1995/CFD_Lean` (`main`) @ `ae3143357c1dcd554c7ce694e6f582c64d1b3b1d` (Apache-2.0, read-only reference)
+### 4.1 Floating-Point Safety
+Rattle's default scalar arithmetic (`f32`/`f64` operators and `f64::sqrt`) generates proof obligations ruling out NaN results, **not** automatic finiteness of every floating-point computation. Specifically (validated against `rattle/rattle/docs/GUIDE.md`, `library/core/README.md`, `THREAT_MODEL_DETAILS.md`, and `examples/ray_tracer/lemmas/specs/Near.antt`):
+- Methods such as `mul_add`, `hypot`, `f32::sqrt`, `ln`, and `Simd<T, N>` lane operations do **not** have automatic NaN-freedom obligations and can produce NaNs or infinities.
+- Floating-point inputs from I/O or external data may contain NaNs, infinities, or subnormals and must be explicitly validated before entering verified kernels.
+- FMA and AVX-512 NaN payload selection on AMD CPUs is modeled as Intel's choice in the upstream x86 model.
+- CFD_Rattle treats the following six properties as strictly separate obligations:
+  1. Absence of NaN.
+  2. Absence of infinity.
+  3. Finiteness of intermediate values (`IsFinite`).
+  4. Validity of arithmetic domains (e.g., nonzero divisors, nonnegative `sqrt` arguments).
+  5. Quantitative error bounds (reusing Rattle's `RattleIeee` / `RattleFloats` / `Near size error a x` and `Fits` infrastructure where applicable, without assuming uniform relative error near zero or in the subnormal range).
+  6. Physical admissibility.
+
+### 4.2 Physical Admissibility and Positivity (Compressible Euler)
+For compressible ideal-gas Euler equations, the exact-real conditions $\rho > 0$, $p > 0$, $\gamma > 1$ are **insufficient** to guarantee floating-point positivity, particularly due to catastrophic cancellation in:
+$$p = (\gamma - 1)\left(E - \frac{|\mathbf{m}|^2}{2\rho}\right)$$
+and sensitivity of derived quantities ($a = \sqrt{\gamma p / \rho}$, wave speeds, rounded CFL time steps).
+
+CFD_Rattle distinguishes four levels of admissibility:
+1. **Exact-real admissibility** ($\rho > 0, p > 0, \gamma > 1$ over $\mathbb{R}$).
+2. **Representable floating-point admissibility** (finite `f64` states with positive evaluated $\rho, p$).
+3. **Numerically robust admissibility** (quantitative margins on $\rho, p, e_{\text{int}}, \mathbf{m}, E, a, \gamma, V_i, \Delta t$ and intermediate values, each with documented mathematical/IEEE-754 justification).
+4. **Preservation under a verified update** (either a conditional theorem under explicit CFL/margin hypotheses or a verified failure path).
+
+**Strict policy:** No density floors, pressure floors, clipping, regularization, or fallback fluxes may ever be introduced silently to make a proof pass. Any such mechanism requires its own specification, conservation analysis, and explicit scientific justification.
+
+### 4.3 Conservation
+Conservation is decomposed into three independent verification objectives:
+- **A. Exact algebraic conservation over $\mathbb{R}$** (telescoping sum of interface fluxes; volume-weighted for nonuniform meshes; explicit boundary flux balance for nonperiodic domains).
+- **B. Correct interface flux accounting** (orientation, adjacency, multiplicity, and exact-once application—where Rattle's linear types may assist accounting but do not by themselves prove numerical conservation).
+- **C. Quantitative conservation error bounds** for floating-point updates and reductions (explicitly bounding the floating-point conservation defect).
+
+### 4.4 Trusted Computing Base (TCB) and Whole-Program Verification
+See [`docs/TCB.md`](docs/TCB.md) for the full upstream threat model inventory. Key rules:
+- Proofs in Rattle are about MIR; the **source-to-MIR frontend is trusted** (not formally verified and has known bugs).
+- `IsCompiledFrom` carries MIR guarantees to the x86-64 Linux model only for **whole-program verdicts without foreign code**. A library build alone is never sufficient evidence of whole-program verification.
+- Every executable milestone requires a whole-program verdict and inspection of all reported axioms.
+- Computational kernels use `#[total]` where applicable; I/O and blocking operations are isolated in dedicated driver boundaries.
+- Panic-freedom (`#[never_panics]`) is strictly distinguished from resource-exhaustion abort-freedom (stack overflow `SIGTRAP`, OOM `SIGILL`, thread exhaustion).
 
 ---
 
-## 7. Open Review Questions
+## 5. Revised Phased Development Roadmap
 
-Before freezing Phase 0/1 implementation, reviewers should weigh in on:
-1. **Rounding specification strictness**: Should Phase 1 prove full `May ℝ` refinement against exact-real `CFD_Lean` equations (stronger, higher proof cost, like `ray_tracer`) or start with IEEE-754 safety + algebraic conservation/positivity bounds and tighten to `May ℝ` in Phase 1b?
-2. **Initial flux choice**: Start Phase 1 with **Rusanov** (simplest positivity proof, already in `CFD_Lean` `FVP`), **HLL** (sharper contacts, in `BLK-HLLX`), or both?
-3. **Parallelism model for unstructured 2D/3D meshes**: Graph-colored edge batches (lock-free, deterministic reduction order, easier floating-point reproducibility) vs. thread-local residual buffers with final deterministic reduction?
+Each milestone implements **only the smallest architecture needed**—no speculative upfront crates or premature abstractions. Scalar reference implementations are retained for differential testing.
+
+### Phase 0 — Toolchain and Verification Feasibility
+- Bootstrap pinned `rattle` + `antt` (`3237c1496bb7566637d2bacf51c67d8c984d4e56`) on `/media/rausa/4TB`.
+- Establish a reproducible external Bazel workspace (`local_path_override` to `./rattle/rattle`).
+- Verify: (a) minimal scalar arithmetic crate, (b) minimal `f64` crate with nontrivial `Near`/error contracts, (c) minimal whole-program verified executable (`main` verdict + axiom inspection), (d) compiled `-O3` execution, (e) small independent SIMD (`Simd<f64, 4>`) and threading smoke tests.
+- Measure and record: bootstrap time, clean/incremental verification times, peak RAM, cache/disk footprint, and clean rebuild procedure.
+
+### Phase 0.5 — Verified Burgers 1D Vertical Slice
+- **Scope:** 1D periodic uniform mesh, piecewise-constant reconstruction, Rusanov flux, Forward Euler, scalar `f64`.
+- **Reference:** `CFD_Lean` Burgers (`B0`, `FV1D`, `Periodic/Rusanov.lean`).
+- **Objectives:** Flux consistency, constant-state preservation, conservative flux accounting, exact-real conservation, CFL condition, monotonicity / maximum principle where established, explicit arithmetic safety, quantitative local rounding bounds, bounded FP conservation defect, whole-program verified executable refinement, and performance/proof-cost evaluation.
+
+### Phase 1A — Scalar Compressible Euler 1D (Rusanov + Forward Euler)
+- **Scope:** Conservative/primitive states, ideal-gas thermodynamics, pressure, sound speed, physical flux, characteristic wave-speed estimates, Rusanov flux, piecewise-constant reconstruction, Forward Euler, uniform periodic mesh.
+- **Reference:** `CFD_Lean` `M1`, `FV1D`, `FVP` (`cases/euler-density-wave.json`: 80 cells, $\gamma=2$, first-order, FE, adaptive CFL 0.4, $t = 0.125$).
+- **Objectives:** Exact-real contracts, memory safety, index validity, finite arithmetic under explicit assumptions, valid arithmetic domains, constant-state preservation, conservative assembly, exact-real invariant-domain preservation under justified CFL.
+
+### Phase 1B — Quantitative Floating-Point Refinement
+- Bounded-error specification (`May ℝ` / `Near`) reusing upstream Rattle floating-point proof infrastructure.
+- Progressive bounds: elementary ops → thermodynamic conversions → physical flux → wave speeds → numerical flux → one-step update → FP conservation defect → quantitative positivity preservation → multi-step propagation where justified.
+- Documented origin for every numerical tolerance; explicit treatment of near-zero and subnormal regimes.
+
+### Phase 1C — Verified AVX2 SIMD (`Simd<f64, 4>`)
+- Measured comparison of SoA vs. AoSoA layouts.
+- Lane-wise arithmetic validity and numerical refinement, layout transformations, tail handling, masking, explicit FMA analysis, common quantitative specification (not requiring bitwise equivalence where rounding legitimately differs), machine-code inspection and vectorization benchmarks.
+
+### Phase 1D — Verified Shared-Memory Multithreading
+- Disjoint ownership and deterministic partitioning (`std::thread`, `chunks`, `Leveled` locks where needed).
+- Data-race freedom, complete non-overlapping partition coverage, synchronization, reproducibility under documented execution model, correspondence with scalar specification.
+
+### Phase 1E — Additional 1D Schemes
+- SSP-RK2, SSP-RK3 (stage-by-stage admissibility and rounding contracts), HLL flux, nonuniform periodic meshes, additional boundary conditions.
+
+### Phase 2A — Cartesian Euler 2D
+- Directional fluxes, face orientations, multidimensional CFL, cell volumes/face measures, geometric conservation, constant-state preservation, physical boundary conditions, 2D invariant-domain preservation.
+
+### Phase 2B — Unstructured Euler 2D (Fixed Triangular Meshes)
+- Verified mesh validator (topology, orientation, positive cell areas).
+- Initial reference assembly: **face-flux storage + cell-based gather** (simple ownership and flux accounting).
+- Subsequent optimization evaluation: deterministic **graph-colored edge assembly** (proving complete coverage, unique edge membership, conflict-free colors, synchronization, and residual preservation) and thread-local buffers with deterministic reduction.
+
+### Phase 3 — Advanced Research Targets (Individual Milestones)
+- MUSCL, limiters, WENO, high-order invariant-domain guards, 3D Roe flux, 3D Euler, median-dual tetrahedral geometry, advanced SIMD layouts, and (only if justified by profiling) verified `asm fn` inline assembly.
+
+---
+
+## 6. Validation, Performance, Integrity, and Acceptance Gates
+
+### 6.1 Numerical Validation Strategy
+- First Euler regression: exact reproduction of `CFD_Lean` `cases/euler-density-wave.json` (80 cells, uniform, $\gamma=2$, 1st order, FE, adaptive CFL 0.4, $t_{\text{final}} = 0.125$), checking IC sampling (5-point Gauss quadrature), $\Delta t$ selection, and final-time clamping.
+- Additional suite: constant states, smooth periodic density waves, Burgers smooth & shock solutions, Sod shock tube, contact discontinuities, strong shocks, near-vacuum states, high-Mach cancellation-sensitive states, nonuniform meshes, degenerate/invalid input rejection, scalar-vs-SIMD and 1T-vs-MT differential tests.
+- Strictly separate regression testing, property testing, convergence studies, differential testing, and formal verification.
+
+### 6.2 Performance Methodology
+Measured from the first working kernel: ns/cell/update, flux evaluations/sec, cells updated/sec, scalar vs. SIMD throughput, parallel scaling, memory bandwidth, peak RAM, compile time, clean/incremental proof-checking time. Recorded with CPU model, ISA, compiler flags, thread count, problem size, FP config, and external reference comparisons (C++/Rust/JuliaCFD without modifying external repos).
+
+### 6.3 Scientific Integrity & Milestone Acceptance Gates
+No hidden assumptions, undeclared axioms, vacuous preconditions, arbitrary tolerances, silent floors/clipping, or suppressed failures. Every milestone completion requires:
+1. Explicit mathematical specification & documented assumptions.
+2. Executable implementation & machine-checked proofs.
+3. Reproducible build commands, whole-program verdict, and axiom inspection.
+4. Numerical regression, negative/adversarial tests, and performance/proof-cost metrics.
+5. Known limitations, open obligations, `CFD_Lean` correspondence mapping, and clean rebuild replay.
+6. Independent reviewer handoff before claiming independent acceptance.
+
+Verification status is always reported using the precise taxonomy:
+`Planned` · `Implemented` · `Numerically tested` · `Formally specified` · `Partially proved` · `Fully proved under documented assumptions` · `Whole-program verified` · `Independently replayed`.

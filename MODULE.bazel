@@ -1,0 +1,12 @@
+"""CFD_Rattle Bazel module referencing the pinned local Anthropic Rattle checkout."""
+
+module(
+    name = "cfd_rattle",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = "rattle/rattle",
+)
