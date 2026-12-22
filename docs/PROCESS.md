@@ -18,7 +18,8 @@ Each milestone uses one record file `reviews/<ID>.md` containing sections: **Imp
 2. Run `REVIEWER=<other> scripts/review.sh <ID> proposal`. `VERDICT: ACCEPT` freezes the Proposal (record **Frozen SHA**).
 3. Implement strictly inside the frozen scope. Any scope change restarts at step 1.
 4. Write **Evidence**: exact commands, whole-program verdict, all axioms with the theorem that introduces each, tests, timings, and clean rebuild.
-5. Run `REVIEWER=<other> scripts/review.sh <ID> implementation`. `VERDICT: ACCEPT` authorizes updating [`docs/BLOCKS.md`](BLOCKS.md) and [`docs/STATUS.md`](STATUS.md) and advancing to the next milestone.
+5. Run `REVIEWER=<other> scripts/review.sh <ID> implementation`. `VERDICT: ACCEPT` leads to the final replay below.
+6. **Final replay:** New milestones' `check` blocks may use `scripts/verified_build.sh --warm`. After implementation `VERDICT: ACCEPT`, run `scripts/verified_build.sh` **without** `--warm` once for each target of the milestone, save the log to `reviews/<ID>.final-replay.log`, and commit it. A status in [`docs/BLOCKS.md`](BLOCKS.md) or [`docs/STATUS.md`](STATUS.md) may be raised **only** after the final replay passes. If the final replay fails, the acceptance is void: fix the issue and repeat the implementation gate.
 
 - **On `REJECT`:** Fix the findings and re-run the gate (max 8 rounds per gate). Never argue with the reviewer in the record and never edit a reviewer output file—change the work.
 - **Severity levels:** Findings are `BLOCKING` or `NOTE`. Only `BLOCKING` stops a gate. Fix each `NOTE` in the next commit, or answer it in one line in the record.
