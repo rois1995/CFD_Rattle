@@ -26,3 +26,26 @@
 - **Storage:** Toolchain & caches isolated on `/media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/` (70 GiB free before bootstrap; `/` and `/home` untouched)
 - **Concurrency policy:** Max 2 CPU threads (`taskset -c 0,1`, `JOBS=2`, `CARGO_BUILD_JOBS=2`, Bazel `--jobs=2`)
 - **Bootstrap timing & footprint:** *To be recorded upon completion of `bootstrap.sh`.*
+
+## Disk Budget & Upstream Target Feasibility (`/media/rausa/4TB`)
+
+- **Current free space on `/media/rausa/4TB`:** **69 GB** (`/` has 1.4 GB free and `/home` has 9.5 GB free — both are strictly off-limits for caches and build artifacts).
+- **Upstream cost reference:** `rattle/antt/mathlib/GUIDE.md` (lines 311–314), `rattle/antt/mathlib/DETAILS.md` (lines 44–56), and `rattle/rattle/README.md` (lines 31, 66).
+
+| Target / Artifact | Upstream Disk | Upstream Peak RAM | Upstream Time (ref. cores) | Fits in 69 GB Free? | Notes |
+|---|---|---|---|---|---|
+| Rattle compiler bootstrap (`./bootstrap.sh`) | ~10 GB | 32 GiB | 4–6 h (12 cores) | **Yes** | Currently running on 4TB (`rattle/rattle/build/`). |
+| `tools/run.sh small` / `base` | < 1 GB | Low | < 1 min (16 cores) | **Yes** | Safe Phase 0A.1 smoke test. |
+| `tools/run.sh library` (check `mathlib` + examples) | 9 GB | 13 GiB | 6 min (16 cores) | **Yes** | Fits with ~50 GB headroom after bootstrap. |
+| `tools/run.sh grh` (full GRH closure) | 9 GB | 26 GiB | 10 min (16 cores) | **Yes (optional)** | Optional; clean `WORK` afterward. |
+| `tools/run.sh mathlib` (full Mathlib translation) | 13 GB | 25 GiB | 12 min (16 cores) | **Yes (alone)** | Must clean `WORK` before running other targets. |
+| `tools/run.sh client` (over `mathlib` library) | 19 GB | 25 GiB | 24 min (16 cores) | **Tight (alone)** | Fits alone after bootstrap (~40 GB remaining); must clean afterward. |
+| `tools/run.sh held` (body/type diff vs Lean) | 26 GB | 25 GiB | 22 min (16 cores) | **Tight (alone)** | Cannot coexist with `client` or `mathlib` outputs on 69 GB. |
+| Bazel `//mathlib:logic` (whole library) | 5 GB (+5 GB per child `rattle_logic`) | 13 GiB (9 GiB per child) | 5–8 min (8+ cores) | **Yes (pruned preferred)** | Prefer `reach.py` (~25% modules, 4 GiB RAM) to keep disk and RAM low. |
+| Bazel `//mathlib:mathlib` | ~5+ GB | 11 GiB | 11 min | **Not needed** | Upstream `GUIDE.md` L314 notes no crate needs this target. |
+| Full upstream Rattle test suite (`bazel test //...`) | **100 GB** | 32 GiB | 90 + 45 min (12 cores) | **NO — Cannot run** | Exceeds 69 GB free space; do **not** run `bazel test //...` on this disk. |
+
+**Targets that CANNOT run on this 69 GB disk:**
+1. **Upstream full Rattle test suite (`bazel test //...`):** requires up to **100 GB** of disk (exceeds 69 GB free).
+2. **Concurrent uncleaned `held` (26 GB) + `client` (19 GB) + `mathlib` (13 GB) + bootstrap (~10 GB) + Bazel cache:** combined > 75 GB; heavy `run.sh` targets must be run one at a time and their `WORK` directories cleaned between runs.
+3. **Multiple unpruned `rattle_logic` layers stacked on `//mathlib:logic`** without `reach.py` pruning and cache cleanup.

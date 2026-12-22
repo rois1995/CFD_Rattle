@@ -118,8 +118,17 @@ Each milestone implements **only the smallest architecture needed**—no specula
 ### Phase 0 — Toolchain and Verification Feasibility
 - Bootstrap pinned `rattle` + `antt` (`3237c1496bb7566637d2bacf51c67d8c984d4e56`) on `/media/rausa/4TB`.
 - Establish a reproducible external Bazel workspace (`local_path_override` to `./rattle/rattle`).
-- Verify: (a) minimal scalar arithmetic crate, (b) minimal `f64` crate with nontrivial `Near`/error contracts, (c) minimal whole-program verified executable (`main` verdict + axiom inspection), (d) compiled `-O3` execution, (e) small independent SIMD (`Simd<f64, 4>`) and threading smoke tests.
 - Measure and record: bootstrap time, clean/incremental verification times, peak RAM, cache/disk footprint, and clean rebuild procedure.
+
+**Phase 0 Pass/Fail Exit Checklist:**
+
+| Item | Scope | Exact Command (after `source scripts/env.sh`) | Expected Pass Verdict / Output |
+|---|---|---|---|
+| **(a)** | Minimal scalar arithmetic crate (`#[total]`, `requires`/`ensures`) | `bazel build //phase0/scalar_smoke:scalar_smoke` | Exit code `0`; no proof errors or open goals; no axioms printed (empty axiom set). |
+| **(b)** | Minimal `f64` crate with nontrivial `Near`/error contracts | `bazel build //phase0/float_smoke:float_smoke` | Exit code `0`; no proof errors or open goals; printed axioms subset of `{Prim.Axiom.lem, Prim.Axiom.ac, coded.Choice.eps}` (ideally empty). |
+| **(c)** | Whole-program verified executable (`main` verdict + axiom inspection) | `bazel build //phase0/scalar_smoke:scalar_smoke && bazel-bin/phase0/scalar_smoke/scalar_smoke` | Build exit code `0` with whole-program verdict (no `proved = False`, no `unproved` modules, zero axioms printed); binary exits with code `0`. |
+| **(d)** | Compiled `-O3` execution & codegen verification | `bazel build //phase0/scalar_smoke:scalar_smoke && objdump -d bazel-bin/phase0/scalar_smoke/scalar_smoke \| head` | `o3 = True` binary builds cleanly (`0`), executes (`0`), and disassembly confirms x86-64 machine code without runtime panic/overflow trap in `bounded_add`. |
+| **(e)** | Small independent SIMD (`Simd<f64, 4>`) and multithreading smoke tests | `bazel build //phase0/simd_smoke:simd_smoke //phase0/thread_smoke:thread_smoke && bazel-bin/phase0/simd_smoke/simd_smoke && bazel-bin/phase0/thread_smoke/thread_smoke` | Both targets exit `0` with whole-program verdicts, allowed axioms only, and both binaries exit `0`. |
 
 ### Phase 0A — Automatic Lean-to-AnTT Mathematical Translation
 Inserted immediately after toolchain bootstrap and before extensive manual mathematical porting:
@@ -130,7 +139,20 @@ Inserted immediately after toolchain bootstrap and before extensive manual mathe
   After recording the outcome of both routes, progressively translate algebraic definitions, real-arithmetic theorems, conservative state, physical flux, numerical flux, discrete conservation, and positivity from `CFDLean/Discrete/Periodic/Rusanov.lean`, `Schemes/Burgers/*`, and `Schemes/Euler/*`.
 - **Phase 0A.3 — Reusable mathematical correspondence:** Bridge translated Lean reals/propositions/equality/vectors/sums to native AnTT `reals.Dedekind.ℝ` and native structures (reusing the `grh/Bridge.lean` + `Riemann.antt` methodology or `tools/port` native types).
 - **Phase 0A.4 — Native Rattle integration:** Consume a translated `CFD_Lean` theorem inside a native Rattle verification problem (exact-real property → bridged native AnTT spec → Rattle contract + proof + verified executable), inspecting axiom propagation into the Rattle verdict.
-- **Phase 0A.5 — Scalability assessment & architecture decision:** Measure closure sizes, translation/checking times, unsupported declarations, RAM/disk usage, and bridge effort across Burgers, Euler 1D, positivity, HLL, SSP, 2D, and higher-order modules; deliver an evidence-driven choice among Architectures A (direct), B (automatic translation + reusable native bridge), C (hybrid), and D (manual).
+- **Phase 0A.5 — Scalability assessment & architecture decision:** Measure closure sizes, translation/checking times, unsupported declarations, RAM/disk usage, and bridge effort across Burgers, Euler 1D, positivity, HLL, SSP, 2D, and higher-order modules; deliver an evidence-driven choice among Architectures A (direct translation), B (automatic translation + reusable native bridge), C (hybrid: translated definitions/selected theorems + native proofs for remaining obligations), and D (fully manual porting).
+
+**Phase 0A.5 Pre-Measurement Decision Thresholds (fixed before any measurement):**
+
+| Criterion | Arch A (Direct) / Arch B (Auto + Native Bridge) — Pass | Arch C (Hybrid) — Fallback | Arch D (Manual Port) — Required if violated |
+|---|---|---|---|
+| **Closure size (per Burgers/Euler 1D target)** | $\le 25{,}000$ translated declarations (with `reach.py` / selective roots) | $25{,}001$–$80{,}000$ declarations (translate only selected core modules) | $> 80{,}000$ declarations for a single 1D slice |
+| **Translate + check time (at 2 threads)** | $\le 30\text{ min}$ cold; $\le 2\text{ min}$ incremental edit | $30$–$90\text{ min}$ cold; $\le 5\text{ min}$ incremental | $> 90\text{ min}$ cold or $> 5\text{ min}$ per incremental edit |
+| **Peak RAM (host: 62 GiB)** | $\le 32\text{ GiB}$ ($\le 52\%$ of host RAM) | $32$–$48\text{ GiB}$ (must run isolated, no concurrent jobs) | $> 48\text{ GiB}$ (OOM risk on 62 GiB host) |
+| **Disk footprint (host free: 69 GB)** | $\le 25\text{ GB}$ total (work + cache + logic) | $25$–$45\text{ GB}$ (requires pruning intermediates between runs) | $> 45\text{ GB}$ (unsafe headroom on 69 GB free) |
+| **Unsupported declarations in target closure** | $0$ in target theorem closure | $1$–$10$ non-critical helpers replaceable by small native proofs | Any core target theorem unsupported, or $> 10$ blocking declarations |
+| **Axioms in whole-program verdict** | Subset of `{Prim.Axiom.lem, Prim.Axiom.ac, coded.Choice.eps}` (Section 4.5) | Same (strict hard gate) | Any disallowed axiom automatically **fails** A/B/C |
+
+*Selection rule between A and B:* If both A and B satisfy the Pass column, **Architecture B** is selected whenever Rattle contracts need native `reals.Dedekind.ℝ` interoperability (e.g., `Near` floating-point refinement) without leaking translated Lean encodings into Rattle specs.
 
 ### Phase 0.5 — Verified Burgers 1D Vertical Slice
 - **Scope:** 1D periodic uniform mesh, piecewise-constant reconstruction, Rusanov flux, Forward Euler, scalar `f64`.
