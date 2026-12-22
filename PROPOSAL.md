@@ -1,6 +1,6 @@
 # CFD_Rattle — Project Proposal (Revised)
 
-**Version:** 0.2.0 (Post-Independent Review Resolution)  
+**Version:** 0.3.0 (Incorporating Phase 0A Automatic Lean-to-AnTT Translation)  
 **Date:** 2026-12-22  
 **Status:** Approved for research and prototype development  
 **Repository:** `https://github.com/rois1995/CFD_Rattle`
@@ -49,11 +49,12 @@ Verified compilation alone (`IsCompiledFrom`) **never** establishes PDE converge
 
 ## 3. Lean ↔ AnTT Interoperability Policy
 
-Lean 4 proofs in `CFD_Lean` do not transfer automatically into AnTT.
-- `CFD_Lean` (`ae3143357c1dcd554c7ce694e6f582c64d1b3b1d`) is maintained strictly as a **read-only mathematical reference**.
-- Only the mathematical definitions, lemmas, and theorems required for the active executable verification target are ported into AnTT, preferring small reusable lemmas over large Mathlib ports.
-- Every transferred result is tracked in [`docs/CORRESPONDENCE.md`](docs/CORRESPONDENCE.md) with: original Lean module, theorem/definition, original assumptions, corresponding AnTT definition/theorem, representation differences, assumption differences, verification status, and remaining correspondence obligations.
-- Unless a formally verified translation is established, the Lean ↔ AnTT relationship is explicitly classified as **independently reviewed mathematical correspondence**.
+Upstream Rattle includes an automatic Lean-to-AnTT translation infrastructure (`rattle/antt/mathlib/tools/translate/` and `tools/port/`) that has translated 230,852/230,940 Mathlib theorems and an existing Lean GRH proof, together with a complete-ordered-field bridge (`grh/Bridge.lean`, `grh/src/Riemann.antt`) connecting translated Lean mathematics to AnTT's native Dedekind reals (`reals.Dedekind.ℝ`).
+
+- `CFD_Lean` (`ae3143357c1dcd554c7ce694e6f582c64d1b3b1d`, Lean 4.36.0) is maintained strictly as the **authoritative read-only mathematical development**.
+- Before undertaking extensive manual porting, **Phase 0A** investigates and exploits automatic Lean-to-AnTT translation of `CFD_Lean` proof terms (evaluating Lean 4.35.0 vs. 4.36.0 compatibility, selective dependency-closure translation, reusable native AnTT correspondence bridges, and axiom propagation into Rattle verdicts).
+- Every translated or manually ported result is tracked in [`docs/CORRESPONDENCE.md`](docs/CORRESPONDENCE.md) with: original Lean module, fully qualified declaration, reference Git revision, Lean/Mathlib/translator versions, generated AnTT declaration, translation & kernel checking status, axiom dependencies (`lem`, `ac`, `eps`), and native specification correspondence status.
+- Five levels of assurance are strictly distinguished: (1) Lean proof accepted by Lean, (2) translated proof accepted by AnTT, (3) verified correspondence with a native AnTT statement, (4) native Rattle implementation refinement, and (5) verified machine-code compilation.
 - Numerical parity tests against `CFD_Lean` (`fv1d`/`fv2d`) are regression/differential checks and **never** establish formal equivalence.
 
 ---
@@ -111,6 +112,14 @@ Each milestone implements **only the smallest architecture needed**—no specula
 - Establish a reproducible external Bazel workspace (`local_path_override` to `./rattle/rattle`).
 - Verify: (a) minimal scalar arithmetic crate, (b) minimal `f64` crate with nontrivial `Near`/error contracts, (c) minimal whole-program verified executable (`main` verdict + axiom inspection), (d) compiled `-O3` execution, (e) small independent SIMD (`Simd<f64, 4>`) and threading smoke tests.
 - Measure and record: bootstrap time, clean/incremental verification times, peak RAM, cache/disk footprint, and clean rebuild procedure.
+
+### Phase 0A — Automatic Lean-to-AnTT Mathematical Translation
+Inserted immediately after toolchain bootstrap and before extensive manual mathematical porting:
+- **Phase 0A.1 — Upstream reproduction:** Build `antt` + `antt-core`, reproduce the upstream `small` translation target, inspect verdicts, axioms (`lem`, `ac`, `eps`), and translation/checking cost.
+- **Phase 0A.2 — Minimal `CFD_Lean` translation (Lean 4.36.0 compatibility):** Evaluate compatibility of `Dump.lean` / `tr` with Lean 4.36.0 on an isolated detached worktree of `CFD_Lean` @ `ae3143357c1dcd554c7ce694e6f582c64d1b3b1d`. Progressively translate algebraic definitions, real-arithmetic theorems, conservative state, physical flux, numerical flux, discrete conservation, and positivity from `CFDLean/Discrete/Periodic/Rusanov.lean`, `Schemes/Burgers/*`, and `Schemes/Euler/*`.
+- **Phase 0A.3 — Reusable mathematical correspondence:** Bridge translated Lean reals/propositions/equality/vectors/sums to native AnTT `reals.Dedekind.ℝ` and native structures (reusing the `grh/Bridge.lean` + `Riemann.antt` methodology or `tools/port` native types).
+- **Phase 0A.4 — Native Rattle integration:** Consume a translated `CFD_Lean` theorem inside a native Rattle verification problem (exact-real property → bridged native AnTT spec → Rattle contract + proof + verified executable), inspecting axiom propagation into the Rattle verdict.
+- **Phase 0A.5 — Scalability assessment & architecture decision:** Measure closure sizes, translation/checking times, unsupported declarations, RAM/disk usage, and bridge effort across Burgers, Euler 1D, positivity, HLL, SSP, 2D, and higher-order modules; deliver an evidence-driven choice among Architectures A (direct), B (automatic translation + reusable native bridge), C (hybrid), and D (manual).
 
 ### Phase 0.5 — Verified Burgers 1D Vertical Slice
 - **Scope:** 1D periodic uniform mesh, piecewise-constant reconstruction, Rusanov flux, Forward Euler, scalar `f64`.
