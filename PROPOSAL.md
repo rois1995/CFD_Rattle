@@ -2,7 +2,7 @@
 
 **Version:** 0.3.0 (Incorporating Phase 0A Automatic Lean-to-AnTT Translation)  
 **Date:** 2026-12-22  
-**Status:** Approved for research and prototype development  
+**Status:** Approved for research and prototype development by the project owner following independent review (see [`docs/REVIEW_LOG.md`](docs/REVIEW_LOG.md); Review 1 currently open)  
 **Repository:** `https://github.com/rois1995/CFD_Rattle`
 
 ---
