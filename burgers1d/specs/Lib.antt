@@ -1,16 +1,20 @@
--- Phase 0.5 (B-1) Burgers 1D exact-real model and Rusanov numerical flux specifications.
+-- Phase 0.5 (B-1 & B-2) Burgers 1D exact-real model, Rusanov flux, and periodic uniform 1D step specs.
 
-from RattleFloats.Ieee use Float, binary64, with_sign
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌<◌
+from RattleFloats.Ieee use Float, binary64, fin, with_sign
 from RattleFloats.Rounds use real
 from RattleFloats.Value use IsFinite
 use RattleIeee.Arithmetic as Ieee
 use RattleIeee.Bits as Bits
 use RattleIeee.Compare as Compare
+from RattleIntegers.Integer use pos
 from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
 from reals.Rational.Rat use ◌//◌
 from std.Bool use cond, false
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
 
 -- ---- Exact-real Burgers 1D model and Rusanov flux (over native ℝ) ----
 
@@ -53,3 +57,51 @@ rusanov_flux_ieee u_l u_r =
 -- Bounded finite f64 state predicate (|real u| <= 1024).
 abbrev pub BoundedState : Float → Type 0
 BoundedState u = IsFinite u × Real.◌≤◌ (Real.abs (real u)) (Real.whole 1024)
+
+-- ---- Periodic uniform 1D mesh (N = 8) & Forward Euler step ----
+
+abbrev pub next8 : ℕ → ℕ
+next8 i = (i + 1) % 8
+
+abbrev pub prev8 : ℕ → ℕ
+prev8 i = (i + 7) % 8
+
+-- Zero-based list lookups; default 0 / +0.0 is unreachable on the intended domain length u = 8, i < 8.
+abbrev pub cell_r : List ℝ → ℕ → ℝ
+cell_r [] _ = Real.𝟘
+cell_r (x ∷ _) zero = x
+cell_r (_ ∷ xs) (suc i) = cell_r xs i
+
+abbrev pub cell_f : List Float → ℕ → Float
+cell_f [] _ = fin false 0 (pos 0)
+cell_f (x ∷ _) zero = x
+cell_f (_ ∷ xs) (suc i) = cell_f xs i
+
+abbrev pub step_cell_exact : ℝ → List ℝ → ℕ → ℝ
+step_cell_exact lam u i =
+    Real.◌-◌ (cell_r u i)
+      (Real.◌*◌ lam
+        (Real.◌-◌
+          (rusanov_flux (cell_r u i) (cell_r u (next8 i)))
+          (rusanov_flux (cell_r u (prev8 i)) (cell_r u i))))
+
+abbrev pub step_cell_ieee : Float → List Float → ℕ → Float
+step_cell_ieee lam u i =
+    Ieee.sub binary64 (cell_f u i)
+      (Ieee.mul binary64 lam
+        (Ieee.sub binary64
+          (rusanov_flux_ieee (cell_f u i) (cell_f u (next8 i)))
+          (rusanov_flux_ieee (cell_f u (prev8 i)) (cell_f u i))))
+
+abbrev pub AllBounded8 : List Float → Type 0
+AllBounded8 u = (i : ℕ) → i < 8 → BoundedState (cell_f u i)
+
+abbrev pub BoundedLambda : Float → Type 0
+BoundedLambda lam = IsFinite lam × Real.◌≤◌ (Real.abs (real lam)) (Real.whole 1)
+
+abbrev pub BoundedFlux : Float → Type 0
+BoundedFlux h = IsFinite h × Real.◌≤◌ (Real.abs (real h)) (Real.whole 200000000)
+
+abbrev pub StepResult8 : Float → List Float → List Float → Type 0
+StepResult8 lam u r =
+    (i : ℕ) → i < 8 → IsFinite (cell_f r i) × (cell_f r i ≡ step_cell_ieee lam u i)

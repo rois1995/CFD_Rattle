@@ -1,10 +1,13 @@
-//! Phase 0.5 (B-1): Concrete scalar f64 Burgers 1D physical flux and Rusanov numerical flux.
+//! Phase 0.5 (B-1 & B-2): Concrete scalar f64 Burgers 1D physical flux, Rusanov
+//! numerical flux, and periodic uniform 1D Forward Euler step (N = 8, K = 4).
 
 #![targets("x86_64-linux")]
 #![total]
 
 ghost { from RattleFloats.Rounds use real };
 ghost { from RattleFloats.Value use IsFinite };
+ghost { from RattleIeee.Float use binary64 };
+ghost { use RattleIeee.Arithmetic as Ieee };
 
 #[total]
 pub fn physical_flux_f64(u: f64) -> f64
@@ -46,10 +49,80 @@ where
 }
 
 #[total]
+fn update_cell_f64(u_i: f64, h_r: f64, h_l: f64, lambda: f64) -> f64
+    requires {
+        specs.BoundedState u_i
+            × specs.BoundedFlux h_r
+            × specs.BoundedFlux h_l
+            × specs.BoundedLambda lambda
+    }
+    ensures {
+        IsFinite result
+            × (result ≡ Ieee.sub binary64 u_i (Ieee.mul binary64 lambda (Ieee.sub binary64 h_r h_l)))
+    }
+{
+    u_i - lambda * (h_r - h_l)
+}
+
+#[total]
+pub fn step_burgers_1d<level l>(u: &[f64; 8], lambda: f64) -> [f64; 8]
+where
+    l >= 1,
+    logic l
+    requires { specs.AllBounded8 u.now × specs.BoundedLambda lambda }
+    ensures { specs.StepResult8 lambda u.now result }
+{
+    // Compute each of the 8 periodic interface fluxes once.
+    let h0 = rusanov_flux_f64::<l>(u[0], u[1]);
+    let h1 = rusanov_flux_f64::<l>(u[1], u[2]);
+    let h2 = rusanov_flux_f64::<l>(u[2], u[3]);
+    let h3 = rusanov_flux_f64::<l>(u[3], u[4]);
+    let h4 = rusanov_flux_f64::<l>(u[4], u[5]);
+    let h5 = rusanov_flux_f64::<l>(u[5], u[6]);
+    let h6 = rusanov_flux_f64::<l>(u[6], u[7]);
+    let h7 = rusanov_flux_f64::<l>(u[7], u[0]);
+
+    // Apply each interface flux with opposite signs to its two adjacent cells.
+    [
+        update_cell_f64(u[0], h0, h7, lambda),
+        update_cell_f64(u[1], h1, h0, lambda),
+        update_cell_f64(u[2], h2, h1, lambda),
+        update_cell_f64(u[3], h3, h2, lambda),
+        update_cell_f64(u[4], h4, h3, lambda),
+        update_cell_f64(u[5], h5, h4, lambda),
+        update_cell_f64(u[6], h6, h5, lambda),
+        update_cell_f64(u[7], h7, h6, lambda),
+    ]
+}
+
+#[total]
 fn main() -> u8
     ensures { result ≡ 0 }
 {
     let f_const = rusanov_flux_f64::<_>(2.0, 2.0);
     let f_jump = rusanov_flux_f64::<_>(2.0, 0.0);
-    if f_const == 2.0 && f_jump == 3.0 { 0 } else { 1 }
+
+    // K = 4 Forward Euler steps on constant state [2.0; 8] with dx = 1/8, dt = 1/32 (lambda = 0.25).
+    let lambda = 0.25;
+    let u0: [f64; 8] = [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0];
+    let u1 = step_burgers_1d::<_>(&u0, lambda);
+    let u2 = step_burgers_1d::<_>(&u1, lambda);
+    let u3 = step_burgers_1d::<_>(&u2, lambda);
+    let u4 = step_burgers_1d::<_>(&u3, lambda);
+
+    // 1 step on a non-constant step-jump profile [2,2,2,2,0,0,0,0] with lambda = 0.25.
+    let uj0: [f64; 8] = [2.0, 2.0, 2.0, 2.0, 0.0, 0.0, 0.0, 0.0];
+    let uj1 = step_burgers_1d::<_>(&uj0, lambda);
+
+    if f_const == 2.0
+        && f_jump == 3.0
+        && u4[0] == 2.0
+        && u4[7] == 2.0
+        && uj1[3] == 1.75
+        && uj1[4] == 0.75
+    {
+        0
+    } else {
+        1
+    }
 }
