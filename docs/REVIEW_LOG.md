@@ -33,5 +33,7 @@ This file records external scientific and engineering reviews of `CFD_Rattle`, t
   4. Missing measurable pass/fail exit criteria for Phase 0 and pre-measurement decision thresholds for Phase 0A.5, plus missing disk budget table in `docs/STATUS.md`.
   5. Incorrect file path `CFDLean/Core/State.lean` in `docs/CORRESPONDENCE.md` (actual pinned paths: `CFDLean/Physics/Euler/State.lean`, `CFDLean/Physics/Euler/PhysicalFlux.lean`) and non-taxonomy status labels in `docs/STATUS.md`.
   6. Non-reproducible `.bazelrc` referencing git-ignored `rattle/rattle/user.bazelrc` with an absolute path.
+- **Decisions recorded:**
+  - **Axiom Policy (User decision, 2026-12-22):** A milestone verdict may list only `Prim.Axiom.lem`, `Prim.Axiom.ac`, and `coded.Choice.eps`; any other axiom fails the Section 6.3 acceptance gate. Each milestone record must name every listed axiom and which theorem brings it in. No published result gives a model of AnTT with `lem` and `ac` (`rattle/antt/mathlib/TRUST.md`); verdicts show entailment, not axiom consistency. Translated proofs with `sqrt`, limits, or infinite sums carry `coded.Choice.eps`.
 - **Resolution:** In progress (addressed sequentially in individual commits; status remains `open` until external reviewer signs off).
 - **Commit SHA:** *Pending (series of commits starting with this commit)*

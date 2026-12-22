@@ -10,7 +10,12 @@ This document summarizes the trusted computing base and assumptions for `CFD_Rat
 4. **Bootstrapped `rattle` Executable**: While the backend's source is verified against MIR, the `rattle` binary built by `bootstrap.sh` statically links AnTT and musl without a whole-program verdict, so the bootstrap process and host Rust/musl toolchains are trusted.
 5. **x86-64 & Linux 6.18 Machine Model**: Tested (via Lean executable model) but not proven to match real Intel/AMD silicon or Linux kernels. Assumes x86-64-v3 (AVX2) processor (and Intel NaN selection for FMA/AVX-512 on AMD), no hardware/kernel bugs, no debugger/uprobe, no `/proc/self/mem` tampering, FDs 0/1/2 open, and no blocking seccomp filter on runtime syscalls.
 6. **Build System & Caches**: Bazel, build rules, SHA-256, and AnTT/Bazel caches. **Cache soundness hole:** stale AnTT caches have previously accepted false statements when axioms/files changed; clean rebuilds with fresh caches are mandatory for milestone acceptance.
-7. **External Axioms**: Any crate opting into classical axioms (`Prim.Axiom.lem`, `Prim.Axiom.ac`) or FFI (`extern "C"`) adds trusted axioms. Note that AnTT's consistency with LEM/AC is expected but unproven. Every whole-program verdict prints all declared axioms and must be inspected.
+7. **External Axioms (Project Axiom Policy — User Decision, 2026-12-22):**
+   - A milestone verdict in `CFD_Rattle` may list **only**: `Prim.Axiom.lem`, `Prim.Axiom.ac`, and `coded.Choice.eps`.
+   - **Any other axiom fails the milestone acceptance gate** (`PROPOSAL.md` Section 6.3).
+   - Every milestone record must name every axiom that its verdict lists and identify which theorem(s) bring it in.
+   - **Consistency cost:** No published result gives a model of AnTT with `lem` and `ac` (source: `rattle/antt/mathlib/TRUST.md`). A verdict shows that the theorem follows from the axioms under AnTT's rules; it does **not** show that the axioms are consistent.
+   - **Propagation of `eps`:** Translated proofs with `sqrt`, limits, or infinite sums carry `coded.Choice.eps`. Every whole-program verdict prints all declared axioms and must be inspected.
 
 ## 2. What a Whole-Program Verified Build Guarantees (and Does NOT Guarantee)
 

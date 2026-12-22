@@ -102,6 +102,13 @@ See [`docs/TCB.md`](docs/TCB.md) for the full upstream threat model inventory. K
 - Computational kernels use `#[total]` where applicable; I/O and blocking operations are isolated in dedicated driver boundaries.
 - Panic-freedom (`#[never_panics]`) is strictly distinguished from resource-exhaustion abort-freedom (stack overflow `SIGTRAP`, OOM `SIGILL`, thread exhaustion).
 
+### 4.5 Axiom Policy (User Decision, 2026-12-22)
+- **Allowed axioms:** A milestone verdict may list **only** `Prim.Axiom.lem`, `Prim.Axiom.ac`, and `coded.Choice.eps`.
+- **Gate enforcement:** Any other axiom in a verdict automatically **fails the acceptance gate** (Section 6.3).
+- **Per-milestone attribution:** Every milestone record must name every axiom listed by its verdict and state explicitly which theorem(s) bring each axiom in.
+- **Consistency cost (plain statement):** No published result gives a model of AnTT with `lem` and `ac` (source: `rattle/antt/mathlib/TRUST.md`). A passing verdict shows that the theorem follows from the listed axioms under AnTT's rules; it does **not** show that those axioms are consistent.
+- **Propagation of `eps`:** Translated proofs involving `sqrt`, limits, or infinite sums carry `coded.Choice.eps` (even when `eps` appears only in the proof and not in the statement).
+
 ---
 
 ## 5. Revised Phased Development Roadmap
