@@ -18,7 +18,7 @@ Deliver Phase 0 exit items **(a)** (minimal scalar arithmetic crate), **(c)** (w
 
 ### Exact Claims and Assumptions
 1. **Whole-program verified `-O3` binary without whole-build retry fallback (`phase0/scalar_smoke/BUILD.bazel`):**
-   - `phase0/scalar_smoke/BUILD.bazel` must match the exact canonical `rattle_binary` definition (`o3 = True`, `fallback = False`, `deps = ["@rattle//library/std"]`, default `proved = True`, no `unproved`, no `axioms`, no `cc_deps`/`rust_deps`). Setting `fallback = False` passes `--no-fallback`, so a passing verdict requires an empty whole-build retry list (`rattle/rattle/bazel/rules.bzl:316`, `rattle/rattle/compiler/cli/rattle/src/proved.rt:159-165`). Individual functions (including in upstream stdlib) may still fall back to baseline codegen or reduced optimization (`rattle/rattle/compiler/backend/fallback/src/lib.rt:61-72`); we do not claim zero per-function fallback notes, and any notes printed by `-O3` are preserved in the replay log for inspection.
+   - `phase0/scalar_smoke/BUILD.bazel` must match the exact canonical `rattle_binary` definition (`o3 = True`, `fallback = False`, `deps = ["@rattle//library/std"]`, default `proved = True`, no `unproved`, no `axioms`, no `cc_deps`/`rust_deps`). Setting `fallback = False` passes `--no-fallback` (`rattle/rattle/bazel/rules.bzl:182-183`, attribute default at `:316`), so a passing verdict requires an empty whole-build retry list (`rattle/rattle/compiler/cli/rattle/src/proved.rt:159-165`). Individual functions (including in upstream stdlib) may still fall back to baseline codegen or reduced optimization (`rattle/rattle/compiler/backend/fallback/src/lib.rt:61-72`); we do not claim zero per-function fallback notes, and any notes printed by `-O3` are preserved in the replay log for inspection. *(Updated per round-8 `[NOTE]`.)*
    - **Unproved modules in upstream stdlib:** Upstream `@rattle//library/core` (`rattle/rattle/library/core/BUILD.bazel:11-16`), `@rattle//library/alloc` (`rattle/rattle/library/alloc/BUILD.bazel:11-15`), and `@rattle//library/std` (`rattle/rattle/library/std/BUILD.bazel:12-18`) declare `unproved` modules for specific unused library APIs. `phase0/scalar_smoke` declares no `unproved` modules of its own, and Rattle's whole-program verdict rejects any program that can reach an unproved module at runtime (`rattle/rattle/library/std/README.md:36`, `rattle/rattle/docs/THREAT_MODEL_DETAILS.md:36,167`); thus a passing verdict establishes that `scalar_smoke`'s runtime-reachable dependency closure contains zero unproved bodies. *(Updated per round-7 `[NOTE]`.)*
 2. **Exact contracts (`phase0/scalar_smoke/src/main.rt`, `#![targets("x86_64-linux")]`, `#![total]`):**
    - `bounded_add(a: u64, b: u64) -> u64` with `requires { a + b < 18446744073709551616 }` and `ensures { result ≡ a + b }`. The precondition is satisfiable (witness: `a = 40`, `b = 2`, `40 + 2 = 42 < 2^64`).
@@ -74,7 +74,7 @@ taskset -c 0,1 bazel-bin/phase0/scalar_smoke/scalar_smoke
 ```
 
 ## Frozen SHA
-`e8ab7a61a6983d7b629bdac54bca1e1bf09e4a25` (`VERDICT: ACCEPT` in `reviews/P0-A.proposal-7.md`; round-7 `[NOTE]` fixed in `Proposal` §1 above)
+`3daa2850299cc5bb12229e9aac96842e3fbc811e` (`VERDICT: ACCEPT` in `reviews/P0-A.proposal-8.md`; round-8 `[NOTE]` fixed in `Proposal` §1 above)
 
 ## Evidence
 - **Clean-cache verified build (2 cores, `taskset -c 0,1`, 2026-12-22):**
