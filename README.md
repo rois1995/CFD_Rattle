@@ -11,3 +11,14 @@ Formally verified, high-performance finite-volume Computational Fluid Dynamics (
 - **[docs/TCB.md](docs/TCB.md)** — Trusted Computing Base, threat model, and verification composition.
 - **[docs/CORRESPONDENCE.md](docs/CORRESPONDENCE.md)** — Lean (`CFD_Lean`) ↔ AnTT (`CFD_Rattle`) mathematical correspondence registry.
 - **[docs/STATUS.md](docs/STATUS.md)** — Current milestone verification status and host resource log.
+- **[docs/REVIEW_LOG.md](docs/REVIEW_LOG.md)** — External review log, findings, and resolutions.
+
+## Reproducible Local Environment Setup
+
+All local toolchains and caches (`rustup`, `cargo`, `bazelisk`, Bazel `output_user_root`, `TMPDIR`) are isolated inside the git-ignored `.toolchain/` directory. Before running any build or verification command, initialize the environment:
+
+```bash
+source scripts/env.sh
+```
+
+This sets `PATH` and cache variables and generates `.toolchain/local.bazelrc` (imported automatically by the tracked [`.bazelrc`](.bazelrc), which pins `build --jobs=2` and `test --jobs=2`).
