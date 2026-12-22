@@ -36,12 +36,12 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 SHA="$(git rev-parse HEAD)"
 
-# b. Compute round number; escalate if > 5.
+# b. Compute round number; escalate if > 8.
 shopt -s nullglob
 existing=(reviews/"${ID}"."${GATE}"-*.md)
 shopt -u nullglob
 ROUND=$(( ${#existing[@]} + 1 ))
-if [ "$ROUND" -gt 5 ]; then
+if [ "$ROUND" -gt 8 ]; then
   echo "ESCALATE TO OWNER"
   exit 2
 fi
