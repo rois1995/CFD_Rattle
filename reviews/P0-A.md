@@ -5,12 +5,12 @@
 - Gate reviewer family: `codex` (distinct model family per `docs/PROCESS.md` independence rule)
 
 ## Base SHA
-`1b8d21f`
+`8bcd6c4` *(updated after owner-approved round-limit commit `8bcd6c4` so the milestone diff excludes `scripts/review.sh` and `docs/PROCESS.md`)*
 
 ## Proposal
 
 ### Scope
-Deliver Phase 0 exit items **(a)** (minimal scalar arithmetic crate), **(c)** (whole-program verified executable), and **(d)** (compiled `-O3` execution and verdict artifact check) from `PROPOSAL.md` §5, covering `phase0/scalar_smoke/{BUILD.bazel,src/main.rt,specs/Lib.antt,proofs/Lib.antt}` (updating `BUILD.bazel` to set `fallback = False`, plus any proof fixes in `phase0/scalar_smoke/proofs/` needed once `rattle/rattle/build/rattle` exists). Out of scope: floating-point (`P0-B`), SIMD/threading (`P0-E`), Phase 0A translation, and any edit to `rattle/`, `scripts/review.sh`, `reviews/REVIEWER_PROMPT.md`, or `docs/PROCESS.md`.
+Deliver Phase 0 exit items **(a)** (minimal scalar arithmetic crate), **(c)** (whole-program verified executable), and **(d)** (compiled `-O3` execution and verdict artifact check) from `PROPOSAL.md` §5, covering `phase0/scalar_smoke/{BUILD.bazel,src/main.rt,specs/Lib.antt,proofs/Lib.antt}` (updating `BUILD.bazel` to set `fallback = False`, plus any proof fixes in `phase0/scalar_smoke/proofs/` needed once verified with `rattle/rattle/build/rattle`). Out of scope: floating-point (`P0-B`), SIMD/threading (`P0-E`), Phase 0A translation, and any edit to `rattle/`, `scripts/review.sh`, `reviews/REVIEWER_PROMPT.md`, or `docs/PROCESS.md`.
 
 ### Target `docs/BLOCKS.md` Cells
 - **None** — this milestone uses the approved **Phase 0 anti-drift exception** in `docs/PROCESS.md` (*"Phase 0 and Phase 0A are the only approved exceptions"*).
@@ -27,8 +27,10 @@ Deliver Phase 0 exit items **(a)** (minimal scalar arithmetic crate), **(c)** (w
 3. **Axioms and upstream verdict behavior:**
    - Axiom set is empty (`∅`).
    - Per `rattle/rattle/bazel/rules.bzl:244-246`, `rattle/rattle/compiler/cli/rattle/src/proofs.rt:603-608`, and `rattle/rattle/compiler/cli/rattle/src/axioms.rt:16`, when a `rattle_binary` declares no `axioms`, Bazel does **not** emit a `.verdict.axioms` file, `rattle verdict` rejects any proof that uses an undeclared axiom, and conditional verdicts print `"this verdict is conditional: its proofs may use these axioms"`. The check verifies: (i) canonical `BUILD.bazel` with no `axioms`, (ii) `scalar_smoke.verdict` exists, (iii) `scalar_smoke.verdict.axioms` does not exist, and (iv) the build log does not contain the upstream conditional-verdict heading or any axiom listing.
-4. **Fresh-cache clean rebuild & 2-core enforcement (`docs/TCB.md` §1.6, host resource policy):**
-   - Because stale AnTT/Bazel caches are a known soundness hole and `rattle/rattle/bazel/proofs.bzl:35,129` requests ≥ 12 threads inside proof actions, the `check` block shuts down any running Bazel server (`bazel shutdown`) and runs both `bazel clean` and `bazel build //phase0/scalar_smoke:scalar_smoke` under `taskset -c 0,1` so the Bazel server and every child proof action inherit the 2-core CPU affinity (`0,1`) and execute from a clean build tree on `/media/rausa/4TB`.
+4. **Fresh-cache clean rebuild, lockfile policy, and 2-core enforcement (`docs/TCB.md` §1.6, host resource policy):**
+   - **Lockfile choice:** Use `--lockfile_mode=off` (rather than tracking `MODULE.bazel.lock`) because `MODULE.bazel` resolves `@rattle` solely via `local_path_override` to `./rattle/rattle` (pinned in `DEPENDENCIES.md`), and `--lockfile_mode=off` prevents Bazel from writing an untracked `MODULE.bazel.lock` that would violate `scripts/review.sh`'s clean-tree guard.
+   - **Fresh caches without breaking 4TB isolation:** Pass `--nohome_rc --nosystem_rc` (blocking user/system rc files) and `--disk_cache= --remote_cache= --define checked=off` (disabling external disk/remote caches and Rattle's prechecked proof mode). We intentionally **never** pass `--noworkspace_rc` or `--ignore_all_rc_files`, because the workspace `.bazelrc` imports `.toolchain/local.bazelrc`, which keeps Bazel's `--output_user_root` on `/media/rausa/4TB` (93 GiB free) instead of `/home` (~9.1 GiB free).
+   - **2-core enforcement:** Because `rattle/rattle/bazel/proofs.bzl:35,129` requests ≥ 12 threads inside proof actions, `bazel shutdown`, `bazel clean`, `bazel build`, and the binary execution all run under `taskset -c 0,1` so the Bazel server and every child process inherit the 2-core CPU affinity (`0,1`).
 5. **Assumptions & TCB (`docs/TCB.md`):** Assumes x86-64-v3 Linux 6.18 machine model, trusted source-to-MIR frontend, AnTT kernel/elaborator, and bootstrapped `rattle/rattle/build/rattle`. Because `IsCompiledFrom` does not rule out stack/heap exhaustion aborts (`SIGTRAP`/`SIGILL`), runtime execution of the compiled binary returning exit code `0` is required to confirm progress.
 6. **No floors, clipping, or fallbacks** are introduced.
 7. **No owner-only decisions** (`docs/PROCESS.md`) are required.
@@ -53,11 +55,13 @@ rattle_binary(
     deps = ["@rattle//library/std"],
 )
 EOF
-bazel shutdown
-taskset -c 0,1 bazel clean
+taskset -c 0,1 bazel --nohome_rc --nosystem_rc shutdown
+taskset -c 0,1 bazel --nohome_rc --nosystem_rc clean
 BUILD_LOG="$(mktemp)"
 trap 'rm -f "$BUILD_LOG"' EXIT
-taskset -c 0,1 bazel build //phase0/scalar_smoke:scalar_smoke 2>&1 | tee "$BUILD_LOG"
+taskset -c 0,1 bazel --nohome_rc --nosystem_rc build \
+  --disk_cache= --remote_cache= --define checked=off --lockfile_mode=off \
+  //phase0/scalar_smoke:scalar_smoke 2>&1 | tee "$BUILD_LOG"
 set +e
 grep -Eiq '(this verdict is conditional|may use these axioms|Prim\.Axiom\.|coded\.Choice\.|axioms?:)' "$BUILD_LOG"
 ax_rc=$?
@@ -66,14 +70,14 @@ if [ "$ax_rc" -eq 0 ]; then echo "error: conditional verdict or axiom reported i
 test -x bazel-bin/phase0/scalar_smoke/scalar_smoke
 test -x bazel-bin/phase0/scalar_smoke/scalar_smoke.verdict
 test ! -e bazel-bin/phase0/scalar_smoke/scalar_smoke.verdict.axioms
-bazel-bin/phase0/scalar_smoke/scalar_smoke
+taskset -c 0,1 bazel-bin/phase0/scalar_smoke/scalar_smoke
 ```
 
 ## Frozen SHA
 *TBD (recorded upon `VERDICT: ACCEPT` of proposal gate)*
 
 ## Evidence
-*TBD (recorded after `rattle/rattle/build/rattle` finishes bootstrapping and `check` commands are executed)*
+*TBD (recorded after `check` commands are executed)*
 
 ## Acceptance
 *TBD*
