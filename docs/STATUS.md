@@ -7,7 +7,7 @@
 
 | Milestone | Scope | Current Status | Notes / Artifacts |
 |---|---|---|---|
-| **Phase 0** | Toolchain bootstrap (4TB), external Bazel workspace, scalar + `f64` + whole-program + SIMD/thread smoke tests | `Planned` | Bootstrap complete (`build/rattle` 107 MB); `P0-A` (`scalar_smoke`, `o3=True`, `fallback=False`, 0 axioms) **ACCEPTED** (`reviews/P0-A.implementation-3.md`, `40m 48s` cold clean at 2 cores); `P0-B` (`float_smoke` with `2^-42` rounding bound + finite `sqrt` + `scripts/verified_build.sh`, `o3=True`, `fallback=False`, 0 axioms) **ACCEPTED** (`reviews/P0-B.implementation-1.md`, `24m 06s` cold clean at 2 cores, `99 GiB` free on 4TB); next: `P0-E` (SIMD + thread smoke + `--warm` flag). |
+| **Phase 0** | Toolchain bootstrap (4TB), external Bazel workspace, scalar + `f64` + whole-program + SIMD/thread smoke tests | `Whole-program verified` | Bootstrap complete (`build/rattle` 107 MB); all items (a)–(e) **ACCEPTED** & cold-replayed with zero axioms: `P0-A` (`scalar_smoke`), `P0-B` (`float_smoke`), `P0-E` (`simd_smoke` + `thread_smoke`, `reviews/P0-E.implementation-2.md`, `reviews/P0-E.final-replay.log`, peak RSS `14.49 GiB`, `101 GiB` free on 4TB). |
 | **Phase 0.5** | Verified Burgers 1D periodic Rusanov + Forward Euler (`f64` scalar) | `Planned` | Scheduled immediately after `P0-E` (owner decision 2026-12-22); split into incremental milestones (`B-1`, `B-2`, ...). |
 | **Phase 0A** | Automatic Lean-to-AnTT translation (`antt/mathlib` pipeline, Lean 4.35/4.36 compat, `CFD_Lean` minimal slice, native `ℝ` bridge, Rattle integration, scalability) | `Planned` | Scheduled after Phase 0.5 (owner decision 2026-12-22); upstream audit complete; will run `0A-1`–`0A-5` within 2-core / 12h / $\ge 30$ GiB free limits. |
 | **Phase 1A** | Scalar Compressible Euler 1D (Rusanov + FE, periodic uniform) | `Planned` | Target parity case: `CFD_Lean` `cases/euler-density-wave.json`. |
@@ -25,6 +25,7 @@
 |---|---|---|---|---|---|---|
 | `P0-A` | `db946dc` | `ACCEPT` (impl r3) | `∅` | n/a / `40m 48s` | ~`17 GiB` delta | `87 GiB` |
 | `P0-B` | `ef4d28c` | `ACCEPT` (impl r1) | `∅` | `14.2s` / `24m 06s` | ~`17 GiB` delta | `99 GiB` |
+| `P0-E` | `1aa61ba` | `ACCEPT` (impl r2 + final replay) | `∅` | `25.1s`+`69.1s` / `32m 05s`+`30m 21s` | `14.49 GiB` (`bazel`+`rattle` RSS) | `101 GiB` |
 
 ## Host Environment & Resource Log
 

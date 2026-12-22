@@ -114,4 +114,10 @@ scripts/verified_build.sh --warm //phase0/thread_smoke:thread_smoke phase0/threa
 - Proposal round-3 `[NOTE]` (`reviews/P0-E.md:45`): Acknowledged — executing both binaries confirms successful completion of those concrete runs; resource-exhaustion (stack/heap/OS thread-creation) abort limitations follow from `IsCompiledFrom` and `docs/TCB.md`.
 
 ## Acceptance
-*TBD*
+- **Implementation gate:** `VERDICT: ACCEPT` (`reviews/P0-E.implementation-2.md`, round 2, `codex-poli` / `gpt-6.3-astra`, reviewed SHA `1aa61ba00c75c334d16b828a0f696551c574c36e`, zero findings).
+- **Final cold replay (`reviews/P0-E.final-replay.log`, without `--warm`, 2 cores):**
+  - `//phase0/simd_smoke:simd_smoke`: `INFO: Build completed successfully, 59 total actions`, elapsed `1924.559s` (`32m 04.56s`), critical path `1567.76s`, zero axioms, runtime exit `0`.
+  - `//phase0/thread_smoke:thread_smoke`: `INFO: Build completed successfully, 59 total actions`, elapsed `1820.706s` (`30m 20.71s`), critical path `1647.12s`, zero axioms, runtime exit `0`.
+  - **Peak combined `bazel`+`rattle` RSS (10s sampling):** `15,197,812 KiB` (`14.49 GiB`).
+  - **Free disk after final replay:** `/media/rausa/4TB` = `101 GiB` (`/` = `7.3 GiB`, `/home` = `6.0 GiB`).
+- **Status:** Closed (`Whole-program verified` for both `simd_smoke` and `thread_smoke`; all Phase 0 items (a)–(e) now pass).
