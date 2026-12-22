@@ -108,7 +108,7 @@ scripts/verified_build.sh --warm //phase0/thread_smoke:thread_smoke phase0/threa
 
 ### Negative Tests
 - **`thread_smoke`:** Temporarily changed `s1 + s2` to `s1` in `parallel_sum_pair` (then restored). `bazel build` failed with exit code `1` in `19.251s` with counterexample `a = [0, 0, 0, 0], b = [1, 0, 0, 0], s1 = 0, s2 = 1`.
-- **`simd_smoke`:** Temporarily dropped `specs.AllBounded4 a × specs.AllBounded4 b` (replaced with `⊤`) and used `default_tactic` (then restored). `bazel build` failed with exit code `1` in `11.463s` on `simd_add_f64x4-returns`.
+- **`simd_smoke` (controlled negative test):** With `phase0/simd_smoke/src/main.rt` and `phase0/simd_smoke/proofs/Lib.antt` completely unchanged (identical proof strategy to the passing control), temporarily mismatched the lane index in `phase0/simd_smoke/specs/Lib.antt` (`lane b 0` instead of `lane b i` in `LaneWiseAdd4`, then restored). `bazel build` failed with exit code `1` in `10.011s` directly on `simd_add_f64x4-returns` (`expected lane known.add.result i ≡ Ieee.add binary64 (lane known.args.a i) (lane known.args.b 0), found ... (lane known.args.b i)`).
 
 ### Answer to Earlier Round Notes
 - Proposal round-3 `[NOTE]` (`reviews/P0-E.md:45`): Acknowledged — executing both binaries confirms successful completion of those concrete runs; resource-exhaustion (stack/heap/OS thread-creation) abort limitations follow from `IsCompiledFrom` and `docs/TCB.md`.
