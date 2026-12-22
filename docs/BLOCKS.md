@@ -1,0 +1,39 @@
+# Finite-Volume Block Map
+
+Logical blocks mirror the `CFD_Lean` block contracts at pin `ae314335` (`CFDLean/Exec/FV/Contracts/Blocks/Interfaces.lean`): **Model**, **Flux**, **Mesh**, **Boundary**, **Reconstruction**, **Time**, plus **Execution** (`scalar-f64`, AVX2 SIMD, threads).
+
+**Interface rule:** A block becomes an interface (trait/abstraction) in code **only when two real instances exist**. Before that, code stays concrete.
+
+## Composition of One Time Step
+
+```mermaid
+flowchart LR
+    U["U^n (State / Model)"] --> R["Reconstruction"]
+    M["Mesh"] --> R
+    B["Boundary"] --> R
+    R --> F["Flux"]
+    M --> F
+    F --> T["Time (Update)"]
+    U --> T
+    E["Execution (f64 / SIMD / Threads)"] -.->|"executes"| R
+    E -.->|"executes"| F
+    E -.->|"executes"| T
+    T --> U1["U^{n+1}"]
+```
+
+## Active Block Instances (Phases 0.5 and 1A)
+
+Status taxonomy (`docs/STATUS.md`): `Planned` · `Implemented` · `Numerically tested` · `Formally specified` · `Partially proved` · `Fully proved under documented assumptions` · `Whole-program verified` · `Independently replayed`.
+
+| Block | Instance | Phase | Exact-Real Spec | FP Error | Implementation | Whole-Program Exec | Lean Correspondence | Evidence |
+|---|---|---|---|---|---|---|---|---|
+| **Model** | `Burgers` | 0.5 | `Planned` | `Planned` | `Planned` | `Planned` | `B0-FLUX` (`Planned`) | *TBD* |
+| **Model** | `Euler-ideal-gas-1D` | 1A | `Planned` | `Planned` | `Planned` | `Planned` | `E1-STATE` (`Planned`) | *TBD* |
+| **Flux** | `Rusanov` | 0.5 / 1A | `Planned` | `Planned` | `Planned` | `Planned` | `B0-FLUX`, `E1-FVP` (`Planned`) | *TBD* |
+| **Mesh** | `periodic-uniform-1D` | 0.5 / 1A | `Planned` | `Planned` | `Planned` | `Planned` | `B0-STEP`, `E1-FVP` (`Planned`) | *TBD* |
+| **Boundary** | `periodic` | 0.5 / 1A | `Planned` | `Planned` | `Planned` | `Planned` | `B0-STEP`, `E1-FVP` (`Planned`) | *TBD* |
+| **Reconstruction** | `piecewise-constant` | 0.5 / 1A | `Planned` | `Planned` | `Planned` | `Planned` | `B0-STEP`, `E1-FVP` (`Planned`) | *TBD* |
+| **Time** | `ForwardEuler` | 0.5 / 1A | `Planned` | `Planned` | `Planned` | `Planned` | `B0-STEP`, `E1-FVP` (`Planned`) | *TBD* |
+| **Execution** | `scalar-f64` | 0.5 / 1A | `Planned` | `Planned` | `Planned` | `Planned` | — (`Planned`) | *TBD* |
+
+**Later phases (all `Planned`):** Phase 1B (`May ℝ` / `Near` FP refinement), Phase 1C (`AVX2-SIMD` Execution), Phase 1D (`multithread` Execution), Phase 1E (`SSP-RK2/3`, `HLL`, nonuniform 1D, BCs), Phase 2A–2B (2D Cartesian & unstructured triangles), Phase 3 (`MUSCL`, `WENO`, `Roe-3D`, median-dual tetrahedra).
