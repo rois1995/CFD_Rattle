@@ -75,7 +75,7 @@ if [ "$GATE" = "implementation" ]; then
   fi
 
   set +e
-  bash -euo pipefail "$CHECK_SCRIPT" > "$REPLAY_LOG" 2>&1
+  bash -euo pipefail -c 'source "$1" && bash -euo pipefail "$2"' _ "$REPO_ROOT/scripts/env.sh" "$CHECK_SCRIPT" > "$REPLAY_LOG" 2>&1
   REPLAY_RC=$?
   set -e
   if [ "$REPLAY_RC" -ne 0 ]; then
@@ -122,13 +122,35 @@ if [ "$REVIEWER" = "codex" ]; then
     - < "$FULL_PROMPT" >/dev/null
 else
   REVIEWER_BIN="$(command -v claude)"
-  MODEL_NAME="${CLAUDE_REVIEW_MODEL:-default (claude-poli)}"
+  MODEL_NAME="${CLAUDE_REVIEW_MODEL:-opus}"
   CLAUDE_CONFIG_DIR="$HOME/.claude-poli" claude -p \
+    --model "$MODEL_NAME" \
     --no-session-persistence \
+    --permission-mode dontAsk \
     --permission-prompts none \
     --disallowedTools "Edit,Write,NotebookEdit" \
-    --allowedTools "Read,Glob,Grep,Bash(git *),Bash(grep *),Bash(ls *),Bash(cat *)" \
+    --allowedTools "Read,Glob,Grep,Bash(git log*),Bash(git show*),Bash(git diff*),Bash(git status*),Bash(git ls-tree*),Bash(git cat-file*),Bash(git rev-parse*),Bash(git grep*),Bash(grep *),Bash(ls *),Bash(cat *)" \
     < "$FULL_PROMPT" > "$RAW_OUT"
+fi
+
+# b-post. Guard for BOTH reviewers: repo must be untouched except this round's replay log.
+POST_HEAD="$(git rev-parse HEAD)"
+if [ "$GATE" = "implementation" ]; then
+  UNEXPECTED_STATUS="$(git status --porcelain | grep -vxF "?? ${REPLAY_LOG}" || true)"
+else
+  UNEXPECTED_STATUS="$(git status --porcelain)"
+fi
+if [ "$POST_HEAD" != "$SHA" ] || [ -n "$UNEXPECTED_STATUS" ]; then
+  {
+    echo "Date: $NOW"
+    echo "Reviewer binary: $REVIEWER_BIN"
+    echo "Model: $MODEL_NAME"
+    echo "SHA: $SHA"
+    echo "---"
+    echo "1. repo:0 — reviewer changed the repository (HEAD=${POST_HEAD}, expected=${SHA})."
+    echo "VERDICT: REJECT"
+  } > "$OUT_FILE"
+  exit 1
 fi
 
 # e. Save raw reviewer output unedited with header; exit 0 only on exact final VERDICT: ACCEPT.
