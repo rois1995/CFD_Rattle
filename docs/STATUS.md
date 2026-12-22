@@ -7,7 +7,7 @@
 
 | Milestone | Scope | Current Status | Notes / Artifacts |
 |---|---|---|---|
-| **Phase 0** | Toolchain bootstrap (4TB), external Bazel workspace, scalar + `f64` + whole-program + SIMD/thread smoke tests | `Planned` | Bootstrap complete (`build/rattle` 107 MB, SHA-256 `f33002fb...`, Stages 4 & 5 byte-identical); `P0-A` proposal escalated to owner after round 3 (`48f1da4`). |
+| **Phase 0** | Toolchain bootstrap (4TB), external Bazel workspace, scalar + `f64` + whole-program + SIMD/thread smoke tests | `Planned` | Bootstrap complete (`build/rattle` 107 MB); `P0-A` (`scalar_smoke`, `o3=True`, `fallback=False`, 0 axioms) **ACCEPTED** (`reviews/P0-A.implementation-3.md`, `Whole-program verified`, 40m48s cold clean at 2 cores, 87 GiB free on 4TB); starting `P0-B` (`f64` smoke + `scripts/verified_build.sh`). |
 | **Phase 0A** | Automatic Lean-to-AnTT translation (`antt/mathlib` pipeline, Lean 4.35/4.36 compat, `CFD_Lean` minimal slice, native `ℝ` bridge, Rattle integration, scalability) | `Planned` | Upstream audit done (`antt/mathlib/{DETAILS,GUIDE,TRUST,NOTICE}.md`, `tools/{run.sh,translate,port}`, `grh/{Statement,Riemann}.antt`); awaiting bootstrap completion to run 0A.1–0A.5 within 2-thread budget. |
 | **Phase 0.5** | Verified Burgers 1D periodic Rusanov + Forward Euler (`f64` scalar) | `Planned` | Waiting for Phase 0 compiler binary (`rattle/rattle/build/rattle`). |
 | **Phase 1A** | Scalar Compressible Euler 1D (Rusanov + FE, periodic uniform) | `Planned` | Target parity case: `CFD_Lean` `cases/euler-density-wave.json`. |

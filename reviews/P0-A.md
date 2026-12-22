@@ -83,7 +83,7 @@ taskset -c 0,1 bazel-bin/phase0/scalar_smoke/scalar_smoke
   - **Artifacts:** `bazel-bin/phase0/scalar_smoke/scalar_smoke` (63,416 B, executable) and `bazel-bin/phase0/scalar_smoke/scalar_smoke.verdict` (63,416 B, executable); `scalar_smoke.verdict.axioms` absent.
   - **Axiom list:** Empty (`∅`). No axioms declared or emitted.
   - **Runtime execution:** `taskset -c 0,1 bazel-bin/phase0/scalar_smoke/scalar_smoke` exited with code `0`.
-  - **Build time (cold clean at 2 cores):** `40m 49.88s` (`2448.379s`, critical path `2117.47s`, 59 actions; `@rattle//library/core:core` + `@rattle//library/std:std` theorem checks dominate; `scalar_smoke` verdict step `~33s`).
+  - **Build time (cold clean at 2 cores):** `/usr/bin/time -v` wall clock `40m 49.88s` (Bazel reported `2448.379s` = `40m 48.379s`, critical path `2117.47s`, 59 actions; `@rattle//library/core:core` + `@rattle//library/std:std` theorem checks dominate; `scalar_smoke` verdict step `~33s`). *(Clarified per impl-round-3 `[NOTE]`.)*
   - **Peak RAM:** Bazel server + 2 concurrent theorem-checking actions peaked at `~17 GiB` above idle baseline (host used RAM peaked at `~35 GiB / 62 GiB` during `@rattle//library/core:core`; Bazel client max RSS `12.1 MiB`).
   - **Disk after build:** `/media/rausa/4TB` = `87 GiB` free (down from `93 GiB`, ~6 GiB cache footprint); `/` = `7.2 GiB` free; `/home` = `8.7 GiB` free.
 - **Negative / adversarial verification test (executed 2026-12-22):**
@@ -94,4 +94,4 @@ taskset -c 0,1 bazel-bin/phase0/scalar_smoke/scalar_smoke
 - **Independent replay history:** `reviews/P0-A.replay-1.log` failed immediately (exit 2) due to inherited broken `BASH_FUNC_module%%` in the host shell (retained as history). `reviews/P0-A.replay-2.log` (run in clean `env -i`) passed all checks at SHA `ba3bbe4`. A fresh clean replay will run at implementation gate round 3.
 
 ## Acceptance
-*TBD*
+- **Status:** `Whole-program verified` (`scalar_smoke` accepted by independent implementation gate `reviews/P0-A.implementation-3.md` at SHA `fb6d117af907729cc7db65f6274d6c8769d1e677`, replay log `reviews/P0-A.replay-3.log`, `VERDICT: ACCEPT`, 0 axioms).
