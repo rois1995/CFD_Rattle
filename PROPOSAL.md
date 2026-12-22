@@ -130,8 +130,13 @@ Each milestone implements **only the smallest architecture needed**—no specula
 | **(d)** | Compiled `-O3` (`fallback = False`) execution & clean verdict check | `bazel clean && bazel build //phase0/scalar_smoke:scalar_smoke && test -x bazel-bin/phase0/scalar_smoke/scalar_smoke.verdict && test ! -e bazel-bin/phase0/scalar_smoke/scalar_smoke.verdict.axioms && bazel-bin/phase0/scalar_smoke/scalar_smoke` *(per `rattle/rattle/bazel/rules.bzl:244-246` and `compiler/cli/rattle/src/proofs.rt:603-608`, `.verdict.axioms` is emitted only when `axioms` is non-empty)* | Clean-cache `o3 = True`, `fallback = False` binary builds (`0`) with no axioms printed, `scalar_smoke.verdict` exists, `.verdict.axioms` is absent, and binary exits `0`. |
 | **(e)** | Small independent SIMD (`Simd<f64, 4>`) and multithreading smoke tests | `bazel build //phase0/simd_smoke:simd_smoke //phase0/thread_smoke:thread_smoke && bazel-bin/phase0/simd_smoke/simd_smoke && bazel-bin/phase0/thread_smoke/thread_smoke` | Both targets exit `0` with whole-program verdicts, allowed axioms only, and both binaries exit `0`. |
 
+### Phase 0.5 — Verified Burgers 1D Vertical Slice
+- **Scope:** 1D periodic uniform mesh, piecewise-constant reconstruction, Rusanov flux, Forward Euler, scalar `f64`.
+- **Reference:** `CFD_Lean` Burgers (`B0`, `FV1D`, `Periodic/Rusanov.lean`).
+- **Objectives:** Flux consistency, constant-state preservation, conservative flux accounting, exact-real conservation, CFL condition, monotonicity / maximum principle where established, explicit arithmetic safety, quantitative local rounding bounds, bounded FP conservation defect, whole-program verified executable refinement, and performance/proof-cost evaluation.
+
 ### Phase 0A — Automatic Lean-to-AnTT Mathematical Translation
-Inserted immediately after toolchain bootstrap and before extensive manual mathematical porting:
+Scheduled after Phase 0.5 (Burgers 1D vertical slice) and before extensive manual mathematical porting for Phase 1A (Euler 1D):
 - **Phase 0A.1 — Upstream reproduction:** Build `antt` + `antt-core`, reproduce the upstream `small` translation target, inspect verdicts, axioms (`lem`, `ac`, `eps`), and translation/checking cost.
 - **Phase 0A.2 — Minimal `CFD_Lean` translation (Lean/Mathlib compatibility test):** Because upstream Rattle targets Lean `4.35.0` + Mathlib `56a005855ea17e0b0958f73ec801ae140b0a1679` while pinned `CFD_Lean` (`ae314335`) targets Lean `4.36.0` + Mathlib `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`, the **first step** of Phase 0A.2 is an explicit experimental comparison of two routes (recording pass/fail, modifications, and resource cost for each):
   - **Route (a):** Build the needed `CFD_Lean` modules on Lean `4.35.0` + Mathlib `56a005855ea17e0b0958f73ec801ae140b0a1679` in an isolated detached worktree, then translate incrementally using `run.sh client`.
@@ -153,11 +158,6 @@ Inserted immediately after toolchain bootstrap and before extensive manual mathe
 | **Axioms in whole-program verdict** | Subset of `{Prim.Axiom.lem, Prim.Axiom.ac, coded.Choice.eps}` (Section 4.5) | Same (strict hard gate) | Any disallowed axiom automatically **fails** A/B/C |
 
 *Selection rule between A and B:* If both A and B satisfy the Pass column, **Architecture B** is selected whenever Rattle contracts need native `reals.Dedekind.ℝ` interoperability (e.g., `Near` floating-point refinement) without leaking translated Lean encodings into Rattle specs.
-
-### Phase 0.5 — Verified Burgers 1D Vertical Slice
-- **Scope:** 1D periodic uniform mesh, piecewise-constant reconstruction, Rusanov flux, Forward Euler, scalar `f64`.
-- **Reference:** `CFD_Lean` Burgers (`B0`, `FV1D`, `Periodic/Rusanov.lean`).
-- **Objectives:** Flux consistency, constant-state preservation, conservative flux accounting, exact-real conservation, CFL condition, monotonicity / maximum principle where established, explicit arithmetic safety, quantitative local rounding bounds, bounded FP conservation defect, whole-program verified executable refinement, and performance/proof-cost evaluation.
 
 ### Phase 1A — Scalar Compressible Euler 1D (Rusanov + Forward Euler)
 - **Scope:** Conservative/primitive states, ideal-gas thermodynamics, pressure, sound speed, physical flux, characteristic wave-speed estimates, Rusanov flux, piecewise-constant reconstruction, Forward Euler, uniform periodic mesh.
