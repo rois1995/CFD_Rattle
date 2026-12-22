@@ -10,7 +10,7 @@
 ## Proposal
 
 ### Scope
-Deliver Phase 0 exit items **(a)** (minimal scalar arithmetic crate), **(c)** (whole-program verified executable), and **(d)** (compiled `-O3` execution and verdict artifact check) from `PROPOSAL.md` §5, covering `phase0/scalar_smoke/{BUILD.bazel,src/main.rt,specs/Lib.antt,proofs/Lib.antt}` (updating `BUILD.bazel` to set `fallback = False`, plus any proof fixes in `phase0/scalar_smoke/proofs/` needed once verified with `rattle/rattle/build/rattle`). Out of scope: floating-point (`P0-B`), SIMD/threading (`P0-E`), Phase 0A translation, and any edit to `rattle/`, `scripts/review.sh`, `reviews/REVIEWER_PROMPT.md`, or `docs/PROCESS.md`.
+Deliver Phase 0 exit items **(a)** (minimal scalar arithmetic crate), **(c)** (whole-program verified executable), and **(d)** (compiled `-O3` execution and verdict artifact check) from `PROPOSAL.md` §5, covering `phase0/scalar_smoke/{BUILD.bazel,src/main.rt,specs/Lib.antt,proofs/Lib.antt}` (updating `BUILD.bazel` to set `fallback = False`, plus any proof fixes in `phase0/scalar_smoke/proofs/` needed once verified with `rattle/rattle/build/rattle`) and the 1-line Bazel 9.3.1 compatibility fix in `scripts/env.sh` (adding `common --repo_contents_cache=` to the generated `.toolchain/local.bazelrc`, since Bazel 9.3.1 rejects a repo contents cache inside the main repo). Out of scope: floating-point (`P0-B`), SIMD/threading (`P0-E`), Phase 0A translation, `docs/STATUS.md` updates (deferred until implementation acceptance), and any edit to `rattle/`, `scripts/review.sh`, `reviews/REVIEWER_PROMPT.md`, or `docs/PROCESS.md`.
 
 ### Target `docs/BLOCKS.md` Cells
 - **None** — this milestone uses the approved **Phase 0 anti-drift exception** in `docs/PROCESS.md` (*"Phase 0 and Phase 0A are the only approved exceptions"*).
@@ -86,9 +86,12 @@ taskset -c 0,1 bazel-bin/phase0/scalar_smoke/scalar_smoke
   - **Build time (cold clean at 2 cores):** `40m 49.88s` (`2448.379s`, critical path `2117.47s`, 59 actions; `@rattle//library/core:core` + `@rattle//library/std:std` theorem checks dominate; `scalar_smoke` verdict step `~33s`).
   - **Peak RAM:** Bazel server + 2 concurrent theorem-checking actions peaked at `~17 GiB` above idle baseline (host used RAM peaked at `~35 GiB / 62 GiB` during `@rattle//library/core:core`; Bazel client max RSS `12.1 MiB`).
   - **Disk after build:** `/media/rausa/4TB` = `87 GiB` free (down from `93 GiB`, ~6 GiB cache footprint); `/` = `7.2 GiB` free; `/home` = `8.7 GiB` free.
+- **Negative / adversarial verification test (executed 2026-12-22):**
+  - Temporarily removed `requires { a + b < 18446744073709551616 }` from `bounded_add` in `phase0/scalar_smoke/src/main.rt` and ran `taskset -c 0,1 bazel --nohome_rc --nosystem_rc build --disk_cache= --remote_cache= --define checked=off --lockfile_mode=off //phase0/scalar_smoke:scalar_smoke`, then restored `main.rt`.
+  - **Result:** Rejected with exit code `1` in `6.147s` (`5.03s` critical path): ``error: `bounded_add` has goals that its tactic doesn't prove`` on `goal overflow_add-result, line 10 : (args.a + args.b) < (2 ^ 64)` with counterexample `args.a = 18446744073709551615, args.b = 1`.
 - **Round-7 `[NOTE]` resolution:** Fixed in `Proposal` §1 (added `@rattle//library/alloc` and clarified runtime-reachable exclusion per `THREAT_MODEL_DETAILS.md:167`).
-- **Environment fix (`scripts/env.sh`):** Added `common --repo_contents_cache=` to the generated `.toolchain/local.bazelrc` because Bazel 9.3.1 rejects a repo contents cache inside the main repo (Review 1 Item 6 could not run live `bazel` while the bootstrap was running).
-- **Independent replay:** Executed automatically by `scripts/review.sh P0-A implementation` into `reviews/P0-A.replay-1.log`.
+- **Environment fix (`scripts/env.sh`):** Added `common --repo_contents_cache=` to the generated `.toolchain/local.bazelrc` because Bazel 9.3.1 rejects a repo contents cache inside the main repo (included in updated Proposal §Scope above).
+- **Independent replay history:** `reviews/P0-A.replay-1.log` failed immediately (exit 2) due to inherited broken `BASH_FUNC_module%%` in the host shell (retained as history). `reviews/P0-A.replay-2.log` (run in clean `env -i`) passed all checks at SHA `ba3bbe4`. A fresh clean replay will run at implementation gate round 3.
 
 ## Acceptance
 *TBD*
