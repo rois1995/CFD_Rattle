@@ -40,10 +40,11 @@
 - **Storage:** Toolchain & caches isolated on `/media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/` (70 GiB free before bootstrap; `/` and `/home` untouched)
 - **Concurrency policy:** Max 2 CPU threads (`taskset -c 0,1`, `JOBS=2`, `CARGO_BUILD_JOBS=2`, Bazel `--jobs=2`)
 - **Bootstrap timing & footprint:** Complete on 2026-12-22 (`taskset -c 0,1`, `JOBS=2`): Stage 0 (`antt`) 18m 40s + Stages 1–5 ~7h 41m (~8h 00m total). Output `rattle/rattle/build/rattle` (107 MB, SHA-256 `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`, Stages 4 & 5 byte-identical). Footprint: `rattle/rattle/build/` = 7.4 GiB, `.toolchain/` = 1.1 GiB; `/media/rausa/4TB` free space = 93 GiB.
-- **Resource guard rule (owner decision 2026-12-23):**
+- **Resource guard rule (owner decision 2026-12-23, updated for SSD loop image):**
   - **CPU:** `taskset -c 0,1` around the entire execution, `JOBS=2`, `CARGO_BUILD_JOBS=2`.
   - **Time:** a single `timeout -k 30 43200` (12h) around the entire execution.
-  - **Disk:** available bytes on `/media/rausa/4TB` `>= 32212254720` (30 GiB), checked before each heavy step and at the end. Continuous polling is not required; a dip between two checks is not detected.
+  - **Storage roots:** `.toolchain/` may reside in the ext4 loop image mounted at `/media/rausa/cfdrattle_tc` (backed by `/media/rausa/Extreme SSD/cfd_rattle_toolchain.img`). Allowed roots for `phase0a_guard`: `/media/rausa/4TB/` and `/media/rausa/cfdrattle_tc/`. Only recreatable artifacts (toolchains, caches, work directories) live in the loop image; logs and evidence remain in `reviews/` inside the repository. `/` and `/home` remain off-limits.
+  - **Disk:** before each heavy step and at the end, available bytes inside the loop image `/media/rausa/cfdrattle_tc` `>= 5368709120` (5 GiB) and available bytes on `/media/rausa/4TB` `>= 10737418240` (10 GiB). This replaces the earlier 30 GiB threshold on `/media/rausa/4TB`. Continuous polling is not required; a dip between two checks is not detected.
   - **Cache location:** environment variables point inside `.toolchain/`. Guards protect against mistakes on a single-user machine, not against a hostile state.
 
 ## Disk Budget & Upstream Target Feasibility (`/media/rausa/4TB`)
