@@ -8,7 +8,7 @@
 | Milestone | Scope | Current Status | Notes / Artifacts |
 |---|---|---|---|
 | **Phase 0** | Toolchain bootstrap (4TB), external Bazel workspace, scalar + `f64` + whole-program + SIMD/thread smoke tests | `Whole-program verified` | Bootstrap complete (`build/rattle` 107 MB); all items (a)–(e) **ACCEPTED** & cold-replayed with zero axioms: `P0-A` (`scalar_smoke`), `P0-B` (`float_smoke`), `P0-E` (`simd_smoke` + `thread_smoke`, `reviews/P0-E.implementation-2.md`, `reviews/P0-E.final-replay.log`, peak RSS `14.49 GiB`, `101 GiB` free on 4TB). |
-| **Phase 0.5** | Verified Burgers 1D periodic Rusanov + Forward Euler (`f64` scalar) | `Partially proved` | `B-1` (flux model & consistency), `B-2` (periodic uniform 1D `N=8, K=4` step + whole-program `-O3` executable), and `B-3` (exact-real periodic conservation, interface pairing, & constant-state preservation) **ACCEPTED** & cold-replayed (0 axioms); next: `B-4` (quantitative `f64` rounding bounds & FP conservation defect). |
+| **Phase 0.5** | Verified Burgers 1D periodic Rusanov + Forward Euler (`f64` scalar) | `Partially proved` | `B-1` (flux model & consistency), `B-2` (periodic uniform 1D `N=8, K=4` step + whole-program `-O3` executable), `B-3` (exact-real periodic conservation, interface pairing, & constant-state preservation), and `B-4` (quantitative `f64` rounding bounds & FP conservation defect) **ACCEPTED** & cold-replayed (0 axioms); next: `B-5` (exact-real CFL condition & discrete maximum principle). |
 | **Phase 0A** | Automatic Lean-to-AnTT translation (`antt/mathlib` pipeline, Lean 4.35/4.36 compat, `CFD_Lean` minimal slice, native `ℝ` bridge, Rattle integration, scalability) | `Planned` | Scheduled after Phase 0.5 (owner decision 2026-12-22); upstream audit complete; will run `0A-1`–`0A-5` within 2-core / 12h / $\ge 30$ GiB free limits. |
 | **Phase 1A** | Scalar Compressible Euler 1D (Rusanov + FE, periodic uniform) | `Planned` | Target parity case: `CFD_Lean` `cases/euler-density-wave.json`. |
 | **Phase 1B** | Quantitative FP refinement (`May ℝ` / `Near`) | `Planned` | Will reuse `RattleIeee` / `Near` lemmas from upstream Rattle. |
@@ -29,6 +29,7 @@
 | `B-1` | `a3bb4af` | `ACCEPT` (impl r1 + final replay) | `∅` | `13.0s` / `29m 30s` | `12.88 GiB` (`bazel`+`rattle` RSS) | `100 GiB` |
 | `B-2` | `dca9aa0` | `ACCEPT` (impl r1 + final replay) | `∅` | `15.2s` / `30m 37s` | `13.40 GiB` (`bazel`+`rattle` RSS) | `90 GiB` |
 | `B-3` | `be39c8c` | `ACCEPT` (impl r1 + final replay) | `∅` | `15.2s` / `30m 13s` | `12.72 GiB` (`bazel`+`rattle` RSS) | `95 GiB` |
+| `B-4` | `9d4bbd6` | `ACCEPT` (impl r1 + final replay) | `∅` | `15.9s` / `24m 29s` | `14.40 GiB` (`bazel`+`rattle` RSS) | `92 GiB` |
 
 ## Host Environment & Resource Log
 
