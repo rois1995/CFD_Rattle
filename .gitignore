@@ -1,8 +1,9 @@
 # Local upstream Rattle checkout (pinned in DEPENDENCIES.md)
 /rattle/
 
-# Local toolchain and caches (rustup, cargo, bazelisk, bazel output root)
-/.toolchain/
+# Local toolchain and caches (rustup, cargo, bazelisk, bazel output root; may be a symlink to SSD loop mount)
+/.toolchain
+/.toolchain.hdd/
 
 # Build & cache directories
 /bazel-*

@@ -16,11 +16,15 @@ WORK_DIR="$TOOLCHAIN_DIR/work_0a1"
 ANTT_TARGET="$TOOLCHAIN_DIR/antt-target"
 
 avail_bytes() {
-  df -B1 --output=avail /media/rausa/4TB | tail -n 1 | tr -dc '0-9'
+  df -B1 --output=avail "$1" | tail -n 1 | tr -dc '0-9'
 }
 
-START_BYTES="$(avail_bytes)"
-echo "=== 0A-1b start: free_bytes_4tb=$START_BYTES ==="
+START_BYTES_4TB="$(avail_bytes /media/rausa/4TB)"
+START_BYTES_SSD="unmounted"
+if mountpoint -q /media/rausa/cfdrattle_tc; then
+  START_BYTES_SSD="$(avail_bytes /media/rausa/cfdrattle_tc)"
+fi
+echo "=== 0A-1 start: free_bytes_4tb=$START_BYTES_4TB free_bytes_ssd=$START_BYTES_SSD ==="
 
 # 1. Build antt-core (if absent) and link antt + antt-core into .toolchain/bin/
 phase0a_guard
@@ -153,8 +157,8 @@ set +e
   bash "$REPO_ROOT/rattle/antt/mathlib/tools/run.sh" small "$SMALL_DIR" "$WORK_DIR" > "$RUN_LOG" 2>&1
 RUN_RC=$?
 set -e
-cat "$RUN_LOG"
 T_RUN="$(($(date +%s) - T0))"
+cat "$RUN_LOG"
 if [ "$RUN_RC" -ne 0 ]; then
   echo "ERROR: run.sh small failed with exit code $RUN_RC" >&2
   cat "$TIME_LOG" >&2 || true
@@ -191,11 +195,16 @@ PY
 
 # 8. Final guard and metrics
 phase0a_guard
-END_BYTES="$(avail_bytes)"
+END_BYTES_4TB="$(avail_bytes /media/rausa/4TB)"
+END_BYTES_SSD="unmounted"
+if mountpoint -q /media/rausa/cfdrattle_tc; then
+  END_BYTES_SSD="$(avail_bytes /media/rausa/cfdrattle_tc)"
+fi
 PEAK_RSS="$(grep 'Maximum resident set size' "$TIME_LOG" | awk '{print $NF}')"
-echo "=== 0A-1b metrics ==="
+echo "=== 0A-1 metrics ==="
 echo "step_times_s: antt=$T_ANTT elan=$T_ELAN mathlib=$T_MATHLIB build=$T_BUILD run_small=$T_RUN"
 echo "peak_individual_rss_kbytes: ${PEAK_RSS:-unknown}"
 echo "du_bytes:"
 du -sb "$ELAN_HOME" "$XDG_CACHE_HOME" "$SMALL_DIR" "$WORK_DIR"
-echo "free_bytes_4tb: start=$START_BYTES end=$END_BYTES"
+echo "free_bytes_4tb: start=$START_BYTES_4TB end=$END_BYTES_4TB"
+echo "free_bytes_ssd: start=$START_BYTES_SSD end=$END_BYTES_SSD"
