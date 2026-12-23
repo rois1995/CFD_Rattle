@@ -157,3 +157,21 @@ abbrev pub step_list_ieee : Float → List Float → List Float
 step_list_ieee lam u =
     step_cell_ieee lam u 0 ∷ step_cell_ieee lam u 1 ∷ step_cell_ieee lam u 2 ∷ step_cell_ieee lam u 3 ∷
     step_cell_ieee lam u 4 ∷ step_cell_ieee lam u 5 ∷ step_cell_ieee lam u 6 ∷ step_cell_ieee lam u 7 ∷ []
+
+-- ---- Exact-real incremental-form coefficients (B-5, mirrors CFDLean/Schemes/Burgers/RusanovStability.lean) ----
+
+abbrev pub increment_c : ℝ → List ℝ → ℕ → ℝ
+increment_c lam u i =
+    Real.◌*◌ lam
+      (Real.◌*◌
+        (Real.◌-◌ (wave_speed (cell_r u i) (cell_r u (next8 i)))
+          (Real.◌*◌ (Real.◌+◌ (cell_r u i) (cell_r u (next8 i))) (Real.rat (1 // 2))))
+        (Real.rat (1 // 2)))
+
+abbrev pub increment_d : ℝ → List ℝ → ℕ → ℝ
+increment_d lam u i =
+    Real.◌*◌ lam
+      (Real.◌*◌
+        (Real.◌+◌ (wave_speed (cell_r u i) (cell_r u (next8 i)))
+          (Real.◌*◌ (Real.◌+◌ (cell_r u i) (cell_r u (next8 i))) (Real.rat (1 // 2))))
+        (Real.rat (1 // 2)))

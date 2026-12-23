@@ -30,10 +30,10 @@ from Rattle.burgers1d.crate.needs use
     wave_speed_f64-returns-goal
 from Rattle.burgers1d.specs use
     AllBounded8, BoundedFlux, BoundedLambda, BoundedState, StepResult8, cell_f, cell_r, const8,
-    eps_cons, eps_pflux, eps_rflux, eps_step, flux_diff8, flux_diff_list, half_f64, left_flux8,
-    next8, physical_flux, physical_flux_ieee, prev8, reals8, right_flux8, rusanov_flux,
-    rusanov_flux_ieee, step_cell_exact, step_cell_ieee, step_list_exact, step_list_ieee, sum8,
-    wave_speed, wave_speed_ieee
+    eps_cons, eps_pflux, eps_rflux, eps_step, flux_diff8, flux_diff_list, half_f64, increment_c,
+    increment_d, left_flux8, next8, physical_flux, physical_flux_ieee, prev8, reals8, right_flux8,
+    rusanov_flux, rusanov_flux_ieee, step_cell_exact, step_cell_ieee, step_list_exact,
+    step_list_ieee, sum8, wave_speed, wave_speed_ieee
 from RattleFloats.Ieee use Float, binary64, fin, is_nan, with_sign
 from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
 from RattleFloats.Proofs.FloatOps use InRange, abs_val, add_val, lt_iff, mul_val, sub_val
@@ -54,7 +54,7 @@ from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
 from reals.Field.CompleteField use operations
-from reals.Field.FieldLaws use max-eq_left, max-eq_right
+from reals.Field.FieldLaws use max-eq_left, max-eq_right, max-le
 use reals.Field.RatField
 from reals.Field.RatField use ℚ_field
 use reals.Rational.Rat as Q
@@ -673,6 +673,101 @@ step_fp_conservation_defect lam u bu blam =
     abs_le _ eps_cons
       (subst (λ z. Real.◌≤◌ (Real.neg eps_cons) (Real.◌-◌ (sum8 (reals8 (step_list_ieee lam u))) z)) cons_eq sum_lo)
       (subst (λ z. Real.◌≤◌ (Real.◌-◌ (sum8 (reals8 (step_list_ieee lam u))) z) eps_cons) cons_eq sum_hi)
+
+-- ---- B-5: Exact-real CFL condition, incremental form, & discrete maximum principle ----
+
+pub abs_mean_le_wave_speed : (a b : ℝ)
+    → Real.◌≤◌ (Real.abs (Real.◌*◌ (Real.◌+◌ a b) (Real.rat (1 // 2)))) (wave_speed a b)
+abs_mean_le_wave_speed a b =
+    let (a_lo, a_hi) = of_abs_le a (Real.abs a) (RS.lin tt (reify RS.atom) unfold RS.follows in tt) in
+    let (b_lo, b_hi) = of_abs_le b (Real.abs b) (RS.lin tt (reify RS.atom) unfold RS.follows in tt) in
+    let (ma, mb) = (max-le {R = ℝ} (Real.abs a) (Real.abs b) (wave_speed a b)).0 (RS.lin tt (reify RS.atom) unfold RS.follows in tt) in
+    abs_le _ _
+      (RS.lin (RS.◌&◌ a_lo (RS.◌&◌ b_lo (RS.◌&◌ ma mb))) (reify RS.atom) unfold RS.follows in tt)
+      (RS.lin (RS.◌&◌ a_hi (RS.◌&◌ b_hi (RS.◌&◌ ma mb))) (reify RS.atom) unfold RS.follows in tt)
+
+pub step_eq_incremental : (lam : ℝ) (u : List ℝ) (i : ℕ)
+    → i < 8
+    → step_cell_exact lam u i
+        ≡ Real.◌-◌
+            (Real.◌+◌ (cell_r u i) (Real.◌*◌ (increment_c lam u i) (Real.◌-◌ (cell_r u (next8 i)) (cell_r u i))))
+            (Real.◌*◌ (increment_d lam u (prev8 i)) (Real.◌-◌ (cell_r u i) (cell_r u (prev8 i))))
+step_eq_incremental lam u i lt =
+    let eq_np : cell_r u (next8 (prev8 i)) ≡ cell_r u i = ap (cell_r u) (next8_prev8 i lt) in
+    let raw : step_cell_exact lam u i
+              ≡ Real.◌-◌
+                  (Real.◌+◌ (cell_r u i) (Real.◌*◌ (increment_c lam u i) (Real.◌-◌ (cell_r u (next8 i)) (cell_r u i))))
+                  (Real.◌*◌
+                    (Real.◌*◌ lam
+                      (Real.◌*◌
+                        (Real.◌+◌ (wave_speed (cell_r u (prev8 i)) (cell_r u i))
+                          (Real.◌*◌ (Real.◌+◌ (cell_r u (prev8 i)) (cell_r u i)) (Real.rat (1 // 2))))
+                        (Real.rat (1 // 2))))
+                    (Real.◌-◌ (cell_r u i) (cell_r u (prev8 i)))) =
+      RS.ring (reify RS.atom) unfold RS.alike in tt in
+    subst
+      (λ z. step_cell_exact lam u i
+            ≡ Real.◌-◌
+                (Real.◌+◌ (cell_r u i) (Real.◌*◌ (increment_c lam u i) (Real.◌-◌ (cell_r u (next8 i)) (cell_r u i))))
+                (Real.◌*◌
+                  (Real.◌*◌ lam
+                    (Real.◌*◌
+                      (Real.◌+◌ (wave_speed (cell_r u (prev8 i)) z)
+                        (Real.◌*◌ (Real.◌+◌ (cell_r u (prev8 i)) z) (Real.rat (1 // 2))))
+                      (Real.rat (1 // 2))))
+                  (Real.◌-◌ (cell_r u i) (cell_r u (prev8 i)))))
+      (sym eq_np) raw
+
+pub increment_c_nonneg : (lam : ℝ) (u : List ℝ) (i : ℕ)
+    → Real.◌≤◌ Real.𝟘 lam
+    → Real.◌≤◌ Real.𝟘 (increment_c lam u i)
+increment_c_nonneg lam u i hlam =
+    let (_, hi) = of_abs_le _ _ (abs_mean_le_wave_speed (cell_r u i) (cell_r u (next8 i))) in
+    RS.lin (RS.◌✕◌ hlam hi) (reify RS.atom) unfold RS.follows in tt
+
+pub increment_d_nonneg : (lam : ℝ) (u : List ℝ) (i : ℕ)
+    → Real.◌≤◌ Real.𝟘 lam
+    → Real.◌≤◌ Real.𝟘 (increment_d lam u i)
+increment_d_nonneg lam u i hlam =
+    let (lo, _) = of_abs_le _ _ (abs_mean_le_wave_speed (cell_r u i) (cell_r u (next8 i))) in
+    RS.lin (RS.◌✕◌ hlam lo) (reify RS.atom) unfold RS.follows in tt
+
+pub increment_c_add_d : (lam : ℝ) (u : List ℝ) (i : ℕ)
+    → Real.◌+◌ (increment_c lam u i) (increment_d lam u i)
+        ≡ Real.◌*◌ lam (wave_speed (cell_r u i) (cell_r u (next8 i)))
+increment_c_add_d lam u i = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+pub step_bounds : (lam : ℝ) (u : List ℝ) (m M : ℝ) (i : ℕ)
+    → i < 8
+    → Real.◌≤◌ Real.𝟘 lam
+    → ((j : ℕ) → j < 8 → Real.◌≤◌ (Real.◌*◌ lam (wave_speed (cell_r u j) (cell_r u (next8 j)))) (Real.rat (1 // 2)))
+    → ((j : ℕ) → j < 8 → Real.◌≤◌ m (cell_r u j) × Real.◌≤◌ (cell_r u j) M)
+    → Real.◌≤◌ m (step_cell_exact lam u i) × Real.◌≤◌ (step_cell_exact lam u i) M
+step_bounds lam u m M i lt hlam hcfl hbounds =
+    let eq_inc = step_eq_incremental lam u i lt in
+    let ci_nn = increment_c_nonneg lam u i hlam in
+    let di_nn = increment_d_nonneg lam u i hlam in
+    let cp_nn = increment_c_nonneg lam u (prev8 i) hlam in
+    let dp_nn = increment_d_nonneg lam u (prev8 i) hlam in
+    let cfl_i = hcfl i lt in
+    let cfl_p = hcfl (prev8 i) omega in
+    let w0_nn : Real.◌≤◌ Real.𝟘 (Real.◌-◌ (Real.◌-◌ Real.𝟙 (increment_c lam u i)) (increment_d lam u (prev8 i))) =
+      RS.lin (RS.◌&◌ di_nn (RS.◌&◌ cp_nn (RS.◌&◌ cfl_i cfl_p))) (reify RS.atom) unfold RS.follows in tt in
+    let (mi, Mi) = hbounds i lt in
+    let (mn, Mn) = hbounds (next8 i) omega in
+    let (mp, Mp) = hbounds (prev8 i) omega in
+    let lo_inc : Real.◌≤◌ m
+        (Real.◌-◌
+          (Real.◌+◌ (cell_r u i) (Real.◌*◌ (increment_c lam u i) (Real.◌-◌ (cell_r u (next8 i)) (cell_r u i))))
+          (Real.◌*◌ (increment_d lam u (prev8 i)) (Real.◌-◌ (cell_r u i) (cell_r u (prev8 i))))) =
+      RS.lin (RS.◌&◌ (RS.◌✕◌ w0_nn mi) (RS.◌&◌ (RS.◌✕◌ ci_nn mn) (RS.◌✕◌ dp_nn mp))) (reify RS.atom) unfold RS.follows in tt in
+    let hi_inc : Real.◌≤◌
+        (Real.◌-◌
+          (Real.◌+◌ (cell_r u i) (Real.◌*◌ (increment_c lam u i) (Real.◌-◌ (cell_r u (next8 i)) (cell_r u i))))
+          (Real.◌*◌ (increment_d lam u (prev8 i)) (Real.◌-◌ (cell_r u i) (cell_r u (prev8 i)))))
+        M =
+      RS.lin (RS.◌&◌ (RS.◌✕◌ w0_nn Mi) (RS.◌&◌ (RS.◌✕◌ ci_nn Mn) (RS.◌✕◌ dp_nn Mp))) (reify RS.atom) unfold RS.follows in tt in
+    (subst (λ z. Real.◌≤◌ m z) (sym eq_inc) lo_inc, subst (λ z. Real.◌≤◌ z M) (sym eq_inc) hi_inc)
 
 
 rusanov_flux_ok : (u_l u_r : Float)
