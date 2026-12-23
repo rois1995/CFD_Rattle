@@ -18,6 +18,13 @@ Every finding has one level:
 Test: would a reader of the fixed text expect a different result from
 the checks or from the delivered code? If no, it is a NOTE.
 
+Host guards (CPU, time, disk, cache location) protect against mistakes
+on a single-user machine. They are not a security boundary. A finding
+about them is BLOCKING only if the guard fails in a normal run of the
+repository's own scripts, or if the record claims more than the guard
+does. A scenario that needs a hand-made or hostile pre-existing state,
+a signal race, or a change between two checks is a NOTE.
+
 Gate "proposal". These must be true:
 - The scope is bounded and inside the PROPOSAL.md roadmap.
 - It names the BLOCKS.md cells it moves and the target status.
@@ -38,6 +45,10 @@ Gate "implementation". These must be true:
   and no unproved module.
 - Axioms are a subset of Prim.Axiom.lem, Prim.Axiom.ac,
   coded.Choice.eps. The record names the theorem that brings each one.
+  Exception (PROPOSAL.md section 4.5): a standalone upstream
+  translation check (run.sh without --over, no Rattle executable) may
+  also list ml.Base.Choice.eps. There the record lists the axioms from
+  the check output; no theorem name is needed.
 - The contracts in the code say what the proposal promised, not less.
   Read the requires/ensures and the specs.
 - No status in BLOCKS.md or STATUS.md claims more than the evidence.
