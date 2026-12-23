@@ -1,0 +1,40 @@
+-- Exact-real Burgers 1D model, Rusanov flux, and 8-cell periodic step over native reals.Dedekind.ℝ
+-- (exact-real definitions matching burgers1d/specs/Lib.antt:21-31,63-86).
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Rational.Rat use ◌//◌
+from std.List use List, [], ◌∷◌
+
+abbrev pub physical_flux : ℝ → ℝ
+physical_flux u = Real.◌*◌ (Real.◌*◌ u u) (Real.rat (1 // 2))
+
+abbrev pub wave_speed : ℝ → ℝ → ℝ
+wave_speed u_l u_r = Real.max (Real.abs u_l) (Real.abs u_r)
+
+abbrev pub rusanov_flux : ℝ → ℝ → ℝ
+rusanov_flux u_l u_r =
+    Real.◌-◌
+      (Real.◌*◌ (Real.◌+◌ (physical_flux u_l) (physical_flux u_r)) (Real.rat (1 // 2)))
+      (Real.◌*◌ (Real.◌*◌ (wave_speed u_l u_r) (Real.rat (1 // 2))) (Real.◌-◌ u_r u_l))
+
+abbrev pub next8 : ℕ → ℕ
+next8 i = (i + 1) % 8
+
+abbrev pub prev8 : ℕ → ℕ
+prev8 i = (i + 7) % 8
+
+abbrev pub cell_r : List ℝ → ℕ → ℝ
+cell_r [] _ = Real.𝟘
+cell_r (x ∷ _) zero = x
+cell_r (_ ∷ xs) (suc i) = cell_r xs i
+
+abbrev pub step_cell_exact : ℝ → List ℝ → ℕ → ℝ
+step_cell_exact lam u i =
+    Real.◌-◌ (cell_r u i)
+      (Real.◌*◌ lam
+        (Real.◌-◌
+          (rusanov_flux (cell_r u i) (cell_r u (next8 i)))
+          (rusanov_flux (cell_r u (prev8 i)) (cell_r u i))))

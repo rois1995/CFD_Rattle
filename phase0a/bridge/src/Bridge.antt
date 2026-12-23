@@ -1,0 +1,107 @@
+-- Native reals.Dedekind.ℝ Burgers theorems proved directly from translated CFD_Lean proofs
+-- via CFDBridge (iso_of_bare).
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌
+use bridge.Facts as Facts
+from bridge.Facts use le, out
+from bridge.Statement use cell_r, next8, physical_flux, prev8, rusanov_flux, step_cell_exact, wave_speed
+from ml.Base.Prop use prf
+use ml.CFDBridge as CFDB
+from native.Bridge use le_prop
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+use reals.Field.FieldLaws as F
+from reals.Rational.Rat use ◌//◌
+from std.List use List
+from std.Logic use inl, inr, ◌∨₁◌
+from std.Path use refl, ◌≡◌
+
+abbrev In8 : ℕ → Type 0
+In8 i = (i ≡ 0) ∨₁ ((i ≡ 1) ∨₁ ((i ≡ 2) ∨₁ ((i ≡ 3) ∨₁ ((i ≡ 4) ∨₁ ((i ≡ 5) ∨₁ ((i ≡ 6) ∨₁ (i ≡ 7)))))))
+
+in8_of_lt : (i : ℕ) → i < 8 → In8 i
+in8_of_lt zero _ = ∣ inl refl ∣₁
+in8_of_lt (suc zero) _ = ∣ inr ∣ inl refl ∣₁ ∣₁
+in8_of_lt (suc (suc zero)) _ = ∣ inr ∣ inr ∣ inl refl ∣₁ ∣₁ ∣₁
+in8_of_lt (suc (suc (suc zero))) _ = ∣ inr ∣ inr ∣ inr ∣ inl refl ∣₁ ∣₁ ∣₁ ∣₁
+in8_of_lt (suc (suc (suc (suc zero)))) _ = ∣ inr ∣ inr ∣ inr ∣ inr ∣ inl refl ∣₁ ∣₁ ∣₁ ∣₁ ∣₁
+in8_of_lt (suc (suc (suc (suc (suc zero))))) _ = ∣ inr ∣ inr ∣ inr ∣ inr ∣ inr ∣ inl refl ∣₁ ∣₁ ∣₁ ∣₁ ∣₁ ∣₁
+in8_of_lt (suc (suc (suc (suc (suc (suc zero)))))) _ = ∣ inr ∣ inr ∣ inr ∣ inr ∣ inr ∣ inr ∣ inl refl ∣₁ ∣₁ ∣₁ ∣₁ ∣₁ ∣₁ ∣₁
+in8_of_lt (suc (suc (suc (suc (suc (suc (suc zero))))))) _ = ∣ inr ∣ inr ∣ inr ∣ inr ∣ inr ∣ inr ∣ inr refl ∣₁ ∣₁ ∣₁ ∣₁ ∣₁ ∣₁ ∣₁
+in8_of_lt (suc (suc (suc (suc (suc (suc (suc (suc k)))))))) h = let f : ⊥ = omega in elim f [ ]
+
+lt_of_in8 : (i : ℕ) → In8 i → i < 8
+lt_of_in8 i h =
+    ∥∥₁_rec le_prop (λ c0.
+      elim c0 [
+        inl e0 ↦ omega
+        | inr h1 ↦ ∥∥₁_rec le_prop (λ c1.
+          elim c1 [
+            inl e1 ↦ omega
+            | inr h2 ↦ ∥∥₁_rec le_prop (λ c2.
+              elim c2 [
+                inl e2 ↦ omega
+                | inr h3 ↦ ∥∥₁_rec le_prop (λ c3.
+                  elim c3 [
+                    inl e3 ↦ omega
+                    | inr h4 ↦ ∥∥₁_rec le_prop (λ c4.
+                      elim c4 [
+                        inl e4 ↦ omega
+                        | inr h5 ↦ ∥∥₁_rec le_prop (λ c5.
+                          elim c5 [
+                            inl e5 ↦ omega
+                            | inr h6 ↦ ∥∥₁_rec le_prop (λ c6.
+                              elim c6 [
+                                inl e6 ↦ omega
+                                | inr e7 ↦ omega
+                              ]) h6
+                          ]) h5
+                      ]) h4
+                  ]) h3
+              ]) h2
+          ]) h1
+      ]) h
+
+-- Bridged from CFDLean.Burgers.Rusanov.consistent
+pub burgers_rusanov_consistent : (u : ℝ) → rusanov_flux u u ≡ physical_flux u
+burgers_rusanov_consistent u =
+    CFDB.burgers_rusanov_consistent {1} ℝ ⦃cR = Facts.ℝ_coded⦄
+      Real.𝟘 Real.𝟙 (Real.rat (1 // 2)) Real.◌+◌ Real.◌-◌ Real.◌*◌ Real.neg le Real.abs Real.max
+      F.add_assoc F.add_comm F.add-zero F.add-neg
+      F.mul_assoc F.mul_comm F.mul-one F.mul-add
+      Facts.zero≢one Facts.inverse
+      (λ x. prf (F.≤_refl x)) (λ x y z h k. prf (F.≤_trans x y z (out h) (out k)))
+      (λ x y h k. F.≤_antisymm x y (out h) (out k)) Facts.total
+      (λ x y z h. prf (F.add_mono ℝ x y z (out h)))
+      (λ x y h k. prf (F.mul_nonneg x y (out h) (out k)))
+      Facts.least_upper_bound
+      Facts.sub_spec Facts.half_spec Facts.abs_spec Facts.max_spec u
+
+-- Bridged from CFDLean.Burgers.Rusanov.step_bounds (matching burgers1d/proofs/Lib.antt:740-745)
+pub burgers_rusanov_step_bounds : (lam : ℝ) (u : List ℝ) (m M : ℝ) (i : ℕ)
+    → i < 8
+    → Real.◌≤◌ Real.𝟘 lam
+    → ((j : ℕ) → j < 8 → Real.◌≤◌ (Real.◌*◌ lam (wave_speed (cell_r u j) (cell_r u (next8 j)))) (Real.rat (1 // 2)))
+    → ((j : ℕ) → j < 8 → Real.◌≤◌ m (cell_r u j) × Real.◌≤◌ (cell_r u j) M)
+    → Real.◌≤◌ m (step_cell_exact lam u i) × Real.◌≤◌ (step_cell_exact lam u i) M
+burgers_rusanov_step_bounds lam u m M i hi hlam hcfl hbounds =
+    let res =
+      CFDB.burgers_rusanov_step_bounds {1} ℝ ⦃cR = Facts.ℝ_coded⦄
+        Real.𝟘 Real.𝟙 (Real.rat (1 // 2)) Real.◌+◌ Real.◌-◌ Real.◌*◌ Real.neg le Real.abs Real.max
+        F.add_assoc F.add_comm F.add-zero F.add-neg
+        F.mul_assoc F.mul_comm F.mul-one F.mul-add
+        Facts.zero≢one Facts.inverse
+        (λ x. prf (F.≤_refl x)) (λ x y z h k. prf (F.≤_trans x y z (out h) (out k)))
+        (λ x y h k. F.≤_antisymm x y (out h) (out k)) Facts.total
+        (λ x y z h. prf (F.add_mono ℝ x y z (out h)))
+        (λ x y h k. prf (F.mul_nonneg x y (out h) (out k)))
+        Facts.least_upper_bound
+        Facts.sub_spec Facts.half_spec Facts.abs_spec Facts.max_spec
+        next8 prev8
+        (refl, (refl, (refl, (refl, (refl, (refl, (refl, refl)))))))
+        (refl, (refl, (refl, (refl, (refl, (refl, (refl, refl)))))))
+        lam (cell_r u) m M i (in8_of_lt i hi) (prf hlam)
+        (λ j hj. prf (hcfl j (lt_of_in8 j hj)))
+        (λ j hj. let (lo, hi_b) = hbounds j (lt_of_in8 j hj) in (prf lo, prf hi_b)) in
+    (out res.0, out res.1)

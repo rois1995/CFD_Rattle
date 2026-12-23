@@ -1,0 +1,120 @@
+-- Bare complete ordered field facts for native reals.Dedekind.ℝ
+-- (adapted from rattle/antt/mathlib/grh/src/Facts.antt, plus half/abs/max/sub characterizations).
+
+use Prim.Native.Nat as Nat
+from Prim.Native.Nat use ℕ
+from ml.Base.Codes use of_inj, of_onto, Π_coded, Σ_coded, Ω-coded, ℕ_coded
+from ml.Base.Iter use Coded, Coded→path, by_paths, lift⁰, lift⁰-inj
+from ml.Base.Prop use El, Prf-out, iff_of_eq, prf, Ω, ⟪◌⟫
+from native.Bridge use le_prop
+from reals.Dedekind use Above, Above-prop, Below, Below-prop, ℝ, ℝ_ext
+from reals.Dedekind.Real use ℝ_archimedean, ℝ_complete, ℝ_field
+from reals.Field.CompleteField use abs, max, neg, rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.FieldLaws use <_irrefl, max-eq_left, max-eq_right, max-le, ≤_prop, ≤_refl, ≤_trans
+from reals.Field.Solve use algebra, alike, fold-rat, follows, lin, over, reify, ring
+from reals.Field.Strict use zero-lt-one
+from reals.Rational.Frac use Frac
+from reals.Rational.Rat use ℚ, ℚ_set, ◌//◌
+from reals_classical.Classical use mul-⁻¹, ≤_total, ◌⁻¹
+from reals_classical.LeastUpperBound use sup
+from std.HLevel use is_prop→PathP
+from std.Logic use inl, inr, ∥∥₁_map, ⊎_map, ◌↔◌, ◌∨₁◌
+from std.Path use subst, ◌≡◌
+from std.Quot use exists_rep, mk
+
+instance Frac-coded : Coded Frac
+Frac-coded =
+    of_inj {β = ℕ × (ℕ × ℕ)} (λ f. (f.plus, (f.minus, f.den)))
+      λ f g e i. record {
+        plus = (e i).0;
+        minus = (e i).1.0;
+        den = (e i).1.1;
+        den-pos = is_prop→PathP (λ j. Nat.◌<◌ 0 (e j).1.1) (λ j. le_prop) f.den-pos g.den-pos i;
+      }
+
+instance ℚ_coded : Coded ℚ
+unfolding ℚ
+ℚ_coded = of_onto ℚ_set mk exists_rep
+
+halves : ℝ → (ℚ → Ω) × (ℚ → Ω)
+halves x = (λ q. ⟪ Below x q ⟫, λ q. ⟪ Above x q ⟫)
+
+iff_of_truth : {A B : Type 0} → IsProp A → IsProp B → ⟪ A ⟫ ≡ ⟪ B ⟫ → A ↔ B
+iff_of_truth hA hB e =
+    (λ a. Prf-out hB ((iff_of_eq e).0 (prf a)), λ b. Prf-out hA ((iff_of_eq e).1 (prf b)))
+
+halves-inj : (x y : ℝ) → halves x ≡ halves y → x ≡ y
+unfolding halves
+halves-inj x y e =
+    ℝ_ext x y (λ q. iff_of_truth (Below-prop x q) (Below-prop y q) λ i. (e i).0 q)
+      λ q. iff_of_truth (Above-prop x q) (Above-prop y q) λ i. (e i).1 q
+
+pub ℝ_coded : Coded ℝ
+ℝ_coded =
+    let c : Coded ((ℚ → Ω) × (ℚ → Ω)) = Σ_coded in
+    by_paths (λ x. lift⁰ {0, 1} (c.code (halves x)))
+      λ x y p. halves-inj x y (Coded→path c _ _ (lift⁰-inj {0, 1} _ _ p))
+
+abbrev pub le : ℝ → ℝ → Ω
+le x y = ⟪ x ≤ y ⟫
+
+pub out : {x y : ℝ} → El (le x y) → x ≤ y
+out {x} {y} = Prf-out (≤_prop x y)
+
+pub zero≢one : ¬ (𝟘 {R = ℝ} ≡ 𝟙)
+zero≢one e = <_irrefl 𝟙 (subst (λ w. w < 𝟙) e (zero-lt-one ℝ))
+
+pub inverse : (x : ℝ) → ¬ (x ≡ 𝟘) → ∥ ((y : ℝ) × (x * y ≡ 𝟙)) ∥₁
+inverse x n = ∣ (x ⁻¹, mul-⁻¹ x n) ∣₁
+
+pub total : (x y : ℝ) → El (le x y) ∨₁ El (le y x)
+total x y = ∣ ⊎_map prf prf (≤_total x y) ∣₁
+
+pub least_upper_bound : (S : ℝ → Ω)
+    → ∥ ((x : ℝ) × El (S x)) ∥₁
+    → ∥ ((c : ℝ) × ((x : ℝ) → El (S x) → El (le x c))) ∥₁
+    → ∥ (
+        (m : ℝ) × (((x : ℝ) → El (S x) → El (le x m))
+          × ((c : ℝ) → ((x : ℝ) → El (S x) → El (le x c)) → El (le m c)))) ∥₁
+least_upper_bound S some bounded =
+    let (m, (above, least)) =
+      sup (λ x. El (S x)) some (∥∥₁_map bounded λ (c, h). (c, λ x s. out (h x s))) in
+    ∣ (m, (λ x s. prf (above x s), λ c h. prf (least c λ x s. out (h x s)))) ∣₁
+
+pub sub_spec : (x y : ℝ) → x - y ≡ x + neg y
+sub_spec = over (algebra ℝ) 2 _ λ ρ. simp (reify, fold-rat ρ) (ring _ _ _ _ unfold alike in tt)
+
+half_spec_aux : (x : ℝ) → rat (1 // 2) + rat (1 // 2) ≡ 𝟙 {R = ℝ}
+half_spec_aux = over (algebra ℝ) 1 _ λ ρ. simp (reify, fold-rat ρ) (ring _ _ _ _ unfold alike in tt)
+
+pub half_spec : rat (1 // 2) + rat (1 // 2) ≡ 𝟙 {R = ℝ}
+half_spec = half_spec_aux 𝟘
+
+neg_le_of_nonneg : (x : ℝ) → 𝟘 ≤ x → neg x ≤ x
+neg_le_of_nonneg = over (algebra ℝ) 1 _ λ ρ. simp (reify, fold-rat ρ) λ h. lin h unfold follows in tt
+
+le_neg_of_nonpos : (x : ℝ) → x ≤ 𝟘 → x ≤ neg x
+le_neg_of_nonpos = over (algebra ℝ) 1 _ λ ρ. simp (reify, fold-rat ρ) λ h. lin h unfold follows in tt
+
+zero_le_neg_of_nonpos : (x : ℝ) → x ≤ 𝟘 → 𝟘 ≤ neg x
+zero_le_neg_of_nonpos = over (algebra ℝ) 1 _ λ ρ. simp (reify, fold-rat ρ) λ h. lin h unfold follows in tt
+
+pub abs_spec : (x : ℝ) → El (le 𝟘 (abs x)) × ((abs x ≡ x) ∨₁ (abs x ≡ neg x))
+abs_spec x =
+    let ge_l : x ≤ abs x = ((max-le x (neg x) (abs x)).0 (≤_refl (abs x))).0 in
+    let ge_r : neg x ≤ abs x = ((max-le x (neg x) (abs x)).0 (≤_refl (abs x))).1 in
+    elim (≤_total 𝟘 x) [
+      inl h ↦ (prf (≤_trans 𝟘 x (abs x) h ge_l), ∣ inl (max-eq_left ℝ x (neg x) (neg_le_of_nonneg x h)) ∣₁)
+      | inr h ↦ (prf (≤_trans 𝟘 (neg x) (abs x) (zero_le_neg_of_nonpos x h) ge_r), ∣ inr (max-eq_right ℝ x (neg x) (le_neg_of_nonpos x h)) ∣₁)
+    ]
+
+pub max_spec : (x y : ℝ) → El (le x (max x y)) × (El (le y (max x y)) × ((max x y ≡ x) ∨₁ (max x y ≡ y)))
+max_spec x y =
+    let ge_l : x ≤ max x y = ((max-le x y (max x y)).0 (≤_refl (max x y))).0 in
+    let ge_r : y ≤ max x y = ((max-le x y (max x y)).0 (≤_refl (max x y))).1 in
+    (prf ge_l,
+      (prf ge_r,
+        elim (≤_total x y) [
+          inl h ↦ ∣ inr (max-eq_right ℝ x y h) ∣₁
+          | inr h ↦ ∣ inl (max-eq_left ℝ x y h) ∣₁
+        ]))

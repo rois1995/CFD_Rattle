@@ -16,11 +16,13 @@ shift 2
 
 IMPORTS_CSV=""
 ROOTS_CSV=""
+EXTRA_LEAN_DIR=""
 CHECK_CONSERVATIVE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --imports) IMPORTS_CSV="$2"; shift 2 ;;
     --roots) ROOTS_CSV="$2"; shift 2 ;;
+    --extra-lean-dir) EXTRA_LEAN_DIR="$2"; shift 2 ;;
     --check-conservative) CHECK_CONSERVATIVE=1; shift ;;
     *) echo "ERROR: unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -154,8 +156,14 @@ for old, new in repls:
 p.write_text(src, "utf-8")
 PY
 
-# Wipe WORK fresh after guard
+# Wipe WORK fresh after guard (restrict WORK to .toolchain/work_* to prevent accidental deletion)
 phase0a_guard "${GUARD_DIRS[@]}"
+WORK_REAL="$(realpath -m "$WORK")"
+TC_REAL="$(realpath "$TOOLCHAIN_DIR")"
+case "$WORK_REAL" in
+  "$TC_REAL"/work_*) ;;
+  *) echo "ERROR: WORK ($WORK_REAL) must be a dedicated scratch directory under $TC_REAL/work_*" >&2; exit 1 ;;
+esac
 rm -rf "$WORK"
 mkdir -p "$WORK/lean" "$WORK/out" "$WORK/logs"
 
@@ -197,6 +205,9 @@ fi
 LEAN_SYSROOT="$(cd "$CO" && lean --print-prefix)"
 LEAN_BIN="$LEAN_SYSROOT/bin/lean"
 LEAN_PATH="$WORK/lean:$CO/.lake/build/lib/lean"
+if [ -n "$EXTRA_LEAN_DIR" ]; then
+  LEAN_PATH="$EXTRA_LEAN_DIR:$LEAN_PATH"
+fi
 for p in "$CO"/.lake/packages/*/; do
   LEAN_PATH+=":${p}.lake/build/lib/lean"
 done
@@ -263,6 +274,11 @@ if ! grep -q '^PASSED:' "$WORK/logs/check.log"; then
 fi
 grep -E '^PASSED:|declarations are kept' "$WORK/logs/check.log"
 
+if [ -s "$WORK/out/fail.tsv" ]; then
+  echo "ERROR: out/fail.tsv is non-empty:" >&2
+  head -n 20 "$WORK/out/fail.tsv" >&2
+  exit 1
+fi
 if [ -s "$WORK/left-out.tsv" ]; then
   echo "ERROR: left-out.tsv is non-empty:" >&2
   head -n 20 "$WORK/left-out.tsv" >&2
