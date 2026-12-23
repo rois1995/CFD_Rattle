@@ -1,0 +1,51 @@
+=== 0A-1b start: free_bytes_4tb=42352439296 ===
+antt 0.0.0 (build src-1cdaee743c7e0d3e0b822a8d11d51727b2d718601d1ad90746df933e35073cc1.bid-45384db966a3c0968285e256f2175da330eb5fb3)
+Current branch: HEAD
+Using cache from origin: (some leanprover-community/mathlib4)
+No files to download
+Already decompressed 9031 file(s)
+⚠ [396/397] Replayed Small
+warning: Small.lean: imports `Mathlib.Order.Lattice` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Small.lean: imports `Mathlib.Algebra.Ring.Defs` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+Build completed successfully (397 jobs).
+antt 0.0.0 (build src-1cdaee743c7e0d3e0b822a8d11d51727b2d718601d1ad90746df933e35073cc1.bid-45384db966a3c0968285e256f2175da330eb5fb3)
+== build
+== dump
+654 modules, 66020 constants
+623 constants, 45120 nodes, 0 uses of a constant from a later module
+1726 modules, 160037 constants
+4270 constants, 406296 nodes, 0 uses of a constant from a later module
+== translate
+4313 items to translate (0.1 s)
+4313 items, 1682 unfold everywhere (1682 because Lean doesn't mark them irreducible) (0.7 s)
+4317 items, 1684 unfold everywhere (1684 because Lean doesn't mark them irreducible) (1.4 s)
+4317 items, 1684 unfold everywhere (1684 because Lean doesn't mark them irreducible) (1.4 s)
+terms translated (1.4 s)
+424 declarations lose 559 unused codes (1.4 s)
+4152 declarations, 4152 needed (1.5 s)
+tr: 275 auxiliary proofs replace their one call
+0 closed terms repeat, 0 get names (1.6 s)
+text made (2.0 s)
+tr: 4317 items, 4 MB, drafts for 2494 of 2494 declarations with a source range, failures by kind {} (see fail.tsv), 2.0 s; slowest _private.Mathlib.Order.Lattice.0.le_sup_iff._proof_1_1 0.0 s, IsUnital.toSemiring._proof_2 0.0 s, DoResultPRBC.pure.sizeOf_spec 0.0 s, Nat.modCore_lt 0.0 s, CommRing.toNonUnitalCommRing._proof_1 0.0 s
+== check
+[0 s] 3877 declarations in 76 modules
+[13 s] 76 modules, 3 MB, 12 s: 0 refused
+[13 s] 3877 of 3877 declarations are kept; 0 weren't translated or were refused, and 0 more use those (/media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/work_0a1/left-out.tsv)
+[13 s] antt report /media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/work_0a1/tree, over this run's cache: exit status 0
+[14 s] antt-core, the check with no elaborator, ended with exit status 0
+
+-- eps_exists
+"ml.Base.Choice.eps_exists" {ℓ} : "Prim.∥◌∥₁" {ℓ + 1} ("ml.Base.Choice.Eps" {ℓ})
+-- it rests on 256 other items; items that took an answer from native code: 0; axioms: "Prim.Axiom.lem", "Prim.Axiom.ac"
+
+PASSED: 3877 of 3877 declarations; each kernel checked 9046 items. The axioms and statements, with all that they mention, are in /media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/work_0a1/statements
+Axioms verified: ['Prim.Axiom.ac', 'Prim.Axiom.lem', 'ml.Base.Choice.eps']
+=== 0A-1b metrics ===
+step_times_s: antt=0 elan=0 mathlib=464 build=22 run_small=110
+peak_individual_rss_kbytes: 1601196
+du_bytes:
+3152426841	/media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/elan
+455355304	/media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/cache
+7251006481	/media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/lean435_small
+155619297	/media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/work_0a1
+free_bytes_4tb: start=42352439296 end=42351788032

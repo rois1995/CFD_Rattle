@@ -136,9 +136,10 @@ phase0a_guard
 rm -rf "$WORK_DIR"
 SMALL_LIB="$SMALL_DIR/.lake/build/lib/lean"
 if [ -d "$SMALL_LIB" ]; then
-  EXTRA_MODS="$(find "$SMALL_LIB" -maxdepth 1 -mindepth 1 ! -name 'Small' ! -name 'Small.*')"
+  EXTRA_MODS="$(find "$SMALL_LIB" -mindepth 1 \
+    ! \( -type f \( -name 'Small.olean' -o -name 'Small.olean.hash' -o -name 'Small.ilean' -o -name 'Small.ilean.hash' -o -name 'Small.trace' \) \))"
   if [ -n "$EXTRA_MODS" ]; then
-    echo "ERROR: unexpected modules in $SMALL_LIB: $EXTRA_MODS" >&2
+    echo "ERROR: unexpected modules or files in $SMALL_LIB: $EXTRA_MODS" >&2
     exit 1
   fi
 fi
