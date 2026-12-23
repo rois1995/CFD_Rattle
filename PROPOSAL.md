@@ -102,8 +102,9 @@ See [`docs/TCB.md`](docs/TCB.md) for the full upstream threat model inventory. K
 - Computational kernels use `#[total]` where applicable; I/O and blocking operations are isolated in dedicated driver boundaries.
 - Panic-freedom (`#[never_panics]`) is strictly distinguished from resource-exhaustion abort-freedom (stack overflow `SIGTRAP`, OOM `SIGILL`, thread exhaustion).
 
-### 4.5 Axiom Policy (User Decision, 2026-12-22)
-- **Allowed axioms:** A milestone verdict may list **only** `Prim.Axiom.lem`, `Prim.Axiom.ac`, and `coded.Choice.eps`.
+### 4.5 Axiom Policy (User Decision, 2026-12-22; Updated 2026-12-23)
+- **Allowed axioms (Rattle executables and `--over` / library checks):** A Rattle executable verdict (and any `--over` translation check) may list **only** `Prim.Axiom.lem`, `Prim.Axiom.ac`, and `coded.Choice.eps`.
+- **Standalone upstream translation checks (`run.sh` without `--over`):** In isolated translation checks (`run.sh` without `--over`, e.g., `run.sh small`), the choice axiom appears under the name `ml.Base.Choice.eps`. It is the same axiom as `coded.Choice.eps` (`rattle/antt/mathlib/tools/check.py:38-40`) and is permitted **only** in those standalone translation checks—never in Rattle executable verdicts.
 - **Gate enforcement:** Any other axiom in a verdict automatically **fails the acceptance gate** (Section 6.3).
 - **Per-milestone attribution:** Every milestone record must name every axiom listed by its verdict and state explicitly which theorem(s) bring each axiom in.
 - **Consistency cost (plain statement):** No published result gives a model of AnTT with `lem` and `ac` (source: `rattle/antt/mathlib/TRUST.md`). A passing verdict shows that the theorem follows from the listed axioms under AnTT's rules; it does **not** show that those axioms are consistent.
