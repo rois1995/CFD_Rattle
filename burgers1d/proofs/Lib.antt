@@ -29,9 +29,10 @@ from Rattle.burgers1d.crate.needs use
     update_cell_f64-not_nan_sub-result-2-goal, update_cell_f64-returns-goal,
     wave_speed_f64-returns-goal
 from Rattle.burgers1d.specs use
-    AllBounded8, BoundedFlux, BoundedLambda, BoundedState, StepResult8, cell_f, half_f64, next8,
-    physical_flux, physical_flux_ieee, prev8, rusanov_flux, rusanov_flux_ieee, step_cell_ieee,
-    wave_speed, wave_speed_ieee
+    AllBounded8, BoundedFlux, BoundedLambda, BoundedState, StepResult8, cell_f, cell_r, const8,
+    flux_diff8, flux_diff_list, half_f64, left_flux8, next8, physical_flux, physical_flux_ieee,
+    prev8, right_flux8, rusanov_flux, rusanov_flux_ieee, step_cell_exact, step_cell_ieee,
+    step_list_exact, sum8, wave_speed, wave_speed_ieee
 from RattleFloats.Ieee use Float, binary64, fin, is_nan, with_sign
 from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
 from RattleFloats.Proofs.FloatOps use InRange, abs_val, add_val, lt_iff, mul_val, sub_val
@@ -103,6 +104,58 @@ rusanov_flux_2_0 =
       rw (a2, a0) (max-eq_left ℝ (Real.whole 2) Real.𝟘
         (RS.lin tt (reify RS.atom) unfold RS.follows in tt)) in
     rw ws (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+-- Periodic index bijection on {0..7}.
+pub prev8_next8 : (i : ℕ) → i < 8 → prev8 (next8 i) ≡ i
+prev8_next8 zero _ = refl
+prev8_next8 (suc zero) _ = refl
+prev8_next8 (suc (suc zero)) _ = refl
+prev8_next8 (suc (suc (suc zero))) _ = refl
+prev8_next8 (suc (suc (suc (suc zero)))) _ = refl
+prev8_next8 (suc (suc (suc (suc (suc zero))))) _ = refl
+prev8_next8 (suc (suc (suc (suc (suc (suc zero)))))) _ = refl
+prev8_next8 (suc (suc (suc (suc (suc (suc (suc zero))))))) _ = refl
+prev8_next8 (suc (suc (suc (suc (suc (suc (suc (suc _)))))))) lt = absurd (omega only lt)
+
+pub next8_prev8 : (i : ℕ) → i < 8 → next8 (prev8 i) ≡ i
+next8_prev8 zero _ = refl
+next8_prev8 (suc zero) _ = refl
+next8_prev8 (suc (suc zero)) _ = refl
+next8_prev8 (suc (suc (suc zero))) _ = refl
+next8_prev8 (suc (suc (suc (suc zero)))) _ = refl
+next8_prev8 (suc (suc (suc (suc (suc zero))))) _ = refl
+next8_prev8 (suc (suc (suc (suc (suc (suc zero)))))) _ = refl
+next8_prev8 (suc (suc (suc (suc (suc (suc (suc zero))))))) _ = refl
+next8_prev8 (suc (suc (suc (suc (suc (suc (suc (suc _)))))))) lt = absurd (omega only lt)
+
+-- Periodic interface adjacency & opposite-sign orientation: right face of cell i equals left face of cell next8 i.
+pub periodic_face_shared : (u : List ℝ) (i : ℕ) → i < 8 → right_flux8 u i ≡ left_flux8 u (next8 i)
+periodic_face_shared u i lt =
+    ap (λ k. rusanov_flux (cell_r u k) (cell_r u (next8 i))) (sym (prev8_next8 i lt))
+
+-- Exact-real telescoping of periodic interface flux differences.
+pub flux_diff_sum_zero : (u : List ℝ) → sum8 (flux_diff_list u) ≡ Real.𝟘
+flux_diff_sum_zero u = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+-- Exact-real constant-state preservation for arbitrary lam, c : ℝ.
+pub step_preserves_constant : (lam c : ℝ) (i : ℕ) → i < 8 → step_cell_exact lam (const8 c) i ≡ c
+step_preserves_constant lam c zero _ = RS.ring (reify RS.atom) unfold RS.alike in tt
+step_preserves_constant lam c (suc zero) _ = RS.ring (reify RS.atom) unfold RS.alike in tt
+step_preserves_constant lam c (suc (suc zero)) _ = RS.ring (reify RS.atom) unfold RS.alike in tt
+step_preserves_constant lam c (suc (suc (suc zero))) _ = RS.ring (reify RS.atom) unfold RS.alike in tt
+step_preserves_constant lam c (suc (suc (suc (suc zero)))) _ = RS.ring (reify RS.atom) unfold RS.alike in tt
+step_preserves_constant lam c (suc (suc (suc (suc (suc zero))))) _ = RS.ring (reify RS.atom) unfold RS.alike in tt
+step_preserves_constant lam c (suc (suc (suc (suc (suc (suc zero)))))) _ = RS.ring (reify RS.atom) unfold RS.alike in tt
+step_preserves_constant lam c (suc (suc (suc (suc (suc (suc (suc zero))))))) _ = RS.ring (reify RS.atom) unfold RS.alike in tt
+step_preserves_constant _ _ (suc (suc (suc (suc (suc (suc (suc (suc _)))))))) lt = absurd (omega only lt)
+
+-- Exact-real discrete sum conservation over 8 periodic cells.
+pub step_preserves_sum : (lam : ℝ) (u : List ℝ) → sum8 (step_list_exact lam u) ≡ sum8 u
+step_preserves_sum lam u = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+-- Uniform cell-volume-weighted integral conservation.
+pub step_preserves_integral : (dx lam : ℝ) (u : List ℝ) → Real.◌*◌ dx (sum8 (step_list_exact lam u)) ≡ Real.◌*◌ dx (sum8 u)
+step_preserves_integral dx lam u = ap (Real.◌*◌ dx) (step_preserves_sum lam u)
 
 -- =========================================================================
 -- Bounded-f64 rational helpers (for finiteness / no-overflow)

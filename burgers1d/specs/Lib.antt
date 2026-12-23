@@ -85,6 +85,34 @@ step_cell_exact lam u i =
           (rusanov_flux (cell_r u i) (cell_r u (next8 i)))
           (rusanov_flux (cell_r u (prev8 i)) (cell_r u i))))
 
+abbrev pub sum8 : List ℝ → ℝ
+sum8 u =
+    Real.◌+◌
+      (Real.◌+◌ (Real.◌+◌ (cell_r u 0) (cell_r u 1)) (Real.◌+◌ (cell_r u 2) (cell_r u 3)))
+      (Real.◌+◌ (Real.◌+◌ (cell_r u 4) (cell_r u 5)) (Real.◌+◌ (cell_r u 6) (cell_r u 7)))
+
+abbrev pub const8 : ℝ → List ℝ
+const8 c = c ∷ c ∷ c ∷ c ∷ c ∷ c ∷ c ∷ c ∷ []
+
+abbrev pub step_list_exact : ℝ → List ℝ → List ℝ
+step_list_exact lam u =
+    step_cell_exact lam u 0 ∷ step_cell_exact lam u 1 ∷ step_cell_exact lam u 2 ∷ step_cell_exact lam u 3 ∷
+    step_cell_exact lam u 4 ∷ step_cell_exact lam u 5 ∷ step_cell_exact lam u 6 ∷ step_cell_exact lam u 7 ∷ []
+
+abbrev pub right_flux8 : List ℝ → ℕ → ℝ
+right_flux8 u i = rusanov_flux (cell_r u i) (cell_r u (next8 i))
+
+abbrev pub left_flux8 : List ℝ → ℕ → ℝ
+left_flux8 u i = rusanov_flux (cell_r u (prev8 i)) (cell_r u i)
+
+abbrev pub flux_diff8 : List ℝ → ℕ → ℝ
+flux_diff8 u i = Real.◌-◌ (right_flux8 u i) (left_flux8 u i)
+
+abbrev pub flux_diff_list : List ℝ → List ℝ
+flux_diff_list u =
+    flux_diff8 u 0 ∷ flux_diff8 u 1 ∷ flux_diff8 u 2 ∷ flux_diff8 u 3 ∷
+    flux_diff8 u 4 ∷ flux_diff8 u 5 ∷ flux_diff8 u 6 ∷ flux_diff8 u 7 ∷ []
+
 abbrev pub step_cell_ieee : Float → List Float → ℕ → Float
 step_cell_ieee lam u i =
     Ieee.sub binary64 (cell_f u i)
