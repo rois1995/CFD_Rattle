@@ -17,10 +17,11 @@ Formally verified, high-performance finite-volume Computational Fluid Dynamics (
 
 ## Reproducible Local Environment Setup
 
-All local toolchains and caches (`rustup`, `cargo`, `bazelisk`, Bazel `output_user_root`, `TMPDIR`, Lean/Elan/Mathlib caches) are isolated inside the git-ignored `.toolchain` directory (which may be a symlink to the ext4 loop image mounted at `/media/rausa/cfdrattle_tc/toolchain` via `scripts/mount_toolchain.sh`). Before running any build or verification command, initialize the environment:
+All local toolchains and caches (`rustup`, `cargo`, `bazelisk`, Bazel `output_user_root`, `TMPDIR`, Lean/Elan/Mathlib caches) are isolated inside the git-ignored `.toolchain` directory (which may be a symlink to `/media/rausa/cfdrattle_tc/toolchain` inside the ext4 loop image mounted at `/media/rausa/cfdrattle_tc`; after a reboot, run `scripts/mount_toolchain.sh`). Before running any build or verification command, initialize the environment:
 
 ```bash
-source scripts/env.sh
+source scripts/env.sh       # Bazel / Rattle builds
+source scripts/env_lean.sh  # Phase 0A Lean / Elan / Mathlib isolation
 ```
 
 This sets `PATH` and cache variables and generates `.toolchain/local.bazelrc` (imported automatically by the tracked [`.bazelrc`](.bazelrc), which pins `build --jobs=2` and `test --jobs=2`).

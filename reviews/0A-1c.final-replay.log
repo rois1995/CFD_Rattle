@@ -1,0 +1,244 @@
+FINAL_REPLAY_START=2026-12-23 20:12:46
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+=== 0A-1 start: free_bytes_4tb=41291018240 free_bytes_ssd=77896663040 ===
+antt 0.0.0 (build src-1cdaee743c7e0d3e0b822a8d11d51727b2d718601d1ad90746df933e35073cc1.bid-45384db966a3c0968285e256f2175da330eb5fb3)
+Current branch: HEAD
+Using cache from origin: (some leanprover-community/mathlib4)
+No files to download
+Already decompressed 9031 file(s)
+⚠ [396/397] Replayed Small
+warning: Small.lean: imports `Mathlib.Order.Lattice` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Small.lean: imports `Mathlib.Algebra.Ring.Defs` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+Build completed successfully (397 jobs).
+antt 0.0.0 (build src-1cdaee743c7e0d3e0b822a8d11d51727b2d718601d1ad90746df933e35073cc1.bid-45384db966a3c0968285e256f2175da330eb5fb3)
+== build
+== dump
+654 modules, 66020 constants
+623 constants, 45120 nodes, 0 uses of a constant from a later module
+1726 modules, 160037 constants
+4270 constants, 406296 nodes, 0 uses of a constant from a later module
+== translate
+4313 items to translate (0.1 s)
+4313 items, 1682 unfold everywhere (1682 because Lean doesn't mark them irreducible) (1.0 s)
+4317 items, 1684 unfold everywhere (1684 because Lean doesn't mark them irreducible) (1.7 s)
+4317 items, 1684 unfold everywhere (1684 because Lean doesn't mark them irreducible) (1.7 s)
+terms translated (1.7 s)
+424 declarations lose 559 unused codes (1.7 s)
+4152 declarations, 4152 needed (1.8 s)
+tr: 275 auxiliary proofs replace their one call
+0 closed terms repeat, 0 get names (1.8 s)
+text made (2.0 s)
+tr: 4317 items, 4 MB, drafts for 2494 of 2494 declarations with a source range, failures by kind {} (see fail.tsv), 2.0 s; slowest SemilatticeInf.ext 0.0 s, apply_eqRec 0.0 s, Int.instLinearOrder 0.0 s, Relation.TransGen.tail 0.0 s, Prod.instPartialOrder.match_1 0.0 s
+== check
+[0 s] 3877 declarations in 76 modules
+[8 s] 76 modules, 3 MB, 8 s: 0 refused
+[8 s] 3877 of 3877 declarations are kept; 0 weren't translated or were refused, and 0 more use those (/media/rausa/cfdrattle_tc/toolchain/work_0a1/left-out.tsv)
+[9 s] antt report /media/rausa/cfdrattle_tc/toolchain/work_0a1/tree, over this run's cache: exit status 0
+[10 s] antt-core, the check with no elaborator, ended with exit status 0
+
+-- eps_exists
+"ml.Base.Choice.eps_exists" {ℓ} : "Prim.∥◌∥₁" {ℓ + 1} ("ml.Base.Choice.Eps" {ℓ})
+-- it rests on 256 other items; items that took an answer from native code: 0; axioms: "Prim.Axiom.lem", "Prim.Axiom.ac"
+
+PASSED: 3877 of 3877 declarations; each kernel checked 9046 items. The axioms and statements, with all that they mention, are in /media/rausa/cfdrattle_tc/toolchain/work_0a1/statements
+Axioms verified: ['Prim.Axiom.ac', 'Prim.Axiom.lem', 'ml.Base.Choice.eps']
+=== 0A-1 metrics ===
+step_times_s: antt=0 elan=0 mathlib=7 build=3 run_small=80
+peak_individual_rss_kbytes: 1605460
+du_bytes:
+3152426891	/media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/elan
+455355304	/media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/cache
+7251006481	/media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/lean435_small
+155619199	/media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/work_0a1
+free_bytes_4tb: start=41291018240 end=41291001856
+free_bytes_ssd: start=77896663040 end=77896663040
+Starting local Bazel server (9.3.1) and connecting to it...
+INFO: Starting clean (this may take a while). Use --async if the clean takes more than several minutes.
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Loading: 0 packages loaded
+    currently loading: burgers1d
+Loading: 0 packages loaded
+    currently loading: burgers1d
+Analyzing: target //burgers1d:burgers1d (1 packages loaded)
+Analyzing: target //burgers1d:burgers1d (5 packages loaded)
+Analyzing: target //burgers1d:burgers1d (5 packages loaded, 6 targets configured)
+Analyzing: target //burgers1d:burgers1d (5 packages loaded, 6 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (9 packages loaded, 29 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (22 packages loaded, 752 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (52 packages loaded, 3576 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (54 packages loaded, 4499 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (63 packages loaded, 4501 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (64 packages loaded, 4501 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (66 packages loaded, 4501 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (72 packages loaded, 4501 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (122 packages loaded, 4574 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (130 packages loaded, 4693 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (131 packages loaded, 4840 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (138 packages loaded, 5351 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (152 packages loaded, 6809 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (167 packages loaded, 7627 targets configured)
+
+Analyzing: target //burgers1d:burgers1d (174 packages loaded, 8189 targets configured)
+
+INFO: Analyzed target //burgers1d:burgers1d (174 packages loaded, 8298 targets configured).
+[1 / 1] no actions running
+[4 / 59] Action external/rattle+/bazel/compiler_logic.hashes; 0s processwrapper-sandbox
+[6 / 59] Action external/rattle+/bazel/stated_logic.hashes; 0s processwrapper-sandbox ... (2 actions running)
+[8 / 59] Running the bodies step of @rattle//library/core:core; 1s processwrapper-sandbox ... (2 actions, 1 running)
+[9 / 59] Checking the logic of @rattle//bazel:checked_logic; 0s processwrapper-sandbox ... (2 actions, 1 running)
+[9 / 59] Checking the logic of @rattle//bazel:checked_logic; 11s processwrapper-sandbox ... (2 actions, 1 running)
+[9 / 59] Checking the logic of @rattle//bazel:checked_logic; 42s processwrapper-sandbox ... (2 actions, 1 running)
+[9 / 59] Checking the logic of @rattle//bazel:checked_logic; 54s processwrapper-sandbox ... (2 actions running)
+[10 / 59] Running the interface step of @rattle//library/core:core; 1s processwrapper-sandbox ... (2 actions running)
+[18 / 59] Checking the contracts of @rattle//library/core:core; 1s processwrapper-sandbox ... (2 actions running)
+[21 / 59] Checking the contracts of @rattle//library/core:core; 2s processwrapper-sandbox ... (2 actions running)
+[22 / 59] Checking the contracts of @rattle//library/core:core; 5s processwrapper-sandbox ... (2 actions, 1 running)
+[22 / 59] Checking the contracts of @rattle//library/core:core; 6s processwrapper-sandbox ... (2 actions running)
+[24 / 59] Checking the contracts of @rattle//library/core:core; 7s processwrapper-sandbox ... (2 actions, 1 running)
+[25 / 59] Checking the contracts of @rattle//library/core:core; 9s processwrapper-sandbox ... (2 actions running)
+[25 / 59] Checking the contracts of @rattle//library/core:core; 18s processwrapper-sandbox ... (2 actions running)
+[26 / 59] Checking the contracts of @rattle//library/core:core; 20s processwrapper-sandbox ... (2 actions running)
+[27 / 59] Checking the contracts of @rattle//library/core:core; 21s processwrapper-sandbox
+[27 / 59] Checking the contracts of @rattle//library/core:core; 32s processwrapper-sandbox
+[27 / 59] Checking the contracts of @rattle//library/core:core; 62s processwrapper-sandbox
+[28 / 59] [Prepa] Checking the contracts of @rattle//library/global:global
+[28 / 59] Checking the theorem of @rattle//library/core:core; 1s processwrapper-sandbox ... (2 actions running)
+[29 / 59] Checking the theorem of @rattle//library/core:core; 5s processwrapper-sandbox ... (2 actions, 1 running)
+[29 / 59] Checking the theorem of @rattle//library/core:core; 6s processwrapper-sandbox ... (2 actions running)
+[30 / 59] Checking the theorem of @rattle//library/core:core; 10s processwrapper-sandbox ... (2 actions, 1 running)
+[30 / 59] Checking the theorem of @rattle//library/core:core; 12s processwrapper-sandbox ... (2 actions running)
+[31 / 59] Checking the theorem of @rattle//library/core:core; 14s processwrapper-sandbox ... (2 actions running)
+[32 / 59] Checking the theorem of @rattle//library/core:core; 15s processwrapper-sandbox ... (2 actions, 1 running)
+[32 / 59] Checking the theorem of @rattle//library/core:core; 17s processwrapper-sandbox ... (2 actions running)
+[32 / 59] Checking the theorem of @rattle//library/core:core; 26s processwrapper-sandbox ... (2 actions running)
+[33 / 59] Checking the theorem of @rattle//library/core:core; 54s processwrapper-sandbox ... (2 actions, 1 running)
+[33 / 59] Checking the theorem of @rattle//library/core:core; 56s processwrapper-sandbox ... (2 actions running)
+[33 / 59] Checking the theorem of @rattle//library/core:core; 66s processwrapper-sandbox ... (2 actions running)
+[33 / 59] Checking the theorem of @rattle//library/core:core; 96s processwrapper-sandbox ... (2 actions running)
+[33 / 59] Checking the theorem of @rattle//library/core:core; 156s processwrapper-sandbox ... (2 actions running)
+[34 / 59] Checking the theorem of @rattle//library/core:core; 166s processwrapper-sandbox ... (2 actions, 1 running)
+[34 / 59] Checking the theorem of @rattle//library/core:core; 167s processwrapper-sandbox ... (2 actions running)
+[35 / 59] Checking the theorem of @rattle//library/core:core; 174s processwrapper-sandbox ... (2 actions, 1 running)
+[35 / 59] Checking the theorem of @rattle//library/core:core; 175s processwrapper-sandbox ... (2 actions running)
+[36 / 59] Checking the theorem of @rattle//library/core:core; 182s processwrapper-sandbox ... (2 actions, 1 running)
+[36 / 59] Checking the theorem of @rattle//library/core:core; 183s processwrapper-sandbox ... (2 actions running)
+[36 / 59] Checking the theorem of @rattle//library/core:core; 193s processwrapper-sandbox ... (2 actions running)
+[37 / 59] Checking the theorem of @rattle//library/core:core; 218s processwrapper-sandbox ... (2 actions, 1 running)
+[37 / 59] Checking the theorem of @rattle//library/core:core; 219s processwrapper-sandbox ... (2 actions running)
+[37 / 59] Checking the theorem of @rattle//library/core:core; 229s processwrapper-sandbox ... (2 actions running)
+[38 / 59] Checking the theorem of @rattle//library/core:core; 233s processwrapper-sandbox ... (2 actions, 1 running)
+[38 / 59] Checking the theorem of @rattle//library/core:core; 234s processwrapper-sandbox ... (2 actions running)
+[39 / 59] Checking the theorem of @rattle//library/core:core; 235s processwrapper-sandbox ... (2 actions running)
+[39 / 59] Checking the theorem of @rattle//library/core:core; 244s processwrapper-sandbox ... (2 actions running)
+[40 / 59] Checking the theorem of @rattle//library/core:core; 272s processwrapper-sandbox ... (2 actions, 1 running)
+[40 / 59] Checking the theorem of @rattle//library/core:core; 273s processwrapper-sandbox ... (2 actions running)
+[41 / 59] Checking the theorem of @rattle//library/core:core; 275s processwrapper-sandbox ... (2 actions, 1 running)
+[41 / 59] Checking the theorem of @rattle//library/core:core; 276s processwrapper-sandbox ... (2 actions running)
+[42 / 59] Checking the theorem of @rattle//library/core:core; 284s processwrapper-sandbox ... (2 actions, 1 running)
+[42 / 59] Checking the theorem of @rattle//library/core:core; 285s processwrapper-sandbox ... (2 actions running)
+[43 / 59] Checking the theorem of @rattle//library/core:core; 292s processwrapper-sandbox ... (2 actions, 1 running)
+[43 / 59] Checking the theorem of @rattle//library/core:core; 293s processwrapper-sandbox ... (2 actions running)
+[43 / 59] Checking the theorem of @rattle//library/core:core; 303s processwrapper-sandbox ... (2 actions running)
+[44 / 59] Checking the theorem of @rattle//library/core:core; 311s processwrapper-sandbox ... (2 actions, 1 running)
+[44 / 59] Checking the theorem of @rattle//library/core:core; 312s processwrapper-sandbox ... (2 actions running)
+[45 / 59] Checking the theorem of @rattle//library/core:core; 319s processwrapper-sandbox ... (2 actions, 1 running)
+[45 / 59] Checking the theorem of @rattle//library/core:core; 320s processwrapper-sandbox ... (2 actions running)
+[45 / 59] Checking the theorem of @rattle//library/core:core; 331s processwrapper-sandbox ... (2 actions running)
+[45 / 59] Checking the theorem of @rattle//library/core:core; 361s processwrapper-sandbox ... (2 actions running)
+[45 / 59] Checking the theorem of @rattle//library/core:core; 421s processwrapper-sandbox ... (2 actions running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 454s processwrapper-sandbox ... (2 actions, 1 running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 456s processwrapper-sandbox ... (2 actions running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 466s processwrapper-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 471s processwrapper-sandbox
+[47 / 59] Checking the theorem of @rattle//library/core:core; 472s processwrapper-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 482s processwrapper-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 512s processwrapper-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 572s processwrapper-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 632s processwrapper-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 692s processwrapper-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 752s processwrapper-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 813s processwrapper-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 873s processwrapper-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 933s processwrapper-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 993s processwrapper-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 1053s processwrapper-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 1113s processwrapper-sandbox ... (2 actions running)
+[48 / 59] Checking the theorem of @rattle//library/core:core; 1164s processwrapper-sandbox ... (2 actions, 1 running)
+[48 / 59] Checking the theorem of @rattle//library/core:core; 1166s processwrapper-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 1168s processwrapper-sandbox ... (2 actions, 1 running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 1170s processwrapper-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 1179s processwrapper-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 1209s processwrapper-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 1269s processwrapper-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 1329s processwrapper-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 1390s processwrapper-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 1450s processwrapper-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 1510s processwrapper-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 1570s processwrapper-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 1630s processwrapper-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 1690s processwrapper-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 1750s processwrapper-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 1810s processwrapper-sandbox ... (2 actions running)
+[50 / 59] Checking the theorem of @rattle//library/std:std; 688s processwrapper-sandbox ... (2 actions, 1 running)
+[50 / 59] Checking the theorem of @rattle//library/std:std; 689s processwrapper-sandbox ... (2 actions running)
+[50 / 59] Checking the theorem of @rattle//library/std:std; 699s processwrapper-sandbox ... (2 actions running)
+[50 / 59] Checking the theorem of @rattle//library/std:std; 729s processwrapper-sandbox ... (2 actions running)
+[50 / 59] Checking the theorem of @rattle//library/std:std; 790s processwrapper-sandbox ... (2 actions running)
+[51 / 59] Checking the theorem of @rattle//library/std:std; 817s processwrapper-sandbox ... (2 actions, 1 running)
+[51 / 59] Checking the theorem of @rattle//library/std:std; 818s processwrapper-sandbox ... (2 actions running)
+[52 / 59] Checking the theorem of @rattle//library/std:std; 819s processwrapper-sandbox ... (2 actions, 1 running)
+[52 / 59] Checking the theorem of @rattle//library/std:std; 821s processwrapper-sandbox ... (2 actions running)
+[53 / 59] Checking the theorem of @rattle//library/std:std; 822s processwrapper-sandbox ... (2 actions running)
+[53 / 59] Checking the theorem of @rattle//library/std:std; 834s processwrapper-sandbox ... (2 actions running)
+[53 / 59] Checking the theorem of @rattle//library/std:std; 864s processwrapper-sandbox ... (2 actions running)
+[54 / 59] Checking the theorem of @rattle//library/std:std; 874s processwrapper-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 886s processwrapper-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 916s processwrapper-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 976s processwrapper-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 1036s processwrapper-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 1096s processwrapper-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 1156s processwrapper-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 1216s processwrapper-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 1276s processwrapper-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 1337s processwrapper-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 1397s processwrapper-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 1457s processwrapper-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 1517s processwrapper-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 1577s processwrapper-sandbox
+[55 / 59] [Prepa] Checking the verdict of //burgers1d:burgers1d
+[55 / 59] Checking the verdict of //burgers1d:burgers1d; 1s processwrapper-sandbox ... (2 actions running)
+[55 / 59] Checking the verdict of //burgers1d:burgers1d; 11s processwrapper-sandbox ... (2 actions running)
+[56 / 59] Checking the typing of @rattle//library/std:std; 26s processwrapper-sandbox ... (2 actions, 1 running)
+[58 / 59] Checking the typing of @rattle//library/std:std; 28s processwrapper-sandbox
+[58 / 59] Checking the typing of @rattle//library/std:std; 38s processwrapper-sandbox
+INFO: Found 1 target...
+Target //burgers1d:burgers1d up-to-date:
+  bazel-bin/burgers1d/burgers1d
+[59 / 59] no actions running
+INFO: Elapsed time: 3075.988s, Critical Path: 2630.99s
+INFO: 59 processes: 5 internal, 54 processwrapper-sandbox.
+INFO: Build completed successfully, 59 total actions
