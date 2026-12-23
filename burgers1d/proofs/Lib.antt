@@ -2,7 +2,7 @@
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌^◌
 from Rattle.burgers1d.crate.needs use
     main-returns-goal, main-rusanov_flux_f64-f_const-requires-goal,
     main-rusanov_flux_f64-f_jump-requires-goal, main-step_burgers_1d-u1-requires-goal,
@@ -30,20 +30,22 @@ from Rattle.burgers1d.crate.needs use
     wave_speed_f64-returns-goal
 from Rattle.burgers1d.specs use
     AllBounded8, BoundedFlux, BoundedLambda, BoundedState, StepResult8, cell_f, cell_r, const8,
-    flux_diff8, flux_diff_list, half_f64, left_flux8, next8, physical_flux, physical_flux_ieee,
-    prev8, right_flux8, rusanov_flux, rusanov_flux_ieee, step_cell_exact, step_cell_ieee,
-    step_list_exact, sum8, wave_speed, wave_speed_ieee
+    eps_cons, eps_pflux, eps_rflux, eps_step, flux_diff8, flux_diff_list, half_f64, left_flux8,
+    next8, physical_flux, physical_flux_ieee, prev8, reals8, right_flux8, rusanov_flux,
+    rusanov_flux_ieee, step_cell_exact, step_cell_ieee, step_list_exact, step_list_ieee, sum8,
+    wave_speed, wave_speed_ieee
 from RattleFloats.Ieee use Float, binary64, fin, is_nan, with_sign
 from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
 from RattleFloats.Proofs.FloatOps use InRange, abs_val, add_val, lt_iff, mul_val, sub_val
 from RattleFloats.Proofs.Real use
-    abs_le, of_abs_le, rat_mono, rat_reflects, stable as r_stable, total as r_total, ℝ_algebra
-from RattleFloats.Proofs.Rounding use fl_error
+    abs_le, of_abs_le, rat-add, rat-mul, rat-sub, rat_mono, rat_reflects, stable as r_stable,
+    total as r_total, ℝ_algebra
+from RattleFloats.Proofs.Rounding use fl_error, fl_error_in_binade, reach
 from RattleFloats.Rounds use real
 from RattleFloats.Solve.Rat use atom as q_atom, follows as q_follows, lin as q_lin, ◌&◌, ◌✕◌
 use RattleFloats.Solve.Real as RS
 from RattleFloats.Support.Numbers use T
-from RattleFloats.Value use HasVal, IsFinite, fl, largest, underflow_error, unit_error, val
+from RattleFloats.Value use HasVal, IsFinite, fl, largest, step, underflow_error, unit_error, val
 from RattleGenerated.Prelude use ThisTarget
 use RattleIeee.Arithmetic as Ieee
 use RattleIeee.Bits as Bits
@@ -254,6 +256,424 @@ wave_speed_ok u_l u_r (ul_fin, ul_le) (ur_fin, ur_le) =
       | true ↦ (ar_fin, ar_b.0, ar_b.1)
       | false ↦ (al_fin, al_b.0, al_b.1)
     ]
+
+-- =========================================================================
+-- Quantitative binary64 rounding bounds & FP conservation defect (B-4)
+-- =========================================================================
+
+rat-max : (p q : ℚ) → Real.rat {R = ℝ} (Q.max p q) ≡ Real.max (Real.rat p) (Real.rat q)
+rat-max = unfold operations ℚ_field in RatField.rat-max ℝ
+
+abbrev pflux_q : ℚ → ℚ
+pflux_q q = Q.◌*◌ (Q.◌*◌ q q) (1 // 2)
+
+abbrev ws_q : ℚ → ℚ → ℚ
+ws_q ql qr = Q.max (Q.abs ql) (Q.abs qr)
+
+abbrev rflux_q : ℚ → ℚ → ℚ
+rflux_q ql qr =
+    Q.◌-◌
+      (Q.◌*◌ (Q.◌+◌ (pflux_q ql) (pflux_q qr)) (1 // 2))
+      (Q.◌*◌ (Q.◌*◌ (ws_q ql qr) (1 // 2)) (Q.◌-◌ qr ql))
+
+abbrev step_q : ℚ → ℚ → ℚ → ℚ → ℚ
+step_q lam ui hr hl = Q.◌-◌ ui (Q.◌*◌ lam (Q.◌-◌ hr hl))
+
+-- Helper: rounding error within binade j when -M <= q <= M and M < reach binary64 j.
+fl_err_binade : (q M : ℚ) (j : ℕ)
+    → Q.◌≤◌ (Q.neg M) q
+    → Q.◌≤◌ q M
+    → Q.◌<◌ M (reach binary64 j)
+    → Q.◌≤◌ (Q.neg (Q.◌*◌ (1 // 2) (step binary64 j))) (Q.◌-◌ (fl binary64 q) q)
+      × Q.◌≤◌ (Q.◌-◌ (fl binary64 q) q) (Q.◌*◌ (1 // 2) (step binary64 j))
+fl_err_binade q M j lo hi small =
+    let qa : Q.◌≤◌ (Q.abs q) M = abs-≤ ℚ_algebra q M hi (q_lin lo (reify q_atom) unfold q_follows in tt) in
+    let under : Q.◌<◌ (Q.abs q) (reach binary64 j) = q_lin (qa & small) (reify q_atom) unfold q_follows in tt in
+    let w = fl_error_in_binade binary64 j q under in
+    (q_lin w (reify q_atom) unfold q_follows in tt, q_lin w (reify q_atom) unfold q_follows in tt)
+
+-- Lift a two-sided rational bound |a - b| <= e to ℝ.
+q_err_to_real : (a b e : ℚ)
+    → Q.◌≤◌ (Q.neg e) (Q.◌-◌ a b)
+    → Q.◌≤◌ (Q.◌-◌ a b) e
+    → Real.◌≤◌ (Real.abs (Real.◌-◌ (Real.rat {R = ℝ} a) (Real.rat {R = ℝ} b))) (Real.rat {R = ℝ} e)
+q_err_to_real a b e lo hi =
+    abs_le _ (Real.rat e)
+      (subst (λ z. Real.◌≤◌ z (Real.◌-◌ (Real.rat {R = ℝ} a) (Real.rat {R = ℝ} b))) (rat-neg e)
+        (subst (λ z. Real.◌≤◌ (Real.rat (Q.neg e)) z) (rat-sub a b) (rat_mono _ _ lo)))
+      (subst (λ z. Real.◌≤◌ z (Real.rat e)) (rat-sub a b) (rat_mono _ _ hi))
+
+-- Exactness of wave_speed_ieee in ℚ (zero rounding error).
+wave_speed_ieee_q : (u_l u_r : Float)
+    → IsFinite u_l
+    → IsFinite u_r
+    → HasVal (wave_speed_ieee u_l u_r) (ws_q (val u_l) (val u_r))
+unfolding operations ℚ_field
+wave_speed_ieee_q u_l u_r ul_fin ur_fin =
+    let al = with_sign false u_l in
+    let ar = with_sign false u_r in
+    let (al_fin, al_v) = abs_val u_l ul_fin in
+    let (ar_fin, ar_v) = abs_val u_r ur_fin in
+    elim (Compare.lt al ar)
+      as (λ b. (Compare.lt al ar ≡ b) → HasVal (std.Bool.cond b ar al) (ws_q (val u_l) (val u_r))) [
+      | true ↦ λ cmp_t.
+          let q_lt : Q.◌<◌ (val al) (val ar) = (lt_iff al ar al_fin ar_fin).0 (T_of_true _ cmp_t) in
+          let q_le : Q.◌≤◌ (Q.abs (val u_l)) (Q.abs (val u_r)) =
+            subst (λ z. Q.◌≤◌ z (Q.abs (val u_r))) al_v
+              (subst (λ z. Q.◌≤◌ (val al) z) ar_v (q_lin q_lt (reify q_atom) unfold q_follows in tt)) in
+          (ar_fin, ar_v ∙ sym (max-eq_right ℚ _ _ q_le))
+      | false ↦ λ cmp_f.
+          let q_le : Q.◌≤◌ (Q.abs (val u_r)) (Q.abs (val u_l)) =
+            let raw : Q.◌≤◌ (val ar) (val al) =
+              reals.Rational.RatLaws.stable _ _ λ h.
+                let ht : Compare.lt al ar ≡ true =
+                  true_of_T (Compare.lt al ar) ((lt_iff al ar al_fin ar_fin).1 h) in
+                grind_qf in
+            subst (λ z. Q.◌≤◌ z (Q.abs (val u_l))) ar_v
+              (subst (λ z. Q.◌≤◌ (val ar) z) al_v raw) in
+          (al_fin, al_v ∙ sym (max-eq_left ℚ _ _ q_le))
+    ] refl
+
+-- Rational error bound for physical_flux_ieee: |val(pf u) - pflux_q(val u)| <= 2^-33, and |val(pf u)| <= 2^19 + 1.
+pflux_q_err : (u : Float)
+    → BoundedState u
+    → IsFinite (physical_flux_ieee u)
+      × Q.◌≤◌ (Q.neg (1 // (2 ^ 33))) (Q.◌-◌ (val (physical_flux_ieee u)) (pflux_q (val u)))
+      × Q.◌≤◌ (Q.◌-◌ (val (physical_flux_ieee u)) (pflux_q (val u))) (1 // (2 ^ 33))
+      × Q.◌≤◌ (Q.neg (nat 524289)) (val (physical_flux_ieee u))
+      × Q.◌≤◌ (val (physical_flux_ieee u)) (nat 524289)
+pflux_q_err u (u_fin, u_le) =
+    let (u_lo, u_hi) = bounded_to_q u 1024 u_le in
+    let sq_lo : Q.◌≤◌ (Q.neg (nat 1048576)) (Q.◌*◌ (val u) (val u)) =
+      q_lin (u_lo & u_hi & u_lo ✕ u_lo & u_hi ✕ u_hi & u_lo ✕ u_hi) (reify q_atom) unfold q_follows in tt in
+    let sq_hi : Q.◌≤◌ (Q.◌*◌ (val u) (val u)) (nat 1048576) =
+      q_lin (u_lo & u_hi & u_lo ✕ u_lo & u_hi ✕ u_hi & u_lo ✕ u_hi) (reify q_atom) unfold q_follows in tt in
+    let (sq_fin, sq_v) = mul_val binary64 u u u_fin u_fin (q_lin (sq_lo & sq_hi) (reify q_atom) unfold q_follows in tt) in
+    let (e1_lo, e1_hi) = fl_err_binade (Q.◌*◌ (val u) (val u)) (nat 1048576) 1042 sq_lo sq_hi (q_lin tt (reify q_atom) unfold q_follows in tt) in
+    let sq_e_lo : Q.◌≤◌ (Q.neg (1 // (2 ^ 33))) (Q.◌-◌ (val (Ieee.mul binary64 u u)) (Q.◌*◌ (val u) (val u))) =
+      subst (λ z. Q.◌≤◌ (Q.neg (1 // (2 ^ 33))) (Q.◌-◌ z (Q.◌*◌ (val u) (val u)))) (sym sq_v)
+        (q_lin e1_lo (reify q_atom) unfold q_follows in tt) in
+    let sq_e_hi : Q.◌≤◌ (Q.◌-◌ (val (Ieee.mul binary64 u u)) (Q.◌*◌ (val u) (val u))) (1 // (2 ^ 33)) =
+      subst (λ z. Q.◌≤◌ (Q.◌-◌ z (Q.◌*◌ (val u) (val u))) (1 // (2 ^ 33))) (sym sq_v)
+        (q_lin e1_hi (reify q_atom) unfold q_follows in tt) in
+    let h_lo : Q.◌≤◌ (Q.neg (nat 524289)) (Q.◌*◌ (val (Ieee.mul binary64 u u)) (val half_f64)) =
+      subst (λ z. Q.◌≤◌ (Q.neg (nat 524289)) (Q.◌*◌ (val (Ieee.mul binary64 u u)) z)) (sym half_val.1)
+        (q_lin (sq_lo & sq_hi & sq_e_lo & sq_e_hi) (reify q_atom) unfold q_follows in tt) in
+    let h_hi : Q.◌≤◌ (Q.◌*◌ (val (Ieee.mul binary64 u u)) (val half_f64)) (nat 524289) =
+      subst (λ z. Q.◌≤◌ (Q.◌*◌ (val (Ieee.mul binary64 u u)) z) (nat 524289)) (sym half_val.1)
+        (q_lin (sq_lo & sq_hi & sq_e_lo & sq_e_hi) (reify q_atom) unfold q_follows in tt) in
+    let (pf_fin, pf_v) = mul_val binary64 (Ieee.mul binary64 u u) half_f64 sq_fin half_val.0 (q_lin (h_lo & h_hi) (reify q_atom) unfold q_follows in tt) in
+    let (e2_lo, e2_hi) = fl_err_binade _ (nat 524289) 1041 h_lo h_hi (q_lin tt (reify q_atom) unfold q_follows in tt) in
+    let pf_e_lo : Q.◌≤◌ (Q.neg (1 // (2 ^ 34))) (Q.◌-◌ (val (physical_flux_ieee u)) (Q.◌*◌ (val (Ieee.mul binary64 u u)) (1 // 2))) =
+      subst (λ z. Q.◌≤◌ (Q.neg (1 // (2 ^ 34))) (Q.◌-◌ (val (physical_flux_ieee u)) (Q.◌*◌ (val (Ieee.mul binary64 u u)) z))) half_val.1
+        (subst (λ z. Q.◌≤◌ (Q.neg (1 // (2 ^ 34))) (Q.◌-◌ z (Q.◌*◌ (val (Ieee.mul binary64 u u)) (val half_f64)))) (sym pf_v)
+          (q_lin e2_lo (reify q_atom) unfold q_follows in tt)) in
+    let pf_e_hi : Q.◌≤◌ (Q.◌-◌ (val (physical_flux_ieee u)) (Q.◌*◌ (val (Ieee.mul binary64 u u)) (1 // 2))) (1 // (2 ^ 34)) =
+      subst (λ z. Q.◌≤◌ (Q.◌-◌ (val (physical_flux_ieee u)) (Q.◌*◌ (val (Ieee.mul binary64 u u)) z)) (1 // (2 ^ 34))) half_val.1
+        (subst (λ z. Q.◌≤◌ (Q.◌-◌ z (Q.◌*◌ (val (Ieee.mul binary64 u u)) (val half_f64))) (1 // (2 ^ 34))) (sym pf_v)
+          (q_lin e2_hi (reify q_atom) unfold q_follows in tt)) in
+    (pf_fin,
+     q_lin (sq_e_lo & pf_e_lo) (reify q_atom) unfold q_follows in tt,
+     q_lin (sq_e_hi & pf_e_hi) (reify q_atom) unfold q_follows in tt,
+     q_lin (sq_lo & sq_e_lo & pf_e_lo) (reify q_atom) unfold q_follows in tt,
+     q_lin (sq_hi & sq_e_hi & pf_e_hi) (reify q_atom) unfold q_follows in tt)
+
+pub physical_flux_fp_error : (u : Float)
+    → BoundedState u
+    → Real.◌≤◌ (Real.abs (Real.◌-◌ (real (physical_flux_ieee u)) (physical_flux (real u)))) eps_pflux
+physical_flux_fp_error u bu =
+    let (_, e_lo, e_hi, _, _) = pflux_q_err u bu in
+    let eq_pf : Real.rat {R = ℝ} (pflux_q (val u)) ≡ physical_flux (real u) =
+      rat-mul _ _ ∙ ap (λ z. Real.◌*◌ z (Real.rat (1 // 2))) (rat-mul _ _) in
+    subst (λ z. Real.◌≤◌ (Real.abs (Real.◌-◌ (real (physical_flux_ieee u)) z)) eps_pflux) eq_pf
+      (q_err_to_real (val (physical_flux_ieee u)) (pflux_q (val u)) (1 // (2 ^ 33)) e_lo e_hi)
+
+-- Helper: transport fl_err_binade across val r ≡ fl binary64 q.
+val_err_of_fl : (r : Float) (q M : ℚ) (j : ℕ)
+    → val r ≡ fl binary64 q
+    → Q.◌≤◌ (Q.neg M) q
+    → Q.◌≤◌ q M
+    → Q.◌<◌ M (reach binary64 j)
+    → Q.◌≤◌ (Q.neg (Q.◌*◌ (1 // 2) (step binary64 j))) (Q.◌-◌ (val r) q)
+      × Q.◌≤◌ (Q.◌-◌ (val r) q) (Q.◌*◌ (1 // 2) (step binary64 j))
+val_err_of_fl r q M j rv lo hi small =
+    let (e_lo, e_hi) = fl_err_binade q M j lo hi small in
+    (subst (λ z. Q.◌≤◌ (Q.neg (Q.◌*◌ (1 // 2) (step binary64 j))) (Q.◌-◌ z q)) (sym rv) e_lo,
+     subst (λ z. Q.◌≤◌ (Q.◌-◌ z q) (Q.◌*◌ (1 // 2) (step binary64 j))) (sym rv) e_hi)
+
+-- Rational error bound for rusanov_flux_ieee: |val(rf ul ur) - rflux_q(val ul)(val ur)| <= 2^-30, and |val(rf)| <= 2^21.
+rflux_q_err : (u_l u_r : Float)
+    → BoundedState u_l
+    → BoundedState u_r
+    → IsFinite (rusanov_flux_ieee u_l u_r)
+      × Q.◌≤◌ (Q.neg (1 // (2 ^ 30))) (Q.◌-◌ (val (rusanov_flux_ieee u_l u_r)) (rflux_q (val u_l) (val u_r)))
+      × Q.◌≤◌ (Q.◌-◌ (val (rusanov_flux_ieee u_l u_r)) (rflux_q (val u_l) (val u_r))) (1 // (2 ^ 30))
+      × Q.◌≤◌ (Q.neg (nat 2097152)) (val (rusanov_flux_ieee u_l u_r))
+      × Q.◌≤◌ (val (rusanov_flux_ieee u_l u_r)) (nat 2097152)
+rflux_q_err u_l u_r bl br =
+    let (ul_fin, ul_le) = bl in
+    let (ur_fin, ur_le) = br in
+    let (ul_lo, ul_hi) = bounded_to_q u_l 1024 ul_le in
+    let (ur_lo, ur_hi) = bounded_to_q u_r 1024 ur_le in
+    let (fl_fin, fle_lo, fle_hi, fl_lo, fl_hi) = pflux_q_err u_l bl in
+    let (fr_fin, fre_lo, fre_hi, fr_lo, fr_hi) = pflux_q_err u_r br in
+    let (a_fin, a_v) = wave_speed_ieee_q u_l u_r ul_fin ur_fin in
+    let (_, a_lo, a_hi) = wave_speed_ok u_l u_r bl br in
+    -- 1. fl + fr
+    let fs_lo : Q.◌≤◌ (Q.neg (nat 1048578)) (Q.◌+◌ (val (physical_flux_ieee u_l)) (val (physical_flux_ieee u_r))) =
+      q_lin (fl_lo & fr_lo) (reify q_atom) unfold q_follows in tt in
+    let fs_hi : Q.◌≤◌ (Q.◌+◌ (val (physical_flux_ieee u_l)) (val (physical_flux_ieee u_r))) (nat 1048578) =
+      q_lin (fl_hi & fr_hi) (reify q_atom) unfold q_follows in tt in
+    let (fs_fin, fs_v) = add_val binary64 _ _ fl_fin fr_fin (q_lin (fs_lo & fs_hi) (reify q_atom) unfold q_follows in tt) in
+    let (fs_r_lo, fs_r_hi) = val_err_of_fl _ _ (nat 1048578) 1042 fs_v fs_lo fs_hi (q_lin tt (reify q_atom) unfold q_follows in tt) in
+    let fs_e_lo : Q.◌≤◌ (Q.neg (3 // (2 ^ 33))) (Q.◌-◌ (val (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))) (Q.◌+◌ (pflux_q (val u_l)) (pflux_q (val u_r)))) =
+      q_lin (fs_r_lo & fle_lo & fre_lo) (reify q_atom) unfold q_follows in tt in
+    let fs_e_hi : Q.◌≤◌ (Q.◌-◌ (val (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))) (Q.◌+◌ (pflux_q (val u_l)) (pflux_q (val u_r)))) (3 // (2 ^ 33)) =
+      q_lin (fs_r_hi & fle_hi & fre_hi) (reify q_atom) unfold q_follows in tt in
+    let fs_b_lo : Q.◌≤◌ (Q.neg (nat 1048579)) (val (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))) =
+      q_lin (fs_r_lo & fs_lo) (reify q_atom) unfold q_follows in tt in
+    let fs_b_hi : Q.◌≤◌ (val (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))) (nat 1048579) =
+      q_lin (fs_r_hi & fs_hi) (reify q_atom) unfold q_follows in tt in
+    -- 2. (fl + fr) * 0.5
+    let avg_lo : Q.◌≤◌ (Q.neg (nat 524290)) (Q.◌*◌ (val (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))) (val half_f64)) =
+      subst (λ z. Q.◌≤◌ (Q.neg (nat 524290)) (Q.◌*◌ (val (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))) z)) (sym half_val.1)
+        (q_lin (fs_b_lo & fs_b_hi) (reify q_atom) unfold q_follows in tt) in
+    let avg_hi : Q.◌≤◌ (Q.◌*◌ (val (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))) (val half_f64)) (nat 524290) =
+      subst (λ z. Q.◌≤◌ (Q.◌*◌ (val (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))) z) (nat 524290)) (sym half_val.1)
+        (q_lin (fs_b_lo & fs_b_hi) (reify q_atom) unfold q_follows in tt) in
+    let (avg_fin, avg_v) = mul_val binary64 _ half_f64 fs_fin half_val.0 (q_lin (avg_lo & avg_hi) (reify q_atom) unfold q_follows in tt) in
+    let (avg_raw_lo, avg_raw_hi) = val_err_of_fl _ _ (nat 524290) 1041 avg_v avg_lo avg_hi (q_lin tt (reify q_atom) unfold q_follows in tt) in
+    let avg_r_lo = subst (λ z. Q.◌≤◌ (Q.neg (Q.◌*◌ (1 // 2) (step binary64 1041))) (Q.◌-◌ (val (Ieee.mul binary64 (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r)) half_f64)) (Q.◌*◌ (val (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))) z))) half_val.1 avg_raw_lo in
+    let avg_r_hi = subst (λ z. Q.◌≤◌ (Q.◌-◌ (val (Ieee.mul binary64 (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r)) half_f64)) (Q.◌*◌ (val (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))) z)) (Q.◌*◌ (1 // 2) (step binary64 1041))) half_val.1 avg_raw_hi in
+    let avg_e_lo : Q.◌≤◌ (Q.neg (1 // (2 ^ 32))) (Q.◌-◌ (val (Ieee.mul binary64 (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r)) half_f64)) (Q.◌*◌ (Q.◌+◌ (pflux_q (val u_l)) (pflux_q (val u_r))) (1 // 2))) =
+      q_lin (avg_r_lo & fs_e_lo) (reify q_atom) unfold q_follows in tt in
+    let avg_e_hi : Q.◌≤◌ (Q.◌-◌ (val (Ieee.mul binary64 (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r)) half_f64)) (Q.◌*◌ (Q.◌+◌ (pflux_q (val u_l)) (pflux_q (val u_r))) (1 // 2))) (1 // (2 ^ 32)) =
+      q_lin (avg_r_hi & fs_e_hi) (reify q_atom) unfold q_follows in tt in
+    let avg_b_lo : Q.◌≤◌ (Q.neg (nat 524291)) (val (Ieee.mul binary64 (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r)) half_f64)) =
+      q_lin (avg_r_lo & fs_b_lo) (reify q_atom) unfold q_follows in tt in
+    let avg_b_hi : Q.◌≤◌ (val (Ieee.mul binary64 (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r)) half_f64)) (nat 524291) =
+      q_lin (avg_r_hi & fs_b_hi) (reify q_atom) unfold q_follows in tt in
+    -- 3. a * 0.5
+    let ha_lo : Q.◌≤◌ (Q.neg (nat 512)) (Q.◌*◌ (val (wave_speed_ieee u_l u_r)) (val half_f64)) =
+      subst (λ z. Q.◌≤◌ (Q.neg (nat 512)) (Q.◌*◌ (val (wave_speed_ieee u_l u_r)) z)) (sym half_val.1)
+        (q_lin (a_lo & a_hi) (reify q_atom) unfold q_follows in tt) in
+    let ha_hi : Q.◌≤◌ (Q.◌*◌ (val (wave_speed_ieee u_l u_r)) (val half_f64)) (nat 512) =
+      subst (λ z. Q.◌≤◌ (Q.◌*◌ (val (wave_speed_ieee u_l u_r)) z) (nat 512)) (sym half_val.1)
+        (q_lin (a_lo & a_hi) (reify q_atom) unfold q_follows in tt) in
+    let (ha_fin, ha_v) = mul_val binary64 _ half_f64 a_fin half_val.0 (q_lin (ha_lo & ha_hi) (reify q_atom) unfold q_follows in tt) in
+    let (ha_raw_lo, ha_raw_hi) = val_err_of_fl _ _ (nat 512) 1031 ha_v ha_lo ha_hi (q_lin tt (reify q_atom) unfold q_follows in tt) in
+    let ha_e_lo : Q.◌≤◌ (Q.neg (1 // (2 ^ 44))) (Q.◌-◌ (val (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64)) (Q.◌*◌ (ws_q (val u_l) (val u_r)) (1 // 2))) =
+      let s1 = subst (λ z. Q.◌≤◌ (Q.neg (Q.◌*◌ (1 // 2) (step binary64 1031))) (Q.◌-◌ (val (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64)) (Q.◌*◌ (val (wave_speed_ieee u_l u_r)) z))) half_val.1 ha_raw_lo in
+      let s2 = subst (λ z. Q.◌≤◌ (Q.neg (Q.◌*◌ (1 // 2) (step binary64 1031))) (Q.◌-◌ (val (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64)) (Q.◌*◌ z (1 // 2)))) a_v s1 in
+      q_lin s2 (reify q_atom) unfold q_follows in tt in
+    let ha_e_hi : Q.◌≤◌ (Q.◌-◌ (val (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64)) (Q.◌*◌ (ws_q (val u_l) (val u_r)) (1 // 2))) (1 // (2 ^ 44)) =
+      let s1 = subst (λ z. Q.◌≤◌ (Q.◌-◌ (val (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64)) (Q.◌*◌ (val (wave_speed_ieee u_l u_r)) z)) (Q.◌*◌ (1 // 2) (step binary64 1031))) half_val.1 ha_raw_hi in
+      let s2 = subst (λ z. Q.◌≤◌ (Q.◌-◌ (val (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64)) (Q.◌*◌ z (1 // 2))) (Q.◌*◌ (1 // 2) (step binary64 1031))) a_v s1 in
+      q_lin s2 (reify q_atom) unfold q_follows in tt in
+    let ws_lo : Q.◌≤◌ (Q.neg (nat 1024)) (ws_q (val u_l) (val u_r)) = subst (λ z. Q.◌≤◌ (Q.neg (nat 1024)) z) a_v a_lo in
+    let ws_hi : Q.◌≤◌ (ws_q (val u_l) (val u_r)) (nat 1024) = subst (λ z. Q.◌≤◌ z (nat 1024)) a_v a_hi in
+    -- 4. u_r - u_l
+    let du_lo : Q.◌≤◌ (Q.neg (nat 2048)) (Q.◌-◌ (val u_r) (val u_l)) = q_lin (ur_lo & ul_hi) (reify q_atom) unfold q_follows in tt in
+    let du_hi : Q.◌≤◌ (Q.◌-◌ (val u_r) (val u_l)) (nat 2048) = q_lin (ur_hi & ul_lo) (reify q_atom) unfold q_follows in tt in
+    let (du_fin, du_v) = sub_val binary64 u_r u_l ur_fin ul_fin (q_lin (du_lo & du_hi) (reify q_atom) unfold q_follows in tt) in
+    let (du_raw_lo, du_raw_hi) = val_err_of_fl _ _ (nat 2048) 1033 du_v du_lo du_hi (q_lin tt (reify q_atom) unfold q_follows in tt) in
+    let du_e_lo : Q.◌≤◌ (Q.neg (1 // (2 ^ 42))) (Q.◌-◌ (val (Ieee.sub binary64 u_r u_l)) (Q.◌-◌ (val u_r) (val u_l))) =
+      q_lin du_raw_lo (reify q_atom) unfold q_follows in tt in
+    let du_e_hi : Q.◌≤◌ (Q.◌-◌ (val (Ieee.sub binary64 u_r u_l)) (Q.◌-◌ (val u_r) (val u_l))) (1 // (2 ^ 42)) =
+      q_lin du_raw_hi (reify q_atom) unfold q_follows in tt in
+    -- 5. (a * 0.5) * (u_r - u_l)
+    let ha_b_lo : Q.◌≤◌ (Q.neg (nat 513)) (val (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64)) =
+      q_lin (ws_lo & ha_e_lo) (reify q_atom) unfold q_follows in tt in
+    let ha_b_hi : Q.◌≤◌ (val (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64)) (nat 513) =
+      q_lin (ws_hi & ha_e_hi) (reify q_atom) unfold q_follows in tt in
+    let du_b_lo : Q.◌≤◌ (Q.neg (nat 2049)) (val (Ieee.sub binary64 u_r u_l)) =
+      q_lin (du_lo & du_e_lo) (reify q_atom) unfold q_follows in tt in
+    let du_b_hi : Q.◌≤◌ (val (Ieee.sub binary64 u_r u_l)) (nat 2049) =
+      q_lin (du_hi & du_e_hi) (reify q_atom) unfold q_follows in tt in
+    let diss_lo : Q.◌≤◌ (Q.neg (nat 1051137)) (Q.◌*◌ (val (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64)) (val (Ieee.sub binary64 u_r u_l))) =
+      q_lin (ha_b_lo & ha_b_hi & du_b_lo & du_b_hi & ha_b_lo ✕ du_b_lo & ha_b_hi ✕ du_b_hi & ha_b_lo ✕ du_b_hi & ha_b_hi ✕ du_b_lo)
+        (reify q_atom) unfold q_follows in tt in
+    let diss_hi : Q.◌≤◌ (Q.◌*◌ (val (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64)) (val (Ieee.sub binary64 u_r u_l))) (nat 1051137) =
+      q_lin (ha_b_lo & ha_b_hi & du_b_lo & du_b_hi & ha_b_lo ✕ du_b_lo & ha_b_hi ✕ du_b_hi & ha_b_lo ✕ du_b_hi & ha_b_hi ✕ du_b_lo)
+        (reify q_atom) unfold q_follows in tt in
+    let (diss_fin, diss_v) = mul_val binary64 _ _ ha_fin du_fin (q_lin (diss_lo & diss_hi) (reify q_atom) unfold q_follows in tt) in
+    let (diss_r_lo, diss_r_hi) = val_err_of_fl _ _ (nat 1051137) 1042 diss_v diss_lo diss_hi (q_lin tt (reify q_atom) unfold q_follows in tt) in
+    let diss_e_lo : Q.◌≤◌ (Q.neg (1 // (2 ^ 31))) (Q.◌-◌ (val (Ieee.mul binary64 (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64) (Ieee.sub binary64 u_r u_l))) (Q.◌*◌ (Q.◌*◌ (ws_q (val u_l) (val u_r)) (1 // 2)) (Q.◌-◌ (val u_r) (val u_l)))) =
+      q_lin (diss_r_lo & ha_e_lo & ha_e_hi & du_e_lo & du_e_hi & ws_lo & ws_hi & du_lo & du_hi
+             & ha_e_lo ✕ du_lo & ha_e_hi ✕ du_lo & ha_e_lo ✕ du_hi & ha_e_hi ✕ du_hi
+             & du_e_lo ✕ ws_lo & du_e_hi ✕ ws_lo & du_e_lo ✕ ws_hi & du_e_hi ✕ ws_hi
+             & ha_e_lo ✕ du_e_lo & ha_e_hi ✕ du_e_hi & ha_e_lo ✕ du_e_hi & ha_e_hi ✕ du_e_lo)
+        (reify q_atom) unfold q_follows in tt in
+    let diss_e_hi : Q.◌≤◌ (Q.◌-◌ (val (Ieee.mul binary64 (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64) (Ieee.sub binary64 u_r u_l))) (Q.◌*◌ (Q.◌*◌ (ws_q (val u_l) (val u_r)) (1 // 2)) (Q.◌-◌ (val u_r) (val u_l)))) (1 // (2 ^ 31)) =
+      q_lin (diss_r_hi & ha_e_lo & ha_e_hi & du_e_lo & du_e_hi & ws_lo & ws_hi & du_lo & du_hi
+             & ha_e_lo ✕ du_lo & ha_e_hi ✕ du_lo & ha_e_lo ✕ du_hi & ha_e_hi ✕ du_hi
+             & du_e_lo ✕ ws_lo & du_e_hi ✕ ws_lo & du_e_lo ✕ ws_hi & du_e_hi ✕ ws_hi
+             & ha_e_lo ✕ du_e_lo & ha_e_hi ✕ du_e_hi & ha_e_lo ✕ du_e_hi & ha_e_hi ✕ du_e_lo)
+        (reify q_atom) unfold q_follows in tt in
+    let diss_b_lo : Q.◌≤◌ (Q.neg (nat 1051138)) (val (Ieee.mul binary64 (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64) (Ieee.sub binary64 u_r u_l))) =
+      q_lin (diss_r_lo & diss_lo) (reify q_atom) unfold q_follows in tt in
+    let diss_b_hi : Q.◌≤◌ (val (Ieee.mul binary64 (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64) (Ieee.sub binary64 u_r u_l))) (nat 1051138) =
+      q_lin (diss_r_hi & diss_hi) (reify q_atom) unfold q_follows in tt in
+    -- 6. avg - diss
+    let res_lo : Q.◌≤◌ (Q.neg (nat 1575429)) (Q.◌-◌ (val (Ieee.mul binary64 (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r)) half_f64))
+                                                    (val (Ieee.mul binary64 (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64) (Ieee.sub binary64 u_r u_l)))) =
+      q_lin (avg_b_lo & diss_b_hi) (reify q_atom) unfold q_follows in tt in
+    let res_hi : Q.◌≤◌ (Q.◌-◌ (val (Ieee.mul binary64 (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r)) half_f64))
+                               (val (Ieee.mul binary64 (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64) (Ieee.sub binary64 u_r u_l)))) (nat 1575429) =
+      q_lin (avg_b_hi & diss_b_lo) (reify q_atom) unfold q_follows in tt in
+    let (res_fin, res_v) = sub_val binary64 _ _ avg_fin diss_fin (q_lin (res_lo & res_hi) (reify q_atom) unfold q_follows in tt) in
+    let (res_r_lo, res_r_hi) = val_err_of_fl _ _ (nat 1575429) 1043 res_v res_lo res_hi (q_lin tt (reify q_atom) unfold q_follows in tt) in
+    (res_fin,
+     q_lin (res_r_lo & avg_e_lo & diss_e_hi) (reify q_atom) unfold q_follows in tt,
+     q_lin (res_r_hi & avg_e_hi & diss_e_lo) (reify q_atom) unfold q_follows in tt,
+     q_lin (res_r_lo & res_lo) (reify q_atom) unfold q_follows in tt,
+     q_lin (res_r_hi & res_hi) (reify q_atom) unfold q_follows in tt)
+
+rat-rflux : (ql qr : ℚ) → Real.rat {R = ℝ} (rflux_q ql qr) ≡ rusanov_flux (Real.rat ql) (Real.rat qr)
+rat-rflux ql qr =
+    let pf_l : Real.rat {R = ℝ} (pflux_q ql) ≡ physical_flux (Real.rat ql) =
+      rat-mul _ _ ∙ ap (λ z. Real.◌*◌ z (Real.rat (1 // 2))) (rat-mul _ _) in
+    let pf_r : Real.rat {R = ℝ} (pflux_q qr) ≡ physical_flux (Real.rat qr) =
+      rat-mul _ _ ∙ ap (λ z. Real.◌*◌ z (Real.rat (1 // 2))) (rat-mul _ _) in
+    let ws_eq : Real.rat {R = ℝ} (ws_q ql qr) ≡ wave_speed (Real.rat ql) (Real.rat qr) =
+      rat-max _ _ ∙ ap₂ Real.max (rat-abs ql) (rat-abs qr) in
+    let avg_eq : Real.rat {R = ℝ} (Q.◌*◌ (Q.◌+◌ (pflux_q ql) (pflux_q qr)) (1 // 2))
+                 ≡ Real.◌*◌ (Real.◌+◌ (physical_flux (Real.rat ql)) (physical_flux (Real.rat qr))) (Real.rat (1 // 2)) =
+      rat-mul _ _ ∙ ap (λ z. Real.◌*◌ z (Real.rat (1 // 2))) (rat-add _ _ ∙ ap₂ Real.◌+◌ pf_l pf_r) in
+    let diss_eq : Real.rat {R = ℝ} (Q.◌*◌ (Q.◌*◌ (ws_q ql qr) (1 // 2)) (Q.◌-◌ qr ql))
+                  ≡ Real.◌*◌ (Real.◌*◌ (wave_speed (Real.rat ql) (Real.rat qr)) (Real.rat (1 // 2))) (Real.◌-◌ (Real.rat qr) (Real.rat ql)) =
+      rat-mul _ _ ∙ ap₂ Real.◌*◌ (rat-mul _ _ ∙ ap (λ z. Real.◌*◌ z (Real.rat (1 // 2))) ws_eq) (rat-sub qr ql) in
+    rat-sub _ _ ∙ ap₂ Real.◌-◌ avg_eq diss_eq
+
+pub rusanov_flux_fp_error : (u_l u_r : Float)
+    → BoundedState u_l
+    → BoundedState u_r
+    → Real.◌≤◌ (Real.abs (Real.◌-◌ (real (rusanov_flux_ieee u_l u_r)) (rusanov_flux (real u_l) (real u_r)))) eps_rflux
+rusanov_flux_fp_error u_l u_r bl br =
+    let (_, e_lo, e_hi, _, _) = rflux_q_err u_l u_r bl br in
+    subst (λ z. Real.◌≤◌ (Real.abs (Real.◌-◌ (real (rusanov_flux_ieee u_l u_r)) z)) eps_rflux)
+      (rat-rflux (val u_l) (val u_r))
+      (q_err_to_real (val (rusanov_flux_ieee u_l u_r)) (rflux_q (val u_l) (val u_r)) (1 // (2 ^ 30)) e_lo e_hi)
+
+-- Rational error bound for one cell update: |val(step_cell_ieee lam u i) - step_q(...)| <= 2^-28.
+step_cell_q_err : (lam u_p u_i u_n : Float)
+    → BoundedLambda lam
+    → BoundedState u_p
+    → BoundedState u_i
+    → BoundedState u_n
+    → Q.◌≤◌ (Q.neg (1 // (2 ^ 28)))
+        (Q.◌-◌ (val (Ieee.sub binary64 u_i (Ieee.mul binary64 lam (Ieee.sub binary64 (rusanov_flux_ieee u_i u_n) (rusanov_flux_ieee u_p u_i)))))
+               (step_q (val lam) (val u_i) (rflux_q (val u_i) (val u_n)) (rflux_q (val u_p) (val u_i))))
+      × Q.◌≤◌
+        (Q.◌-◌ (val (Ieee.sub binary64 u_i (Ieee.mul binary64 lam (Ieee.sub binary64 (rusanov_flux_ieee u_i u_n) (rusanov_flux_ieee u_p u_i)))))
+               (step_q (val lam) (val u_i) (rflux_q (val u_i) (val u_n)) (rflux_q (val u_p) (val u_i))))
+        (1 // (2 ^ 28))
+step_cell_q_err lam u_p u_i u_n (lam_fin, lam_le) bp bi bn =
+    let (ui_fin, ui_le) = bi in
+    let (lam_lo, lam_hi) = bounded_to_q lam 1 lam_le in
+    let (ui_lo, ui_hi) = bounded_to_q u_i 1024 ui_le in
+    let (hr_fin, hre_lo, hre_hi, hr_lo, hr_hi) = rflux_q_err u_i u_n bi bn in
+    let (hl_fin, hle_lo, hle_hi, hl_lo, hl_hi) = rflux_q_err u_p u_i bp bi in
+    -- 1. h_r - h_l
+    let dh_lo : Q.◌≤◌ (Q.neg (nat 4194304)) (Q.◌-◌ (val (rusanov_flux_ieee u_i u_n)) (val (rusanov_flux_ieee u_p u_i))) =
+      q_lin (hr_lo & hl_hi) (reify q_atom) unfold q_follows in tt in
+    let dh_hi : Q.◌≤◌ (Q.◌-◌ (val (rusanov_flux_ieee u_i u_n)) (val (rusanov_flux_ieee u_p u_i))) (nat 4194304) =
+      q_lin (hr_hi & hl_lo) (reify q_atom) unfold q_follows in tt in
+    let (dh_fin, dh_v) = sub_val binary64 _ _ hr_fin hl_fin (q_lin (dh_lo & dh_hi) (reify q_atom) unfold q_follows in tt) in
+    let (dh_r_lo, dh_r_hi) = val_err_of_fl _ _ (nat 4194304) 1044 dh_v dh_lo dh_hi (q_lin tt (reify q_atom) unfold q_follows in tt) in
+    let dh_e_lo : Q.◌≤◌ (Q.neg (5 // (2 ^ 31))) (Q.◌-◌ (val (Ieee.sub binary64 (rusanov_flux_ieee u_i u_n) (rusanov_flux_ieee u_p u_i))) (Q.◌-◌ (rflux_q (val u_i) (val u_n)) (rflux_q (val u_p) (val u_i)))) =
+      q_lin (dh_r_lo & hre_lo & hle_hi) (reify q_atom) unfold q_follows in tt in
+    let dh_e_hi : Q.◌≤◌ (Q.◌-◌ (val (Ieee.sub binary64 (rusanov_flux_ieee u_i u_n) (rusanov_flux_ieee u_p u_i))) (Q.◌-◌ (rflux_q (val u_i) (val u_n)) (rflux_q (val u_p) (val u_i)))) (5 // (2 ^ 31)) =
+      q_lin (dh_r_hi & hre_hi & hle_lo) (reify q_atom) unfold q_follows in tt in
+    let dh_b_lo : Q.◌≤◌ (Q.neg (nat 4194305)) (val (Ieee.sub binary64 (rusanov_flux_ieee u_i u_n) (rusanov_flux_ieee u_p u_i))) =
+      q_lin (dh_r_lo & dh_lo) (reify q_atom) unfold q_follows in tt in
+    let dh_b_hi : Q.◌≤◌ (val (Ieee.sub binary64 (rusanov_flux_ieee u_i u_n) (rusanov_flux_ieee u_p u_i))) (nat 4194305) =
+      q_lin (dh_r_hi & dh_hi) (reify q_atom) unfold q_follows in tt in
+    -- 2. lam * (h_r - h_l)
+    let pr_lo : Q.◌≤◌ (Q.neg (nat 4194305)) (Q.◌*◌ (val lam) (val (Ieee.sub binary64 (rusanov_flux_ieee u_i u_n) (rusanov_flux_ieee u_p u_i)))) =
+      q_lin (lam_lo & lam_hi & dh_b_lo & dh_b_hi & lam_lo ✕ dh_b_lo & lam_hi ✕ dh_b_hi & lam_lo ✕ dh_b_hi & lam_hi ✕ dh_b_lo)
+        (reify q_atom) unfold q_follows in tt in
+    let pr_hi : Q.◌≤◌ (Q.◌*◌ (val lam) (val (Ieee.sub binary64 (rusanov_flux_ieee u_i u_n) (rusanov_flux_ieee u_p u_i)))) (nat 4194305) =
+      q_lin (lam_lo & lam_hi & dh_b_lo & dh_b_hi & lam_lo ✕ dh_b_lo & lam_hi ✕ dh_b_hi & lam_lo ✕ dh_b_hi & lam_hi ✕ dh_b_lo)
+        (reify q_atom) unfold q_follows in tt in
+    let (pr_fin, pr_v) = mul_val binary64 lam _ lam_fin dh_fin (q_lin (pr_lo & pr_hi) (reify q_atom) unfold q_follows in tt) in
+    let (pr_r_lo, pr_r_hi) = val_err_of_fl _ _ (nat 4194305) 1044 pr_v pr_lo pr_hi (q_lin tt (reify q_atom) unfold q_follows in tt) in
+    let pr_e_lo : Q.◌≤◌ (Q.neg (6 // (2 ^ 31))) (Q.◌-◌ (val (Ieee.mul binary64 lam (Ieee.sub binary64 (rusanov_flux_ieee u_i u_n) (rusanov_flux_ieee u_p u_i)))) (Q.◌*◌ (val lam) (Q.◌-◌ (rflux_q (val u_i) (val u_n)) (rflux_q (val u_p) (val u_i))))) =
+      q_lin (pr_r_lo & lam_lo & lam_hi & dh_e_lo & dh_e_hi & lam_lo ✕ dh_e_lo & lam_hi ✕ dh_e_hi & lam_lo ✕ dh_e_hi & lam_hi ✕ dh_e_lo)
+        (reify q_atom) unfold q_follows in tt in
+    let pr_e_hi : Q.◌≤◌ (Q.◌-◌ (val (Ieee.mul binary64 lam (Ieee.sub binary64 (rusanov_flux_ieee u_i u_n) (rusanov_flux_ieee u_p u_i)))) (Q.◌*◌ (val lam) (Q.◌-◌ (rflux_q (val u_i) (val u_n)) (rflux_q (val u_p) (val u_i))))) (6 // (2 ^ 31)) =
+      q_lin (pr_r_hi & lam_lo & lam_hi & dh_e_lo & dh_e_hi & lam_lo ✕ dh_e_lo & lam_hi ✕ dh_e_hi & lam_lo ✕ dh_e_hi & lam_hi ✕ dh_e_lo)
+        (reify q_atom) unfold q_follows in tt in
+    let pr_b_lo : Q.◌≤◌ (Q.neg (nat 4194306)) (val (Ieee.mul binary64 lam (Ieee.sub binary64 (rusanov_flux_ieee u_i u_n) (rusanov_flux_ieee u_p u_i)))) =
+      q_lin (pr_r_lo & pr_lo) (reify q_atom) unfold q_follows in tt in
+    let pr_b_hi : Q.◌≤◌ (val (Ieee.mul binary64 lam (Ieee.sub binary64 (rusanov_flux_ieee u_i u_n) (rusanov_flux_ieee u_p u_i)))) (nat 4194306) =
+      q_lin (pr_r_hi & pr_hi) (reify q_atom) unfold q_follows in tt in
+    -- 3. u_i - lam * (h_r - h_l)
+    let out_lo : Q.◌≤◌ (Q.neg (nat 4195330)) (Q.◌-◌ (val u_i) (val (Ieee.mul binary64 lam (Ieee.sub binary64 (rusanov_flux_ieee u_i u_n) (rusanov_flux_ieee u_p u_i))))) =
+      q_lin (ui_lo & pr_b_hi) (reify q_atom) unfold q_follows in tt in
+    let out_hi : Q.◌≤◌ (Q.◌-◌ (val u_i) (val (Ieee.mul binary64 lam (Ieee.sub binary64 (rusanov_flux_ieee u_i u_n) (rusanov_flux_ieee u_p u_i))))) (nat 4195330) =
+      q_lin (ui_hi & pr_b_lo) (reify q_atom) unfold q_follows in tt in
+    let (_, out_v) = sub_val binary64 u_i _ ui_fin pr_fin (q_lin (out_lo & out_hi) (reify q_atom) unfold q_follows in tt) in
+    let (out_r_lo, out_r_hi) = val_err_of_fl _ _ (nat 4195330) 1044 out_v out_lo out_hi (q_lin tt (reify q_atom) unfold q_follows in tt) in
+    (q_lin (out_r_lo & pr_e_hi) (reify q_atom) unfold q_follows in tt,
+     q_lin (out_r_hi & pr_e_lo) (reify q_atom) unfold q_follows in tt)
+
+cell_reals8 : (u : List Float) (i : ℕ) → i < 8 → cell_r (reals8 u) i ≡ real (cell_f u i)
+cell_reals8 _ zero _ = refl
+cell_reals8 _ (suc zero) _ = refl
+cell_reals8 _ (suc (suc zero)) _ = refl
+cell_reals8 _ (suc (suc (suc zero))) _ = refl
+cell_reals8 _ (suc (suc (suc (suc zero)))) _ = refl
+cell_reals8 _ (suc (suc (suc (suc (suc zero))))) _ = refl
+cell_reals8 _ (suc (suc (suc (suc (suc (suc zero)))))) _ = refl
+cell_reals8 _ (suc (suc (suc (suc (suc (suc (suc zero))))))) _ = refl
+cell_reals8 _ (suc (suc (suc (suc (suc (suc (suc (suc _)))))))) lt = absurd (omega only lt)
+
+pub step_cell_fp_error : (lam : Float) (u : List Float) (i : ℕ)
+    → AllBounded8 u
+    → BoundedLambda lam
+    → i < 8
+    → Real.◌≤◌ (Real.abs (Real.◌-◌ (real (step_cell_ieee lam u i)) (step_cell_exact (real lam) (reals8 u) i))) eps_step
+step_cell_fp_error lam u i bu blam lt =
+    let bp = bu (prev8 i) omega in
+    let bi = bu i lt in
+    let bn = bu (next8 i) omega in
+    let (e_lo, e_hi) = step_cell_q_err lam (cell_f u (prev8 i)) (cell_f u i) (cell_f u (next8 i)) blam bp bi bn in
+    let eq_step_r : Real.rat {R = ℝ} (step_q (val lam) (val (cell_f u i)) (rflux_q (val (cell_f u i)) (val (cell_f u (next8 i)))) (rflux_q (val (cell_f u (prev8 i))) (val (cell_f u i))))
+                    ≡ step_cell_exact (real lam) (reals8 u) i =
+      let c_i = cell_reals8 u i lt in
+      let c_n = cell_reals8 u (next8 i) omega in
+      let c_p = cell_reals8 u (prev8 i) omega in
+      let r_hr = rat-rflux (val (cell_f u i)) (val (cell_f u (next8 i))) in
+      let r_hl = rat-rflux (val (cell_f u (prev8 i))) (val (cell_f u i)) in
+      let raw = rat-sub _ _ ∙ ap (Real.◌-◌ (real (cell_f u i))) (rat-mul _ _ ∙ ap (Real.◌*◌ (real lam)) (rat-sub _ _ ∙ ap₂ Real.◌-◌ r_hr r_hl)) in
+      raw ∙ rw (c_i, c_n, c_p) refl in
+    subst (λ z. Real.◌≤◌ (Real.abs (Real.◌-◌ (real (step_cell_ieee lam u i)) z)) eps_step) eq_step_r
+      (q_err_to_real _ _ (1 // (2 ^ 28)) e_lo e_hi)
+
+pub step_fp_conservation_defect : (lam : Float) (u : List Float)
+    → AllBounded8 u
+    → BoundedLambda lam
+    → Real.◌≤◌ (Real.abs (Real.◌-◌ (sum8 (reals8 (step_list_ieee lam u))) (sum8 (reals8 u)))) eps_cons
+step_fp_conservation_defect lam u bu blam =
+    let (e0_lo, e0_hi) = of_abs_le _ eps_step (step_cell_fp_error lam u 0 bu blam omega) in
+    let (e1_lo, e1_hi) = of_abs_le _ eps_step (step_cell_fp_error lam u 1 bu blam omega) in
+    let (e2_lo, e2_hi) = of_abs_le _ eps_step (step_cell_fp_error lam u 2 bu blam omega) in
+    let (e3_lo, e3_hi) = of_abs_le _ eps_step (step_cell_fp_error lam u 3 bu blam omega) in
+    let (e4_lo, e4_hi) = of_abs_le _ eps_step (step_cell_fp_error lam u 4 bu blam omega) in
+    let (e5_lo, e5_hi) = of_abs_le _ eps_step (step_cell_fp_error lam u 5 bu blam omega) in
+    let (e6_lo, e6_hi) = of_abs_le _ eps_step (step_cell_fp_error lam u 6 bu blam omega) in
+    let (e7_lo, e7_hi) = of_abs_le _ eps_step (step_cell_fp_error lam u 7 bu blam omega) in
+    let cons_eq : sum8 (step_list_exact (real lam) (reals8 u)) ≡ sum8 (reals8 u) =
+      step_preserves_sum (real lam) (reals8 u) in
+    let sum_lo : Real.◌≤◌ (Real.neg eps_cons) (Real.◌-◌ (sum8 (reals8 (step_list_ieee lam u))) (sum8 (step_list_exact (real lam) (reals8 u)))) =
+      RS.lin (RS.◌&◌ e0_lo (RS.◌&◌ e1_lo (RS.◌&◌ e2_lo (RS.◌&◌ e3_lo (RS.◌&◌ e4_lo (RS.◌&◌ e5_lo (RS.◌&◌ e6_lo e7_lo))))))) (reify RS.atom) unfold RS.follows in tt in
+    let sum_hi : Real.◌≤◌ (Real.◌-◌ (sum8 (reals8 (step_list_ieee lam u))) (sum8 (step_list_exact (real lam) (reals8 u)))) eps_cons =
+      RS.lin (RS.◌&◌ e0_hi (RS.◌&◌ e1_hi (RS.◌&◌ e2_hi (RS.◌&◌ e3_hi (RS.◌&◌ e4_hi (RS.◌&◌ e5_hi (RS.◌&◌ e6_hi e7_hi))))))) (reify RS.atom) unfold RS.follows in tt in
+    abs_le _ eps_cons
+      (subst (λ z. Real.◌≤◌ (Real.neg eps_cons) (Real.◌-◌ (sum8 (reals8 (step_list_ieee lam u))) z)) cons_eq sum_lo)
+      (subst (λ z. Real.◌≤◌ (Real.◌-◌ (sum8 (reals8 (step_list_ieee lam u))) z) eps_cons) cons_eq sum_hi)
+
 
 rusanov_flux_ok : (u_l u_r : Float)
     → BoundedState u_l

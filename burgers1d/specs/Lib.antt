@@ -1,6 +1,6 @@
 -- Phase 0.5 (B-1 & B-2) Burgers 1D exact-real model, Rusanov flux, and periodic uniform 1D step specs.
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌<◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌<◌, ◌^◌
 from RattleFloats.Ieee use Float, binary64, fin, with_sign
 from RattleFloats.Rounds use real
 from RattleFloats.Value use IsFinite
@@ -133,3 +133,27 @@ BoundedFlux h = IsFinite h × Real.◌≤◌ (Real.abs (real h)) (Real.whole 200
 abbrev pub StepResult8 : Float → List Float → List Float → Type 0
 StepResult8 lam u r =
     (i : ℕ) → i < 8 → IsFinite (cell_f r i) × (cell_f r i ≡ step_cell_ieee lam u i)
+
+-- ---- Quantitative binary64 rounding tolerances (B-4, derived from fl_error_in_binade on |u| <= 2^10, |lam| <= 1) ----
+
+abbrev pub eps_pflux : ℝ
+eps_pflux = Real.rat (1 // (2 ^ 33))
+
+abbrev pub eps_rflux : ℝ
+eps_rflux = Real.rat (1 // (2 ^ 30))
+
+abbrev pub eps_step : ℝ
+eps_step = Real.rat (1 // (2 ^ 28))
+
+abbrev pub eps_cons : ℝ
+eps_cons = Real.rat (1 // (2 ^ 25))
+
+abbrev pub reals8 : List Float → List ℝ
+reals8 u =
+    real (cell_f u 0) ∷ real (cell_f u 1) ∷ real (cell_f u 2) ∷ real (cell_f u 3) ∷
+    real (cell_f u 4) ∷ real (cell_f u 5) ∷ real (cell_f u 6) ∷ real (cell_f u 7) ∷ []
+
+abbrev pub step_list_ieee : Float → List Float → List Float
+step_list_ieee lam u =
+    step_cell_ieee lam u 0 ∷ step_cell_ieee lam u 1 ∷ step_cell_ieee lam u 2 ∷ step_cell_ieee lam u 3 ∷
+    step_cell_ieee lam u 4 ∷ step_cell_ieee lam u 5 ∷ step_cell_ieee lam u 6 ∷ step_cell_ieee lam u 7 ∷ []
