@@ -121,14 +121,29 @@ OVER_RC=0
 /usr/bin/time -v bash "$TOP_ML/tools/port/over.sh" "$TOP_ML" "$WORK_OVER" CFDLean.Burgers.Rusanov.consistent > "$OVER_LOG" 2>&1 || OVER_RC=$?
 T1="$(date +%s)"
 OVER_ELAPSED=$((T1 - T0))
-OVER_RSS="$(grep -m1 'Maximum resident set size' "$OVER_LOG" | awk -F: '{gsub(/[^0-9]/,"",$2); print $2}' || true)"
+OVER_RSS="$(grep -m1 'Maximum resident set size' "$OVER_LOG" | awk -F: '{gsub(/[^0-9]/,"",$2); print $2}')"
+if [ -z "$OVER_RSS" ] || ! [[ "$OVER_RSS" =~ ^[0-9]+$ ]] || [ "$OVER_RSS" -le 0 ]; then
+  echo "ERROR: missing or unparseable peak RSS in $OVER_LOG" >&2
+  exit 1
+fi
 OVER_BYTES="$(du -sb "$WORK_OVER" | awk '{print $1}')"
-echo "METRIC[route_a_over]: elapsed=${OVER_ELAPSED}s peak_rss_kb=${OVER_RSS:-0} disk_bytes=${OVER_BYTES} rc=${OVER_RC}"
+echo "METRIC[route_a_over]: elapsed=${OVER_ELAPSED}s peak_rss_kb=${OVER_RSS} disk_bytes=${OVER_BYTES} rc=${OVER_RC}"
 
 EXPECTED_DIAG="this isn't the Mathlib that the library follows (NOTICE.md has its commit)"
 if [ "$OVER_RC" -eq 0 ]; then
+  phase0a_guard "${GUARD_DIRS[@]}"
   CHECK_OVER_LOG="$WORK_OVER/logs/check_over.log"
-  if ! python3 "$TOP_ML/tools/check.py" --over "$WORK_OVER" "$ANTT_DIR" CFDLean.Burgers.Rusanov.consistent > "$CHECK_OVER_LOG" 2>&1; then
+  T0="$(date +%s)"
+  CHECK_OVER_RC=0
+  /usr/bin/time -v python3 "$TOP_ML/tools/check.py" --over "$WORK_OVER" "$ANTT_DIR" CFDLean.Burgers.Rusanov.consistent > "$CHECK_OVER_LOG" 2>&1 || CHECK_OVER_RC=$?
+  T1="$(date +%s)"
+  CHECK_OVER_RSS="$(grep -m1 'Maximum resident set size' "$CHECK_OVER_LOG" | awk -F: '{gsub(/[^0-9]/,"",$2); print $2}')"
+  if [ -z "$CHECK_OVER_RSS" ] || ! [[ "$CHECK_OVER_RSS" =~ ^[0-9]+$ ]] || [ "$CHECK_OVER_RSS" -le 0 ]; then
+    echo "ERROR: missing or unparseable peak RSS in $CHECK_OVER_LOG" >&2
+    exit 1
+  fi
+  echo "METRIC[route_a_check_over]: elapsed=$((T1 - T0))s peak_rss_kb=${CHECK_OVER_RSS} rc=${CHECK_OVER_RC}"
+  if [ "$CHECK_OVER_RC" -ne 0 ]; then
     cat "$CHECK_OVER_LOG"
     echo "ERROR: check.py --over failed after over.sh succeeded" >&2
     exit 1
@@ -136,6 +151,11 @@ if [ "$OVER_RC" -eq 0 ]; then
   if ! grep -q '^PASSED:' "$CHECK_OVER_LOG"; then
     cat "$CHECK_OVER_LOG"
     echo "ERROR: check.py --over missing PASSED: line" >&2
+    exit 1
+  fi
+  grep -E '^PASSED:|declarations are kept' "$CHECK_OVER_LOG"
+  if [ ! -f "$WORK_OVER/left-out.tsv" ] || [ -s "$WORK_OVER/left-out.tsv" ]; then
+    echo "ERROR: $WORK_OVER/left-out.tsv missing or non-empty" >&2
     exit 1
   fi
   python3 - "$WORK_OVER/statements/axioms.txt" <<'PY'
@@ -153,6 +173,7 @@ if not found:
     raise SystemExit("ERROR: empty axioms.txt")
 print("ROUTE_A_OVER_AXIOMS:", sorted(set(found)))
 PY
+  phase0a_guard "${GUARD_DIRS[@]}"
   python3 - "$WORK_OVER" <<'PY'
 import glob, json, subprocess, sys
 from pathlib import Path

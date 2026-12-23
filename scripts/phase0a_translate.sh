@@ -73,8 +73,12 @@ run_timed() {
   /usr/bin/time -v "$@" > "$log_file" 2>&1 || rc=$?
   t1="$(date +%s)"
   elapsed=$((t1 - t0))
-  rss="$(grep -m1 'Maximum resident set size' "$log_file" | awk -F: '{gsub(/[^0-9]/,"",$2); print $2}' || true)"
-  echo "METRIC[$label]: elapsed=${elapsed}s peak_rss_kb=${rss:-0} rc=${rc}"
+  rss="$(grep -m1 'Maximum resident set size' "$log_file" | awk -F: '{gsub(/[^0-9]/,"",$2); print $2}')"
+  if [ -z "$rss" ] || ! [[ "$rss" =~ ^[0-9]+$ ]] || [ "$rss" -le 0 ]; then
+    echo "ERROR: missing or unparseable peak RSS in $log_file for $label" >&2
+    return 1
+  fi
+  echo "METRIC[$label]: elapsed=${elapsed}s peak_rss_kb=${rss} rc=${rc}"
   return "$rc"
 }
 
@@ -293,6 +297,7 @@ print("AXIOMS_VERIFIED:", sorted(set(found)))
 PY
 
 # 9. Per-root antt-core --hashes --kernel proved --show attribution
+phase0a_guard "${GUARD_DIRS[@]}"
 python3 - "$WORK" "${ROOTS[@]}" <<'PY'
 import glob, json, subprocess, sys
 from pathlib import Path
