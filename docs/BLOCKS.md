@@ -27,13 +27,13 @@ Status taxonomy (`docs/STATUS.md`): `Planned` · `Implemented` · `Numerically t
 
 | Block | Instance | Phase | Exact-Real Spec | FP Error | Implementation | Whole-Program Exec | Lean Correspondence | Evidence |
 |---|---|---|---|---|---|---|---|---|
-| **Model** | `Burgers` | 0.5 | `Formally specified` | `Planned` | `Implemented` | `Whole-program verified` | `B0-FLUX` (`Planned`) | [`B-1`](../reviews/B-1.md), [`B-2`](../reviews/B-2.md) |
+| **Model** | `Burgers` | 0.5 | `Fully proved under documented assumptions` | `Planned` | `Implemented` | `Whole-program verified` | `B0-FLUX` (`Planned`) | [`B-1`](../reviews/B-1.md), [`B-2`](../reviews/B-2.md), [`B-3`](../reviews/B-3.md) |
 | **Model** | `Euler-ideal-gas-1D` | 1A | `Planned` | `Planned` | `Planned` | `Planned` | `E1-STATE` (`Planned`) | *TBD* |
-| **Flux** | `Rusanov` | 0.5 / 1A | `Fully proved under documented assumptions` | `Planned` | `Implemented` | `Whole-program verified` | `B0-FLUX`, `E1-FVP` (`Planned`) | [`B-1`](../reviews/B-1.md), [`B-2`](../reviews/B-2.md) |
-| **Mesh** | `periodic-uniform-1D` | 0.5 / 1A | `Formally specified` | `Planned` | `Implemented` | `Whole-program verified` | `B0-STEP`, `E1-FVP` (`Planned`) | [`B-2`](../reviews/B-2.md) |
-| **Boundary** | `periodic` | 0.5 / 1A | `Formally specified` | `Planned` | `Implemented` | `Whole-program verified` | `B0-STEP`, `E1-FVP` (`Planned`) | [`B-2`](../reviews/B-2.md) |
-| **Reconstruction** | `piecewise-constant` | 0.5 / 1A | `Formally specified` | `Planned` | `Implemented` | `Whole-program verified` | `B0-STEP`, `E1-FVP` (`Planned`) | [`B-2`](../reviews/B-2.md) |
-| **Time** | `ForwardEuler` | 0.5 / 1A | `Formally specified` | `Planned` | `Implemented` | `Whole-program verified` | `B0-STEP`, `E1-FVP` (`Planned`) | [`B-2`](../reviews/B-2.md) |
+| **Flux** | `Rusanov` | 0.5 / 1A | `Fully proved under documented assumptions` | `Planned` | `Implemented` | `Whole-program verified` | `B0-FLUX`, `E1-FVP` (`Planned`) | [`B-1`](../reviews/B-1.md), [`B-2`](../reviews/B-2.md), [`B-3`](../reviews/B-3.md) |
+| **Mesh** | `periodic-uniform-1D` | 0.5 / 1A | `Fully proved under documented assumptions` | `Planned` | `Implemented` | `Whole-program verified` | `B0-STEP`, `E1-FVP` (`Planned`) | [`B-2`](../reviews/B-2.md), [`B-3`](../reviews/B-3.md) |
+| **Boundary** | `periodic` | 0.5 / 1A | `Fully proved under documented assumptions` | `Planned` | `Implemented` | `Whole-program verified` | `B0-STEP`, `E1-FVP` (`Planned`) | [`B-2`](../reviews/B-2.md), [`B-3`](../reviews/B-3.md) |
+| **Reconstruction** | `piecewise-constant` | 0.5 / 1A | `Fully proved under documented assumptions` | `Planned` | `Implemented` | `Whole-program verified` | `B0-STEP`, `E1-FVP` (`Planned`) | [`B-2`](../reviews/B-2.md), [`B-3`](../reviews/B-3.md) |
+| **Time** | `ForwardEuler` | 0.5 / 1A | `Fully proved under documented assumptions` | `Planned` | `Implemented` | `Whole-program verified` | `B0-STEP`, `E1-FVP` (`Planned`) | [`B-2`](../reviews/B-2.md), [`B-3`](../reviews/B-3.md) |
 | **Execution** | `scalar-f64` | 0.5 / 1A | `Planned` | `Planned` | `Implemented` | `Whole-program verified` | — (`Planned`) | [`B-2`](../reviews/B-2.md) |
 
 **Later phases (all `Planned`):** Phase 1B (`May ℝ` / `Near` FP refinement), Phase 1C (`AVX2-SIMD` Execution), Phase 1D (`multithread` Execution), Phase 1E (`SSP-RK2/3`, `HLL`, nonuniform 1D, BCs), Phase 2A–2B (2D Cartesian & unstructured triangles), Phase 3 (`MUSCL`, `WENO`, `Roe-3D`, median-dual tetrahedra).
