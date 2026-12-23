@@ -1,0 +1,84 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+ROUTE_A_INFO: head=ae3143357c1dcd554c7ce694e6f582c64d1b3b1d mathlib=56a005855ea17e0b0958f73ec801ae140b0a1679 lean='Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)'
+Build completed successfully (815 jobs).
+METRIC[route_a_lake_build]: elapsed=5s
+METRIC[route_a_over]: elapsed=1067s peak_rss_kb=7365808 disk_bytes=3831075048 rc=2
+ROUTE_A_OVER_DIAG: this isn't the Mathlib that the library follows (NOTICE.md has its commit)
+ROUTE_A_OVER_ROOTS_SHA: actual=993150ad3af3139e22bc931cbf4c17cd704da6ec52ff37b224492462fa9da31a expected=0aad476f7afdd4c40228f70df024d6aec56537d0b2483629ac6f1c574545a684
+ROUTE_A_OVER_STATUS=FAIL:tables_roots_hash_mismatch
+METRIC[base_check]: elapsed=3s peak_rss_kb=103524 rc=0
+METRIC[build_tr]: elapsed=62s peak_rss_kb=489880 rc=0
+METRIC[build_dump_trov]: elapsed=11s peak_rss_kb=1615008 rc=0
+METRIC[dump]: elapsed=4s peak_rss_kb=1418188 rc=0
+654 modules, 66020 constants
+623 constants, 45120 nodes, 0 uses of a constant from a later module
+2392 modules, 228850 constants
+6956 constants, 1105402 nodes, 0 uses of a constant from a later module
+METRIC[translate]: elapsed=5s peak_rss_kb=163192 rc=0
+tr: 457 auxiliary proofs replace their one call
+tr: 7149 items, 10 MB, drafts for 4409 of 4725 declarations with a source range, failures by kind {} (see fail.tsv), 5.0 s; slowest _private.Mathlib.Algebra.Order.Group.MinMax.0.max_sub_max_le_max._proof_1_1 0.0 s, Lean.Grind.Linarith.Poly.combine._unary._proof_1 0.0 s, Lean.Grind.CommRing.Mon.grevlex.nat_eq 0.0 s, Lean.Grind.CommRing.Mon.revlex_k.nat_eq 0.0 s, _private.Init.Grind.Ordered.Linarith.0.Lean.Grind.Linarith.Expr.denote_toPoly'_go 0.0 s
+METRIC[check]: elapsed=16s peak_rss_kb=240960 rc=0
+[12 s] 5237 of 5237 declarations are kept; 0 weren't translated or were refused, and 0 more use those (/media/rausa/cfdrattle_tc/toolchain/work_0a2_a_compat/left-out.tsv)
+PASSED: 5237 of 5237 declarations; each kernel checked 10969 items. The axioms and statements, with all that they mention, are in /media/rausa/cfdrattle_tc/toolchain/work_0a2_a_compat/statements
+AXIOMS_VERIFIED: ['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+ATTRIBUTION[CFDLean.Burgers.Rusanov.consistent] -> ml.CFDLean.Schemes.Burgers.Rusanov.consistent: -- it rests on 7870 other items; items that took an answer from native code: 3567; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+DISK_BYTES: work=198504535 free_4tb_start=41232924672 free_4tb_end=41232642048 free_ssd_start=60548681728 free_ssd_end=60548681728
+TRANSLATE_STATUS=PASS
+ROUTE_A_DISK_BYTES: co=526539963 work_over=3831075048 free_4tb_start=41246126080 free_4tb_end=41232642048 free_ssd_start=60548681728 free_ssd_end=60548681728
+ROUTE_A_SELECTIVE_STATUS=PASS
+ROUTE_B_INFO[--compat]: head=ae3143357c1dcd554c7ce694e6f582c64d1b3b1d mathlib=fc4f59e577feb1a4956671bc04ac18aaaf8cd842 lean='Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)'
+Build completed successfully (1649 jobs).
+METRIC[route_b_lake_build_compat]: elapsed=3s
+ROUTE_B_UPSTREAM_RUNSH_REJECTION=OK (rc=2, matched 'this needs Lean 4.35.0')
+METRIC[base_check]: elapsed=3s peak_rss_kb=103400 rc=0
+METRIC[build_tr]: elapsed=48s peak_rss_kb=490180 rc=0
+METRIC[build_dump_trov]: elapsed=11s peak_rss_kb=1627860 rc=0
+METRIC[dump]: elapsed=3s peak_rss_kb=1449340 rc=0
+669 modules, 66204 constants
+629 constants, 46050 nodes, 0 uses of a constant from a later module
+2474 modules, 235056 constants
+7077 constants, 1134345 nodes, 0 uses of a constant from a later module
+METRIC[translate]: elapsed=4s peak_rss_kb=160652 rc=0
+tr: 480 auxiliary proofs replace their one call
+tr: 7270 items, 10 MB, drafts for 4467 of 4785 declarations with a source range, failures by kind {} (see fail.tsv), 4.7 s; slowest _private.Mathlib.Algebra.Order.Field.Basic.0.sub_self_div_two._proof_1_2 0.0 s, _private.Mathlib.Algebra.Order.Group.MinMax.0.max_sub_max_le_max._proof_1_1 0.0 s, Lean.Grind.CommRing.Mon.revlex_k.nat_eq 0.0 s, Real.instField._proof_6 0.0 s, Lean.Omega.Constraint.combine_sat 0.0 s
+METRIC[check]: elapsed=19s peak_rss_kb=241812 rc=0
+[16 s] 5291 of 5291 declarations are kept; 0 weren't translated or were refused, and 0 more use those (/media/rausa/cfdrattle_tc/toolchain/work_0a2_b_compat/left-out.tsv)
+PASSED: 5291 of 5291 declarations; each kernel checked 10959 items. The axioms and statements, with all that they mention, are in /media/rausa/cfdrattle_tc/toolchain/work_0a2_b_compat/statements
+AXIOMS_VERIFIED: ['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+ATTRIBUTION[CFDLean.Burgers.Rusanov.consistent] -> ml.CFDLean.Schemes.Burgers.Rusanov.consistent: -- it rests on 7844 other items; items that took an answer from native code: 3585; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+DISK_BYTES: work=204819823 free_4tb_start=41232269312 free_4tb_end=41232166912 free_ssd_start=60548681728 free_ssd_end=60548685824
+TRANSLATE_STATUS=PASS
+ROUTE_B_DISK_BYTES[--compat]: co=7868912408 free_4tb_start=41232642048 free_4tb_end=41232166912 free_ssd_start=60548681728 free_ssd_end=60548685824
+ROUTE_B_STATUS[compat]=PASS
+ROUTE_B_INFO[--progressive]: head=ae3143357c1dcd554c7ce694e6f582c64d1b3b1d mathlib=fc4f59e577feb1a4956671bc04ac18aaaf8cd842 lean='Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)'
+Build completed successfully (6403 jobs).
+METRIC[route_b_lake_build_progressive]: elapsed=4s
+ROUTE_B_UPSTREAM_RUNSH_REJECTION=OK (rc=2, matched 'this needs Lean 4.35.0')
+METRIC[base_check]: elapsed=3s peak_rss_kb=104440 rc=0
+METRIC[build_tr]: elapsed=68s peak_rss_kb=489316 rc=0
+METRIC[build_dump_trov]: elapsed=11s peak_rss_kb=1630120 rc=0
+METRIC[dump]: elapsed=6s peak_rss_kb=3063424 rc=0
+669 modules, 66204 constants
+629 constants, 46050 nodes, 0 uses of a constant from a later module
+4918 modules, 456926 constants
+12132 constants, 2048689 nodes, 0 uses of a constant from a later module
+METRIC[translate]: elapsed=9s peak_rss_kb=258008 rc=0
+tr: 827 auxiliary proofs replace their one call
+tr: 12357 items, 20 MB, drafts for 7821 of 8243 declarations with a source range, failures by kind {} (see fail.tsv), 8.1 s; slowest _private.CFDLean.Schemes.Euler.FV1DPositivity.0.CFDLean.Euler1D.split_admiss 0.1 s, CFDLean.Euler1D.step_admissible 0.1 s, CauSeq.addGroupWithOne._proof_1 0.0 s, _private.CFDLean.Schemes.Euler.FV1DPositivity.0.CFDLean.Euler1D.linear_iff 0.0 s, Lean.Grind.CommRing.Mon.revlex_k.nat_eq 0.0 s
+METRIC[check]: elapsed=34s peak_rss_kb=288860 rc=0
+[23 s] 9538 of 9538 declarations are kept; 0 weren't translated or were refused, and 0 more use those (/media/rausa/cfdrattle_tc/toolchain/work_0a2_b_prog/left-out.tsv)
+PASSED: 9538 of 9538 declarations; each kernel checked 15730 items. The axioms and statements, with all that they mention, are in /media/rausa/cfdrattle_tc/toolchain/work_0a2_b_prog/statements
+AXIOMS_VERIFIED: ['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+ATTRIBUTION[CFDLean.Burgers.physicalFlux] -> ml.CFDLean.Physics.Burgers.Flux.CFDLean-Burgers-physical_flux: -- it rests on 6031 other items; items that took an answer from native code: 2443; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+ATTRIBUTION[CFDLean.Burgers.Rusanov.consistent] -> ml.CFDLean.Schemes.Burgers.Rusanov.consistent: -- it rests on 7848 other items; items that took an answer from native code: 3586; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+ATTRIBUTION[CFDLean.FV1D.face_self] -> ml.CFDLean.Discrete.Periodic.Rusanov.face_self: -- it rests on 7359 other items; items that took an answer from native code: 3309; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+ATTRIBUTION[CFDLean.FV1D.step_constant] -> ml.CFDLean.Discrete.Periodic.Rusanov.step_constant: -- it rests on 7365 other items; items that took an answer from native code: 3311; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+ATTRIBUTION[CFDLean.FV1D.step_sum] -> ml.CFDLean.Discrete.Periodic.Rusanov.step_sum: -- it rests on 6428 other items; items that took an answer from native code: 2514; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+ATTRIBUTION[CFDLean.Burgers.Rusanov.step_bounds] -> ml.CFDLean.Schemes.Burgers.RusanovStability.step_bounds: -- it rests on 8490 other items; items that took an answer from native code: 4055; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+ATTRIBUTION[CFDLean.physicalFlux] -> ml.CFDLean.Physics.Euler.PhysicalFlux.CFDLean-physical_flux: -- it rests on 6348 other items; items that took an answer from native code: 2560; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+ATTRIBUTION[CFDLean.Euler1D.step_admissible] -> ml.CFDLean.Schemes.Euler.FV1DPositivity.step_admissible: -- it rests on 12185 other items; items that took an answer from native code: 5078; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+CONSERVATIVE_CHECK=PASS (ml.CFDLean.Physics.Euler.State.Conservative, kind=data, reachable from both CFDLean.physicalFlux and CFDLean.Euler1D.step_admissible)
+DISK_BYTES: work=334934430 free_4tb_start=41232154624 free_4tb_end=41231069184 free_ssd_start=60548685824 free_ssd_end=60548689920
+TRANSLATE_STATUS=PASS
+ROUTE_B_DISK_BYTES[--progressive]: co=7868912408 free_4tb_start=41232166912 free_4tb_end=41231069184 free_ssd_start=60548685824 free_ssd_end=60548689920
+ROUTE_B_STATUS[progressive]=PASS

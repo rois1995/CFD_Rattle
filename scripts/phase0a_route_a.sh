@@ -202,6 +202,7 @@ if not rests:
     raise SystemExit(f"ERROR: missing '-- it rests on' for {antt_name}")
 print(f"ATTRIBUTION_OVER[CFDLean.Burgers.Rusanov.consistent] -> {antt_name}: {rests[-1]}")
 PY
+  OVER_BYTES="$(du -sb "$WORK_OVER" | awk '{print $1}')"
   echo "ROUTE_A_OVER_STATUS=PASS"
 elif [ "$OVER_RC" -eq 2 ] && grep -Fq "$EXPECTED_DIAG" "$OVER_LOG" && [ -f "$WORK_OVER/tables/roots.txt" ]; then
   ACTUAL_ROOTS_SHA="$(sha256sum "$WORK_OVER/tables/roots.txt" | awk '{print $1}')"
