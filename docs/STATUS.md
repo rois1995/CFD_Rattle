@@ -9,7 +9,7 @@
 |---|---|---|---|
 | **Phase 0** | Toolchain bootstrap (4TB), external Bazel workspace, scalar + `f64` + whole-program + SIMD/thread smoke tests | `Whole-program verified` | Bootstrap complete (`build/rattle` 107 MB); all items (a)–(e) **ACCEPTED** & cold-replayed with zero axioms: `P0-A` (`scalar_smoke`), `P0-B` (`float_smoke`), `P0-E` (`simd_smoke` + `thread_smoke`, `reviews/P0-E.implementation-2.md`, `reviews/P0-E.final-replay.log`, peak RSS `14.49 GiB`, `101 GiB` free on 4TB). |
 | **Phase 0.5** | Verified Burgers 1D periodic Rusanov + Forward Euler (`f64` scalar) | `Whole-program verified` | `B-1` (flux model & consistency), `B-2` (periodic uniform 1D `N=8, K=4` step + whole-program `-O3` executable), `B-3` (exact-real periodic conservation, interface pairing, & constant-state preservation), `B-4` (quantitative `f64` rounding bounds & FP conservation defect), and `B-5` (exact-real incremental form, CFL `1/2`, & discrete maximum principle `step_bounds`) **ACCEPTED** & cold-replayed (all 0 axioms). **Executable & proof limits:** `N = 8` and `K = 4` are hardcoded (no loops, no external input); the discrete maximum principle is proved only over exact reals (no `f64` proof that states remain bounded across arbitrary steps). Open exact-real items (deferred): classical flux monotonicity (`eval_mono_left`/`eval_anti_right`) and TVD (`step_totalVariation_le`). Next: Phase 0A (`0A-1`–`0A-5`). |
-| **Phase 0A** | Automatic Lean-to-AnTT translation (`antt/mathlib` pipeline, Lean 4.35/4.36 compat, `CFD_Lean` minimal slice, native `ℝ` bridge, Rattle integration, scalability) | `Planned` | Scheduled after Phase 0.5 (owner decision 2026-12-22); upstream audit complete; will run `0A-1`–`0A-5` within 2-core / 12h / $\ge 30$ GiB free limits. |
+| **Phase 0A** | Automatic Lean-to-AnTT translation (`antt/mathlib` pipeline, Lean 4.35/4.36 compat, `CFD_Lean` minimal slice, native `ℝ` bridge, Rattle integration, scalability) | `Partially proved` | `0A-1b` (Phase 0A.1 upstream `run.sh small` reproduction & 4TB Lean 4.35.0 + Mathlib `56a00585` isolation) **ACCEPTED** & replayed (`3877/3877` decls, `9046` items/kernel, standalone axioms `{ac, lem, ml.Base.Choice.eps}`); next: `0A-1c` (move `.toolchain/` to SSD ext4 loop image), then `0A-2`–`0A-5`. |
 | **Phase 1A** | Scalar Compressible Euler 1D (Rusanov + FE, periodic uniform) | `Planned` | Target parity case: `CFD_Lean` `cases/euler-density-wave.json`. |
 | **Phase 1B** | Quantitative FP refinement (`May ℝ` / `Near`) | `Planned` | Will reuse `RattleIeee` / `Near` lemmas from upstream Rattle. |
 | **Phase 1C** | Verified AVX2 SIMD (`Simd<f64, 4>`) | `Planned` | SoA vs AoSoA measured benchmark + lane-wise refinement. |
@@ -31,6 +31,7 @@
 | `B-3` | `be39c8c` | `ACCEPT` (impl r1 + final replay) | `∅` | `15.2s` / `30m 13s` | `12.72 GiB` (`bazel`+`rattle` RSS) | `95 GiB` |
 | `B-4` | `9d4bbd6` | `ACCEPT` (impl r1 + final replay) | `∅` | `15.9s` / `24m 29s` | `14.40 GiB` (`bazel`+`rattle` RSS) | `92 GiB` |
 | `B-5` | `be2663f` | `ACCEPT` (impl r1 + final replay) | `∅` | `14.9s` / `16m 59s` | `14.24 GiB` (`bazel`+`rattle` RSS) | `92 GiB` |
+| `0A-1b` | `f096963` | `ACCEPT` (impl r2 + final replay) | `ac`, `lem`, `ml.Base.Choice.eps` (standalone) | `1m 41s` (`run_small`) / `41m 52s` (1st `run_small` on 4TB) | `1.55 GiB` (indiv. proc. RSS) | `39.2 GiB` |
 
 ## Host Environment & Resource Log
 
