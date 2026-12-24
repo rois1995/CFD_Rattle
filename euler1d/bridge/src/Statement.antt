@@ -1,0 +1,70 @@
+-- Exact-real 1D ideal-gas Euler over native reals.Dedekind.ℝ: admissible states, physical flux,
+-- Rusanov face and forward-Euler step on the periodic cells 0 .. n.
+-- No division and no square root: velocity, pressure and sound speed are fixed by `Primitive`.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use abs, max, rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Rational.Rat use ◌//◌
+from std.Path use ◌≡◌
+
+-- rho u = m,  p = (gamma - 1) (E - m u / 2),  0 ≤ c,  rho c² = gamma p
+abbrev pub Primitive : (gamma rho mom en vel prs snd : ℝ) → Type 1
+Primitive gamma rho mom en vel prs snd =
+    (rho * vel ≡ mom)
+      × (prs ≡ (gamma - 𝟙) * (en - mom * vel * rat (1 // 2)))
+      × (𝟘 ≤ snd)
+      × (rho * (snd * snd) ≡ gamma * prs)
+
+abbrev pub Admissible : (gamma rho mom en vel prs snd : ℝ) → Type 1
+Admissible gamma rho mom en vel prs snd =
+    (𝟘 < rho) × (𝟘 < prs) × Primitive gamma rho mom en vel prs snd
+
+abbrev pub flux_mass : (mom en vel prs : ℝ) → ℝ
+flux_mass mom _ _ _ = mom
+
+abbrev pub flux_mom : (mom en vel prs : ℝ) → ℝ
+flux_mom mom _ vel prs = mom * vel + prs
+
+abbrev pub flux_en : (mom en vel prs : ℝ) → ℝ
+flux_en _ en vel prs = (en + prs) * vel
+
+abbrev pub wave_end : (vel snd : ℝ) → ℝ
+wave_end vel snd = abs vel + snd
+
+abbrev pub rusanov_face : (a f_l f_r u_l u_r : ℝ) → ℝ
+rusanov_face a f_l f_r u_l u_r = (f_l + f_r) * rat (1 // 2) - a * rat (1 // 2) * (u_r - u_l)
+
+abbrev pub update : (lam a_l a_r f_l f_c f_r u_l u_c u_r : ℝ) → ℝ
+update lam a_l a_r f_l f_c f_r u_l u_c u_r =
+    u_c - lam * (rusanov_face a_r f_c f_r u_c u_r - rusanov_face a_l f_l f_c u_l u_c)
+
+-- Periodic neighbours on the cells 0 .. n
+abbrev pub right : ℕ → ℕ → ℕ
+right n k = suc k % suc n
+
+unfoldable pub left : ℕ → ℕ → ℕ
+left n zero = n
+left _ (suc k) = k
+
+abbrev pub speed : (vel snd : ℕ → ℝ) → ℕ → ℕ → ℝ
+speed vel snd j k = max (wave_end (vel j) (snd j)) (wave_end (vel k) (snd k))
+
+-- One forward-Euler step of one component: `f` its flux in each cell, `q` its value, lam = dt / dx
+abbrev pub step : ℕ → ℝ → (vel snd f q : ℕ → ℝ) → ℕ → ℝ
+step n lam vel snd f q i =
+    update lam (speed vel snd (left n i) i) (speed vel snd i (right n i))
+      (f (left n i)) (f i) (f (right n i)) (q (left n i)) (q i) (q (right n i))
+
+abbrev pub step_rho : ℕ → ℝ → (rho mom en vel prs snd : ℕ → ℝ) → ℕ → ℝ
+step_rho n lam rho mom en vel prs snd =
+    step n lam vel snd (λ k. flux_mass (mom k) (en k) (vel k) (prs k)) rho
+
+abbrev pub step_mom : ℕ → ℝ → (rho mom en vel prs snd : ℕ → ℝ) → ℕ → ℝ
+step_mom n lam rho mom en vel prs snd =
+    step n lam vel snd (λ k. flux_mom (mom k) (en k) (vel k) (prs k)) mom
+
+abbrev pub step_en : ℕ → ℝ → (rho mom en vel prs snd : ℕ → ℝ) → ℕ → ℝ
+step_en n lam rho mom en vel prs snd =
+    step n lam vel snd (λ k. flux_en (mom k) (en k) (vel k) (prs k)) en

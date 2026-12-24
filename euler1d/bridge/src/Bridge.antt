@@ -1,0 +1,157 @@
+-- Native reals.Dedekind.ℝ Euler theorems, proved from translated CFD_Lean theorems
+-- through CFDEulerBridge (iso_of_bare).
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌<◌, ◌≤◌ as ◌≤ℕ◌
+use euler_bridge.Facts as Facts
+from euler_bridge.Facts use le, out
+from euler_bridge.Statement use
+    Admissible, flux_en, flux_mass, flux_mom, left, right, rusanov_face, speed, step_en,
+    step_mom, step_rho, wave_end
+from ml.Base.Nat use Nat-add
+from ml.Base.Prop use El, prf
+use ml.CFDEulerBridge as CFDE
+use native.Nat as Nat
+from native.Bridge use le_prop
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, 𝟙, ◌*◌, ◌+◌ as ◌+ʳ◌, ◌-◌, ◌<◌ as ◌<ʳ◌, ◌≤◌ as ◌≤ʳ◌
+use reals.Field.FieldLaws as F
+from reals.Field.Solve use algebra, alike, fold-rat, over, reify, ring
+from reals.Rational.Rat use ◌//◌
+from reals_classical.Classical use by_contradiction
+from std.Logic use ∥∥₁_elim
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+not_le : (x y : ℝ) → x <ʳ y → ¬ El (le y x)
+not_le x y h k = F.not-lt_of_≤ y x (out k) h
+
+lt_of_not_le : (x y : ℝ) → ¬ El (le y x) → x <ʳ y
+lt_of_not_le x y h =
+    by_contradiction (F.<_prop x y) λ n. h (prf (F.≤_of_not-lt y x n))
+
+right_last : (n : ℕ) → right n n ≡ 0
+right_last n = Nat.mod_self (suc n)
+
+right_next : (n k q : ℕ) → k + suc q ≡ n → right n k ≡ suc k
+right_next n k q e = Nat.mod-eq_of_lt omega
+
+left_right_native : (n k q : ℕ) → k + q ≡ n → left n (right n k) ≡ k
+unfolding left
+left_right_native n k zero e =
+    let same : k ≡ n = omega in
+    ap (left n) (ap (right n) same ∙ right_last n) ∙ sym same
+left_right_native n k (suc q) e = ap (left n) (right_next n k q e)
+
+add_suc : (k q : ℕ) → k + suc q ≡ suc (k + q)
+add_suc k q = omega
+
+nat_add : (k q : ℕ) → Nat-add k q ≡ k + q
+nat_add k zero = omega
+nat_add k (suc q) = ap suc (nat_add k q) ∙ sym (add_suc k q)
+
+from_nat_add : (k q n : ℕ) → Nat-add k (suc q) ≡ n → suc (k + q) ≡ n
+from_nat_add k q n e = sym (nat_add k (suc q) ∙ add_suc k q) ∙ e
+
+-- `k ≤ n` as the translated statements write it
+abbrev Reached : (n k : ℕ) → Type 0
+Reached n k = ∥ ((q : ℕ) × (Nat-add k q ≡ n)) ∥₁
+
+within : (n k : ℕ) → k ≤ℕ n → Reached n k
+within n k h = ∣ (Prim.Native.Nat.◌-◌ n k, nat_add k _ ∙ omega) ∣₁
+
+inside : (n k : ℕ) → Reached n k → k ≤ℕ n
+inside n k h = ∥∥₁_rec le_prop (λ (q, e). omega (sym (nat_add k q) ∙ e)) h
+
+left_right : (n k : ℕ) → Reached n k → left n (right n k) ≡ k
+left_right n k h =
+    ∥∥₁_elim h (Nat.ℕ_set _ _) λ (q, e). left_right_native n k q (sym (nat_add k q) ∙ e)
+
+two_is : Real.whole {R = ℝ} 2 ≡ 𝟙 +ʳ 𝟙
+two_is = aux 𝟘
+  where
+    aux : (x : ℝ) → Real.whole {R = ℝ} 2 ≡ 𝟙 +ʳ 𝟙
+    aux = over (algebra ℝ) 1 _ λ ρ. simp (reify, fold-rat ρ) (ring _ _ _ _ unfold alike in tt)
+
+-- From CFDLean.Euler1D.face_consistent
+pub euler_face_consistent : (gamma rho mom en vel prs snd : ℝ)
+    → 𝟙 <ʳ gamma
+    → Admissible gamma rho mom en vel prs snd
+    → (rusanov_face (Real.max (wave_end vel snd) (wave_end vel snd))
+          (flux_mass mom en vel prs) (flux_mass mom en vel prs) rho rho ≡ flux_mass mom en vel prs)
+      × (rusanov_face (Real.max (wave_end vel snd) (wave_end vel snd))
+          (flux_mom mom en vel prs) (flux_mom mom en vel prs) mom mom ≡ flux_mom mom en vel prs)
+      × (rusanov_face (Real.max (wave_end vel snd) (wave_end vel snd))
+          (flux_en mom en vel prs) (flux_en mom en vel prs) en en ≡ flux_en mom en vel prs)
+euler_face_consistent gamma rho mom en vel prs snd g_gt (r_pos, p_pos, (is_vel, is_prs, c_low, is_snd)) =
+    let res = CFDE.euler_face_consistent {1} ℝ ⦃cR = Facts.ℝ_coded⦄
+      𝟘 𝟙 (Real.rat (1 // 2)) ◌+ʳ◌ ◌-◌ ◌*◌ Real.neg le Real.abs Real.max
+      F.add_assoc F.add_comm F.add-zero F.add-neg
+      F.mul_assoc F.mul_comm F.mul-one F.mul-add
+      Facts.zero≢one Facts.inverse
+      (λ x. prf (F.≤_refl x)) (λ x y z h k. prf (F.≤_trans x y z (out h) (out k)))
+      (λ x y h k. F.≤_antisymm x y (out h) (out k)) Facts.total
+      (λ x y z h. prf (F.add_mono ℝ x y z (out h)))
+      (λ x y h k. prf (F.mul_nonneg x y (out h) (out k)))
+      Facts.least_upper_bound
+      Facts.sub_spec Facts.half_spec Facts.abs_spec Facts.max_spec
+      gamma rho mom en vel prs snd (not_le _ _ g_gt) (not_le _ _ r_pos) (not_le _ _ p_pos)
+      (is_vel, (is_prs, (prf c_low, is_snd))) in
+    (res.0, res.1.0, res.1.1)
+
+-- From CFDLean.pressure_toConservative (d = 1): k = 1 / (gamma - 1)
+pub euler_pressure_of_primitive : (gamma k rho vel prs : ℝ)
+    → ¬ (rho ≡ 𝟘)
+    → k * (gamma - 𝟙) ≡ 𝟙
+    → (gamma - 𝟙) * (prs * k +ʳ rho * vel * vel * Real.rat (1 // 2)
+        - rho * vel * vel * Real.rat (1 // 2)) ≡ prs
+euler_pressure_of_primitive gamma k rho vel prs r_nz k_is =
+    CFDE.euler_pressure_of_primitive {1} ℝ ⦃cR = Facts.ℝ_coded⦄
+      𝟘 𝟙 (Real.rat (1 // 2)) ◌+ʳ◌ ◌-◌ ◌*◌ Real.neg le
+      F.add_assoc F.add_comm F.add-zero F.add-neg
+      F.mul_assoc F.mul_comm F.mul-one F.mul-add
+      Facts.zero≢one Facts.inverse
+      (λ x. prf (F.≤_refl x)) (λ x y z h k. prf (F.≤_trans x y z (out h) (out k)))
+      (λ x y h k. F.≤_antisymm x y (out h) (out k)) Facts.total
+      (λ x y z h. prf (F.add_mono ℝ x y z (out h)))
+      (λ x y h k. prf (F.mul_nonneg x y (out h) (out k)))
+      Facts.least_upper_bound Facts.sub_spec Facts.half_spec
+      gamma k rho vel prs r_nz k_is
+
+-- From CFDLean.Euler1D.step_admissible, on the n + 1 periodic cells 0 .. n
+pub euler_step_admissible : (n : ℕ) (gamma lam : ℝ) (rho mom en vel prs snd : ℕ → ℝ)
+    → 𝟙 <ʳ gamma
+    → 𝟘 ≤ʳ lam
+    → ((k : ℕ) → k ≤ℕ n → Admissible gamma (rho k) (mom k) (en k) (vel k) (prs k) (snd k))
+    → ((k : ℕ)
+        → k ≤ℕ n
+        → lam * (speed vel snd (left n k) k +ʳ speed vel snd k (right n k)) ≤ʳ Real.whole 2)
+    → (i : ℕ)
+    → i ≤ℕ n
+    → (𝟘 <ʳ step_rho n lam rho mom en vel prs snd i)
+      × ((v : ℝ)
+          → step_rho n lam rho mom en vel prs snd i * v ≡ step_mom n lam rho mom en vel prs snd i
+          → 𝟘 <ʳ (gamma - 𝟙) * (step_en n lam rho mom en vel prs snd i
+              - step_mom n lam rho mom en vel prs snd i * v * Real.rat (1 // 2)))
+euler_step_admissible n gamma lam rho mom en vel prs snd g_gt lam_low cells cfl i i_in =
+    let res =
+      CFDE.euler_step_admissible {1} ℝ ⦃cR = Facts.ℝ_coded⦄
+        𝟘 𝟙 (Real.rat (1 // 2)) ◌+ʳ◌ ◌-◌ ◌*◌ Real.neg le Real.abs Real.max
+        F.add_assoc F.add_comm F.add-zero F.add-neg
+        F.mul_assoc F.mul_comm F.mul-one F.mul-add
+        Facts.zero≢one Facts.inverse
+        (λ x. prf (F.≤_refl x)) (λ x y z h k. prf (F.≤_trans x y z (out h) (out k)))
+        (λ x y h k. F.≤_antisymm x y (out h) (out k)) Facts.total
+        (λ x y z h. prf (F.add_mono ℝ x y z (out h)))
+        (λ x y h k. prf (F.mul_nonneg x y (out h) (out k)))
+        Facts.least_upper_bound
+        Facts.sub_spec Facts.half_spec Facts.abs_spec Facts.max_spec
+        n (right n) (left n) (right_last n) (λ k q e. right_next n k q (add_suc k q ∙ from_nat_add k q n e)) (left_right n)
+        gamma lam rho mom en vel prs snd (not_le _ _ g_gt) (prf lam_low)
+        (λ k h.
+          let (r_pos, p_pos, (is_vel, is_prs, c_low, is_snd)) = cells k (inside n k h) in
+          (not_le _ _ r_pos, (not_le _ _ p_pos, (is_vel, (is_prs, (prf c_low, is_snd))))))
+        (λ k h. prf (subst (λ z. lam * (speed vel snd (left n k) k +ʳ speed vel snd k (right n k)) ≤ʳ z)
+          two_is (cfl k (inside n k h))))
+        i (within n i i_in) _ _ _ refl refl refl in
+    (lt_of_not_le _ _ res.0, λ v is. lt_of_not_le _ _ (res.1 v is))
