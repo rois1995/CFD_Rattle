@@ -58,7 +58,7 @@ rules = re.findall(r"^rattle_binary\($(.*?)^\)$", build, re.M | re.S)
 if not rules or len(rules) != len(re.findall(r"^\w+\(", build, re.M)) - 1:
     raise SystemExit("ERROR: BUILD.bazel must hold only load(...) and rattle_binary(...)")
 for rule in rules:
-    attrs = re.findall(r"^    (\w+) = ", rule, re.M)
+    attrs = re.findall(r"(\w+)\s*=", re.sub(r'"[^"]*"', "", rule))
     if not set(attrs) <= {"name", "fallback", "o3", "deps", "proofs", "root", "specs", "srcs"}:
         raise SystemExit(f"ERROR: attribute not allowed in BUILD.bazel (such as proved, axioms): {attrs}")
     if "    fallback = False,\n" not in rule or "    o3 = True,\n" not in rule:

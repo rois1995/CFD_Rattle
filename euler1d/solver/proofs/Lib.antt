@@ -41,7 +41,7 @@ from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
--- ---- Exact reals: conserved and primitive values determine each other
+-- ---- Exact reals: conserved values from primitive values, and back for m and E
 
 pub primitive_of_conserved : (gamma k rho vel prs snd : ℝ)
     → Real.◌*◌ k (Real.◌-◌ gamma Real.𝟙) ≡ Real.𝟙
