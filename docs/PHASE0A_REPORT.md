@@ -1,0 +1,104 @@
+# Phase 0A — Automatic Lean-to-AnTT Translation Feasibility & Architecture Decision
+
+**Pinned `CFD_Lean` reference:** `ae3143357c1dcd554c7ce694e6f582c64d1b3b1d` (Lean `4.36.0`, Mathlib `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`, unmodified).  
+**Pinned `rattle` reference:** `3237c1496bb7566637d2bacf51c67d8c984d4e56` (upstream `antt/mathlib` targets Lean `4.35.0`, Mathlib `56a005855ea17e0b0958f73ec801ae140b0a1679`, unmodified).  
+**Host & limits:** Intel Core i7-9700, 62 GiB RAM, 2-core cap (`taskset -c 0,1`, `JOBS=2`), `.toolchain/` on ext4 loop image `/media/rausa/cfdrattle_tc` (SSD, `usb-storage`, `0` USB resets).
+
+---
+
+## 1. Executive Decision: Architecture B
+
+By the fixed pre-measurement thresholds in `PROPOSAL.md` §5 (applied without modification via `scripts/phase0a_scalability.sh`), **all 6 criteria fall in the Pass column** (`IMPLIED_ARCHITECTURE=B`). Applying the `PROPOSAL.md` §5 selection rule between A and B — because Rattle `f64` verification contracts require native `reals.Dedekind.ℝ` interoperability (`Near` floating-point refinement, demonstrated in `0A-3` and `0A-4`) without leaking translated Lean encodings into Rattle specs — **CFD_Rattle selects Architecture B**:
+
+- **`CFD_Lean` (`ae314335`, Lean `4.36.0`):** remains the authoritative mathematical development for exact-real finite-volume theorems.
+- **Selective automatic translation (`scripts/phase0a_translate.sh` via `.toolchain/translator_copy/`):** translates only the transitive dependency closure of required theorem roots directly from unmodified `CFD_Lean` (Route (b)), with **zero patches** to `Dump.lean`, `tr`, or `TrOv.lean` and **zero unsupported declarations** across all 7 tested tiers.
+- **Reusable native `reals.Dedekind.ℝ` bridge (`phase0a/bridge/`, `iso_of_bare`):** transfers translated theorems onto native AnTT `reals.Dedekind.ℝ` and `rattle_logic` once per mathematical structure.
+- **Native Rattle `f64` refinement & compilation:** proves floating-point rounding bounds, memory safety, SIMD, multithreading, and `-O3` machine-code compilation natively in Rattle.
+
+---
+
+## 2. Route (a) vs. Route (b) Summary (`0A-2b`)
+
+| Route | Toolchain / Mathlib | Method | Outcome | Resource Cost (2 cores, SSD) |
+|---|---|---|---|---|
+| **Route (a) — `over.sh`** | Lean `4.35.0` + Mathlib `56a00585` | Unmodified `rattle/antt/mathlib/tools/port/over.sh` | **FAIL** at `tables.sh:51` (`rc=2`, `roots.txt` SHA-256 `993150ad... != 0aad476f...`) | `1220s`, `6.92 GiB` peak RSS, `3.57 GB` work |
+| **Route (a) — selective** | Lean `4.35.0` + Mathlib `56a00585` | `scripts/phase0a_translate.sh` (`CFDLean.Burgers.Rusanov.consistent`) | **PASS** (`5,237/5,237` decls, `0` unsupported, `10,969` dual-kernel items) | `15s` check, `2.91 GiB` peak RSS |
+| **Route (b) — upstream `run.sh`** | Lean `4.36.0` + Mathlib `fc4f59e5` | Unmodified `rattle/antt/mathlib/tools/run.sh` | **REJECTED** (`rc=2`, `this needs Lean 4.35.0`) | < `1s` |
+| **Route (b) — selective (adopted)** | Lean `4.36.0` + Mathlib `fc4f59e5` (unmodified `CFD_Lean` `ae314335`) | `scripts/phase0a_translate.sh` (adapted `Base/{Prop,Iter,Choice}.antt` + `check.py` using `coded.Choice.eps`; **0 patches** to `Dump.lean`, `tr`, `TrOv.lean`) | **PASS** (`9,538/9,538` decls across 8 Burgers + Euler 1D roots in `0A-2b`; 7/7 tiers in `0A-5`) | `26–38s` check (`0A-2b`), `2.92 GiB` peak RSS |
+
+---
+
+## 3. Progressive 7-Tier Scalability Measurements (`0A-5`)
+
+Measured by `scripts/phase0a_scalability.sh` at `taskset -c 0,1`, `JOBS=2` (initial `lake build` of all 7 tier modules: `186s`, `3.63 GiB` peak RSS; cached `lake build`: `2s`, `0.86 GiB` RSS):
+
+| Tier | Kind | `CFD_Lean` Module | Root Declaration | Status | Kept / Total Decls | Unsup. | Wall (`dtc`) | Peak RSS | Work Disk | Axioms (`statements/axioms.txt`) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1. `burgers_1d` | Core 1D | `CFDLean.Schemes.Burgers.RusanovStability` | `CFDLean.Burgers.Rusanov.step_bounds` | **PASS** | `5,876 / 5,876` | `0` | `47s` (`14s`) | `2.93 GiB` | `0.214 GB` | `ac`, `lem`, `coded.Choice.eps` |
+| 2. `euler_1d_positivity` | Core 1D | `CFDLean.Schemes.Euler.FV1DPositivity` | `CFDLean.Euler1D.step_admissible` | **PASS** | `9,452 / 9,452` | `0` | `51s` (`19s`) | `1.82 GiB` | `0.267 GB` | `ac`, `lem`, `coded.Choice.eps` |
+| 3. `ssp_rk3` | Extended | `CFDLean.Schemes.Burgers.RusanovSSP` | `CFDLean.Burgers.Rusanov.ssprk3Step_iterate_stable` | **PASS** | `6,360 / 6,360` | `0` | `47s` (`14s`) | `2.91 GiB` | `0.222 GB` | `ac`, `lem`, `coded.Choice.eps` |
+| 4. `hll_flux` | Extended | `CFDLean.Exec.FV.Contracts.Blocks.Extension.HLL` | `CFDLean.Exec.FV.Contracts.Blocks.burgersHLL_fluxContract` | **PASS** | `6,022 / 6,022` | `0` | `45s` (`14s`) | `3.27 GiB` | `0.215 GB` | `ac`, `lem`, `coded.Choice.eps` |
+| 5. `higher_order_muscl` | Extended | `CFDLean.Schemes.Burgers.RusanovLimiters` | `CFDLean.Burgers.Rusanov.musclSsprk3Step_minmodFactor_iterate_stable` | **PASS** | `9,907 / 9,907` | `0` | `53s` (`21s`) | `2.92 GiB` | `0.271 GB` | `ac`, `lem`, `coded.Choice.eps` |
+| 6. `euler_2d` | Extended | `CFDLean.Schemes.FixedMeshEuler` | `CFDLean.FixedEuler.component_balance` | **PASS** | `9,703 / 9,703` | `0` | `51s` (`19s`) | `2.31 GiB` | `0.269 GB` | `ac`, `lem`, `coded.Choice.eps` |
+| 7. `binary64` | `Float` probe | `CFDLean.Exec.E1.Binary64` | `CFDLean.Exec.E1.value_isSome` | **PASS** | `1,721 / 1,721` | `0` | `35s` (`4s`) | `0.41 GiB` | `0.151 GB` | `ac`, `lem`, `coded.Choice.eps` |
+
+*Per-root attribution (`antt-core --hashes --kernel proved --show`):* every single one of the 7 root theorems depends only on `"Prim.Axiom.lem"` and `"coded.Choice.eps"` (`Prim.Axiom.ac` enters `statements/axioms.txt` only via `ml.Base.Choice.eps_exists`, which proves mere existence of a choice function). All extended exact-real tiers (3–6) and even the `binary64` `Float` probe (7) passed with `0` unsupported declarations and `< 10,000` declarations, so Architecture B covers both Phase 1A and the extended post-Phase-1A exact-real tiers.
+
+---
+
+## 4. Incremental Edit Timing, Total Disk Breakdown, and Bridge Effort
+
+### 4.1 Incremental Edit Timing (2 cores, SSD)
+- **`burgers_1d`:** `lean` recompile of edited `RusanovStability.lean` copy (`12s`, `3.41 GiB` RSS; leaf module, no downstream `CFD_Lean` modules recompiled) + full `phase0a_translate.sh` selective translate & dual-kernel check (`47s`) + warm Bazel rebuild of `//phase0a/rattle_bridge_smoke:rattle_bridge_smoke` after unique edits to both `generated/ml/src/CFDBridge.antt` and `generated/bridge/src/Bridge.antt` (`19s`, `5 processwrapper-sandbox` actions — `cfd_logic` checks the `ml` and `bridge` sources again) = **`78s` (`1.30 min`)**.
+  - *Omitted bridge-recompile steps:* recompiling `phase0a/bridge/CFDBridge.lean` (`4s` in `0A-4`) and standalone `antt` bridge check (`3s` in `0A-4`) add `~7s`, giving `~85s` (`1.42 min`), still well below the `120s` (`2 min`) Pass threshold.
+- **`euler_1d_positivity`:** `lean` recompile of edited `FV1DPositivity.lean` copy (`3s`, `2.18 GiB` RSS; leaf module) + full `phase0a_translate.sh` (`51s`) = **`54s` (`0.90 min`)**. *Limitation:* Euler 1D has no Rattle executable until Phase 1A, so its incremental time does not yet include a Rattle Bazel rebuild.
+
+### 4.2 Disk Footprint Breakdown (`1 GB = 10^9 bytes`)
+- **Phase 0A total (`work + cache + logic`):**
+  - Largest tier work dir (`work_0a5_higher_order_muscl`): `0.271 GB`
+  - `.toolchain/cfd_lean_route_b` (checkout + `.lake` Mathlib oleans): `8.028 GB`
+  - `.toolchain/{elan,cache,lake-cache,translator_copy,tr-target}`: `6.369 + 0.916 + 0.000 + 0.001 + 0.003 = 7.289 GB`
+  - `phase0a/rattle_bridge_smoke/generated` + `.toolchain/bazel-cache`: `0.012 + 9.214 = 9.226 GB`
+  - **Phase 0A total = `24.81 GB` (`<= 25 GB` → Pass).**
+- **Excluded Phase-0 / host items (reported for transparency):** `rattle/rattle/build` (`7.83 GB`, Phase 0 bootstrapped compiler), `.toolchain/rustup` (`0.88 GB`), `.toolchain/cargo` (`0.04 GB`), and recreatable prior milestone work folders `work_0a1`/`work_0a2_*`/`work_0a3*` (`4.97 GB`).
+  - **Total including excluded items = `38.52 GB`** (would fall in the `25–45 GB` Arch C column if Phase 0 compiler artifacts and prior uncleaned work dirs are counted; pruning prior work dirs saves `4.97 GB` → `33.55 GB`).
+
+### 4.3 Bridge Effort (`0A-3` and `0A-4`)
+- **Reusable Lean `Real` ↔ AnTT `reals.Dedekind.ℝ` bridge (`0A-3`, `655` lines total):**
+  - `phase0a/bridge/CFDBridge.lean`: `385` lines (`iso_of_bare` instantiation + Burgers `consistent` and `step_bounds` specializations; `4s` Lean compile).
+  - `phase0a/bridge/src/{Lib,Statement,Facts,Bridge}.antt`: `3 + 40 + 120 + 107 = 270` lines (`4s` `antt` + `antt-core --kernel both` check, `20,421` items).
+- **Rattle executable integration smoke (`0A-4`, `228` lines total):**
+  - `phase0a/rattle_bridge_smoke/{src/main.rt,specs/Lib.antt,proofs/Lib.antt}`: `37 + 29 + 162 = 228` lines (`3s` warm / `1090s` cold Bazel build, `13.74 GiB` cold combined RSS).
+- **Remaining per-tier bridge obligations (not yet written):**
+  - **Already bridged:** `burgers_1d` (`consistent` bridged & Rattle-consumed in `0A-4`; `step_bounds` bridged to native `reals.Dedekind.ℝ` in `0A-3`).
+  - **`euler_1d_positivity` (Phase 1A):** needs native `Conservative 1` / `Primitive 1` record mapping + `Real.sqrt` preservation lemma across `iso_of_bare` (the core `IsIso` order-ring isomorphism in `CFDBridge.lean` is reused directly).
+  - **`ssp_rk3`, `hll_flux`, `higher_order_muscl` (Phase 1E / Phase 3):** reuse the 1D `List ℝ` / `ZMod N` periodic grid bridge from `0A-3` (`step_bounds`), adding limiter/SSP/HLL statement wrappers.
+  - **`euler_2d` (Phase 2A–2B):** needs a finite-sum / `FixedMesh` cell-and-face indexing bridge.
+  - **`binary64`:** not intended for bridging into Rattle `f64` proofs; `CFD_Rattle` verifies IEEE-754 `f64` refinement natively using `RattleIeee` / `Near` (Phase 1B).
+
+---
+
+## 5. Filled `PROPOSAL.md` §5 Phase 0A.5 Pre-Measurement Threshold Table
+
+Thresholds are **unchanged** from `PROPOSAL.md` §5. Worst-row-wins over core 1D tiers (`burgers_1d`, `euler_1d_positivity`):
+
+| Criterion | Measured (Core 1D Worst) | Pass (Arch A / B) | Fallback (Arch C) | Required Arch D | Result |
+|---|---|---|---|---|---|
+| **Closure size (per Burgers/Euler 1D target)** | `9,452` decls (`burgers=5,876`, `euler=9,452`; max extended `9,907`) | `<= 25,000` | `25,001–80,000` | `> 80,000` | **Pass** |
+| **Translate + check time (at 2 threads)** | Cold: `51s` (`0.85 min`; `0A-4` cold Rattle rebuild: `18.17 min`) · Inc. edit: `78s` (`1.30 min`; `~85s` with bridge) | `<= 30 min` cold; `<= 2 min` inc. | `30–90 min` cold; `<= 5 min` inc. | `> 90 min` cold or `> 5 min` inc. | **Pass** |
+| **Peak RAM (host: 62 GiB)** | `2.93 GiB` single-proc (`3.63 GiB` 7-tier `lake build`; `13.74 GiB` `0A-4` cold Bazel+Rattle) | `<= 32 GiB` | `32–48 GiB` | `> 48 GiB` | **Pass** |
+| **Disk footprint (Phase 0A total, `1 GB = 10^9 B`)** | `24.81 GB` (with excluded Phase-0/host items: `38.52 GB`) | `<= 25 GB` | `25–45 GB` | `> 45 GB` | **Pass** |
+| **Unsupported declarations in target closure** | `0` (across all 7 tiers)\* | `0` | `1–10` | `> 10` or core | **Pass** |
+| **Axioms in whole-program verdict** | Core tiers: `{ac, lem, coded.Choice.eps}`; `0A-4` Rattle binary: `{lem, coded.Choice.eps}` | Subset of `{lem, ac, eps}` | Same | Any disallowed | **Pass** |
+
+*\*Note on Row 5 (hard-gate stop):* Per the frozen `0A-5` script rule, any unsupported declaration in a core tier stops `scripts/phase0a_scalability.sh` with a hard failure rather than printing an architecture vote; a hard stop is never a vote for A or B. Here all 7 tiers achieved `0` unsupported declarations.
+
+---
+
+## 6. Axiom & Trusted Computing Base Summary
+
+- **Axiom policy (`PROPOSAL.md` §4.5):** Every translated tier and the `0A-4` whole-program verified Rattle executable stay strictly inside `{Prim.Axiom.ac, Prim.Axiom.lem, coded.Choice.eps}`.
+- **Axiom provenance:**
+  - `Prim.Axiom.lem` and `coded.Choice.eps`: introduced by translated Lean `Real` theorems (classical real analysis + Hilbert choice) and propagated into `rattle_bridge_smoke.verdict.axioms` via `bridge.Bridge.burgers_rusanov_consistent`.
+  - `Prim.Axiom.ac`: introduced only by `ml.Base.Choice.eps_exists` (proving mere existence of a choice function); absent from the `0A-4` Rattle executable verdict.
+- **Cost & TCB transparency (`docs/TCB.md`, `rattle/antt/mathlib/TRUST.md`):** No published result establishes a model of AnTT with `Prim.Axiom.lem` and `Prim.Axiom.ac`; a conditional verdict proves that the executable specification follows from those axioms, not that the axioms are consistent. Purely native Rattle milestones (Phase 0 and Phase 0.5 Burgers `B-1`..`B-5`) remain `0`-axiom verdicts.
