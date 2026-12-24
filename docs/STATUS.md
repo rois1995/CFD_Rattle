@@ -71,6 +71,7 @@
   - **Architecture B accepted:** "Architettura B accettata. La riga disco passa con 0,19 GB di margine e solo con la regola di esclusione di `reviews/0A-5.md`; il totale completo era 46,49 GB." After the approved cleanup below, the measured full host total (`.toolchain/` `25.63 GB` + `rattle/rattle/build` `7.83 GB` + `phase0a/rattle_bridge_smoke/generated` `0.01 GB`) is **`33.47 GB`** (`33.74 GB` including a `0.27 GB` active tier work directory).
   - **Approved cleanup (2026-12-24):** Verified `scripts/mount_toolchain.sh --check` (`OK`) and `realpath` for each target, then deleted `.toolchain.hdd` (real dir on 4TB, `21.14 GB`), `.toolchain/work_0a1`, `.toolchain/work_0a2_{a_compat,a_over,b_compat,b_prog}`, `.toolchain/work_0a3{,_ml}`, `.toolchain/cfd_lean_route_a`, and `.toolchain/lean435_small`. Free space before → after cleanup: `/media/rausa/4TB`: `41,147,826,176` B (`38.32 GiB`) → **`63,061,172,224` B (`58.73 GiB`)**; `/media/rausa/cfdrattle_tc`: `59,917,373,440` B (`55.80 GiB`) → **`73,186,963,456` B (`68.16 GiB`)**.
   - **Phase 1A gate reviewer (2026-12-24):** For all of Phase 1A, use `REVIEWER=claude` (`claude-poli`), recorded in every milestone record; do not invoke `codex`.
+  - **Implementer and gate reviewer (2026-12-24, evening; replaces the reviewer account above):** "Implementatore: Claude su claude-poli. Revisore del gate: `REVIEWER=claude` su claude-personal. Stessa famiglia perché codex-poli non ha crediti."
 
 ## Disk Budget & Upstream Target Feasibility (`/media/rausa/4TB`)
 
