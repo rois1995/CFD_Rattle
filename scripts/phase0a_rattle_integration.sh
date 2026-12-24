@@ -131,8 +131,18 @@ if ! grep -Fq 'burgers_rusanov_consistent' "$REPO_ROOT/phase0a/rattle_bridge_smo
   exit 1
 fi
 DIFF_OUT="$(diff -u "$REPO_ROOT/phase0a/rattle_bridge_smoke/proofs/Lib.antt" "$REPO_ROOT/phase0a/rattle_bridge_smoke/no_bridge/proofs/Lib.antt" || true)"
-if [ -z "$DIFF_OUT" ]; then
-  echo "ERROR: positive and no_bridge proofs/Lib.antt are identical" >&2
+DIFF_BODY="$(printf '%s\n' "$DIFF_OUT" | grep -E '^[+-]' | grep -Ev '^(\+\+\+|---)')"
+EXPECTED_DIFF_BODY="$(cat <<'DIFFEOF'
+-      let err_rf =
+-        subst (λ z. Real.◌≤◌ (Real.abs (Real.◌-◌ (real (physical_flux_ieee known.args.u)) z)) eps_pflux)
+-          (sym (burgers_rusanov_consistent (real known.args.u))) err_pf in
+-      (refl, pf_fin, err_rf)
++      (refl, pf_fin, err_pf)
+DIFFEOF
+)"
+if [ "$DIFF_BODY" != "$EXPECTED_DIFF_BODY" ]; then
+  echo "ERROR: unexpected diff between positive and no_bridge proofs/Lib.antt:" >&2
+  echo "$DIFF_OUT" >&2
   exit 1
 fi
 echo "=== PROOF_DIFF (positive vs no_bridge) ==="
@@ -228,14 +238,20 @@ if [ "$NEG2_RC" -eq 0 ]; then
   echo "ERROR: negative test rattle_bridge_smoke.no_bridge unexpectedly passed" >&2
   exit 1
 fi
-if ! grep -Fq "no_bridge/proofs/Lib.antt:145" "$NEG2_LOG" || ! grep -Fq "expected type \`RusanovConstErr" "$NEG2_LOG"; then
+NO_BRIDGE_LINE="$(grep -Fn '(refl, pf_fin, err_pf)' "$REPO_ROOT/phase0a/rattle_bridge_smoke/no_bridge/proofs/Lib.antt" | head -n 1 | cut -d: -f1)"
+if [ -z "$NO_BRIDGE_LINE" ]; then
+  rm -f "$NEG2_LOG"
+  echo "ERROR: could not locate '(refl, pf_fin, err_pf)' in no_bridge/proofs/Lib.antt" >&2
+  exit 1
+fi
+if ! grep -Fq "no_bridge/proofs/Lib.antt:${NO_BRIDGE_LINE}" "$NEG2_LOG" || ! grep -Fq "expected type \`RusanovConstErr" "$NEG2_LOG"; then
   tail -n 50 "$NEG2_LOG" >&2
   rm -f "$NEG2_LOG"
   echo "ERROR: negative test rattle_bridge_smoke.no_bridge did not fail on burgers_rusanov_flux_const RusanovConstErr postcondition" >&2
   exit 1
 fi
-echo "NEGATIVE_TEST[no_bridge]=PASS (rc=$NEG2_RC, matched no_bridge/proofs/Lib.antt:145 + expected type RusanovConstErr)"
-grep -E 'no_bridge/proofs/Lib.antt:145|expected type `RusanovConstErr|but this has type' "$NEG2_LOG" | head -n 8
+echo "NEGATIVE_TEST[no_bridge]=PASS (rc=$NEG2_RC, matched no_bridge/proofs/Lib.antt:${NO_BRIDGE_LINE} + expected type RusanovConstErr)"
+grep -E "no_bridge/proofs/Lib.antt:${NO_BRIDGE_LINE}|expected type \`RusanovConstErr|but this has type" "$NEG2_LOG" | head -n 8
 rm -f "$NEG2_LOG"
 
 phase0a_guard "${GUARD_DIRS[@]}"

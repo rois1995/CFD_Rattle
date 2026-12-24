@@ -1,0 +1,83 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+Build completed successfully (6393 jobs).
+METRIC[bridge_lake_build]: elapsed=3s
+METRIC[compile_cfdbridge]: elapsed=3s peak_rss_kb=3456320 rc=0
+METRIC[base_check]: elapsed=1s peak_rss_kb=105036 rc=0
+METRIC[build_tr]: elapsed=25s peak_rss_kb=492048 rc=0
+METRIC[build_dump_trov]: elapsed=5s peak_rss_kb=1611056 rc=0
+METRIC[dump]: elapsed=3s peak_rss_kb=3062544 rc=0
+669 modules, 66204 constants
+629 constants, 46050 nodes, 0 uses of a constant from a later module
+4919 modules, 456980 constants
+9835 constants, 1678951 nodes, 0 uses of a constant from a later module
+METRIC[translate]: elapsed=3s peak_rss_kb=217444 rc=0
+tr: 696 auxiliary proofs replace their one call
+tr: 10067 items, 15 MB, drafts for 6233 of 6650 declarations with a source range, failures by kind {} (see fail.tsv), 3.4 s; slowest Lean.Grind.CommRing.Mon.revlex_k.nat_eq 0.0 s, CFDBridge.burgers_rusanov_step_bounds 0.0 s, Lean.Grind.CommRing.Mon.grevlex.nat_eq 0.0 s, CFDLean.Burgers.Rusanov.step_eq_incrementalUpdate 0.0 s, Lean.Grind.CommRing.Mon.revlex.nat_eq 0.0 s
+METRIC[check]: elapsed=9s peak_rss_kb=254564 rc=0
+[7 s] 7476 of 7476 declarations are kept; 0 weren't translated or were refused, and 0 more use those (/media/rausa/cfdrattle_tc/toolchain/work_0a3_ml/left-out.tsv)
+PASSED: 7476 of 7476 declarations; each kernel checked 13477 items. The axioms and statements, with all that they mention, are in /media/rausa/cfdrattle_tc/toolchain/work_0a3_ml/statements
+AXIOMS_VERIFIED: ['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+ATTRIBUTION[CFDBridge.burgers_rusanov_consistent] -> ml.CFDBridge.burgers_rusanov_consistent: -- it rests on 9709 other items; items that took an answer from native code: 4561; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+ATTRIBUTION[CFDBridge.burgers_rusanov_step_bounds] -> ml.CFDBridge.burgers_rusanov_step_bounds: -- it rests on 10176 other items; items that took an answer from native code: 4846; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+DISK_BYTES: work=223143151 free_4tb_start=41165193216 free_4tb_end=41165193216 free_ssd_start=60118798336 free_ssd_end=60131844096
+TRANSLATE_STATUS=PASS
+METRIC[bridge_antt_report]: elapsed=2s peak_rss_kb=160868 rc=0
+BRIDGE_ANTT_REPORT=PASS (verdict=accepted:with-axioms, modules=480)
+METRIC[bridge_antt_core_both]: elapsed=2s peak_rss_kb=130240 rc=0
+BRIDGE_CORE_BOTH=PASS (checked: 20421 items, axioms=['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps'])
+BRIDGE_ATTRIBUTION[ml.Base.Choice.eps_exists]: -- it rests on 256 other items; items that took an answer from native code: 0; axioms: "Prim.Axiom.lem", "Prim.Axiom.ac"
+BRIDGE_ATTRIBUTION[bridge.Bridge.burgers_rusanov_consistent]: -- it rests on 11563 other items; items that took an answer from native code: 5112; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+BRIDGE_ATTRIBUTION[bridge.Bridge.burgers_rusanov_step_bounds]: -- it rests on 12041 other items; items that took an answer from native code: 5406; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+BRIDGE_DISK_BYTES: work=6809815 work_ml=235769857 free_4tb_start=41165193216 free_4tb_end=41165193216 free_ssd_start=60112773120 free_ssd_end=60112773120
+BRIDGE_STATUS=PASS
+METRIC[rattle_integration_bridge]: elapsed=64s
+=== PROOF_DIFF (positive vs no_bridge) ===
+--- /media/rausa/4TB/SU2_Versions/CFD_Rattle/phase0a/rattle_bridge_smoke/proofs/Lib.antt	2026-12-24 01:26:56.559551993 +0100
++++ /media/rausa/4TB/SU2_Versions/CFD_Rattle/phase0a/rattle_bridge_smoke/no_bridge/proofs/Lib.antt	2026-12-24 01:26:56.927551592 +0100
+@@ -142,10 +142,7 @@
+   burgers_rusanov_flux_const-returns known =
+       let (pf_fin, _, _) = pflux_q_err known.args.u known.requires in
+       let err_pf = physical_flux_fp_error known.args.u known.requires in
+-      let err_rf =
+-        subst (λ z. Real.◌≤◌ (Real.abs (Real.◌-◌ (real (physical_flux_ieee known.args.u)) z)) eps_pflux)
+-          (sym (burgers_rusanov_consistent (real known.args.u))) err_pf in
+-      (refl, pf_fin, err_rf)
++      (refl, pf_fin, err_pf)
+ 
+   pub main-burgers_rusanov_flux_const-f-requires {𝓁} : main-burgers_rusanov_flux_const-f-requires-goal {𝓁}
+   main-burgers_rusanov_flux_const-f-requires _ = b15_ok
+=== END PROOF_DIFF ===
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //phase0a/rattle_bridge_smoke:rattle_bridge_smoke (0 packages loaded, 0 targets configured)
+Analyzing: target //phase0a/rattle_bridge_smoke:rattle_bridge_smoke (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //phase0a/rattle_bridge_smoke:rattle_bridge_smoke (5 packages loaded, 701 targets configured).
+INFO: Found 1 target...
+Target //phase0a/rattle_bridge_smoke:rattle_bridge_smoke up-to-date:
+  bazel-bin/phase0a/rattle_bridge_smoke/rattle_bridge_smoke
+  bazel-bin/phase0a/rattle_bridge_smoke/rattle_bridge_smoke.verdict.axioms
+INFO: Elapsed time: 1.290s, Critical Path: 0.17s
+INFO: 1 process: 59 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AXIOMS_OK: ['Prim.Axiom.lem', 'coded.Choice.eps']
+METRIC[rattle_bridge_smoke_build]: elapsed=1s peak_combined_rss_kb=562616
+=== VERDICT AXIOMS (/media/rausa/4TB/SU2_Versions/CFD_Rattle/bazel-bin/phase0a/rattle_bridge_smoke/rattle_bridge_smoke.verdict.axioms) ===
+this verdict is conditional: its proofs may use these axioms
+
+axiom Prim.Axiom.lem, in antt itself
+    axiom "Prim.Axiom.lem" {ℓ} : "Prim.Axiom.Lem" {ℓ}
+
+axiom coded.Choice.eps, in phase0a/rattle_bridge_smoke/generated/coded/src
+    axiom "coded.Choice.eps" {ℓ} : "coded.Choice.Eps" {ℓ}
+=== END VERDICT AXIOMS ===
+NEGATIVE_TEST[no_axioms]=PASS (rc=1, matched 'rests on the axiom' + axiom name)
+error: this rests on the axiom `Prim.Axiom.lem`
+error: this rests on the axiom `coded.Choice.eps`
+NEGATIVE_TEST[no_bridge]=PASS (rc=1, matched no_bridge/proofs/Lib.antt:145 + expected type RusanovConstErr)
+   --> phase0a/rattle_bridge_smoke/no_bridge/proofs/Lib.antt:145:22
+      expected type `RusanovConstErr known.args.u (Ieee.mul binary64 (Ieee.mul binary64 known.args.u known.args.u) (Bits.of_bits binary64 4602678819172646912))`
+      but this has type `Real.◌≤◌ (Real.abs (Real.◌-◌ (real (physical_flux_ieee known.args.u)) (physical_flux (real known.args.u)))) eps_pflux`
+RATTLE_INTEGRATION_DISK: free_4tb_start=41165193216 free_4tb_end=41165189120 free_ssd_start=60112773120 free_ssd_end=60112703488
+RATTLE_INTEGRATION_STATUS=PASS

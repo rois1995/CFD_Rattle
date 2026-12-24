@@ -127,11 +127,22 @@ for idx, raw in enumerate(raw_lines, 1):
 if not found:
     raise SystemExit(f"error: no axiom entries found in {ax_path}")
 
+allowed_types = {
+    "Prim.Axiom.lem": "Prim.Axiom.Lem",
+    "Prim.Axiom.ac": "Prim.Axiom.Ac",
+    "coded.Choice.eps": "coded.Choice.Eps",
+}
+allowed_log_tokens = allowed | {allowed_types[a] for a in allowed if a in allowed_types}
 log_text = Path(sys.argv[3]).read_text("utf-8", errors="replace")
-for m in re.finditer(r'\b(?:Prim\.Axiom\.[A-Za-z0-9_]+|coded\.Choice\.[A-Za-z0-9_]+|ml\.Base\.Choice\.[A-Za-z0-9_]+)\b', log_text):
-    ax = m.group(0)
-    if ax not in allowed:
-        raise SystemExit(f"error: disallowed axiom {ax!r} appeared in build log (allowed: {sorted(allowed)})")
+for idx, raw in enumerate(log_text.splitlines(), 1):
+    ln = raw.strip()
+    m = re.match(r'^axiom\s+([A-Za-z0-9_.-]+),\s+in\s+', ln) or re.match(r'^axiom\s+"([^"]+)"\s+', ln)
+    if m and m.group(1) not in allowed:
+        raise SystemExit(f"error: disallowed axiom {m.group(1)!r} on build log line {idx} (allowed: {sorted(allowed)})")
+    for m2 in re.finditer(r'\b(?:Prim\.Axiom\.[A-Za-z0-9_]+|coded\.Choice\.[A-Za-z0-9_]+|ml\.Base\.Choice\.[A-Za-z0-9_]+)\b', ln):
+        tok = m2.group(0)
+        if tok not in allowed_log_tokens:
+            raise SystemExit(f"error: disallowed axiom token {tok!r} on build log line {idx} (allowed: {sorted(allowed)})")
 
 print(f"VERDICT_AXIOMS_OK: {sorted(found)}")
 PY
