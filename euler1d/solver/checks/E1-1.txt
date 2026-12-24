@@ -1,0 +1,146 @@
+# E1-1: texts that must be in euler1d/solver, and the negative tests. Read by scripts/e1_solver_check.sh.
+
+@@ src/main.rt | Primitive
+#[derive(Clone, Copy)]
+pub struct Primitive {
+    pub u: f64,
+    pub p: f64,
+    pub c: f64,
+}
+
+@@ src/main.rt | pressure_f64
+#[total]
+pub fn pressure_f64(gamma: f64, r: f64, m: f64, e: f64) -> f64
+    requires { specs.GammaDomain gamma × specs.StateBox r m e }
+    ensures { IsFinite result × (result ≡ specs.pressure_ieee gamma r m e) }
+{
+    (gamma - 1.0) * (e - m * m / (2.0 * r))
+}
+
+@@ src/main.rt | state_ok
+#[total]
+pub fn state_ok(gamma: f64, r: f64, m: f64, e: f64) -> bool
+    requires { specs.GammaDomain gamma }
+    ensures {
+        (result ≡ specs.state_test gamma r m e)
+            × (result ≡ true → specs.StateDomain gamma r m e)
+    }
+{
+    if 0.0625 <= r && r <= 16.0 && -64.0 <= m && m <= 64.0 && 0.0 <= e && e <= 1024.0 {
+        0.0009765625 <= pressure_f64(gamma, r, m, e)
+    } else {
+        false
+    }
+}
+
+@@ src/main.rt | primitive_f64
+#[total]
+pub fn primitive_f64(gamma: f64, r: f64, m: f64, e: f64) -> Primitive
+    requires { specs.GammaDomain gamma × specs.StateDomain gamma r m e }
+    ensures { specs.PrimitiveResult gamma r m e result.u result.p result.c }
+{
+    let p = pressure_f64(gamma, r, m, e);
+    let u = m / r;
+    let c = (gamma * p / r).sqrt();
+    Primitive { u, p, c }
+}
+
+@@ src/main.rt | main
+#[total]
+pub fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    if state_ok(2.0, 4.0, 4.0, 10.0) {
+        let w = primitive_f64(2.0, 4.0, 4.0, 10.0);
+        if w.u == 1.0 && w.p == 8.0 && w.c == 2.0 { 0 } else { 1 }
+    } else {
+        1
+    }
+}
+
+@@ specs/Lib.antt | momentum
+abbrev pub momentum : (rho vel : ℝ) → ℝ
+momentum rho vel = rho * vel
+
+@@ specs/Lib.antt | energy
+abbrev pub energy : (k rho vel prs : ℝ) → ℝ
+energy k rho vel prs = prs * k + rho * vel * vel * rat (1 // 2)
+
+@@ specs/Lib.antt | Primitive
+abbrev pub Primitive : (gamma rho mom en vel prs snd : ℝ) → Type 1
+Primitive gamma rho mom en vel prs snd =
+    (rho * vel ≡ mom)
+      × (prs ≡ (gamma - 𝟙) * (en - mom * vel * rat (1 // 2)))
+      × (𝟘 ≤ snd)
+      × (rho * (snd * snd) ≡ gamma * prs)
+
+@@ specs/Lib.antt | GammaDomain
+abbrev pub GammaDomain : Float → Type 0
+GammaDomain gamma = IsFinite gamma × (whole 1 < real gamma) × (real gamma ≤ whole 16)
+
+@@ specs/Lib.antt | StateBox
+abbrev pub StateBox : (r m e : Float) → Type 0
+StateBox r m e =
+    (IsFinite r × (rat (1 // 16) ≤ real r) × (real r ≤ whole 16))
+      × (IsFinite m × (Real.neg (whole 64) ≤ real m) × (real m ≤ whole 64))
+      × (IsFinite e × (𝟘 ≤ real e) × (real e ≤ whole 1024))
+
+@@ specs/Lib.antt | one_f
+abbrev pub one_f : Float
+one_f = Bits.of_bits binary64 4607182418800017408
+
+@@ specs/Lib.antt | two_f
+abbrev pub two_f : Float
+two_f = Bits.of_bits binary64 4611686018427387904
+
+@@ specs/Lib.antt | pressure_ieee
+abbrev pub pressure_ieee : (gamma r m e : Float) → Float
+pressure_ieee gamma r m e =
+    Ieee.mul binary64 (Ieee.sub binary64 gamma one_f)
+      (Ieee.sub binary64 e
+        (Ieee.div binary64 (Ieee.mul binary64 m m) (Ieee.mul binary64 two_f r)))
+
+@@ specs/Lib.antt | velocity_ieee
+abbrev pub velocity_ieee : (r m : Float) → Float
+velocity_ieee r m = Ieee.div binary64 m r
+
+@@ specs/Lib.antt | sound_ieee
+abbrev pub sound_ieee : (gamma r p : Float) → Float
+sound_ieee gamma r p = Ieee.sqrt binary64 (Ieee.div binary64 (Ieee.mul binary64 gamma p) r)
+
+@@ specs/Lib.antt | StateDomain
+abbrev pub StateDomain : (gamma r m e : Float) → Type 0
+StateDomain gamma r m e = StateBox r m e × (rat (1 // 1024) ≤ real (pressure_ieee gamma r m e))
+
+@@ specs/Lib.antt | state_test
+abbrev pub state_test : (gamma r m e : Float) → Bool
+state_test gamma r m e =
+    Compare.le (Bits.of_bits binary64 4589168020290535424) r
+      && Compare.le r (Bits.of_bits binary64 4625196817309499392)
+      && Compare.le (Bits.of_bits binary64 13857576053419016192) m
+      && Compare.le m (Bits.of_bits binary64 4634204016564240384)
+      && Compare.le (Bits.of_bits binary64 0) e
+      && Compare.le e (Bits.of_bits binary64 4652218415073722368)
+      && Compare.le (Bits.of_bits binary64 4562146422526312448) (pressure_ieee gamma r m e)
+
+@@ specs/Lib.antt | PrimitiveResult
+abbrev pub PrimitiveResult : (gamma r m e u p c : Float) → Type 0
+PrimitiveResult gamma r m e u p c =
+    (IsFinite u × (u ≡ velocity_ieee r m))
+      × (IsFinite p × (p ≡ pressure_ieee gamma r m e) × (rat (1 // 1024) ≤ real p))
+      × (IsFinite c × (c ≡ sound_ieee gamma r p) × (𝟘 ≤ real c))
+
+@@ proofs/Lib.antt | primitive_of_conserved
+pub primitive_of_conserved : (gamma k rho vel prs snd : ℝ)
+    → Real.◌*◌ k (Real.◌-◌ gamma Real.𝟙) ≡ Real.𝟙
+    → Real.◌≤◌ Real.𝟘 snd
+    → Real.◌*◌ rho (Real.◌*◌ snd snd) ≡ Real.◌*◌ gamma prs
+    → Primitive gamma rho (momentum rho vel) (energy k rho vel prs) vel prs snd
+
+@@ proofs/Lib.antt | conserved_of_primitive
+pub conserved_of_primitive : (gamma k rho mom en vel prs snd : ℝ)
+    → Real.◌*◌ k (Real.◌-◌ gamma Real.𝟙) ≡ Real.𝟙
+    → Primitive gamma rho mom en vel prs snd
+    → (momentum rho vel ≡ mom) × (energy k rho vel prs ≡ en)
+
+@@neg euler1d_solver.bad_unchecked | bad_unchecked/main.rt | let w = primitive_f64(2.0, 4.0, 4.0, 10.0); | let w = primitive_f64(2.0, 4.0, 4.0, 1.0); | main-primitive_f64-w-requires

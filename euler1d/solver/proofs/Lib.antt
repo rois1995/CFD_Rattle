@@ -1,0 +1,493 @@
+-- Phase 1A (E1-1): proofs for the 1D ideal-gas Euler state.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌^◌
+from Rattle.euler1d_solver.crate.needs {𝓁} use
+    main-primitive_f64-w-requires-goal, main-state_ok-requires-goal,
+    pressure_f64-not_nan_div-result-goal, pressure_f64-not_nan_mul-result-3-goal,
+    pressure_f64-not_nan_sub-result-2-goal, pressure_f64-returns-goal, primitive_f64-returns-goal,
+    primitive_f64-sqrt-c-requires-goal, state_ok-pressure_f64-requires-goal, state_ok-returns-goal
+from Rattle.euler1d_solver.specs use
+    GammaDomain, Primitive, PrimitiveResult, StateBox, StateDomain, energy, momentum, one_f,
+    pressure_ieee, sound_ieee, two_f, velocity_ieee
+from RattleFloats.Ieee use Float, binary64, fin, inf, is_nan, nan
+from RattleFloats.Proofs.FloatOps use
+    InRange, add_val, div_val, mul_val, root_nonneg, root_squares, root_to_round_near, sqrt_val, sub_val
+from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
+from RattleFloats.Proofs.Compare use le_iff
+from RattleFloats.Proofs.Real use rat_mono, rat_nonneg, rat_reflects
+from RattleFloats.Proofs.Rounding use fl_error, fl_nonneg
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, root, root_to_round, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.FieldLaws use rat-lt, ≤_of_<
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use inv, nat, ℚ, ◌//◌
+from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
+from reals.Rational.RatLaws use stable, ℚ_algebra
+from reals.Solver.Order use abs-≤, abs_nonneg
+from std.Bool use false, not, true
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- ---- Exact reals: conserved and primitive values determine each other
+
+pub primitive_of_conserved : (gamma k rho vel prs snd : ℝ)
+    → Real.◌*◌ k (Real.◌-◌ gamma Real.𝟙) ≡ Real.𝟙
+    → Real.◌≤◌ Real.𝟘 snd
+    → Real.◌*◌ rho (Real.◌*◌ snd snd) ≡ Real.◌*◌ gamma prs
+    → Primitive gamma rho (momentum rho vel) (energy k rho vel prs) vel prs snd
+primitive_of_conserved gamma k rho vel prs snd k_is c_low c_is =
+    ( refl,
+      sym (first ∙ ap (λ z. Real.◌*◌ z prs) k_is ∙ RS.ring (reify RS.atom) unfold RS.alike in tt),
+      c_low, c_is )
+  where
+    first : Real.◌*◌ (Real.◌-◌ gamma Real.𝟙)
+          (Real.◌-◌ (energy k rho vel prs) (Real.◌*◌ (Real.◌*◌ (momentum rho vel) vel) (Real.rat (1 // 2))))
+        ≡ Real.◌*◌ (Real.◌*◌ k (Real.◌-◌ gamma Real.𝟙)) prs
+    first = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+pub conserved_of_primitive : (gamma k rho mom en vel prs snd : ℝ)
+    → Real.◌*◌ k (Real.◌-◌ gamma Real.𝟙) ≡ Real.𝟙
+    → Primitive gamma rho mom en vel prs snd
+    → (momentum rho vel ≡ mom) × (energy k rho vel prs ≡ en)
+conserved_of_primitive gamma k rho mom en vel prs snd k_is (is_vel, is_prs, _, _) =
+    (is_vel, energy_back)
+  where
+    energy_back : energy k rho vel prs ≡ en
+    energy_back =
+        let inner = Real.◌-◌ en (Real.◌*◌ (Real.◌*◌ mom vel) (Real.rat (1 // 2))) in
+        ap (λ z. energy k rho vel z) is_prs
+        ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+        ∙ ap₂ (λ z m. Real.◌+◌ (Real.◌*◌ z inner) (Real.◌*◌ (Real.◌*◌ m vel) (Real.rat (1 // 2)))) k_is is_vel
+        ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+-- ---- Sizes: a finite float between -n and n
+
+abbrev Sized : Float → ℚ → Type 0
+Sized x n = IsFinite x × Q.◌≤◌ (Q.neg n) (val x) × Q.◌≤◌ (val x) n
+
+abbrev Within : ℚ → ℚ → Type 0
+Within x n = Q.◌≤◌ (Q.neg n) x × Q.◌≤◌ x n
+
+-- Bounds used for the operands: 1 ≤ n ≤ 2^500
+abbrev Bound : ℚ → Type 0
+Bound n = Q.◌≤◌ Q.𝟙 n × Q.◌≤◌ n (nat (2 ^ 500))
+
+in_range : (x n : ℚ) → Bound n → Within x n → InRange binary64 x
+in_range x n (_, high) (a, b) =
+    (lin (high & a) (reify atom) unfold follows in tt, lin (high & b) (reify atom) unfold follows in tt)
+
+near_fl : (x : ℚ)
+    → Q.◌≤◌ (fl binary64 x) (Q.◌+◌ x (Q.◌+◌ (Q.◌*◌ (1 // (2 ^ 53)) (Q.abs x)) (1 // (2 ^ 1075))))
+      × Q.◌≤◌ x (Q.◌+◌ (fl binary64 x) (Q.◌+◌ (Q.◌*◌ (1 // (2 ^ 53)) (Q.abs x)) (1 // (2 ^ 1075))))
+near_fl x = fl_error binary64 x
+
+-- Rounding a number between -n and n at most doubles the bound.
+fl_within : (x n : ℚ) → Bound n → Within x n → Within (fl binary64 x) (Q.◌*◌ (nat 2) n)
+fl_within x n (one, _) (a, b) =
+    let size : Q.◌≤◌ (Q.abs x) n = abs-≤ ℚ_algebra x n b (lin a (reify atom) unfold follows in tt) in
+    let near = near_fl x in
+    (lin (near.1 & a & size & one) (reify atom) unfold follows in tt,
+      lin (near.0 & b & size & one) (reify atom) unfold follows in tt)
+
+-- The float r is x rounded, and x is within n.
+rounded : (r : Float) (x n : ℚ)
+    → Bound n → Within x n → HasVal r (fl binary64 x) → Sized r (Q.◌*◌ (nat 2) n)
+rounded r x n bound x_in (r_fin, r_val) =
+    let both = subst (λ z. Within z (Q.◌*◌ (nat 2) n)) (sym r_val) (fl_within x n bound x_in) in
+    (r_fin, both.0, both.1)
+
+add_sized : (x y : Float) (a b : ℚ)
+    → Bound (Q.◌+◌ a b) → Sized x a → Sized y b
+    → Sized (Ieee.add binary64 x y) (Q.◌*◌ (nat 2) (Q.◌+◌ a b))
+add_sized x y a b bound (x_fin, x1, x2) (y_fin, y1, y2) =
+    let sum_in : Within (Q.◌+◌ (val x) (val y)) (Q.◌+◌ a b) =
+      (lin (x1 & y1) (reify atom) unfold follows in tt, lin (x2 & y2) (reify atom) unfold follows in tt) in
+    rounded _ _ _ bound sum_in (add_val binary64 x y x_fin y_fin (in_range _ _ bound sum_in))
+
+sub_sized : (x y : Float) (a b : ℚ)
+    → Bound (Q.◌+◌ a b) → Sized x a → Sized y b
+    → Sized (Ieee.sub binary64 x y) (Q.◌*◌ (nat 2) (Q.◌+◌ a b))
+sub_sized x y a b bound (x_fin, x1, x2) (y_fin, y1, y2) =
+    let sum_in : Within (Q.◌-◌ (val x) (val y)) (Q.◌+◌ a b) =
+      (lin (x1 & y2) (reify atom) unfold follows in tt, lin (x2 & y1) (reify atom) unfold follows in tt) in
+    rounded _ _ _ bound sum_in (sub_val binary64 x y x_fin y_fin (in_range _ _ bound sum_in))
+
+product_within : (x y a b : ℚ) → Within x a → Within y b → Within (Q.◌*◌ x y) (Q.◌*◌ a b)
+product_within x y a b (x1, x2) (y1, y2) =
+    -- (a - x)(b + y) + (a + x)(b - y) and (a - x)(b - y) + (a + x)(b + y) are not negative
+    (lin (x1 ✕ y1 & x2 ✕ y2) (reify atom) unfold follows in tt,
+      lin (x2 ✕ y1 & x1 ✕ y2) (reify atom) unfold follows in tt)
+
+mul_sized : (x y : Float) (a b : ℚ)
+    → Bound (Q.◌*◌ a b) → Sized x a → Sized y b
+    → Sized (Ieee.mul binary64 x y) (Q.◌*◌ (nat 2) (Q.◌*◌ a b))
+mul_sized x y a b bound (x_fin, x1, x2) (y_fin, y1, y2) =
+    let prod_in = product_within (val x) (val y) a b (x1, x2) (y1, y2) in
+    rounded _ _ _ bound prod_in (mul_val binary64 x y x_fin y_fin (in_range _ _ bound prod_in))
+
+-- Division by a float that is at least 1 / d.
+div_sized : (x y : Float) (a d : ℚ)
+    → Bound (Q.◌*◌ a d) → Sized x a → IsFinite y
+    → Q.◌<◌ Q.𝟘 (val y) → Q.◌≤◌ (inv (val y)) d
+    → Sized (Ieee.div binary64 x y) (Q.◌*◌ (nat 2) (Q.◌*◌ a d))
+div_sized x y a d bound (x_fin, x1, x2) y_fin y_pos i_high =
+    let i_low = inv-pos (val y) y_pos in
+    let quot_in = product_within (val x) (inv (val y)) a d (x1, x2)
+          (lin (i_low & i_high) (reify atom) unfold follows in tt, i_high) in
+    rounded _ _ _ bound quot_in
+      (div_val binary64 x y x_fin y_fin (λ z. lin (z & y_pos) (reify atom) unfold follows in tt)
+        (in_range _ _ bound quot_in))
+
+wider : (x : Float) (a b : ℚ) → Q.◌≤◌ a b → Sized x a → Sized x b
+wider x a b more (x_fin, x1, x2) =
+    (x_fin, lin (x1 & more) (reify atom) unfold follows in tt,
+      lin (x2 & more) (reify atom) unfold follows in tt)
+
+-- ---- The operations on a state of the box
+
+one_sized : Sized one_f (nat 1)
+unfolding val
+one_sized =
+    (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+two_is : HasVal two_f (nat 2)
+unfolding val
+two_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+-- Reading the box in ℚ
+abbrev Box : (r m e : Float) → Type 0
+Box r m e =
+    (IsFinite r × Q.◌≤◌ (1 // 16) (val r) × Q.◌≤◌ (val r) (nat 16)) × Sized m (nat 64) × Sized e (nat 1024)
+
+gamma_sized : (gamma : Float) → GammaDomain gamma → Sized gamma (nat 16)
+gamma_sized gamma (g_fin, low, high) =
+    let g1 = rat_reflects (nat 1) (val gamma) (≤_of_< _ _ low) in
+    (g_fin, lin g1 (reify atom) unfold follows in tt, rat_reflects (val gamma) (nat 16) high)
+
+minus_64 : Real.neg (Real.whole {R = ℝ} 64) ≡ Real.rat (Q.neg (nat 64))
+minus_64 = RS.to_≡ (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+
+box : (r m e : Float) → StateBox r m e → Box r m e
+box r m e ((r_fin, r1, r2), (m_fin, m1, m2), (e_fin, e1, e2)) =
+    ( (r_fin, rat_reflects (1 // 16) (val r) r1, rat_reflects (val r) (nat 16) r2),
+      (m_fin, rat_reflects (Q.neg (nat 64)) (val m) (subst (λ z. Real.◌≤◌ z (real m)) minus_64 m1),
+        rat_reflects (val m) (nat 64) m2),
+      (e_fin,
+        lin (rat_reflects (nat 0) (val e) e1) (reify atom) unfold follows in tt,
+        rat_reflects (val e) (nat 1024) e2) )
+
+inverse_high : (y d : ℚ) → Q.◌<◌ Q.𝟘 y → Q.◌≤◌ Q.𝟙 (Q.◌*◌ d y) → Q.◌≤◌ (inv y) d
+inverse_high y d pos large =
+    stable _ _ λ beyond.
+      let i_is = mul-inv_of_pos y pos in
+      lin (i_is & beyond ✕ pos & large) (reify atom) unfold follows in tt
+
+-- The quotient m² / (2 r), and e minus that quotient
+pressure_parts : (gamma r m e : Float)
+    → GammaDomain gamma
+    → StateBox r m e
+    → Sized (Ieee.div binary64 (Ieee.mul binary64 m m) (Ieee.mul binary64 two_f r)) (nat (2 ^ 18))
+      × Sized
+          (Ieee.sub binary64 e (Ieee.div binary64 (Ieee.mul binary64 m m) (Ieee.mul binary64 two_f r)))
+          (nat (2 ^ 20))
+pressure_parts gamma r m e g_in state_in =
+    let ((r_fin, r1, r2), m_in, e_in) = box r m e state_in in
+    let r_in : Sized r (nat 16) =
+      (r_fin, lin r1 (reify atom) unfold follows in tt, r2) in
+    let two_in : Sized two_f (nat 2) = unfold val in
+      (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let small : (n : ℚ) → Q.◌≤◌ Q.𝟙 n → Q.◌≤◌ n (nat (2 ^ 500)) → Bound n = λ n a b. (a, b) in
+    let sq = mul_sized m m (nat 64) (nat 64)
+          (small _ (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt)) m_in m_in in
+    let (d_fin, d_low) = twice_low r r_fin r1 r2 in
+    let d_pos : Q.◌<◌ Q.𝟘 (val (Ieee.mul binary64 two_f r)) = lin d_low (reify atom) unfold follows in tt in
+    let q = div_sized (Ieee.mul binary64 m m) (Ieee.mul binary64 two_f r) _ (nat 16)
+          (small _ (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt)) sq d_fin d_pos
+          (inverse_high _ (nat 16) d_pos (lin d_low (reify atom) unfold follows in tt)) in
+    let inner = sub_sized e _ (nat 1024) _
+          (small _ (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt)) e_in q in
+    (wider _ _ _ (lin tt (reify atom) unfold follows in tt) q,
+      wider _ _ _ (lin tt (reify atom) unfold follows in tt) inner)
+  where
+    twice_low : (r : Float) → IsFinite r → Q.◌≤◌ (1 // 16) (val r) → Q.◌≤◌ (val r) (nat 16)
+        → IsFinite (Ieee.mul binary64 two_f r) × Q.◌≤◌ (1 // 16) (val (Ieee.mul binary64 two_f r))
+    twice_low r r_fin r1 r2 =
+        let (two_fin, two_val) = two_is in
+        let x_is : Q.◌*◌ (val two_f) (val r) ≡ Q.◌*◌ (nat 2) (val r) = ap (λ z. Q.◌*◌ z (val r)) two_val in
+        let x1 : Q.◌≤◌ (1 // 8) (Q.◌*◌ (val two_f) (val r)) = lin (x_is & r1) (reify atom) unfold follows in tt in
+        let x2 : Q.◌≤◌ (Q.◌*◌ (val two_f) (val r)) (nat 32) = lin (x_is & r2) (reify atom) unfold follows in tt in
+        let (p_fin, p_val) = mul_val binary64 two_f r two_fin r_fin
+              (lin (x1 & x2) (reify atom) unfold follows in tt, lin (x1 & x2) (reify atom) unfold follows in tt) in
+        let near = near_fl (Q.◌*◌ (val two_f) (val r)) in
+        let size = abs-≤ ℚ_algebra _ (nat 32) x2 (lin x1 (reify atom) unfold follows in tt) in
+        (p_fin, subst (λ z. Q.◌≤◌ (1 // 16) z) (sym p_val)
+          (lin (near.0 & near.1 & size & x1) (reify atom) unfold follows in tt))
+
+pressure_sized : (gamma r m e : Float)
+    → GammaDomain gamma → StateBox r m e → Sized (pressure_ieee gamma r m e) (nat (2 ^ 27))
+pressure_sized gamma r m e g_in state_in =
+    let g1 = sub_sized gamma one_f (nat 16) (nat 1)
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (gamma_sized gamma g_in) one_sized in
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized _ _ _ _
+        (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        g1 (pressure_parts gamma r m e g_in state_in).1)
+
+-- ---- Pressure, velocity and sound speed of a state of the domain
+
+nonzero : (r : Float) → Q.◌≤◌ (1 // 16) (val r) → Q.◌<◌ Q.𝟘 (val r)
+nonzero r r1 = lin r1 (reify atom) unfold follows in tt
+
+velocity_sized : (r m e : Float) → StateBox r m e → Sized (velocity_ieee r m) (nat (2 ^ 11))
+velocity_sized r m e state_in =
+    let ((r_fin, r1, r2), m_in, e_in) = box r m e state_in in
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt) (div_sized m r (nat 64) (nat 16)
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+      m_in r_fin (nonzero r r1) (inverse_high _ (nat 16) (nonzero r r1) (lin r1 (reify atom) unfold follows in tt)))
+
+-- A finite float with a value between 0 and n
+abbrev Pos : Float → ℚ → Type 0
+Pos x n = IsFinite x × Q.◌≤◌ Q.𝟘 (val x) × Q.◌≤◌ (val x) n
+
+pos_of_made : (r : Float) (x n : ℚ)
+    → Q.◌≤◌ Q.𝟘 x → Q.◌≤◌ x n → Bound n → HasVal r (fl binary64 x) → Pos r (Q.◌*◌ (nat 2) n)
+pos_of_made r x n low high bound made =
+    let sized = rounded r x n bound (lin (low & high) (reify atom) unfold follows in tt, high) made in
+    (sized.0, subst (λ z. Q.◌≤◌ Q.𝟘 z) (sym made.1) (fl_nonneg binary64 x low), sized.2)
+
+ratio_pos : (gamma r p : Float)
+    → GammaDomain gamma
+    → IsFinite r × Q.◌≤◌ (1 // 16) (val r) × Q.◌≤◌ (val r) (nat 16)
+    → Pos p (nat (2 ^ 27))
+    → Pos (Ieee.div binary64 (Ieee.mul binary64 gamma p) r) (nat (2 ^ 38))
+ratio_pos gamma r p g_in (r_fin, r1, r2) (p_fin, p1, p2) =
+    let (g_fin, _, g2) = gamma_sized gamma g_in in
+    let g1 : Q.◌≤◌ Q.𝟙 (val gamma) = rat_reflects (nat 1) (val gamma) (≤_of_< _ _ g_in.1) in
+    let m1 : Q.◌≤◌ Q.𝟘 (Q.◌*◌ (val gamma) (val p)) = lin (p1 & g1 ✕ p1) (reify atom) unfold follows in tt in
+    let m2 : Q.◌≤◌ (Q.◌*◌ (val gamma) (val p)) (nat (2 ^ 31)) =
+      lin (p1 & p2 & g2 ✕ p1) (reify atom) unfold follows in tt in
+    let b1 : Bound (nat (2 ^ 31)) =
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let (q_fin, q1, q2) = pos_of_made _ _ (nat (2 ^ 31)) m1 m2 b1
+          (mul_val binary64 gamma p g_fin p_fin
+            (in_range _ _ b1 (lin m1 (reify atom) unfold follows in tt, m2))) in
+    let r_pos = nonzero r r1 in
+    let i_low : Q.◌≤◌ Q.𝟘 (inv (val r)) = lin (inv-pos (val r) r_pos) (reify atom) unfold follows in tt in
+    let i_high = inverse_high (val r) (nat 16) r_pos (lin r1 (reify atom) unfold follows in tt) in
+    let d1 : Q.◌≤◌ Q.𝟘 (Q.◌/◌ (val (Ieee.mul binary64 gamma p)) (val r)) =
+      lin (q1 ✕ i_low) (reify atom) unfold follows in tt in
+    let d2 : Q.◌≤◌ (Q.◌/◌ (val (Ieee.mul binary64 gamma p)) (val r)) (nat (2 ^ 36)) =
+      lin (q1 & q2 & i_low & i_high & q2 ✕ i_low & q1 ✕ i_high) (reify atom) unfold follows in tt in
+    let b2 : Bound (nat (2 ^ 36)) =
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let (d_fin, e1, e2) = pos_of_made _ _ (nat (2 ^ 36)) d1 d2 b2
+          (div_val binary64 _ r q_fin r_fin (λ z. lin (z & r_pos) (reify atom) unfold follows in tt)
+            (in_range _ _ b2 (lin d1 (reify atom) unfold follows in tt, d2))) in
+    (d_fin, e1, lin e2 (reify atom) unfold follows in tt)
+
+root_pos : (x : Float) → Pos x (nat (2 ^ 38)) → Pos (Ieee.sqrt binary64 x) (nat (2 ^ 40))
+root_pos x (x_fin, low, high) =
+    let r_low = root_nonneg (val x) in
+    let (r_sq, _) = root_squares (val x) low in
+    let near = root_to_round_near (val x) in
+    let r_high : Q.◌≤◌ (root (val x)) (nat (2 ^ 38)) =
+      stable _ _ λ beyond.
+        lin (beyond & beyond ✕ r_low & r_sq & high) (reify atom) unfold follows in tt in
+    let t1 : Q.◌≤◌ Q.𝟘 (root_to_round (val x)) = lin (r_low & near) (reify atom) unfold follows in tt in
+    let t2 : Q.◌≤◌ (root_to_round (val x)) (nat (2 ^ 39)) =
+      lin (r_low & r_high & near) (reify atom) unfold follows in tt in
+    let b : Bound (nat (2 ^ 39)) =
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let (s_fin, s1, s2) = pos_of_made _ _ (nat (2 ^ 39)) t1 t2 b
+          (sqrt_val binary64 x x_fin low (in_range _ _ b (lin t1 (reify atom) unfold follows in tt, t2))) in
+    (s_fin, s1, lin s2 (reify atom) unfold follows in tt)
+
+pressure_pos : (gamma r m e : Float)
+    → GammaDomain gamma → StateDomain gamma r m e → Pos (pressure_ieee gamma r m e) (nat (2 ^ 27))
+pressure_pos gamma r m e g_in (state_in, p_low) =
+    let (p_fin, _, p2) = pressure_sized gamma r m e g_in state_in in
+    let p1 = rat_reflects (1 // 1024) (val (pressure_ieee gamma r m e)) p_low in
+    (p_fin, lin p1 (reify atom) unfold follows in tt, p2)
+
+sound_pos : (gamma r m e : Float)
+    → GammaDomain gamma
+    → StateDomain gamma r m e
+    → Pos (sound_ieee gamma r (pressure_ieee gamma r m e)) (nat (2 ^ 40))
+sound_pos gamma r m e g_in s_in =
+    root_pos _ (ratio_pos gamma r _ g_in (box r m e s_in.0).0 (pressure_pos gamma r m e g_in s_in))
+
+-- ---- Reading a run-time test `lo <= x`, `x <= hi`
+
+finite_between : (lo x hi : Float) → IsFinite lo → IsFinite hi
+    → T (Compare.le lo x) → T (Compare.le x hi) → IsFinite x
+finite_between _ (fin _ _ _) _ _ _ _ _ = tt
+finite_between (fin _ _ _) (inf true) _ _ _ never _ = absurd never
+finite_between _ (inf false) (fin _ _ _) _ _ _ never = absurd never
+finite_between (fin _ _ _) (nan _ _ _) _ _ _ never _ = absurd never
+finite_between (inf _) (inf true) _ never _ _ _ = absurd never
+finite_between (inf _) (nan _ _ _) _ never _ _ _ = absurd never
+finite_between (nan _ _ _) (inf true) _ never _ _ _ = absurd never
+finite_between (nan _ _ _) (nan _ _ _) _ never _ _ _ = absurd never
+finite_between _ (inf false) (inf _) _ never _ _ = absurd never
+finite_between _ (inf false) (nan _ _ _) _ never _ _ = absurd never
+
+between : (lo x hi : Float) (a b : ℚ) → HasVal lo a → HasVal hi b
+    → Compare.le lo x ≡ true → Compare.le x hi ≡ true
+    → IsFinite x × Real.◌≤◌ (Real.rat a) (real x) × Real.◌≤◌ (real x) (Real.rat b)
+between lo x hi a b (lo_fin, lo_is) (hi_fin, hi_is) above below =
+    let s = T_of_true _ above in
+    let t = T_of_true _ below in
+    let x_fin = finite_between lo x hi lo_fin hi_fin s t in
+    (x_fin,
+      rat_mono _ _ (subst (λ z. Q.◌≤◌ z (val x)) lo_is ((le_iff lo x lo_fin x_fin).0 s)),
+      rat_mono _ _ (subst (λ z. Q.◌≤◌ (val x) z) hi_is ((le_iff x hi x_fin hi_fin).0 t)))
+
+at_least : (lo x : Float) (a : ℚ) → HasVal lo a → IsFinite x
+    → Compare.le lo x ≡ true → Real.◌≤◌ (Real.rat a) (real x)
+at_least lo x a (lo_fin, lo_is) x_fin above =
+    rat_mono _ _ (subst (λ z. Q.◌≤◌ z (val x)) lo_is ((le_iff lo x lo_fin x_fin).0 (T_of_true _ above)))
+
+low_r_is : HasVal (Bits.of_bits binary64 4589168020290535424) (1 // 16)
+unfolding val
+low_r_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+high_r_is : HasVal (Bits.of_bits binary64 4625196817309499392) (nat 16)
+unfolding val
+high_r_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+low_m_is : HasVal (Bits.of_bits binary64 13857576053419016192) (Q.neg (nat 64))
+unfolding val
+low_m_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+high_m_is : HasVal (Bits.of_bits binary64 4634204016564240384) (nat 64)
+unfolding val
+high_m_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+low_e_is : HasVal (Bits.of_bits binary64 0) (nat 0)
+unfolding val
+low_e_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+high_e_is : HasVal (Bits.of_bits binary64 4652218415073722368) (nat 1024)
+unfolding val
+high_e_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+low_p_is : HasVal (Bits.of_bits binary64 4562146422526312448) (1 // 1024)
+unfolding val
+low_p_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+box_of_tests : (r m e : Float)
+    → Compare.le (Bits.of_bits binary64 4589168020290535424) r ≡ true
+    → Compare.le r (Bits.of_bits binary64 4625196817309499392) ≡ true
+    → Compare.le (Bits.of_bits binary64 13857576053419016192) m ≡ true
+    → Compare.le m (Bits.of_bits binary64 4634204016564240384) ≡ true
+    → Compare.le (Bits.of_bits binary64 0) e ≡ true
+    → Compare.le e (Bits.of_bits binary64 4652218415073722368) ≡ true
+    → StateBox r m e
+box_of_tests r m e r1 r2 m1 m2 e1 e2 =
+    let (m_fin, m_low, m_high) = between _ m _ _ _ low_m_is high_m_is m1 m2 in
+    ( between _ r _ _ _ low_r_is high_r_is r1 r2,
+      (m_fin, subst (λ z. Real.◌≤◌ z (real m)) (sym minus_64) m_low, m_high),
+      between _ e _ _ _ low_e_is high_e_is e1 e2 )
+
+not_nan_eq : (x : Float) → IsFinite x → is_nan x ≡ false
+not_nan_eq (fin _ _ _) _ = refl
+not_nan_eq _ never = absurd never
+
+not_nan_T : (x : Float) → IsFinite x → T (not (is_nan x))
+not_nan_T (fin _ _ _) _ = tt
+not_nan_T _ never = absurd never
+
+gamma_two : GammaDomain two_f
+unfolding val
+gamma_two =
+    (tt,
+      (rat-lt ℝ (nat 1) (val two_f)).0 (lin tt (reify atom) unfold follows in tt),
+      rat_mono _ _ (lin tt (reify atom) unfold follows in tt))
+
+-- ==== Goals of the crate
+
+pub pressure_f64-not_nan_div-result : pressure_f64-not_nan_div-result-goal
+pressure_f64-not_nan_div-result known =
+    not_nan_T _ (pressure_parts _ _ _ _ known.requires.0 known.requires.1).0.0
+
+pub pressure_f64-not_nan_sub-result-2 : pressure_f64-not_nan_sub-result-2-goal
+pressure_f64-not_nan_sub-result-2 known =
+    not_nan_T _ (pressure_parts _ _ _ _ known.requires.0 known.requires.1).1.0
+
+pub pressure_f64-not_nan_mul-result-3 : pressure_f64-not_nan_mul-result-3-goal
+pressure_f64-not_nan_mul-result-3 known =
+    not_nan_T _ (pressure_sized _ _ _ _ known.requires.0 known.requires.1).0
+
+pub pressure_f64-returns : pressure_f64-returns-goal
+pressure_f64-returns known =
+    ((pressure_sized _ _ _ _ known.requires.0 known.requires.1).0, refl)
+
+pub state_ok-pressure_f64-requires : state_ok-pressure_f64-requires-goal
+state_ok-pressure_f64-requires known =
+    (known.requires,
+      box_of_tests _ _ _ known.if-r.is known.if-r-le.is known.if-m.is known.if-m-le.is known.if-e.is
+        known.if-e-le.is)
+
+pub state_ok-returns : state_ok-returns-goal
+state_ok-returns known =
+    elim known.after-if-r.branch [
+    | inl w ↦
+        let is = w.pressure_f64.ensures.value.1 in
+        ( grind_qf (w.if-r.is, w.if-r-le.is, w.if-m.is, w.if-m-le.is, w.if-e.is, w.if-e-le.is, w.value-is, is),
+          λ yes.
+            let above = sym w.value-is ∙ yes in
+            (box_of_tests _ _ _ w.if-r.is w.if-r-le.is w.if-m.is w.if-m-le.is w.if-e.is w.if-e-le.is,
+              subst (λ z. Real.◌≤◌ (Real.rat (1 // 1024)) (real z)) is
+                (at_least _ _ _ low_p_is w.pressure_f64.ensures.value.0 above)) )
+    | inr w ↦
+        ( elim w.not-then-r.branch [
+          | inl v ↦ grind_qf (w.value-is, v.if-r.is)
+          | inr (inl v) ↦ grind_qf (w.value-is, v.if-r.is, v.if-r-le.is)
+          | inr (inr (inl v)) ↦ grind_qf (w.value-is, v.if-r.is, v.if-r-le.is, v.if-m.is)
+          | inr (inr (inr (inl v))) ↦
+              grind_qf (w.value-is, v.if-r.is, v.if-r-le.is, v.if-m.is, v.if-m-le.is)
+          | inr (inr (inr (inr (inl v)))) ↦
+              grind_qf (w.value-is, v.if-r.is, v.if-r-le.is, v.if-m.is, v.if-m-le.is, v.if-e.is)
+          | inr (inr (inr (inr (inr v)))) ↦
+              grind_qf (w.value-is, v.if-r.is, v.if-r-le.is, v.if-m.is, v.if-m-le.is, v.if-e.is, v.if-e-le.is)
+          ],
+          λ yes. absurd (grind_qf (w.value-is, yes)) )
+    ]
+
+pub primitive_f64-sqrt-c-requires : primitive_f64-sqrt-c-requires-goal
+primitive_f64-sqrt-c-requires known =
+    let is = known.pressure_f64-p.ensures.value.1 in
+    subst (λ z. is_nan (sound_ieee known.args.gamma known.args.r z) ≡ false) (sym is)
+      (not_nan_eq _ (sound_pos _ _ _ _ known.requires.0 known.requires.1).0)
+
+pub primitive_f64-returns : primitive_f64-returns-goal
+primitive_f64-returns known =
+    let (p_fin, p_is) = known.pressure_f64-p.ensures.value in
+    let (c_fin, c_low, _) = sound_pos _ _ _ _ known.requires.0 known.requires.1 in
+    let c_is = known.sqrt-c.ensures.value in
+    let c_as = c_is ∙ ap (sound_ieee known.args.gamma known.args.r) p_is in
+    ( (subst IsFinite (sym known.u.is) (velocity_sized _ _ _ known.requires.1.0).0, known.u.is),
+      (p_fin, p_is, subst (λ z. Real.◌≤◌ (Real.rat (1 // 1024)) (real z)) (sym p_is) known.requires.1.1),
+      (subst IsFinite (sym c_as) c_fin, c_is,
+        subst (λ z. Real.◌≤◌ Real.𝟘 (real z)) (sym c_as) (rat_nonneg _ c_low)) )
+
+pub main-state_ok-requires : main-state_ok-requires-goal
+main-state_ok-requires _ = gamma_two
+
+pub main-primitive_f64-w-requires : main-primitive_f64-w-requires-goal
+main-primitive_f64-w-requires known =
+    (gamma_two, known.state_ok.ensures.value.1 known.if-state_ok.is)

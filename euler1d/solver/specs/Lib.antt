@@ -1,0 +1,83 @@
+-- Phase 1A (E1-1): 1D ideal-gas Euler state. Exact-real relations, f64 domains, exact IEEE operations.
+
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Rounds use real
+from RattleFloats.Value use IsFinite
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, whole, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Rational.Rat use ◌//◌
+from std.Bool use Bool, ◌&&◌
+from std.Path use ◌≡◌
+
+-- ---- Exact reals
+
+-- Conserved values of the state (rho, vel, prs); `k` stands for 1 / (gamma - 1).
+abbrev pub momentum : (rho vel : ℝ) → ℝ
+momentum rho vel = rho * vel
+
+abbrev pub energy : (k rho vel prs : ℝ) → ℝ
+energy k rho vel prs = prs * k + rho * vel * vel * rat (1 // 2)
+
+-- rho u = m,  p = (gamma - 1) (E - m u / 2),  0 ≤ c,  rho c² = gamma p
+abbrev pub Primitive : (gamma rho mom en vel prs snd : ℝ) → Type 1
+Primitive gamma rho mom en vel prs snd =
+    (rho * vel ≡ mom)
+      × (prs ≡ (gamma - 𝟙) * (en - mom * vel * rat (1 // 2)))
+      × (𝟘 ≤ snd)
+      × (rho * (snd * snd) ≡ gamma * prs)
+
+-- ---- f64 domains
+
+abbrev pub GammaDomain : Float → Type 0
+GammaDomain gamma = IsFinite gamma × (whole 1 < real gamma) × (real gamma ≤ whole 16)
+
+abbrev pub StateBox : (r m e : Float) → Type 0
+StateBox r m e =
+    (IsFinite r × (rat (1 // 16) ≤ real r) × (real r ≤ whole 16))
+      × (IsFinite m × (Real.neg (whole 64) ≤ real m) × (real m ≤ whole 64))
+      × (IsFinite e × (𝟘 ≤ real e) × (real e ≤ whole 1024))
+
+-- ---- Exact IEEE operations, in the order of CFDLean.Exec.FV1D
+
+abbrev pub one_f : Float
+one_f = Bits.of_bits binary64 4607182418800017408
+
+abbrev pub two_f : Float
+two_f = Bits.of_bits binary64 4611686018427387904
+
+abbrev pub pressure_ieee : (gamma r m e : Float) → Float
+pressure_ieee gamma r m e =
+    Ieee.mul binary64 (Ieee.sub binary64 gamma one_f)
+      (Ieee.sub binary64 e
+        (Ieee.div binary64 (Ieee.mul binary64 m m) (Ieee.mul binary64 two_f r)))
+
+abbrev pub velocity_ieee : (r m : Float) → Float
+velocity_ieee r m = Ieee.div binary64 m r
+
+abbrev pub sound_ieee : (gamma r p : Float) → Float
+sound_ieee gamma r p = Ieee.sqrt binary64 (Ieee.div binary64 (Ieee.mul binary64 gamma p) r)
+
+abbrev pub StateDomain : (gamma r m e : Float) → Type 0
+StateDomain gamma r m e = StateBox r m e × (rat (1 // 1024) ≤ real (pressure_ieee gamma r m e))
+
+-- The run-time test of `state_ok`: 1/16 ≤ r ≤ 16, |m| ≤ 64, 0 ≤ e ≤ 1024, 2^-10 ≤ p
+abbrev pub state_test : (gamma r m e : Float) → Bool
+state_test gamma r m e =
+    Compare.le (Bits.of_bits binary64 4589168020290535424) r
+      && Compare.le r (Bits.of_bits binary64 4625196817309499392)
+      && Compare.le (Bits.of_bits binary64 13857576053419016192) m
+      && Compare.le m (Bits.of_bits binary64 4634204016564240384)
+      && Compare.le (Bits.of_bits binary64 0) e
+      && Compare.le e (Bits.of_bits binary64 4652218415073722368)
+      && Compare.le (Bits.of_bits binary64 4562146422526312448) (pressure_ieee gamma r m e)
+
+abbrev pub PrimitiveResult : (gamma r m e u p c : Float) → Type 0
+PrimitiveResult gamma r m e u p c =
+    (IsFinite u × (u ≡ velocity_ieee r m))
+      × (IsFinite p × (p ≡ pressure_ieee gamma r m e) × (rat (1 // 1024) ≤ real p))
+      × (IsFinite c × (c ≡ sound_ieee gamma r p) × (𝟘 ≤ real c))
