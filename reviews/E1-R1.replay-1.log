@@ -1,0 +1,24 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS
+SOURCE_AND_INVARIANT_OK=PASS
+NEGATIVE_DIFF_OK=PASS
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d:euler1d_loop_smoke (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d:euler1d_loop_smoke (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d:euler1d_loop_smoke (2 packages loaded, 173 targets configured).
+[1 / 1] no actions running
+INFO: Found 1 target...
+Target //euler1d:euler1d_loop_smoke up-to-date:
+  bazel-bin/euler1d/euler1d_loop_smoke
+INFO: Elapsed time: 1.692s, Critical Path: 0.15s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+METRIC[euler1d_loop_smoke_build]: elapsed=2s peak_combined_rss_kb=526284
+NEGATIVE_TEST[bad_index]=PASS (rc=1, matched euler1d/proofs/Lib.antt:39 + counterexample 78 != 79)
+  --> euler1d/proofs/Lib.antt:39:21
+      and more: 2. By the other facts alone, the goal fails, where it asks for `known.if-i-eq0.left ≡ periodic_left known.loop-i.i`, at `periodic_left known.loop-i.i` = `79`, `known.if-i-eq0.left` = `78`, `known.loop-i.i` = `0`, `length known.args.src.now` = `80`, `get_elem? known.loop-i.dst known.loop-i.i` = `some known.element-dst.value`, `get_elem? known.args.src.now known.if-i-eq0.left` =
+E1_R1_DISK: free_4tb_start=63059300352 free_4tb_end=63059300352 free_ssd_start=73269968896 free_ssd_end=73269923840
+E1_R1_STATUS=PASS
