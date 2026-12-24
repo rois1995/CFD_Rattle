@@ -123,7 +123,7 @@ if [ "$REVIEWER" = "codex" ]; then
 else
   REVIEWER_BIN="$(command -v claude)"
   MODEL_NAME="${CLAUDE_REVIEW_MODEL:-opus}"
-  CLAUDE_CONFIG_DIR="$HOME/.claude-poli" claude -p \
+  CLAUDE_CONFIG_DIR="$HOME/.claude-personal" claude -p \
     --model "$MODEL_NAME" \
     --no-session-persistence \
     --permission-mode dontAsk \
