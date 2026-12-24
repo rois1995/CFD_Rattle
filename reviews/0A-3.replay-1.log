@@ -1,0 +1,32 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+Build completed successfully (6393 jobs).
+METRIC[bridge_lake_build]: elapsed=4s
+METRIC[compile_cfdbridge]: elapsed=7s peak_rss_kb=3474276 rc=0
+METRIC[base_check]: elapsed=1s peak_rss_kb=104556 rc=0
+METRIC[build_tr]: elapsed=35s peak_rss_kb=492304 rc=0
+METRIC[build_dump_trov]: elapsed=8s peak_rss_kb=1631540 rc=0
+METRIC[dump]: elapsed=4s peak_rss_kb=3069404 rc=0
+669 modules, 66204 constants
+629 constants, 46050 nodes, 0 uses of a constant from a later module
+4919 modules, 456980 constants
+9835 constants, 1678951 nodes, 0 uses of a constant from a later module
+METRIC[translate]: elapsed=5s peak_rss_kb=217144 rc=0
+tr: 696 auxiliary proofs replace their one call
+tr: 10067 items, 15 MB, drafts for 6233 of 6650 declarations with a source range, failures by kind {} (see fail.tsv), 5.1 s; slowest Lean.Grind.CommRing.Mon.grevlex.nat_eq 0.0 s, Lean.Grind.CommRing.Mon.revlex.nat_eq 0.0 s, List.perm_inv_core 0.0 s, Lean.Grind.CommRing.Mon.revlex_k.nat_eq 0.0 s, _private.Init.Grind.Ordered.Int.0.Lean.Grind.instLawfulOrderLTInt._proof_1 0.0 s
+METRIC[check]: elapsed=14s peak_rss_kb=252760 rc=0
+[11 s] 7476 of 7476 declarations are kept; 0 weren't translated or were refused, and 0 more use those (/media/rausa/cfdrattle_tc/toolchain/work_0a3_ml/left-out.tsv)
+PASSED: 7476 of 7476 declarations; each kernel checked 13477 items. The axioms and statements, with all that they mention, are in /media/rausa/cfdrattle_tc/toolchain/work_0a3_ml/statements
+AXIOMS_VERIFIED: ['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+ATTRIBUTION[CFDBridge.burgers_rusanov_consistent] -> ml.CFDBridge.burgers_rusanov_consistent: -- it rests on 9709 other items; items that took an answer from native code: 4561; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+ATTRIBUTION[CFDBridge.burgers_rusanov_step_bounds] -> ml.CFDBridge.burgers_rusanov_step_bounds: -- it rests on 10176 other items; items that took an answer from native code: 4846; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+DISK_BYTES: work=223143164 free_4tb_start=41186004992 free_4tb_end=41179795456 free_ssd_start=60306653184 free_ssd_end=60319686656
+TRANSLATE_STATUS=PASS
+METRIC[bridge_antt_report]: elapsed=3s peak_rss_kb=161160 rc=0
+BRIDGE_ANTT_REPORT=PASS (verdict=accepted:with-axioms, modules=480)
+METRIC[bridge_antt_core_both]: elapsed=2s peak_rss_kb=126116 rc=0
+BRIDGE_CORE_BOTH=PASS (checked: 20421 items, axioms=['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps'])
+BRIDGE_ATTRIBUTION[ml.Base.Choice.eps_exists]: -- it rests on 256 other items; items that took an answer from native code: 0; axioms: "Prim.Axiom.lem", "Prim.Axiom.ac"
+BRIDGE_ATTRIBUTION[bridge.Bridge.burgers_rusanov_consistent]: -- it rests on 11563 other items; items that took an answer from native code: 5112; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+BRIDGE_ATTRIBUTION[bridge.Bridge.burgers_rusanov_step_bounds]: -- it rests on 12041 other items; items that took an answer from native code: 5406; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+BRIDGE_DISK_BYTES: work=6809814 work_ml=235769870 free_4tb_start=41192194048 free_4tb_end=41179795456 free_ssd_start=60300627968 free_ssd_end=60300627968
+BRIDGE_STATUS=PASS

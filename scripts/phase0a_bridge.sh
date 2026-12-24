@@ -62,7 +62,8 @@ if [ "$ACTUAL_HEAD" != "$PIN_CFD_LEAN" ]; then
   echo "ERROR: $CO HEAD is $ACTUAL_HEAD, expected $PIN_CFD_LEAN" >&2
   exit 1
 fi
-if [ -n "$(git -C "$CO" status --porcelain)" ]; then
+CO_STATUS="$(git -C "$CO" status --porcelain)"
+if [ -n "$CO_STATUS" ]; then
   echo "ERROR: $CO working tree is not clean" >&2
   exit 1
 fi
@@ -72,7 +73,8 @@ if [ "$MATHLIB_HEAD" != "$PIN_MATHLIB_436" ]; then
   echo "ERROR: Mathlib HEAD is $MATHLIB_HEAD, expected $PIN_MATHLIB_436" >&2
   exit 1
 fi
-if [ -n "$(git -C "$MATHLIB_DIR" status --porcelain)" ]; then
+MATHLIB_STATUS="$(git -C "$MATHLIB_DIR" status --porcelain)"
+if [ -n "$MATHLIB_STATUS" ]; then
   echo "ERROR: Mathlib checkout is not clean" >&2
   exit 1
 fi
@@ -225,13 +227,13 @@ if not axiom_lines:
     raise SystemExit("ERROR: no axioms found in antt-core output")
 Path(sys.argv[2]).write_text("\n".join(axiom_lines) + "\n", "utf-8")
 
-for sym in (
-    '"bridge.Bridge.burgers_rusanov_consistent"',
-    '"bridge.Bridge.burgers_rusanov_step_bounds"',
-    '"reals.Dedekind.ℝ"',
-):
-    if sym not in text:
-        raise SystemExit(f"ERROR: expected symbol {sym} missing from antt-core --show output")
+expected_sigs = [
+    '"bridge.Bridge.burgers_rusanov_consistent" : (u : "reals.Dedekind.ℝ") → "std.Path.◌≡◌" {1} "reals.Dedekind.ℝ" ("bridge.Statement.rusanov_flux" u u) ("bridge.Statement.physical_flux" u)',
+    '"bridge.Bridge.burgers_rusanov_step_bounds" : (lam : "reals.Dedekind.ℝ") → (u : "std.List.Defs.List" {1} "reals.Dedekind.ℝ") → (m : "reals.Dedekind.ℝ") → (M : "reals.Dedekind.ℝ") → (i : "Prim.Native.Nat.ℕ") → "Prim.Native.Nat.◌<◌" i (\\nat 8) → "reals.Field.CompleteField.◌≤◌" {1} "reals.Dedekind.ℝ" "reals.Dedekind.RealField.ℝ_field" ("reals.Field.CompleteField.𝟘" {1} "reals.Dedekind.ℝ" "reals.Dedekind.RealField.ℝ_field") lam → ((j : "Prim.Native.Nat.ℕ") → "Prim.Native.Nat.◌<◌" j (\\nat 8) → "reals.Field.CompleteField.◌≤◌" {1} "reals.Dedekind.ℝ" "reals.Dedekind.RealField.ℝ_field" ("reals.Field.CompleteField.◌*◌" {1} "reals.Dedekind.ℝ" "reals.Dedekind.RealField.ℝ_field" lam ("bridge.Statement.wave_speed" ("bridge.Statement.cell_r" u j) ("bridge.Statement.cell_r" u ("bridge.Statement.next8" j)))) ("reals.Field.CompleteField.rat" {1} "reals.Dedekind.ℝ" "reals.Dedekind.RealField.ℝ_field" ("native.Rat.Defs.◌//◌" (\\nat 1) (\\nat 2)))) → ((j : "Prim.Native.Nat.ℕ") → "Prim.Native.Nat.◌<◌" j (\\nat 8) → "reals.Field.CompleteField.◌≤◌" {1} "reals.Dedekind.ℝ" "reals.Dedekind.RealField.ℝ_field" m ("bridge.Statement.cell_r" u j) × "reals.Field.CompleteField.◌≤◌" {1} "reals.Dedekind.ℝ" "reals.Dedekind.RealField.ℝ_field" ("bridge.Statement.cell_r" u j) M) → "reals.Field.CompleteField.◌≤◌" {1} "reals.Dedekind.ℝ" "reals.Dedekind.RealField.ℝ_field" m ("bridge.Statement.step_cell_exact" lam u i) × "reals.Field.CompleteField.◌≤◌" {1} "reals.Dedekind.ℝ" "reals.Dedekind.RealField.ℝ_field" ("bridge.Statement.step_cell_exact" lam u i) M',
+]
+for sig in expected_sigs:
+    if sig not in lines:
+        raise SystemExit(f"ERROR: expected exact theorem signature missing from antt-core --show output:\n  {sig}")
 checked = [ln for ln in lines if ln.startswith("checked: ")]
 print(f"BRIDGE_CORE_BOTH=PASS ({checked[-1] if checked else 'checked'}, axioms={sorted(found_axioms)})")
 PY
