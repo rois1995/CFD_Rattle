@@ -1,0 +1,39 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+Build completed successfully (6403 jobs).
+METRIC[bridge_lake_build]: elapsed=2s
+METRIC[compile_CFDBridge]: elapsed=3s peak_rss_kb=3437048 rc=0
+METRIC[compile_CFDEulerBridge]: elapsed=4s peak_rss_kb=3444064 rc=0
+METRIC[source_theorems]: elapsed=3s peak_rss_kb=3726460 rc=0
+USES CFDEulerBridge.euler_step_admissible <- CFDLean.Euler1D.step_admissible
+USES CFDEulerBridge.euler_face_consistent <- CFDLean.Euler1D.face_consistent
+USES CFDEulerBridge.euler_pressure_of_primitive <- CFDLean.pressure_toConservative
+METRIC[base_check]: elapsed=0s peak_rss_kb=104340 rc=0
+METRIC[build_tr]: elapsed=23s peak_rss_kb=490976 rc=0
+METRIC[build_dump_trov]: elapsed=5s peak_rss_kb=1617760 rc=0
+METRIC[dump]: elapsed=4s peak_rss_kb=3042440 rc=0
+669 modules, 66204 constants
+629 constants, 46050 nodes, 0 uses of a constant from a later module
+4925 modules, 457156 constants
+13058 constants, 2266276 nodes, 0 uses of a constant from a later module
+METRIC[translate]: elapsed=6s peak_rss_kb=287484 rc=0
+tr: 939 auxiliary proofs replace their one call
+tr: 13290 items, 22 MB, drafts for 8426 of 8852 declarations with a source range, failures by kind {} (see fail.tsv), 5.6 s; slowest _private.CFDLean.Schemes.Euler.FV1DPositivity.0.CFDLean.Euler1D.split_admiss 0.1 s, CFDEulerBridge.euler_step_admissible 0.0 s, CFDLean.Euler1D.step_admissible 0.0 s, Lean.Grind.CommRing.Mon.grevlex.nat_eq 0.0 s, _private.Mathlib.Algebra.Order.Field.Basic.0.mul_self_inj_of_nonneg._proof_1_1 0.0 s
+METRIC[check]: elapsed=16s peak_rss_kb=292788 rc=0
+[13 s] 10239 of 10239 declarations are kept; 0 weren't translated or were refused, and 0 more use those (/media/rausa/cfdrattle_tc/toolchain/work_e1r3_ml/left-out.tsv)
+PASSED: 10239 of 10239 declarations; each kernel checked 16576 items. The axioms and statements, with all that they mention, are in /media/rausa/cfdrattle_tc/toolchain/work_e1r3_ml/statements
+AXIOMS_VERIFIED: ['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+ATTRIBUTION[CFDEulerBridge.euler_face_consistent] -> ml.CFDEulerBridge.euler_face_consistent: -- it rests on 12715 other items; items that took an answer from native code: 5277; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+ATTRIBUTION[CFDEulerBridge.euler_pressure_of_primitive] -> ml.CFDEulerBridge.euler_pressure_of_primitive: -- it rests on 10088 other items; items that took an answer from native code: 4735; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+ATTRIBUTION[CFDEulerBridge.euler_step_admissible] -> ml.CFDEulerBridge.euler_step_admissible: -- it rests on 13034 other items; items that took an answer from native code: 5526; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+DISK_BYTES: work=259485517 free_4tb_start=44939378688 free_4tb_end=44939378688 free_ssd_start=73095151616 free_ssd_end=73108307968
+TRANSLATE_STATUS=PASS
+METRIC[bridge_antt_report]: elapsed=2s peak_rss_kb=174084 rc=0
+BRIDGE_ANTT_REPORT=PASS (verdict=accepted:with-axioms, modules=639)
+METRIC[bridge_antt_core_both]: elapsed=2s peak_rss_kb=160276 rc=0
+BRIDGE_CORE_BOTH=PASS (checked: 23564 items, axioms=['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps'])
+BRIDGE_ATTRIBUTION[ml.Base.Choice.eps_exists]: -- it rests on 256 other items; items that took an answer from native code: 0; axioms: "Prim.Axiom.lem", "Prim.Axiom.ac"
+BRIDGE_ATTRIBUTION[euler_bridge.Bridge.euler_face_consistent]: -- it rests on 14576 other items; items that took an answer from native code: 5829; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+BRIDGE_ATTRIBUTION[euler_bridge.Bridge.euler_pressure_of_primitive]: -- it rests on 11917 other items; items that took an answer from native code: 5278; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+BRIDGE_ATTRIBUTION[euler_bridge.Bridge.euler_step_admissible]: -- it rests on 14947 other items; items that took an answer from native code: 6112; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+BRIDGE_DISK_BYTES: work=10558230 work_ml=272214762 free_4tb_start=44939382784 free_4tb_end=44939378688 free_ssd_start=73086361600 free_ssd_end=73086353408
+E1_R3_STATUS=PASS

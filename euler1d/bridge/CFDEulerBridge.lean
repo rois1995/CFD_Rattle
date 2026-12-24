@@ -101,8 +101,8 @@ private theorem val_next (n : ℕ) (j : ZMod (n + 1)) :
   change (j + 1).val = _
   rw [ZMod.val_add, ZMod.val_one_eq_one_mod, Nat.add_mod_mod]
 
-/-- Transported `CFDLean.Euler1D.face_consistent`: the Rusanov flux of two equal admissible
-states is the physical flux `(m, m u + p, (E + p) u)`. -/
+/-- The Rusanov face of two equal admissible states is the flux (from `CFDLean.Euler1D.face_consistent`).
+This holds for any flux function, so it does not test the flux formulas. -/
 theorem euler_face_consistent
     (R : Type u) (zero one half : R) (add sub mul : R → R → R) (neg : R → R)
     (le : R → R → Prop) (abs : R → R) (rmax : R → R → R)
