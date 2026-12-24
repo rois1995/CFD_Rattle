@@ -1,0 +1,29 @@
+//! Phase 1A Risk 2 (E1-R2): verified f64 ideal-gas sound speed sqrt(gamma * p / rho).
+
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { from RattleFloats.Rounds use real };
+ghost { from RattleFloats.Value use IsFinite };
+ghost { use reals.Field.CompleteField as Real };
+ghost { from reals.Dedekind.Real use ℝ_field };
+
+#[total]
+pub fn sound_speed_f64(gamma: f64, p: f64, rho: f64) -> f64
+    requires { specs.SoundSpeedDomain gamma p rho }
+    ensures {
+        IsFinite result
+            × (result ≡ specs.sound_speed_ieee gamma p rho)
+            × Real.◌≤◌ Real.𝟘 (real result)
+    }
+{
+    ((gamma * p) / rho).sqrt()
+}
+
+#[total]
+pub fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    let c = sound_speed_f64(2.0, -8.0, 4.0);
+    if c == 2.0 { 0 } else { 1 }
+}

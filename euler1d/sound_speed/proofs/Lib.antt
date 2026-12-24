@@ -1,0 +1,154 @@
+-- Phase 1A Risk 2 (E1-R2): proofs for the f64 sound-speed kernel and the exact-real witness.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌^◌
+from Rattle.sound_speed_smoke.crate.needs {𝓁} use
+    main-sound_speed_f64-c-requires-goal, sound_speed_f64-not_nan_div-result-goal,
+    sound_speed_f64-returns-goal, sound_speed_f64-sqrt-requires-goal
+from Rattle.sound_speed_smoke.specs use SoundSpeedDomain, sound_speed_ieee, sound_speed_real
+from RattleFloats.Ieee use Float, binary64, fin, is_nan
+from RattleFloats.Proofs.FloatOps use
+    InRange, div_val, mul_val, root_nonneg, root_squares, root_to_round_near, sqrt_val
+from RattleFloats.Proofs.Real use rat_mono, rat_nonneg, rat_reflects
+from RattleFloats.Proofs.Rounding use fl_error, fl_nonneg
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use IsFinite, fl, root, root_to_round, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+from reals.Analysis.Sqrt use sqrt_unique
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.FieldLaws use mul-inv, rat-lt, ≤_of_<
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use inv, nat, ℚ, ◌//◌
+from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
+from reals.Rational.RatLaws use stable, ℚ_algebra
+from reals.Solver.Order use abs_of_nonneg
+from std.Bool use false, not, true
+from std.Logic use inr
+from std.Path use refl, subst, sym, ◌≡◌
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- ---- Exact-real witness
+
+pub sound_speed_real_2_8_4 : (h : Real.◌<◌ Real.𝟘 (Real.whole 4))
+    → sound_speed_real (Real.whole 2) (Real.whole 8) (Real.whole 4) h ≡ Real.whole 2
+sound_speed_real_2_8_4 h =
+    let four_inv = mul-inv (Real.whole {R = ℝ} 4) (inr h) in
+    sqrt_unique _ (Real.whole 2) (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+      (RS.to_≡ (RS.lin (RS.of_≡ four_inv) (reify RS.atom) unfold RS.follows in tt))
+
+-- ---- Finite results of the three operations
+
+not_nan_eq : (x : Float) → IsFinite x → is_nan x ≡ false
+not_nan_eq (fin _ _ _) _ = refl
+not_nan_eq _ never = absurd never
+
+not_nan_T : (x : Float) → IsFinite x → T (not (is_nan x))
+not_nan_T (fin _ _ _) _ = tt
+not_nan_T _ never = absurd never
+
+-- Rounding a number between 0 and n (here 1 ≤ n) at most doubles the upper bound.
+fl_bounds : (x : ℚ) (n : ℚ)
+    → Q.◌≤◌ Q.𝟘 x
+    → Q.◌≤◌ x n
+    → Q.◌≤◌ Q.𝟙 n
+    → Q.◌≤◌ Q.𝟘 (fl binary64 x) × Q.◌≤◌ (fl binary64 x) (Q.◌*◌ (nat 2) n)
+fl_bounds x n low high one =
+    let near = subst
+          (λ a. Q.◌≤◌ (fl binary64 x) (Q.◌+◌ x (Q.◌+◌ (Q.◌*◌ (1 // (2 ^ 53)) a) (1 // (2 ^ 1075)))))
+          (abs_of_nonneg ℚ_algebra x low) (fl_error binary64 x).0 in
+    (fl_nonneg binary64 x low, lin (near & high & one) (reify atom) unfold follows in tt)
+
+Bounded : Float → ℚ → Type 0
+Bounded x n = IsFinite x × Q.◌≤◌ Q.𝟘 (val x) × Q.◌≤◌ (val x) n
+
+quotient_bounded : (gamma p rho : Float)
+    → SoundSpeedDomain gamma p rho
+    → Bounded (Ieee.div binary64 (Ieee.mul binary64 gamma p) rho) (nat (2 ^ 46))
+unfolding Bounded
+quotient_bounded gamma p rho ((g_fin, p_fin, r_fin), (g_low, g_high), (p_low, p_high), (r_low, r_high)) =
+    let g1 = rat_reflects (nat 1) (val gamma) (≤_of_< _ _ g_low) in
+    let g2 = rat_reflects (val gamma) (nat 16) g_high in
+    let p1 = rat_reflects (1 // 1048576) (val p) p_low in
+    let p2 = rat_reflects (val p) (nat 1048576) p_high in
+    let r1 = rat_reflects (1 // 1048576) (val rho) r_low in
+    let m1 : Q.◌≤◌ Q.𝟘 (Q.◌*◌ (val gamma) (val p)) =
+      lin (g1 & p1 & g1 ✕ p1) (reify atom) unfold follows in tt in
+    let m2 : Q.◌≤◌ (Q.◌*◌ (val gamma) (val p)) (nat (2 ^ 24)) =
+      lin (g1 & g2 & p1 & p2 & g2 ✕ p1 & p2 ✕ g1) (reify atom) unfold follows in tt in
+    let (m_fin, m_val) = mul_val binary64 gamma p g_fin p_fin
+          (lin (m1 & m2) (reify atom) unfold follows in tt) in
+    let (f1, f2) = fl_bounds _ (nat (2 ^ 24)) m1 m2 (lin tt (reify atom) unfold follows in tt) in
+    let v1 = subst (λ z. Q.◌≤◌ Q.𝟘 z) (sym m_val) f1 in
+    let v2 = subst (λ z. Q.◌≤◌ z (Q.◌*◌ (nat 2) (nat (2 ^ 24)))) (sym m_val) f2 in
+    let r_pos : Q.◌<◌ Q.𝟘 (val rho) = lin r1 (reify atom) unfold follows in tt in
+    let i_is = mul-inv_of_pos (val rho) r_pos in
+    let i_low : Q.◌≤◌ Q.𝟘 (inv (val rho)) =
+      lin (inv-pos (val rho) r_pos) (reify atom) unfold follows in tt in
+    let i_high : Q.◌≤◌ (inv (val rho)) (nat (2 ^ 20)) =
+      lin (i_is & i_low ✕ r1) (reify atom) unfold follows in tt in
+    let d1 : Q.◌≤◌ Q.𝟘 (Q.◌/◌ (val (Ieee.mul binary64 gamma p)) (val rho)) =
+      lin (v1 ✕ i_low) (reify atom) unfold follows in tt in
+    let d2 : Q.◌≤◌ (Q.◌/◌ (val (Ieee.mul binary64 gamma p)) (val rho)) (nat (2 ^ 45)) =
+      lin (v1 & v2 & i_low & i_high & v2 ✕ i_low & v1 ✕ i_high) (reify atom) unfold follows in tt in
+    let (d_fin, d_val) = div_val binary64 (Ieee.mul binary64 gamma p) rho m_fin r_fin
+          (λ z. lin (z & r1) (reify atom) unfold follows in tt)
+          (lin (d1 & d2) (reify atom) unfold follows in tt) in
+    let (q1, q2) = fl_bounds _ (nat (2 ^ 45)) d1 d2 (lin tt (reify atom) unfold follows in tt) in
+    (d_fin, subst (λ z. Q.◌≤◌ Q.𝟘 z) (sym d_val) q1,
+      subst (λ z. Q.◌≤◌ z (nat (2 ^ 46))) (sym d_val) (lin q2 (reify atom) unfold follows in tt))
+
+root_result : (x : Float)
+    → Bounded x (nat (2 ^ 46))
+    → IsFinite (Ieee.sqrt binary64 x) × Real.◌≤◌ Real.𝟘 (real (Ieee.sqrt binary64 x))
+unfolding Bounded
+root_result x (x_fin, low, high) =
+    let r_low = root_nonneg (val x) in
+    let (r_sq, _) = root_squares (val x) low in
+    let near = root_to_round_near (val x) in
+    let r_high : Q.◌≤◌ (root (val x)) (nat (2 ^ 46)) =
+      stable _ _ λ beyond.
+        lin (beyond & beyond ✕ r_low & r_sq & high) (reify atom) unfold follows in tt in
+    let t_low : Q.◌≤◌ Q.𝟘 (root_to_round (val x)) =
+      lin (r_low & near) (reify atom) unfold follows in tt in
+    let range : InRange binary64 (root_to_round (val x)) =
+      lin (r_low & r_high & near) (reify atom) unfold follows in tt in
+    let (s_fin, s_val) = sqrt_val binary64 x x_fin low range in
+    (s_fin, rat_nonneg _ (subst (λ z. Q.◌≤◌ Q.𝟘 z) (sym s_val) (fl_nonneg binary64 _ t_low)))
+
+-- ---- The goals of the crate
+
+pub sound_speed_f64-not_nan_div-result : sound_speed_f64-not_nan_div-result-goal
+unfolding Bounded
+sound_speed_f64-not_nan_div-result known =
+    not_nan_T _ (quotient_bounded _ _ _ known.requires).0
+
+pub sound_speed_f64-sqrt-requires : sound_speed_f64-sqrt-requires-goal
+sound_speed_f64-sqrt-requires known =
+    not_nan_eq _ (root_result _ (quotient_bounded _ _ _ known.requires)).0
+
+pub sound_speed_f64-returns : sound_speed_f64-returns-goal
+sound_speed_f64-returns known =
+    let is = known.sqrt.ensures.value in
+    let (finite, nonneg) = root_result _ (quotient_bounded _ _ _ known.requires) in
+    (subst IsFinite (sym is) finite, is, subst (λ z. Real.◌≤◌ Real.𝟘 (real z)) (sym is) nonneg)
+
+pub main-sound_speed_f64-c-requires : main-sound_speed_f64-c-requires-goal
+unfolding val
+main-sound_speed_f64-c-requires _ =
+    ( (tt, tt, tt),
+      ((rat-lt ℝ (nat 1) (val (Bits.of_bits binary64 4611686018427387904))).0
+          (lin tt (reify atom) unfold follows in tt),
+        rat_mono _ _ (lin tt (reify atom) unfold follows in tt)),
+      -- 2^-20 ≤ p, then p ≤ 2^20; bad_domain (p = -8) fails on the next line.
+      (rat_mono _ _ (lin tt (reify atom) unfold follows in tt),
+        rat_mono _ _ (lin tt (reify atom) unfold follows in tt)),
+      (rat_mono _ _ (lin tt (reify atom) unfold follows in tt),
+        rat_mono _ _ (lin tt (reify atom) unfold follows in tt)) )

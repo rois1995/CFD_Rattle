@@ -1,0 +1,28 @@
+-- Phase 1A Risk 2 (E1-R2): ideal-gas sound speed. Domain, exact IEEE operations, and exact-real formula.
+
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Rounds use real
+from RattleFloats.Value use IsFinite
+use RattleIeee.Arithmetic as Ieee
+from reals.Analysis.Sqrt use sqrt
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Rational.Rat use ◌//◌
+from std.Logic use inr
+
+abbrev pub SoundSpeedDomain : Float → Float → Float → Type 0
+SoundSpeedDomain gamma p rho =
+    (IsFinite gamma × IsFinite p × IsFinite rho)
+      × (Real.◌<◌ (Real.whole 1) (real gamma) × Real.◌≤◌ (real gamma) (Real.whole 16))
+      × (Real.◌≤◌ (Real.rat (1 // 1048576)) (real p) × Real.◌≤◌ (real p) (Real.whole 1048576))
+      × (Real.◌≤◌ (Real.rat (1 // 1048576)) (real rho) × Real.◌≤◌ (real rho) (Real.whole 1048576))
+
+abbrev pub sound_speed_ieee : Float → Float → Float → Float
+sound_speed_ieee gamma p rho =
+    Ieee.sqrt binary64 (Ieee.div binary64 (Ieee.mul binary64 gamma p) rho)
+
+-- sqrt (gamma * p / rho) over the native reals; no f64 error bound is claimed.
+abbrev pub sound_speed_real : (gamma p rho : ℝ) → Real.◌<◌ Real.𝟘 rho → ℝ
+sound_speed_real gamma p rho rho_pos =
+    sqrt (Real.◌*◌ (Real.◌*◌ gamma p) (Real.inv rho (inr rho_pos)))
