@@ -1,0 +1,37 @@
+//! Phase 0A.4: Native Rattle executable consuming the bridged CFD_Lean theorem
+//! CFDLean.Burgers.Rusanov.consistent inside an f64 verification contract.
+//!
+//! Note (0A-4 proposal NOTE 7): burgers_rusanov_flux_const computes the constant-state
+//! physical flux (u * u) * 0.5 in binary64 (not the two-sided Rusanov formula). Its
+//! ensures contract bounds the distance from the exact-real Rusanov flux
+//! bridge.Statement.rusanov_flux (real u) (real u), which requires the bridged
+//! CFD_Lean consistency theorem bridge.Bridge.burgers_rusanov_consistent.
+
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { from RattleFloats.Value use IsFinite };
+
+#[total]
+pub fn burgers_rusanov_flux_const(u: f64) -> f64
+    requires { specs.BoundedState u }
+    ensures {
+        (result ≡ specs.physical_flux_ieee u)
+            × IsFinite result
+            × specs.RusanovConstErr u result
+    }
+{
+    (u * u) * 0.5
+}
+
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    let f = burgers_rusanov_flux_const(1.5);
+    if f == 1.125 {
+        0
+    } else {
+        1
+    }
+}

@@ -1,0 +1,29 @@
+-- Phase 0A.4 specs: bridge exact-real Burgers flux & binary64 physical flux specs.
+
+from Prim.Native.Nat use ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Rounds use real
+from RattleFloats.Value use IsFinite
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+pub from bridge.Statement use physical_flux, rusanov_flux
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Rational.Rat use ◌//◌
+
+abbrev pub half_f64 : Float
+half_f64 = Bits.of_bits binary64 4602678819172646912
+
+abbrev pub physical_flux_ieee : Float → Float
+physical_flux_ieee u = Ieee.mul binary64 (Ieee.mul binary64 u u) half_f64
+
+abbrev pub BoundedState : Float → Type 0
+BoundedState u = IsFinite u × Real.◌≤◌ (Real.abs (real u)) (Real.whole 1024)
+
+abbrev pub eps_pflux : ℝ
+eps_pflux = Real.rat (1 // (2 ^ 33))
+
+abbrev pub RusanovConstErr : Float → Float → Type 0
+RusanovConstErr u r =
+    Real.◌≤◌ (Real.abs (Real.◌-◌ (real r) (rusanov_flux (real u) (real u)))) eps_pflux

@@ -2,11 +2,11 @@
 # Shared selective Lean-to-AnTT translation and checking helper for Phase 0A.
 # Usage:
 #   bash scripts/phase0a_translate.sh <CHECKOUT_DIR> <WORK_DIR> \
-#     --imports mod1,mod2,... --roots root1,root2,... [--check-conservative]
+#     [--extra-lean-dir <dir>] --imports mod1,mod2,... --roots root1,root2,... [--check-conservative]
 set -euo pipefail
 
 if [ $# -lt 6 ]; then
-  echo "Usage: $0 <CHECKOUT_DIR> <WORK_DIR> --imports m1,m2 --roots r1,r2 [--check-conservative]" >&2
+  echo "Usage: $0 <CHECKOUT_DIR> <WORK_DIR> [--extra-lean-dir <dir>] --imports m1,m2 --roots r1,r2 [--check-conservative]" >&2
   exit 2
 fi
 

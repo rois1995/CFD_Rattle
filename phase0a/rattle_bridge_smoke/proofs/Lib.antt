@@ -1,0 +1,162 @@
+-- Phase 0A.4 proofs: discharge burgers_rusanov_flux_const's ensures contract using
+-- the bridged CFD_Lean theorem bridge.Bridge.burgers_rusanov_consistent.
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+from Prim.Native.Nat use ℕ, ◌^◌
+from Rattle.rattle_bridge_smoke.crate.needs use
+    burgers_rusanov_flux_const-returns-goal, main-burgers_rusanov_flux_const-f-requires-goal,
+    main-returns-goal
+from Rattle.rattle_bridge_smoke.specs use
+    BoundedState, eps_pflux, half_f64, physical_flux, physical_flux_ieee, rusanov_flux
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.FloatOps use mul_val
+from RattleFloats.Proofs.Real use
+    abs_le, of_abs_le, rat-mul, rat-sub, rat_mono, rat_reflects
+from RattleFloats.Proofs.Rounding use fl_error_in_binade, reach
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom as q_atom, follows as q_follows, lin as q_lin, ◌&◌, ◌✕◌
+from RattleFloats.Value use HasVal, IsFinite, fl, step, val
+from RattleGenerated.Prelude use ThisTarget
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from bridge.Bridge use burgers_rusanov_consistent
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use operations
+use reals.Field.RatField
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ, ◌//◌
+from reals.Rational.RatLaws use ℚ_algebra
+from reals.Solver.Order use abs-≤
+from std.Bool use false, true
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+rat-neg : (q : ℚ) → Real.rat {R = ℝ} (Q.neg q) ≡ Real.neg (Real.rat q)
+rat-neg = unfold operations ℚ_field in RatField.rat-neg ℝ
+
+bounded_to_q : (u : Float) (M : ℕ)
+    → Real.◌≤◌ (Real.abs (real u)) (Real.whole M)
+    → Q.◌≤◌ (Q.neg (nat M)) (val u) × Q.◌≤◌ (val u) (nat M)
+bounded_to_q u M h =
+    let (lo, hi) = of_abs_le _ _ h in
+    (rat_reflects _ _ (subst (λ z. Real.◌≤◌ z (real u)) (sym (rat-neg (nat M))) lo),
+     rat_reflects _ _ hi)
+
+half_val : HasVal half_f64 (1 // 2)
+unfolding val
+half_val = (tt, refl)
+
+abbrev pflux_q : ℚ → ℚ
+pflux_q q = Q.◌*◌ (Q.◌*◌ q q) (1 // 2)
+
+fl_err_binade : (q M : ℚ) (j : ℕ)
+    → Q.◌≤◌ (Q.neg M) q
+    → Q.◌≤◌ q M
+    → Q.◌<◌ M (reach binary64 j)
+    → Q.◌≤◌ (Q.neg (Q.◌*◌ (1 // 2) (step binary64 j))) (Q.◌-◌ (fl binary64 q) q)
+      × Q.◌≤◌ (Q.◌-◌ (fl binary64 q) q) (Q.◌*◌ (1 // 2) (step binary64 j))
+fl_err_binade q M j lo hi small =
+    let qa : Q.◌≤◌ (Q.abs q) M = abs-≤ ℚ_algebra q M hi (q_lin lo (reify q_atom) unfold q_follows in tt) in
+    let under : Q.◌<◌ (Q.abs q) (reach binary64 j) = q_lin (qa & small) (reify q_atom) unfold q_follows in tt in
+    let w = fl_error_in_binade binary64 j q under in
+    (q_lin w (reify q_atom) unfold q_follows in tt, q_lin w (reify q_atom) unfold q_follows in tt)
+
+q_err_to_real : (a b e : ℚ)
+    → Q.◌≤◌ (Q.neg e) (Q.◌-◌ a b)
+    → Q.◌≤◌ (Q.◌-◌ a b) e
+    → Real.◌≤◌ (Real.abs (Real.◌-◌ (Real.rat {R = ℝ} a) (Real.rat {R = ℝ} b))) (Real.rat {R = ℝ} e)
+q_err_to_real a b e lo hi =
+    abs_le _ (Real.rat e)
+      (subst (λ z. Real.◌≤◌ z (Real.◌-◌ (Real.rat {R = ℝ} a) (Real.rat {R = ℝ} b))) (rat-neg e)
+        (subst (λ z. Real.◌≤◌ (Real.rat (Q.neg e)) z) (rat-sub a b) (rat_mono _ _ lo)))
+      (subst (λ z. Real.◌≤◌ z (Real.rat e)) (rat-sub a b) (rat_mono _ _ hi))
+
+pflux_q_err : (u : Float)
+    → BoundedState u
+    → IsFinite (physical_flux_ieee u)
+      × Q.◌≤◌ (Q.neg (1 // (2 ^ 33))) (Q.◌-◌ (val (physical_flux_ieee u)) (pflux_q (val u)))
+      × Q.◌≤◌ (Q.◌-◌ (val (physical_flux_ieee u)) (pflux_q (val u))) (1 // (2 ^ 33))
+pflux_q_err u (u_fin, u_le) =
+    let (u_lo, u_hi) = bounded_to_q u 1024 u_le in
+    let sq_lo : Q.◌≤◌ (Q.neg (nat 1048576)) (Q.◌*◌ (val u) (val u)) =
+      q_lin (u_lo & u_hi & u_lo ✕ u_lo & u_hi ✕ u_hi & u_lo ✕ u_hi) (reify q_atom) unfold q_follows in tt in
+    let sq_hi : Q.◌≤◌ (Q.◌*◌ (val u) (val u)) (nat 1048576) =
+      q_lin (u_lo & u_hi & u_lo ✕ u_lo & u_hi ✕ u_hi & u_lo ✕ u_hi) (reify q_atom) unfold q_follows in tt in
+    let (sq_fin, sq_v) = mul_val binary64 u u u_fin u_fin (q_lin (sq_lo & sq_hi) (reify q_atom) unfold q_follows in tt) in
+    let (e1_lo, e1_hi) = fl_err_binade (Q.◌*◌ (val u) (val u)) (nat 1048576) 1042 sq_lo sq_hi (q_lin tt (reify q_atom) unfold q_follows in tt) in
+    let sq_e_lo : Q.◌≤◌ (Q.neg (1 // (2 ^ 33))) (Q.◌-◌ (val (Ieee.mul binary64 u u)) (Q.◌*◌ (val u) (val u))) =
+      subst (λ z. Q.◌≤◌ (Q.neg (1 // (2 ^ 33))) (Q.◌-◌ z (Q.◌*◌ (val u) (val u)))) (sym sq_v)
+        (q_lin e1_lo (reify q_atom) unfold q_follows in tt) in
+    let sq_e_hi : Q.◌≤◌ (Q.◌-◌ (val (Ieee.mul binary64 u u)) (Q.◌*◌ (val u) (val u))) (1 // (2 ^ 33)) =
+      subst (λ z. Q.◌≤◌ (Q.◌-◌ z (Q.◌*◌ (val u) (val u))) (1 // (2 ^ 33))) (sym sq_v)
+        (q_lin e1_hi (reify q_atom) unfold q_follows in tt) in
+    let h_lo : Q.◌≤◌ (Q.neg (nat 524289)) (Q.◌*◌ (val (Ieee.mul binary64 u u)) (val half_f64)) =
+      subst (λ z. Q.◌≤◌ (Q.neg (nat 524289)) (Q.◌*◌ (val (Ieee.mul binary64 u u)) z)) (sym half_val.1)
+        (q_lin (sq_lo & sq_hi & sq_e_lo & sq_e_hi) (reify q_atom) unfold q_follows in tt) in
+    let h_hi : Q.◌≤◌ (Q.◌*◌ (val (Ieee.mul binary64 u u)) (val half_f64)) (nat 524289) =
+      subst (λ z. Q.◌≤◌ (Q.◌*◌ (val (Ieee.mul binary64 u u)) z) (nat 524289)) (sym half_val.1)
+        (q_lin (sq_lo & sq_hi & sq_e_lo & sq_e_hi) (reify q_atom) unfold q_follows in tt) in
+    let (pf_fin, pf_v) = mul_val binary64 (Ieee.mul binary64 u u) half_f64 sq_fin half_val.0 (q_lin (h_lo & h_hi) (reify q_atom) unfold q_follows in tt) in
+    let (e2_lo, e2_hi) = fl_err_binade _ (nat 524289) 1041 h_lo h_hi (q_lin tt (reify q_atom) unfold q_follows in tt) in
+    let pf_e_lo : Q.◌≤◌ (Q.neg (1 // (2 ^ 34))) (Q.◌-◌ (val (physical_flux_ieee u)) (Q.◌*◌ (val (Ieee.mul binary64 u u)) (1 // 2))) =
+      subst (λ z. Q.◌≤◌ (Q.neg (1 // (2 ^ 34))) (Q.◌-◌ (val (physical_flux_ieee u)) (Q.◌*◌ (val (Ieee.mul binary64 u u)) z))) half_val.1
+        (subst (λ z. Q.◌≤◌ (Q.neg (1 // (2 ^ 34))) (Q.◌-◌ z (Q.◌*◌ (val (Ieee.mul binary64 u u)) (val half_f64)))) (sym pf_v)
+          (q_lin e2_lo (reify q_atom) unfold q_follows in tt)) in
+    let pf_e_hi : Q.◌≤◌ (Q.◌-◌ (val (physical_flux_ieee u)) (Q.◌*◌ (val (Ieee.mul binary64 u u)) (1 // 2))) (1 // (2 ^ 34)) =
+      subst (λ z. Q.◌≤◌ (Q.◌-◌ (val (physical_flux_ieee u)) (Q.◌*◌ (val (Ieee.mul binary64 u u)) z)) (1 // (2 ^ 34))) half_val.1
+        (subst (λ z. Q.◌≤◌ (Q.◌-◌ z (Q.◌*◌ (val (Ieee.mul binary64 u u)) (val half_f64))) (1 // (2 ^ 34))) (sym pf_v)
+          (q_lin e2_hi (reify q_atom) unfold q_follows in tt)) in
+    (pf_fin,
+     q_lin (sq_e_lo & pf_e_lo) (reify q_atom) unfold q_follows in tt,
+     q_lin (sq_e_hi & pf_e_hi) (reify q_atom) unfold q_follows in tt)
+
+physical_flux_fp_error : (u : Float)
+    → BoundedState u
+    → Real.◌≤◌ (Real.abs (Real.◌-◌ (real (physical_flux_ieee u)) (physical_flux (real u)))) eps_pflux
+physical_flux_fp_error u bu =
+    let (_, e_lo, e_hi) = pflux_q_err u bu in
+    let eq_pf : Real.rat {R = ℝ} (pflux_q (val u)) ≡ physical_flux (real u) =
+      rat-mul _ _ ∙ ap (λ z. Real.◌*◌ z (Real.rat (1 // 2))) (rat-mul _ _) in
+    subst (λ z. Real.◌≤◌ (Real.abs (Real.◌-◌ (real (physical_flux_ieee u)) z)) eps_pflux) eq_pf
+      (q_err_to_real (val (physical_flux_ieee u)) (pflux_q (val u)) (1 // (2 ^ 33)) e_lo e_hi)
+
+f15_val : HasVal (Bits.of_bits binary64 4609434218613702656) (3 // 2)
+unfolding val
+f15_val = (tt, refl)
+
+b15_ok : BoundedState (Bits.of_bits binary64 4609434218613702656)
+b15_ok =
+    (f15_val.0,
+      abs_le _ _
+        (subst (λ z. Real.◌≤◌ z (real (Bits.of_bits binary64 4609434218613702656))) (rat-neg (nat 1024))
+          (rat_mono _ _ (subst (λ z. Q.◌≤◌ (Q.neg (nat 1024)) z) (sym f15_val.1) (q_lin tt (reify q_atom) unfold q_follows in tt))))
+        (rat_mono _ _ (subst (λ z. Q.◌≤◌ z (nat 1024)) (sym f15_val.1) (q_lin tt (reify q_atom) unfold q_follows in tt))))
+
+mod _ ⦃this_target : ThisTarget⦄ where
+  pub burgers_rusanov_flux_const-returns {𝓁} : burgers_rusanov_flux_const-returns-goal {𝓁}
+  burgers_rusanov_flux_const-returns known =
+      let (pf_fin, _, _) = pflux_q_err known.args.u known.requires in
+      let err_pf = physical_flux_fp_error known.args.u known.requires in
+      let err_rf =
+        subst (λ z. Real.◌≤◌ (Real.abs (Real.◌-◌ (real (physical_flux_ieee known.args.u)) z)) eps_pflux)
+          (sym (burgers_rusanov_consistent (real known.args.u))) err_pf in
+      (refl, pf_fin, err_rf)
+
+  pub main-burgers_rusanov_flux_const-f-requires {𝓁} : main-burgers_rusanov_flux_const-f-requires-goal {𝓁}
+  main-burgers_rusanov_flux_const-f-requires _ = b15_ok
+
+  pub main-returns {𝓁} : main-returns-goal {𝓁}
+  main-returns known =
+      elim known.if-f-eq.branch [
+        | inl ok ↦ ok.value-is
+        | inr bad ↦
+            let contra : true ≡ false =
+              subst (λ z. Compare.eq z (Bits.of_bits binary64 4607745368753438720) ≡ false)
+                known.burgers_rusanov_flux_const-f.ensures.value.0 bad.if-f-eq.is in
+            grind_qf
+      ]

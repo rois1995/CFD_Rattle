@@ -1,0 +1,48 @@
+load("@rattle//bazel:proofs.bzl", "rattle_logic")
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+exports_files([
+    "src/main.rt",
+    "specs/Lib.antt",
+])
+
+rattle_logic(
+    name = "cfd_logic",
+    axioms = [
+        "Prim.Axiom.ac",
+        "Prim.Axiom.lem",
+        "coded.Choice.eps",
+    ],
+    libraries = {
+        "@rattle//antt:reals_classical": "reals_classical",
+        "//phase0a/rattle_bridge_smoke/generated/coded:coded": "coded",
+        "//phase0a/rattle_bridge_smoke/generated/ml:ml": "ml",
+        "//phase0a/rattle_bridge_smoke/generated/bridge:bridge": "bridge",
+    },
+    visibility = ["//phase0a/rattle_bridge_smoke:__subpackages__"],
+)
+
+rattle_binary(
+    name = "rattle_bridge_smoke",
+    o3 = True,
+    fallback = False,
+    axioms = [
+        "Prim.Axiom.lem",
+        "coded.Choice.eps",
+    ],
+    logic = ":cfd_logic",
+    deps = ["@rattle//library/std"],
+)
+
+# Controlled negative test 1: identical crate/proofs with axioms = [] (must fail axiom check).
+rattle_binary(
+    name = "rattle_bridge_smoke.no_axioms",
+    srcs = ["src/main.rt"],
+    specs = ["specs/Lib.antt"],
+    proofs = ["proofs/Lib.antt"],
+    o3 = False,
+    fallback = False,
+    axioms = [],
+    logic = ":cfd_logic",
+    deps = ["@rattle//library/std"],
+)

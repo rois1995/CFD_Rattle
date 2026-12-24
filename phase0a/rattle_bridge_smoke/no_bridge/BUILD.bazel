@@ -1,0 +1,20 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# Controlled negative test 2: identical crate/specs/axioms/logic in its own package
+# so proofs/Lib.antt maps to the root proof module, differing ONLY by omitting
+# the bridge.Bridge.burgers_rusanov_consistent rewrite (must fail flux postcondition).
+rattle_binary(
+    name = "rattle_bridge_smoke.no_bridge",
+    root = "//phase0a/rattle_bridge_smoke:src/main.rt",
+    srcs = ["//phase0a/rattle_bridge_smoke:src/main.rt"],
+    specs = ["//phase0a/rattle_bridge_smoke:specs/Lib.antt"],
+    proofs = ["proofs/Lib.antt"],
+    o3 = False,
+    fallback = False,
+    axioms = [
+        "Prim.Axiom.lem",
+        "coded.Choice.eps",
+    ],
+    logic = "//phase0a/rattle_bridge_smoke:cfd_logic",
+    deps = ["@rattle//library/std"],
+)
