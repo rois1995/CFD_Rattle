@@ -21,7 +21,7 @@ By the fixed pre-measurement thresholds in `PROPOSAL.md` §5 (applied without mo
 
 | Route | Toolchain / Mathlib | Method | Outcome | Resource Cost (2 cores, SSD) |
 |---|---|---|---|---|
-| **Route (a) — `over.sh`** | Lean `4.35.0` + Mathlib `56a00585` | Unmodified `rattle/antt/mathlib/tools/port/over.sh` | **FAIL** at `tables.sh:51` (`rc=2`, `roots.txt` SHA-256 `993150ad... != 0aad476f...`) | `1220s`, `6.92 GiB` peak RSS, `3.57 GB` work |
+| **Route (a) — `over.sh`** | Lean `4.35.0` + Mathlib `56a00585` | Unmodified `rattle/antt/mathlib/tools/port/over.sh` | **FAIL** at `tables.sh:51` (`rc=2`, `roots.txt` SHA-256 `993150ad... != 0aad476f...`) | `1220s`, `6.92 GiB` peak RSS, `3.57 GiB` (`3.83 GB`) work |
 | **Route (a) — selective** | Lean `4.35.0` + Mathlib `56a00585` | `scripts/phase0a_translate.sh` (`CFDLean.Burgers.Rusanov.consistent`) | **PASS** (`5,237/5,237` decls, `0` unsupported, `10,969` dual-kernel items) | `15s` check, `2.91 GiB` peak RSS |
 | **Route (b) — upstream `run.sh`** | Lean `4.36.0` + Mathlib `fc4f59e5` | Unmodified `rattle/antt/mathlib/tools/run.sh` | **REJECTED** (`rc=2`, `this needs Lean 4.35.0`) | < `1s` |
 | **Route (b) — selective (adopted)** | Lean `4.36.0` + Mathlib `fc4f59e5` (unmodified `CFD_Lean` `ae314335`) | `scripts/phase0a_translate.sh` (adapted `Base/{Prop,Iter,Choice}.antt` + `check.py` using `coded.Choice.eps`; **0 patches** to `Dump.lean`, `tr`, `TrOv.lean`) | **PASS** (`9,538/9,538` decls across 8 Burgers + Euler 1D roots in `0A-2b`; 7/7 tiers in `0A-5`) | `26–38s` check (`0A-2b`), `2.92 GiB` peak RSS |
@@ -50,23 +50,28 @@ Measured by `scripts/phase0a_scalability.sh` at `taskset -c 0,1`, `JOBS=2` (init
 
 ### 4.1 Incremental Edit Timing (2 cores, SSD)
 - **`burgers_1d`:** `lean` recompile of edited `RusanovStability.lean` copy (`12s`, `3.41 GiB` RSS; leaf module, no downstream `CFD_Lean` modules recompiled) + full `phase0a_translate.sh` selective translate & dual-kernel check (`47s`) + warm Bazel rebuild of `//phase0a/rattle_bridge_smoke:rattle_bridge_smoke` after unique edits to both `generated/ml/src/CFDBridge.antt` and `generated/bridge/src/Bridge.antt` (`19s`, `5 processwrapper-sandbox` actions — `cfd_logic` checks the `ml` and `bridge` sources again) = **`78s` (`1.30 min`)**.
-  - *Omitted bridge-recompile steps:* recompiling `phase0a/bridge/CFDBridge.lean` (`4s` in `0A-4`) and standalone `antt` bridge check (`3s` in `0A-4`) add `~7s`, giving `~85s` (`1.42 min`), still well below the `120s` (`2 min`) Pass threshold.
+  - *Caveat:* the edit test appends a comment to a scratch copy of the `.lean` file, while `phase0a_translate.sh` translates the unmodified checkout; a real proof edit can take a different time. Recompiling `phase0a/bridge/CFDBridge.lean` (`4s` in `0A-4`) and standalone `antt` bridge check (`3s` in `0A-4`) add `~7s`, giving `~85s` (`1.42 min`), still well below the `120s` (`2 min`) Pass threshold.
 - **`euler_1d_positivity`:** `lean` recompile of edited `FV1DPositivity.lean` copy (`3s`, `2.18 GiB` RSS; leaf module) + full `phase0a_translate.sh` (`51s`) = **`54s` (`0.90 min`)**. *Limitation:* Euler 1D has no Rattle executable until Phase 1A, so its incremental time does not yet include a Rattle Bazel rebuild.
 
 ### 4.2 Disk Footprint Breakdown (`1 GB = 10^9 bytes`)
-- **Phase 0A total (`work + cache + logic`):**
+- **Phase 0A total (`work + cache + logic`, judged by the frozen rule):**
   - Largest tier work dir (`work_0a5_higher_order_muscl`): `0.271 GB`
   - `.toolchain/cfd_lean_route_b` (checkout + `.lake` Mathlib oleans): `8.028 GB`
   - `.toolchain/{elan,cache,lake-cache,translator_copy,tr-target}`: `6.369 + 0.916 + 0.000 + 0.001 + 0.003 = 7.289 GB`
   - `phase0a/rattle_bridge_smoke/generated` + `.toolchain/bazel-cache`: `0.012 + 9.214 = 9.226 GB`
-  - **Phase 0A total = `24.81 GB` (`<= 25 GB` → Pass).**
-- **Excluded Phase-0 / host items (reported for transparency):** `rattle/rattle/build` (`7.83 GB`, Phase 0 bootstrapped compiler), `.toolchain/rustup` (`0.88 GB`), `.toolchain/cargo` (`0.04 GB`), and recreatable prior milestone work folders `work_0a1`/`work_0a2_*`/`work_0a3*` (`4.97 GB`).
-  - **Total including excluded items = `38.52 GB`** (would fall in the `25–45 GB` Arch C column if Phase 0 compiler artifacts and prior uncleaned work dirs are counted; pruning prior work dirs saves `4.97 GB` → `33.55 GB`).
+  - **Phase 0A total = `24.81 GB` (`<= 25 GB` → Pass).** *Tight headroom:* only **`0.19 GB`** remains under the `25 GB` Pass boundary; growth of `.toolchain/bazel-cache` (`9.21 GB`) can push this total into the `25–45 GB` Arch C column.
+- **Complete accounting of all excluded host / Phase-0 / prior-experiment items (`du -sb` of entire `.toolchain/` + `rattle/rattle/build`):**
+  - `rattle/rattle/build`: `7.83 GB` (Phase 0 bootstrapped Rattle compiler)
+  - `.toolchain/lean435_small`: `7.25 GB` (one-off `0A-1b` Lean `4.35.0` smoke project, unused by Route (b))
+  - `.toolchain/cfd_lean_route_a`: `0.53 GB` (one-off `0A-2b` rejected Route (a) checkout)
+  - Prior recreatable milestone work folders (`work_0a1`, `work_0a2_*`, `work_0a3*`): `4.97 GB`
+  - Host toolchains & misc (`.toolchain/rustup` `0.88 GB`, `.toolchain/antt-target` `0.09 GB`, `.toolchain/bazelisk` `0.08 GB`, `.toolchain/cargo` `0.04 GB`, `.toolchain/bin` `0.01 GB`, `.toolchain/tmp` `0.01 GB`, `.toolchain/local.bazelrc`): `1.10 GB`
+  - **Full host total including all excluded items = `46.49 GB` (`> 45 GB` → `Arch D` column).** Why the frozen rule does not count them: `rattle/rattle/build` and host toolchains (`8.93 GB`) are shared Phase 0 compiler infrastructure required even under Architecture D (manual porting), while `lean435_small`, `cfd_lean_route_a`, and prior `work_0a*` folders (`12.75 GB`) are one-off Phase 0A.1–0A.3 experiment artifacts not needed by the adopted Route (b) workflow (pruning those `12.75 GB` reduces even the full host total including Phase 0 compiler to `33.74 GB`).
 
 ### 4.3 Bridge Effort (`0A-3` and `0A-4`)
 - **Reusable Lean `Real` ↔ AnTT `reals.Dedekind.ℝ` bridge (`0A-3`, `655` lines total):**
   - `phase0a/bridge/CFDBridge.lean`: `385` lines (`iso_of_bare` instantiation + Burgers `consistent` and `step_bounds` specializations; `4s` Lean compile).
-  - `phase0a/bridge/src/{Lib,Statement,Facts,Bridge}.antt`: `3 + 40 + 120 + 107 = 270` lines (`4s` `antt` + `antt-core --kernel both` check, `20,421` items).
+  - `phase0a/bridge/src/{Lib,Statement,Facts,Bridge}.antt`: `3 + 40 + 120 + 107 = 270` lines (`3s` `antt` + `3s` `antt-core --kernel both` in `reviews/0A-3.md:97-98`; `3s` + `1s` in `0A-4` cold final replay, `20,421` items).
 - **Rattle executable integration smoke (`0A-4`, `228` lines total):**
   - `phase0a/rattle_bridge_smoke/{src/main.rt,specs/Lib.antt,proofs/Lib.antt}`: `37 + 29 + 162 = 228` lines (`3s` warm / `1090s` cold Bazel build, `13.74 GiB` cold combined RSS).
 - **Remaining per-tier bridge obligations (not yet written):**
@@ -86,8 +91,8 @@ Thresholds are **unchanged** from `PROPOSAL.md` §5. Worst-row-wins over core 1D
 |---|---|---|---|---|---|
 | **Closure size (per Burgers/Euler 1D target)** | `9,452` decls (`burgers=5,876`, `euler=9,452`; max extended `9,907`) | `<= 25,000` | `25,001–80,000` | `> 80,000` | **Pass** |
 | **Translate + check time (at 2 threads)** | Cold: `51s` (`0.85 min`; `0A-4` cold Rattle rebuild: `18.17 min`) · Inc. edit: `78s` (`1.30 min`; `~85s` with bridge) | `<= 30 min` cold; `<= 2 min` inc. | `30–90 min` cold; `<= 5 min` inc. | `> 90 min` cold or `> 5 min` inc. | **Pass** |
-| **Peak RAM (host: 62 GiB)** | `2.93 GiB` single-proc (`3.63 GiB` 7-tier `lake build`; `13.74 GiB` `0A-4` cold Bazel+Rattle) | `<= 32 GiB` | `32–48 GiB` | `> 48 GiB` | **Pass** |
-| **Disk footprint (Phase 0A total, `1 GB = 10^9 B`)** | `24.81 GB` (with excluded Phase-0/host items: `38.52 GB`) | `<= 25 GB` | `25–45 GB` | `> 45 GB` | **Pass** |
+| **Peak RAM (host: 62 GiB)** | `3.63 GiB` initial 7-tier `lake build` (`2.94 GiB` cached replay; `13.74 GiB` `0A-4` cold Bazel+Rattle) | `<= 32 GiB` | `32–48 GiB` | `> 48 GiB` | **Pass** |
+| **Disk footprint (Phase 0A total, `1 GB = 10^9 B`)** | `24.81 GB` (`0.19 GB` headroom; full host total with all excluded items: `46.49 GB` → Arch D) | `<= 25 GB` | `25–45 GB` | `> 45 GB` | **Pass** |
 | **Unsupported declarations in target closure** | `0` (across all 7 tiers)\* | `0` | `1–10` | `> 10` or core | **Pass** |
 | **Axioms in whole-program verdict** | Core tiers: `{ac, lem, coded.Choice.eps}`; `0A-4` Rattle binary: `{lem, coded.Choice.eps}` | Subset of `{lem, ac, eps}` | Same | Any disallowed | **Pass** |
 

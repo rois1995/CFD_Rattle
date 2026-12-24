@@ -421,10 +421,17 @@ D_TR_TARGET="$(du_req "$TOOLCHAIN_DIR/tr-target")"
 D_GEN="$(du_req "$GEN_DIR")"
 D_BAZEL="$(du_req "$TOOLCHAIN_DIR/bazel-cache")"
 
-# Excluded host / Phase 0 items (measured for transparency)
+# Excluded host / Phase 0 / prior-experiment items (measured completely via whole .toolchain/ + rattle/rattle/build)
+D_TOOLCHAIN_ALL="$(du_req "$TOOLCHAIN_DIR/")"
 D_RATTLE_BUILD="$(du_opt "$REPO_ROOT/rattle/rattle/build")"
+D_LEAN435_SMALL="$(du_opt "$TOOLCHAIN_DIR/lean435_small")"
+D_ROUTE_A="$(du_opt "$TOOLCHAIN_DIR/cfd_lean_route_a")"
 D_RUSTUP="$(du_opt "$TOOLCHAIN_DIR/rustup")"
 D_CARGO="$(du_opt "$TOOLCHAIN_DIR/cargo")"
+D_ANTT_TARGET="$(du_opt "$TOOLCHAIN_DIR/antt-target")"
+D_BAZELISK="$(du_opt "$TOOLCHAIN_DIR/bazelisk")"
+D_BIN="$(du_opt "$TOOLCHAIN_DIR/bin")"
+D_TMP="$(du_opt "$TOOLCHAIN_DIR/tmp")"
 D_OLD_WORK=0
 for oldw in "$TOOLCHAIN_DIR"/work_0a1 "$TOOLCHAIN_DIR"/work_0a2_* "$TOOLCHAIN_DIR"/work_0a3 "$TOOLCHAIN_DIR"/work_0a3_ml; do
   if [ -e "$oldw" ]; then
@@ -452,7 +459,8 @@ FREE_SSD_END="$(free_bytes /media/rausa/cfdrattle_tc)"
 python3 - "$RESULTS_JSON" \
   "$LAKE_RSS_KB" "$INC_B_LEAN_S" "$INC_E_LEAN_S" "$INC_RATTLE_S" \
   "$D_CO" "$D_ELAN" "$D_CACHE" "$D_LAKE_CACHE" "$D_TR_COPY" "$D_TR_TARGET" "$D_GEN" "$D_BAZEL" \
-  "$D_RATTLE_BUILD" "$D_RUSTUP" "$D_CARGO" "$D_OLD_WORK" \
+  "$D_TOOLCHAIN_ALL" "$D_RATTLE_BUILD" "$D_LEAN435_SMALL" "$D_ROUTE_A" "$D_OLD_WORK" \
+  "$D_RUSTUP" "$D_CARGO" "$D_ANTT_TARGET" "$D_BAZELISK" "$D_BIN" "$D_TMP" \
   "$FREE_4TB_START" "$FREE_4TB_END" "$FREE_SSD_START" "$FREE_SSD_END" <<'PY'
 import json, sys
 from pathlib import Path
@@ -464,8 +472,9 @@ inc_b_lean_s = int(args[2])
 inc_e_lean_s = int(args[3])
 inc_rattle_s = int(args[4])
 d_co, d_elan, d_cache, d_lake_cache, d_tr_copy, d_tr_target, d_gen, d_bazel = [int(x) for x in args[5:13]]
-d_rattle_build, d_rustup, d_cargo, d_old_work = [int(x) for x in args[13:17]]
-f4_s, f4_e, fs_s, fs_e = [int(x) for x in args[17:21]]
+d_tc_all, d_rattle_build, d_lean435_small, d_route_a, d_old_work = [int(x) for x in args[13:18]]
+d_rustup, d_cargo, d_antt_target, d_bazelisk, d_bin, d_tmp = [int(x) for x in args[18:24]]
+f4_s, f4_e, fs_s, fs_e = [int(x) for x in args[24:28]]
 
 by_tier = {r["tier"]: r for r in results}
 b1 = by_tier["burgers_1d"]
@@ -496,9 +505,11 @@ disk_phase0a_bytes = max_tier_work + d_co + d_elan + d_cache + d_lake_cache + d_
 disk_phase0a_gb = disk_phase0a_bytes / 1e9
 row4_col = "Pass" if disk_phase0a_gb <= 25.0 else ("Arch C" if disk_phase0a_gb <= 45.0 else "Arch D")
 
-disk_with_excl_bytes = disk_phase0a_bytes + d_rattle_build + d_rustup + d_cargo + d_old_work
+# Full host total: entire .toolchain/ + rattle/rattle/build + generated + max_tier_work (zero omitted folders)
+disk_with_excl_bytes = d_tc_all + d_rattle_build + d_gen + max_tier_work
 disk_with_excl_gb = disk_with_excl_bytes / 1e9
 row4_with_excl_col = "Pass" if disk_with_excl_gb <= 25.0 else ("Arch C" if disk_with_excl_gb <= 45.0 else "Arch D")
+d_other_tc = d_rustup + d_cargo + d_antt_target + d_bazelisk + d_bin + d_tmp
 
 # Row 5: Unsupported declarations in core tiers
 row5_unsup = max(b1["unsupported"], e1["unsupported"])
@@ -533,7 +544,7 @@ print(f"DISK_COMPONENT[tr_target]={d_tr_target} ({d_tr_target/1e9:.3f} GB)")
 print(f"DISK_COMPONENT[rattle_bridge_generated]={d_gen} ({d_gen/1e9:.3f} GB)")
 print(f"DISK_COMPONENT[bazel_cache]={d_bazel} ({d_bazel/1e9:.3f} GB)")
 print(f"DISK_TOTAL_PHASE0A={disk_phase0a_bytes} ({disk_phase0a_gb:.2f} GB) -> {row4_col}")
-print(f"DISK_EXCLUDED[rattle_build={d_rattle_build/1e9:.2f}GB rustup={d_rustup/1e9:.2f}GB cargo={d_cargo/1e9:.2f}GB old_work={d_old_work/1e9:.2f}GB]")
+print(f"DISK_EXCLUDED[rattle_build={d_rattle_build/1e9:.2f}GB lean435_small={d_lean435_small/1e9:.2f}GB cfd_lean_route_a={d_route_a/1e9:.2f}GB old_work={d_old_work/1e9:.2f}GB host_tc_misc={d_other_tc/1e9:.2f}GB (rustup={d_rustup/1e9:.2f},cargo={d_cargo/1e9:.2f},antt_target={d_antt_target/1e9:.2f},bazelisk={d_bazelisk/1e9:.2f},bin={d_bin/1e9:.2f},tmp={d_tmp/1e9:.2f})]")
 print(f"DISK_TOTAL_WITH_EXCLUDED={disk_with_excl_bytes} ({disk_with_excl_gb:.2f} GB) -> {row4_with_excl_col}")
 
 print("\n=== FILLED PROPOSAL.md §5 PHASE 0A.5 THRESHOLD TABLE ===")
