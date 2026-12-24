@@ -1,0 +1,94 @@
+-- Phase 1A Risk 1 (E1-R1): Proofs for verified 80-cell periodic array loop.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.euler1d_loop_smoke.crate.needs {𝓁} use
+    init_array-returns-goal, main-returns-goal, periodic_shift-loop-i-init-goal,
+    periodic_shift-loop-i-preserved-goal, periodic_shift-returns-goal
+from Rattle.euler1d_loop_smoke.specs use
+    InitArraySpec, PeriodicShiftSpec, cell_f, one_f, periodic_left, two_f, zero_f
+from RattleFloats.Ieee use Float
+from native.List use elements, get_elem?, get_elem?-eq-get_or, get_or, length, lengths
+from std.List use List
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+read : {xs : List Float} {i : ℕ} {x : Float}
+    → get_elem? xs i ≡ some x
+    → i < length xs
+    → cell_f xs i ≡ x
+read {xs = xs} is inside = cc (get_elem?-eq-get_or xs zero_f inside)
+
+periodic_left-eq : (i : ℕ) → (i ≡ 0 → periodic_left i ≡ 79) × ((i < 1 → ⊥) → periodic_left i ≡ i - 1)
+unfolding periodic_left
+periodic_left-eq zero = (λ _. refl, λ h. absurd (h omega))
+periodic_left-eq (suc n) = (λ h. absurd omega, λ _. grind_qf)
+
+pub periodic_shift-loop-i-init : periodic_shift-loop-i-init-goal
+periodic_shift-loop-i-init known = (omega, grind lengths, λ k lt. absurd omega)
+
+pub periodic_shift-loop-i-preserved : periodic_shift-loop-i-preserved-goal
+periodic_shift-loop-i-preserved known =
+    let src_len : length known.args.src.now ≡ 80 = known.ranges.src-length in
+    let left_eq : known.if-i-eq0.left ≡ periodic_left known.loop-i.i =
+          elim known.if-i-eq0.branch [
+            inl w ↦ grind_qf (w.left-is, (periodic_left-eq known.loop-i.i).0 w.if-i-eq0.is)
+          | inr w ↦
+              let p = (periodic_left-eq known.loop-i.i).1 (λ lt. w.if-i-eq0.is omega) in
+              grind_qf (w.left-is, w.left.is, p)
+          ] in
+    let left_lt : known.if-i-eq0.left < length known.args.src.now =
+          elim known.if-i-eq0.branch [
+            inl w ↦ omega (src_len, w.left-is)
+          | inr w ↦ omega (src_len, w.left-is, w.left.is)
+          ] in
+    let elem_eq : cell_f known.args.src.now (periodic_left known.loop-i.i) ≡ known.element-src.value =
+          rw left_eq at (read known.element-src.is left_lt) in
+    ( omega,
+      grind (known.loop-i.invariant.1, lengths),
+      λ k lt.
+        grind (known.loop-i.invariant.1, known.loop-i.invariant.2 k, elements, sym elem_eq) )
+
+pub periodic_shift-returns : periodic_shift-returns-goal
+periodic_shift-returns known =
+    ( known.ranges.src-length,
+      known.loop-i.invariant.1,
+      λ k lt. known.loop-i.invariant.2 k (omega (known.loop-i-test, lt)) )
+
+pub init_array-returns : init_array-returns-goal
+init_array-returns known =
+    ( grind lengths,
+      grind (lengths, elements),
+      λ k gt lt. grind (lengths, elements) )
+
+pub main-returns : main-returns-goal
+unfolding periodic_left
+main-returns known =
+    let u_spec = known.init_array-u.ensures.value in
+    let v_spec = known.periodic_shift-v.ensures.value in
+    let v1_lt : 1 < length known.periodic_shift-v.result = omega v_spec.1 in
+    let v0_lt : 0 < length known.periodic_shift-v.result = omega v_spec.1 in
+    let v1_eq : known.element-v.value ≡ two_f =
+          sym (read known.element-v.is v1_lt)
+            ∙ v_spec.2 1 omega
+            ∙ u_spec.1 in
+    let v0_eq : cell_f known.periodic_shift-v.result 0 ≡ one_f =
+          v_spec.2 0 omega ∙ u_spec.2 79 omega omega in
+    elim known.after-if-v-eq.branch [
+      inl w ↦ w.value-is
+    | inr w ↦
+        elim w.not-then-v-eq.branch [
+          inl b1 ↦
+            let eq_t = rw v1_eq at b1.if-v-eq.is in
+            absurd (grind_qf eq_t)
+        | inr b2 ↦
+            let v0_val : b2.element-v-2.value ≡ one_f =
+                  sym (read b2.element-v-2.is v0_lt) ∙ v0_eq in
+            let eq_t = rw v0_val at b2.if-v-eq-then-v-eq.is in
+            absurd (grind_qf eq_t)
+        ]
+    ]

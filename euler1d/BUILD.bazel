@@ -1,0 +1,30 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "euler1d_loop_smoke",
+    fallback = False,
+    o3 = True,
+    deps = [
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "euler1d_loop_smoke.bad_index",
+    fallback = False,
+    o3 = True,
+    proofs = [
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_index/main.rt",
+    specs = [
+        "specs/Lib.antt",
+    ],
+    srcs = [
+        "bad_index/main.rt",
+    ],
+    deps = [
+        "@rattle//library/std",
+    ],
+)

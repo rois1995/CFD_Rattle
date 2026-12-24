@@ -1,0 +1,36 @@
+-- Phase 1A Risk 1 (E1-R1): Verified 80-cell periodic array loop specifications.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌, ◌≤◌
+from RattleFloats.Ieee use Float, binary64
+use RattleIeee.Bits as Bits
+from native.List use get_or, length
+from std.List use List
+from std.Path use ◌≡◌
+
+abbrev pub zero_f : Float
+zero_f = Bits.of_bits binary64 0
+
+abbrev pub one_f : Float
+one_f = Bits.of_bits binary64 4607182418800017408
+
+abbrev pub two_f : Float
+two_f = Bits.of_bits binary64 4611686018427387904
+
+abbrev pub cell_f : List Float → ℕ → Float
+cell_f xs i = get_or xs i zero_f
+
+unfoldable pub periodic_left : ℕ → ℕ
+periodic_left zero = 79
+periodic_left (suc k) = k
+
+abbrev pub PeriodicShiftSpec : List Float → List Float → Type 0
+PeriodicShiftSpec src dst =
+    (length src ≡ 80)
+      × (length dst ≡ 80)
+      × ((k : ℕ) → k < 80 → cell_f dst k ≡ cell_f src (periodic_left k))
+
+abbrev pub InitArraySpec : List Float → Type 0
+InitArraySpec xs =
+    (length xs ≡ 80)
+      × (cell_f xs 0 ≡ two_f)
+      × ((k : ℕ) → 0 < k → k < 80 → cell_f xs k ≡ one_f)

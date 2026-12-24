@@ -1,0 +1,34 @@
+//! Phase 1A Risk 1 (E1-R1): Verified 80-cell periodic array loop (no manual unrolling).
+
+#![targets("x86_64-linux")]
+#![total]
+
+#[total]
+pub fn periodic_shift(src: &[f64; 80]) -> [f64; 80]
+    ensures { specs.PeriodicShiftSpec src.now result }
+{
+    let mut dst = [0.0; 80];
+    for i in 0..80 {
+        let left = if i == 0 { 78 } else { i - 1 };
+        dst[i] = src[left];
+    }
+    dst
+}
+
+#[total]
+pub fn init_array() -> [f64; 80]
+    ensures { specs.InitArraySpec result }
+{
+    let mut a = [1.0; 80];
+    a[0] = 2.0;
+    a
+}
+
+#[total]
+pub fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    let u = init_array();
+    let v = periodic_shift(&u);
+    if v[1] == 2.0 && v[0] == 1.0 { 0 } else { 1 }
+}

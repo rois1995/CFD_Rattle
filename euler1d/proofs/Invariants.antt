@@ -1,0 +1,17 @@
+-- Phase 1A Risk 1 (E1-R1): Loop invariant for periodic_shift over [f64; 80].
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+use Rattle.euler1d_loop_smoke.crate.given {𝓁} as given
+from Rattle.euler1d_loop_smoke.specs use cell_f, periodic_left
+from native.List use length
+from std.Path use ◌≡◌
+
+abbrev pub periodic_shift : given.periodic_shift-given
+periodic_shift = record {
+  loop-i = λ now.
+      (now.i ≤ 80)
+        × (length now.dst ≡ 80)
+        × ((k : ℕ) → k < now.i → cell_f now.dst k ≡ cell_f now.src.now (periodic_left k));
+}
