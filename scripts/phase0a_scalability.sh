@@ -84,7 +84,24 @@ echo "METRIC[lake_build_7_tiers]: elapsed=${LAKE_ELAPSED}s peak_rss_kb=${LAKE_RS
 
 # 3. Progressive 7-tier selective translation & dual-kernel check
 RESULTS_JSON="$(mktemp)"
+ML_BAK=""
+BR_BAK=""
+ML_SRC="$GEN_DIR/ml/src/CFDBridge.antt"
+BR_SRC="$GEN_DIR/bridge/src/Bridge.antt"
+restore_gen() {
+  if [ -n "${ML_BAK:-}" ] && [ -f "$ML_BAK" ]; then
+    cp "$ML_BAK" "$ML_SRC" 2>/dev/null || true
+    rm -f "$ML_BAK"
+    ML_BAK=""
+  fi
+  if [ -n "${BR_BAK:-}" ] && [ -f "$BR_BAK" ]; then
+    cp "$BR_BAK" "$BR_SRC" 2>/dev/null || true
+    rm -f "$BR_BAK"
+    BR_BAK=""
+  fi
+}
 cleanup_tmp() {
+  restore_gen
   rm -f "$RESULTS_JSON"
   rm -rf "$INC_DIR"
 }
@@ -326,8 +343,6 @@ bash "$SCRIPT_DIR/phase0a_rattle_integration.sh" --warm > "$WARMUP_LOG" 2>&1 || 
 }
 rm -f "$WARMUP_LOG"
 
-ML_SRC="$GEN_DIR/ml/src/CFDBridge.antt"
-BR_SRC="$GEN_DIR/bridge/src/Bridge.antt"
 if [ ! -f "$ML_SRC" ] || [ ! -f "$BR_SRC" ]; then
   echo "ERROR: expected staged files $ML_SRC and $BR_SRC missing after warm-up" >&2
   exit 1
@@ -336,11 +351,6 @@ ML_BAK="$(mktemp)"
 BR_BAK="$(mktemp)"
 cp "$ML_SRC" "$ML_BAK"
 cp "$BR_SRC" "$BR_BAK"
-restore_gen() {
-  cp "$ML_BAK" "$ML_SRC" 2>/dev/null || true
-  cp "$BR_BAK" "$BR_SRC" 2>/dev/null || true
-  rm -f "$ML_BAK" "$BR_BAK"
-}
 
 printf '\n-- inc-edit-%s\n' "$EPOCH_TAG" >> "$ML_SRC"
 printf '\n-- inc-edit-%s\n' "$EPOCH_TAG" >> "$BR_SRC"
@@ -456,13 +466,18 @@ FREE_4TB_END="$(free_bytes /media/rausa/4TB)"
 FREE_SSD_END="$(free_bytes /media/rausa/cfdrattle_tc)"
 
 # 6. Evaluate fixed PROPOSAL.md §5 pre-measurement threshold table & architecture
+RATTLE_AX_FILE="$REPO_ROOT/bazel-bin/phase0a/rattle_bridge_smoke/rattle_bridge_smoke.verdict.axioms"
+if [ ! -f "$RATTLE_AX_FILE" ]; then
+  echo "ERROR: missing Rattle executable axiom file $RATTLE_AX_FILE" >&2
+  exit 1
+fi
 python3 - "$RESULTS_JSON" \
   "$LAKE_RSS_KB" "$INC_B_LEAN_S" "$INC_E_LEAN_S" "$INC_RATTLE_S" \
   "$D_CO" "$D_ELAN" "$D_CACHE" "$D_LAKE_CACHE" "$D_TR_COPY" "$D_TR_TARGET" "$D_GEN" "$D_BAZEL" \
   "$D_TOOLCHAIN_ALL" "$D_RATTLE_BUILD" "$D_LEAN435_SMALL" "$D_ROUTE_A" "$D_OLD_WORK" \
   "$D_RUSTUP" "$D_CARGO" "$D_ANTT_TARGET" "$D_BAZELISK" "$D_BIN" "$D_TMP" \
-  "$FREE_4TB_START" "$FREE_4TB_END" "$FREE_SSD_START" "$FREE_SSD_END" <<'PY'
-import json, sys
+  "$FREE_4TB_START" "$FREE_4TB_END" "$FREE_SSD_START" "$FREE_SSD_END" "$RATTLE_AX_FILE" <<'PY'
+import json, re, sys
 from pathlib import Path
 
 args = sys.argv[1:]
@@ -475,6 +490,7 @@ d_co, d_elan, d_cache, d_lake_cache, d_tr_copy, d_tr_target, d_gen, d_bazel = [i
 d_tc_all, d_rattle_build, d_lean435_small, d_route_a, d_old_work = [int(x) for x in args[13:18]]
 d_rustup, d_cargo, d_antt_target, d_bazelisk, d_bin, d_tmp = [int(x) for x in args[18:24]]
 f4_s, f4_e, fs_s, fs_e = [int(x) for x in args[24:28]]
+rattle_ax_path = Path(args[28])
 
 by_tier = {r["tier"]: r for r in results}
 b1 = by_tier["burgers_1d"]
@@ -515,9 +531,16 @@ d_other_tc = d_rustup + d_cargo + d_antt_target + d_bazelisk + d_bin + d_tmp
 row5_unsup = max(b1["unsupported"], e1["unsupported"])
 row5_col = "Pass" if row5_unsup == 0 else ("Arch C" if row5_unsup <= 10 else "Arch D")
 
-# Row 6: Axioms union (core tiers + 0A-4 Rattle executable verdict)
+# Row 6: Axioms union (core tiers + parsed 0A-4 Rattle executable verdict.axioms)
 policy = {"Prim.Axiom.ac", "Prim.Axiom.lem", "coded.Choice.eps"}
-rattle_exec_axioms = {"Prim.Axiom.lem", "coded.Choice.eps"}
+rattle_exec_axioms = set()
+for raw in rattle_ax_path.read_text("utf-8").splitlines():
+    ln = raw.strip()
+    m = re.match(r'^axiom\s+([A-Za-z0-9_.-]+),\s+in\s+', ln) or re.match(r'^axiom\s+"([^"]+)"\s+', ln)
+    if m:
+        rattle_exec_axioms.add(m.group(1))
+if not rattle_exec_axioms:
+    raise SystemExit(f"ERROR: no axioms parsed from {rattle_ax_path}")
 row6_axioms = sorted(set(b1["axioms"]) | set(e1["axioms"]) | rattle_exec_axioms)
 row6_col = "Pass" if set(row6_axioms).issubset(policy) else "Arch D"
 
