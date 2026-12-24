@@ -1,0 +1,26 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS
+NEGATIVE_DIFF_OK=PASS
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/sound_speed:sound_speed_smoke (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/sound_speed:sound_speed_smoke (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/sound_speed:sound_speed_smoke (2 packages loaded, 173 targets configured).
+[1 / 1] no actions running
+INFO: Found 1 target...
+Target //euler1d/sound_speed:sound_speed_smoke up-to-date:
+  bazel-bin/euler1d/sound_speed/sound_speed_smoke
+INFO: Elapsed time: 2.664s, Critical Path: 0.27s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[sound_speed_smoke_build]: elapsed=3s peak_combined_rss_kb=552744
+NEGATIVE_TEST[bad_domain]=PASS (rc=1, proofs/Lib.antt:151)
+error: expected type `NotByTheseFacts`, but this has type `Unit {?ℓ3}`
+   --> euler1d/sound_speed/proofs/Lib.antt:151:60
+found 1 error
+E1_R2_DISK: free_4tb_start=45296988160 free_4tb_end=45296984064 free_ssd_start=73468555264 free_ssd_end=73468551168
+E1_R2_STATUS=PASS
