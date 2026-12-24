@@ -1,0 +1,42 @@
+SHA: e329afd5d583056256743759e974bd445d8111f7
+START_TS: 2026-12-24 23:47:28
+Build completed successfully (6403 jobs).
+METRIC[bridge_lake_build]: elapsed=2s
+METRIC[compile_CFDBridge]: elapsed=3s peak_rss_kb=3444952 rc=0
+METRIC[compile_CFDEulerBridge]: elapsed=3s peak_rss_kb=3457764 rc=0
+METRIC[source_theorems]: elapsed=2s peak_rss_kb=3730044 rc=0
+USES CFDEulerBridge.euler_step_admissible <- CFDLean.Euler1D.step_admissible
+USES CFDEulerBridge.euler_face_consistent <- CFDLean.Euler1D.face_consistent
+USES CFDEulerBridge.euler_pressure_of_primitive <- CFDLean.pressure_toConservative
+METRIC[base_check]: elapsed=1s peak_rss_kb=104252 rc=0
+METRIC[build_tr]: elapsed=25s peak_rss_kb=491120 rc=0
+METRIC[build_dump_trov]: elapsed=7s peak_rss_kb=1615544 rc=0
+METRIC[dump]: elapsed=4s peak_rss_kb=3042868 rc=0
+669 modules, 66204 constants
+629 constants, 46050 nodes, 0 uses of a constant from a later module
+4925 modules, 457156 constants
+13058 constants, 2266276 nodes, 0 uses of a constant from a later module
+METRIC[translate]: elapsed=7s peak_rss_kb=295800 rc=0
+tr: 939 auxiliary proofs replace their one call
+tr: 13290 items, 22 MB, drafts for 8426 of 8852 declarations with a source range, failures by kind {} (see fail.tsv), 6.7 s; slowest _private.CFDLean.Schemes.Euler.FV1DPositivity.0.CFDLean.Euler1D.split_admiss 0.1 s, CFDEulerBridge.euler_step_admissible 0.1 s, CFDLean.Euler1D.step_admissible 0.0 s, Lean.Grind.CommRing.Mon.revlex_k.nat_eq 0.0 s, Lean.Grind.CommRing.Mon.grevlex.nat_eq 0.0 s
+METRIC[check]: elapsed=15s peak_rss_kb=293280 rc=0
+[13 s] 10239 of 10239 declarations are kept; 0 weren't translated or were refused, and 0 more use those (/media/rausa/cfdrattle_tc/toolchain/work_e1r3_ml/left-out.tsv)
+PASSED: 10239 of 10239 declarations; each kernel checked 16576 items. The axioms and statements, with all that they mention, are in /media/rausa/cfdrattle_tc/toolchain/work_e1r3_ml/statements
+AXIOMS_VERIFIED: ['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+ATTRIBUTION[CFDEulerBridge.euler_face_consistent] -> ml.CFDEulerBridge.euler_face_consistent: -- it rests on 12715 other items; items that took an answer from native code: 5277; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+ATTRIBUTION[CFDEulerBridge.euler_pressure_of_primitive] -> ml.CFDEulerBridge.euler_pressure_of_primitive: -- it rests on 10088 other items; items that took an answer from native code: 4735; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+ATTRIBUTION[CFDEulerBridge.euler_step_admissible] -> ml.CFDEulerBridge.euler_step_admissible: -- it rests on 13034 other items; items that took an answer from native code: 5526; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+DISK_BYTES: work=259485485 free_4tb_start=43496034304 free_4tb_end=43495919616 free_ssd_start=73069191168 free_ssd_end=73082355712
+TRANSLATE_STATUS=PASS
+METRIC[bridge_antt_report]: elapsed=2s peak_rss_kb=175176 rc=0
+BRIDGE_ANTT_REPORT=PASS (verdict=accepted:with-axioms, modules=639)
+METRIC[bridge_antt_core_both]: elapsed=3s peak_rss_kb=166952 rc=0
+BRIDGE_CORE_BOTH=PASS (checked: 23564 items, axioms=['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps'])
+BRIDGE_ATTRIBUTION[ml.Base.Choice.eps_exists]: -- it rests on 256 other items; items that took an answer from native code: 0; axioms: "Prim.Axiom.lem", "Prim.Axiom.ac"
+BRIDGE_ATTRIBUTION[euler_bridge.Bridge.euler_face_consistent]: -- it rests on 14576 other items; items that took an answer from native code: 5829; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+BRIDGE_ATTRIBUTION[euler_bridge.Bridge.euler_pressure_of_primitive]: -- it rests on 11917 other items; items that took an answer from native code: 5278; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+BRIDGE_ATTRIBUTION[euler_bridge.Bridge.euler_step_admissible]: -- it rests on 14947 other items; items that took an answer from native code: 6112; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+BRIDGE_DISK_BYTES: work=10558267 work_ml=272214730 free_4tb_start=43496034304 free_4tb_end=43495919616 free_ssd_start=73060401152 free_ssd_end=73060409344
+E1_R3_STATUS=PASS
+USB_RESETS=0
+REPLAY_RC=0
