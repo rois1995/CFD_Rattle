@@ -30,17 +30,17 @@ By the fixed pre-measurement thresholds in `PROPOSAL.md` §5 (applied without mo
 
 ## 3. Progressive 7-Tier Scalability Measurements (`0A-5`)
 
-Measured by `scripts/phase0a_scalability.sh` at `taskset -c 0,1`, `JOBS=2` (initial uncached `lake build` of all 7 tier modules in the first run, log not committed: `186s`, `3.63 GiB` peak RSS; cached `lake build` in `reviews/0A-5.replay-2.log`: `2s`, `0.86 GiB` RSS; tier timings below from `reviews/0A-5.replay-2.log`, ±`1–2s` across replays):
+Measured by `scripts/phase0a_scalability.sh` at `taskset -c 0,1`, `JOBS=2` (initial uncached `lake build` of all 7 tier modules in the first run, log not committed: `186s`, `3.63 GiB` peak RSS; cached `lake build` in `reviews/0A-5.final-replay.log`: `3s`, `0.86 GiB` RSS; all tier numbers below are copied verbatim from `reviews/0A-5.final-replay.log`, ±`3s` across replays):
 
 | Tier | Kind | `CFD_Lean` Module | Root Declaration | Status | Kept / Total Decls | Unsup. | Wall (`dtc`) | Peak RSS | Work Disk | Axioms (`statements/axioms.txt`) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1. `burgers_1d` | Core 1D | `CFDLean.Schemes.Burgers.RusanovStability` | `CFDLean.Burgers.Rusanov.step_bounds` | **PASS** | `5,876 / 5,876` | `0` | `46s` (`14s`) | `2.94 GiB` | `0.214 GB` | `ac`, `lem`, `coded.Choice.eps` |
+| 1. `burgers_1d` | Core 1D | `CFDLean.Schemes.Burgers.RusanovStability` | `CFDLean.Burgers.Rusanov.step_bounds` | **PASS** | `5,876 / 5,876` | `0` | `47s` (`14s`) | `2.92 GiB` | `0.214 GB` | `ac`, `lem`, `coded.Choice.eps` |
 | 2. `euler_1d_positivity` | Core 1D | `CFDLean.Schemes.Euler.FV1DPositivity` | `CFDLean.Euler1D.step_admissible` | **PASS** | `9,452 / 9,452` | `0` | `51s` (`19s`) | `1.82 GiB` | `0.267 GB` | `ac`, `lem`, `coded.Choice.eps` |
-| 3. `ssp_rk3` | Extended | `CFDLean.Schemes.Burgers.RusanovSSP` | `CFDLean.Burgers.Rusanov.ssprk3Step_iterate_stable` | **PASS** | `6,360 / 6,360` | `0` | `46s` (`15s`) | `2.91 GiB` | `0.222 GB` | `ac`, `lem`, `coded.Choice.eps` |
-| 4. `hll_flux` | Extended | `CFDLean.Exec.FV.Contracts.Blocks.Extension.HLL` | `CFDLean.Exec.FV.Contracts.Blocks.burgersHLL_fluxContract` | **PASS** | `6,022 / 6,022` | `0` | `44s` (`14s`) | `3.27 GiB` | `0.215 GB` | `ac`, `lem`, `coded.Choice.eps` |
-| 5. `higher_order_muscl` | Extended | `CFDLean.Schemes.Burgers.RusanovLimiters` | `CFDLean.Burgers.Rusanov.musclSsprk3Step_minmodFactor_iterate_stable` | **PASS** | `9,907 / 9,907` | `0` | `52s` (`19s`) | `2.92 GiB` | `0.271 GB` | `ac`, `lem`, `coded.Choice.eps` |
-| 6. `euler_2d` | Extended | `CFDLean.Schemes.FixedMeshEuler` | `CFDLean.FixedEuler.component_balance` | **PASS** | `9,703 / 9,703` | `0` | `51s` (`19s`) | `2.31 GiB` | `0.269 GB` | `ac`, `lem`, `coded.Choice.eps` |
-| 7. `binary64` | `Float` probe | `CFDLean.Exec.E1.Binary64` | `CFDLean.Exec.E1.value_isSome` | **PASS**\* | `1,721 / 1,721` | `0` | `35s` (`4s`) | `0.41 GiB` | `0.151 GB` | `ac`, `lem`, `coded.Choice.eps` |
+| 3. `ssp_rk3` | Extended | `CFDLean.Schemes.Burgers.RusanovSSP` | `CFDLean.Burgers.Rusanov.ssprk3Step_iterate_stable` | **PASS** | `6,360 / 6,360` | `0` | `45s` (`13s`) | `2.92 GiB` | `0.222 GB` | `ac`, `lem`, `coded.Choice.eps` |
+| 4. `hll_flux` | Extended | `CFDLean.Exec.FV.Contracts.Blocks.Extension.HLL` | `CFDLean.Exec.FV.Contracts.Blocks.burgersHLL_fluxContract` | **PASS** | `6,022 / 6,022` | `0` | `46s` (`14s`) | `3.26 GiB` | `0.215 GB` | `ac`, `lem`, `coded.Choice.eps` |
+| 5. `higher_order_muscl` | Extended | `CFDLean.Schemes.Burgers.RusanovLimiters` | `CFDLean.Burgers.Rusanov.musclSsprk3Step_minmodFactor_iterate_stable` | **PASS** | `9,907 / 9,907` | `0` | `52s` (`21s`) | `2.92 GiB` | `0.271 GB` | `ac`, `lem`, `coded.Choice.eps` |
+| 6. `euler_2d` | Extended | `CFDLean.Schemes.FixedMeshEuler` | `CFDLean.FixedEuler.component_balance` | **PASS** | `9,703 / 9,703` | `0` | `52s` (`19s`) | `2.31 GiB` | `0.269 GB` | `ac`, `lem`, `coded.Choice.eps` |
+| 7. `binary64` | `Float` probe | `CFDLean.Exec.E1.Binary64` | `CFDLean.Exec.E1.value_isSome` | **PASS**\* | `1,721 / 1,721` | `0` | `35s` (`3s`) | `0.41 GiB` | `0.151 GB` | `ac`, `lem`, `coded.Choice.eps` |
 
 *\*`binary64` scope:* `CFDLean.Exec.E1.Binary64.value_isSome` characterizes `Float.isFinite` only; it does not test Lean `Float` arithmetic (`+`, `*`) or rounding.  
 *Per-root attribution (`antt-core --hashes --kernel proved --show`):* every single one of the 7 root theorems depends only on `"Prim.Axiom.lem"` and `"coded.Choice.eps"`; `ml.Base.Choice.eps_exists` brings in `Prim.Axiom.ac` (`reviews/0A-3.md`), and none of the 7 roots use `Prim.Axiom.ac`. All extended exact-real tiers (3–6) passed with `0` unsupported declarations and `< 10,000` declarations, so Architecture B covers both Phase 1A and the extended post-Phase-1A exact-real tiers.
@@ -49,10 +49,10 @@ Measured by `scripts/phase0a_scalability.sh` at `taskset -c 0,1`, `JOBS=2` (init
 
 ## 4. Incremental Edit Timing, Total Disk Breakdown, and Bridge Effort
 
-### 4.1 Incremental Edit Timing (2 cores, SSD, `reviews/0A-5.replay-2.log`)
-- **`burgers_1d`:** `lean` recompile of edited `RusanovStability.lean` copy (`12s`, `3.41 GiB` RSS; leaf module, no downstream `CFD_Lean` modules recompiled) + full `phase0a_translate.sh` selective translate & dual-kernel check (`46s`) + warm Bazel rebuild of `//phase0a/rattle_bridge_smoke:rattle_bridge_smoke` after unique edits to both `generated/ml/src/CFDBridge.antt` and `generated/bridge/src/Bridge.antt` (`21s`, `5 processwrapper-sandbox` actions — `cfd_logic` checks the `ml` and `bridge` sources again) = **`79s` (`1.32 min`)** (`78–79s` across replays).
-  - *Caveat:* the edit test appends a comment to a scratch copy of the `.lean` file, while `phase0a_translate.sh` translates the unmodified checkout; a real proof edit can take a different time. Recompiling `phase0a/bridge/CFDBridge.lean` (`4s` in `0A-4`) and standalone `antt` bridge check (`3s` in `0A-4`) add `~7s`, giving `~86s` (`1.43 min`), still well below the `120s` (`2 min`) Pass threshold.
-- **`euler_1d_positivity`:** `lean` recompile of edited `FV1DPositivity.lean` copy (`3s`, `2.18 GiB` RSS; leaf module) + full `phase0a_translate.sh` (`51s`) = **`54s` (`0.90 min`)**. *Limitation:* Euler 1D has no Rattle executable until Phase 1A, so its incremental time does not yet include a Rattle Bazel rebuild.
+### 4.1 Incremental Edit Timing (2 cores, SSD, `reviews/0A-5.final-replay.log`)
+- **`burgers_1d`:** `lean` recompile of edited `RusanovStability.lean` copy (`11s`, `3.41 GiB` RSS; leaf module for our core root — other `CFD_Lean` modules such as `RusanovSSP` import it and their rebuild is not included) + full `phase0a_translate.sh` selective translate & dual-kernel check (`47s`) + warm Bazel rebuild of `//phase0a/rattle_bridge_smoke:rattle_bridge_smoke` after unique edits to both `generated/ml/src/CFDBridge.antt` and `generated/bridge/src/Bridge.antt` (`20s`, `5 processwrapper-sandbox` actions — `cfd_logic` checks the `ml` and `bridge` sources again) = **`78s` (`1.30 min`)** (`78–79s` across replays).
+  - *Caveat:* the edit test appends a comment to a scratch copy of the `.lean` file, while `phase0a_translate.sh` translates the unmodified checkout; a real proof edit can take a different time. Recompiling `phase0a/bridge/CFDBridge.lean` (`4s` in `0A-4`) and standalone `antt` bridge check (`3s` in `0A-4`) add `~7s`, giving `~85s` (`1.42 min`), still well below the `120s` (`2 min`) Pass threshold.
+- **`euler_1d_positivity`:** `lean` recompile of edited `FV1DPositivity.lean` copy (`4s`, `2.18 GiB` RSS; leaf module for our core root — other `CFD_Lean` modules such as `FV1DControls` import it and their rebuild is not included) + full `phase0a_translate.sh` (`51s`) = **`55s` (`0.92 min`)** (`54–57s` across replays). *Limitation:* Euler 1D has no Rattle executable until Phase 1A, so its incremental time does not yet include a Rattle Bazel rebuild.
 
 ### 4.2 Disk Footprint Breakdown (`1 GB = 10^9 bytes`)
 - **Phase 0A total (`work + cache + logic`, judged by the frozen rule):**
@@ -91,8 +91,8 @@ Thresholds are **unchanged** from `PROPOSAL.md` §5. Worst-row-wins over core 1D
 | Criterion | Measured (Core 1D Worst) | Pass (Arch A / B) | Fallback (Arch C) | Required Arch D | Result |
 |---|---|---|---|---|---|
 | **Closure size (per Burgers/Euler 1D target)** | `9,452` decls (`burgers=5,876`, `euler=9,452`; max extended `9,907`) | `<= 25,000` | `25,001–80,000` | `> 80,000` | **Pass** |
-| **Translate + check time (at 2 threads)** | Cold: `51s` (`0.85 min`; `0A-4` cold Rattle rebuild: `18.17 min`) · Inc. edit: `79s` (`1.32 min`, `replay-2.log`; `~86s` with bridge) | `<= 30 min` cold; `<= 2 min` inc. | `30–90 min` cold; `<= 5 min` inc. | `> 90 min` cold or `> 5 min` inc. | **Pass** |
-| **Peak RAM (host: 62 GiB)** | `3.63 GiB` initial uncached 7-tier `lake build` (unsaved initial run; `2.94 GiB` in `replay-2.log`; `13.74 GiB` `0A-4` cold Bazel+Rattle) | `<= 32 GiB` | `32–48 GiB` | `> 48 GiB` | **Pass** |
+| **Translate + check time (at 2 threads)** | Cold: `51s` (`0.85 min`; `0A-4` cold Rattle rebuild: `18.17 min`) · Inc. edit: `78s` (`1.30 min`, `final-replay.log`; `~85s` with bridge) | `<= 30 min` cold; `<= 2 min` inc. | `30–90 min` cold; `<= 5 min` inc. | `> 90 min` cold or `> 5 min` inc. | **Pass** |
+| **Peak RAM (host: 62 GiB)** | `3.63 GiB` initial uncached 7-tier `lake build` (unsaved initial run; `2.92 GiB` in `final-replay.log`; `13.74 GiB` `0A-4` cold Bazel+Rattle) | `<= 32 GiB` | `32–48 GiB` | `> 48 GiB` | **Pass** |
 | **Disk footprint (Phase 0A total, `1 GB = 10^9 B`)** | `24.81 GB` (`0.19 GB` headroom; full host total with all excluded items: `46.49 GB` → Arch D) | `<= 25 GB` | `25–45 GB` | `> 45 GB` | **Pass** |
 | **Unsupported declarations in target closure** | `0` (across all 7 tiers)\* | `0` | `1–10` | `> 10` or core | **Pass** |
 | **Axioms in whole-program verdict** | Core tiers: `{ac, lem, coded.Choice.eps}`; `0A-4` Rattle binary: `{lem, coded.Choice.eps}` | Subset of `{lem, ac, eps}` | Same | Any disallowed | **Pass** |

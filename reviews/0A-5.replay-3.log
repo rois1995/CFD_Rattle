@@ -1,0 +1,63 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+CHECKOUT_OK: /media/rausa/4TB/SU2_Versions/CFD_Rattle/.toolchain/cfd_lean_route_b @ ae3143357c1dcd554c7ce694e6f582c64d1b3b1d (lean_prefix=/media/rausa/cfdrattle_tc/toolchain/elan/toolchains/leanprover--lean4---v4.36.0)
+METRIC[lake_build_7_tiers]: elapsed=2s peak_rss_kb=898476 rc=0
+TIER_SUMMARY[burgers_1d]: kind=core status=PASS kept=5876/5876 unsupported=0 wall=46s dtc=14s peak_rss_kb=3057756 work_bytes=213802744 axioms=['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+TIER_ATTRIBUTION[burgers_1d]: ml.CFDLean.Schemes.Burgers.RusanovStability.step_bounds: -- it rests on 8486 other items; items that took an answer from native code: 4054; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+TIER_SUMMARY[euler_1d_positivity]: kind=core status=PASS kept=9452/9452 unsupported=0 wall=53s dtc=19s peak_rss_kb=1912984 work_bytes=266937775 axioms=['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+TIER_ATTRIBUTION[euler_1d_positivity]: ml.CFDLean.Schemes.Euler.FV1DPositivity.step_admissible: -- it rests on 12185 other items; items that took an answer from native code: 5078; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+TIER_SUMMARY[ssp_rk3]: kind=extended status=PASS kept=6360/6360 unsupported=0 wall=46s dtc=15s peak_rss_kb=3053448 work_bytes=222138746 axioms=['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+TIER_ATTRIBUTION[ssp_rk3]: ml.CFDLean.Schemes.Burgers.RusanovSSP.ssprk3_step-iterate_stable: -- it rests on 9006 other items; items that took an answer from native code: 4177; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+TIER_SUMMARY[hll_flux]: kind=extended status=PASS kept=6022/6022 unsupported=0 wall=46s dtc=14s peak_rss_kb=3408080 work_bytes=215472710 axioms=['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+TIER_ATTRIBUTION[hll_flux]: ml.CFDLean.Exec.FV.Contracts.Blocks.Extension.HLL.burgers_hll-FluxContract: -- it rests on 8629 other items; items that took an answer from native code: 4119; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+TIER_SUMMARY[higher_order_muscl]: kind=extended status=PASS kept=9907/9907 unsupported=0 wall=52s dtc=18s peak_rss_kb=3056248 work_bytes=270754209 axioms=['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+TIER_ATTRIBUTION[higher_order_muscl]: ml.CFDLean.Schemes.Burgers.RusanovLimiters.muscl_ssprk3_step-minmod_factor-iterate_stable: -- it rests on 12722 other items; items that took an answer from native code: 5035; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+TIER_SUMMARY[euler_2d]: kind=extended status=PASS kept=9703/9703 unsupported=0 wall=51s dtc=19s peak_rss_kb=2426108 work_bytes=269440614 axioms=['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+TIER_ATTRIBUTION[euler_2d]: ml.CFDLean.Schemes.FixedMeshEuler.component_balance: -- it rests on 12415 other items; items that took an answer from native code: 4832; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+TIER_SUMMARY[binary64]: kind=float_probe status=PASS kept=1721/1721 unsupported=0 wall=34s dtc=4s peak_rss_kb=427880 work_bytes=151274960 axioms=['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+TIER_ATTRIBUTION[binary64]: ml.CFDLean.Exec.E1.Binary64.value-is_some: -- it rests on 3766 other items; items that took an answer from native code: 1474; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+METRIC[inc_lean_burgers_1d]: elapsed=12s peak_rss_kb=3573204
+METRIC[inc_lean_euler_1d]: elapsed=4s peak_rss_kb=2284924
+METRIC[inc_rattle_warm_rebuild]: elapsed=20s actions='5 processwrapper-sandbox'
+=== BRIDGE EFFORT (wc -l) ===
+  385 /media/rausa/4TB/SU2_Versions/CFD_Rattle/phase0a/bridge/CFDBridge.lean
+    3 /media/rausa/4TB/SU2_Versions/CFD_Rattle/phase0a/bridge/src/Lib.antt
+   40 /media/rausa/4TB/SU2_Versions/CFD_Rattle/phase0a/bridge/src/Statement.antt
+  120 /media/rausa/4TB/SU2_Versions/CFD_Rattle/phase0a/bridge/src/Facts.antt
+  107 /media/rausa/4TB/SU2_Versions/CFD_Rattle/phase0a/bridge/src/Bridge.antt
+   37 /media/rausa/4TB/SU2_Versions/CFD_Rattle/phase0a/rattle_bridge_smoke/src/main.rt
+   29 /media/rausa/4TB/SU2_Versions/CFD_Rattle/phase0a/rattle_bridge_smoke/specs/Lib.antt
+  162 /media/rausa/4TB/SU2_Versions/CFD_Rattle/phase0a/rattle_bridge_smoke/proofs/Lib.antt
+  883 total
+
+=== INCREMENTAL EDIT SUMMARY ===
+INC_EDIT[burgers_1d]: lean=12s + translate_check=46s + rattle_warm=20s = 78s
+INC_EDIT[euler_1d_positivity]: lean=4s + translate_check=53s = 57s (no Rattle executable until Phase 1A)
+
+=== DISK BREAKDOWN (1 GB = 10^9 bytes) ===
+DISK_COMPONENT[max_tier_work]=270754209 (0.271 GB)
+DISK_COMPONENT[cfd_lean_route_b]=8027811694 (8.028 GB)
+DISK_COMPONENT[elan]=6368837919 (6.369 GB)
+DISK_COMPONENT[cache]=916354511 (0.916 GB)
+DISK_COMPONENT[lake_cache]=0 (0.000 GB)
+DISK_COMPONENT[translator_copy]=902372 (0.001 GB)
+DISK_COMPONENT[tr_target]=3130611 (0.003 GB)
+DISK_COMPONENT[rattle_bridge_generated]=11606557 (0.012 GB)
+DISK_COMPONENT[bazel_cache]=9214663046 (9.215 GB)
+DISK_TOTAL_PHASE0A=24814060919 (24.81 GB) -> Pass
+DISK_EXCLUDED[rattle_build=7.83GB lean435_small=7.25GB cfd_lean_route_a=0.53GB old_work=4.97GB host_tc_misc=1.10GB (rustup=0.88,cargo=0.04,antt_target=0.09,bazelisk=0.08,bin=0.01,tmp=0.01)]
+DISK_TOTAL_WITH_EXCLUDED=46486946851 (46.49 GB) -> Arch D
+
+=== FILLED PROPOSAL.md §5 PHASE 0A.5 THRESHOLD TABLE ===
+| Criterion | Measured (Core 1D Worst) | Pass (A/B) | Fallback (C) | Required D | Result |
+|---|---|---|---|---|---|
+| Closure size | 9452 decls (burgers=5876, euler=9452) | <= 25,000 | 25,001-80,000 | > 80,000 | Pass |
+| Cold translate + check (2 threads) | 53s (0.88 min) | <= 30 min | 30-90 min | > 90 min | Pass |
+| Incremental edit (2 threads) | 78s (1.30 min) | <= 2 min | <= 5 min | > 5 min | Pass |
+| Peak RAM (host: 62 GiB) | 2.92 GiB (0A-4 cold Bazel+Rattle: 13.74 GiB) | <= 32 GiB | 32-48 GiB | > 48 GiB | Pass |
+| Disk footprint (Phase 0A total) | 24.81 GB (with excluded: 46.49 GB) | <= 25 GB | 25-45 GB | > 45 GB | Pass |
+| Unsupported decls (core closure) | 0 | 0 | 1-10 | > 10 or core | Pass |
+| Axioms in verdict | ['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps'] | subset of {lem,ac,eps} | same | any disallowed | Pass |
+
+IMPLIED_ARCHITECTURE=B
+SCALABILITY_DISK_FREE: free_4tb_start=41164615680 free_4tb_end=41164611584 free_ssd_start=59917533184 free_ssd_end=59917430784
+SCALABILITY_STATUS=PASS
