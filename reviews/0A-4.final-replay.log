@@ -1,0 +1,190 @@
+=== 0A-4 Cold Final Replay (SHA: 1408a1793671ee70e74ce4f698e5df6f921606f6, Start: 2026-12-24 01:55:39) ===
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+Build completed successfully (6393 jobs).
+METRIC[bridge_lake_build]: elapsed=2s
+METRIC[compile_cfdbridge]: elapsed=3s peak_rss_kb=3458028 rc=0
+METRIC[base_check]: elapsed=1s peak_rss_kb=103700 rc=0
+METRIC[build_tr]: elapsed=22s peak_rss_kb=491480 rc=0
+METRIC[build_dump_trov]: elapsed=6s peak_rss_kb=1612012 rc=0
+METRIC[dump]: elapsed=2s peak_rss_kb=3065460 rc=0
+669 modules, 66204 constants
+629 constants, 46050 nodes, 0 uses of a constant from a later module
+4919 modules, 456980 constants
+9835 constants, 1678951 nodes, 0 uses of a constant from a later module
+METRIC[translate]: elapsed=3s peak_rss_kb=214548 rc=0
+tr: 696 auxiliary proofs replace their one call
+tr: 10067 items, 15 MB, drafts for 6233 of 6650 declarations with a source range, failures by kind {} (see fail.tsv), 3.5 s; slowest Rat.mk_eq_normalize 0.0 s, CFDBridge.burgers_rusanov_step_bounds 0.0 s, Lean.Grind.CommRing.Mon.revlex_k.nat_eq 0.0 s, Lean.Grind.CommRing.Mon.grevlex.nat_eq 0.0 s, Lean.Grind.CommRing.Mon.revlex.nat_eq 0.0 s
+METRIC[check]: elapsed=10s peak_rss_kb=251968 rc=0
+[8 s] 7476 of 7476 declarations are kept; 0 weren't translated or were refused, and 0 more use those (/media/rausa/cfdrattle_tc/toolchain/work_0a3_ml/left-out.tsv)
+PASSED: 7476 of 7476 declarations; each kernel checked 13477 items. The axioms and statements, with all that they mention, are in /media/rausa/cfdrattle_tc/toolchain/work_0a3_ml/statements
+AXIOMS_VERIFIED: ['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps']
+ATTRIBUTION[CFDBridge.burgers_rusanov_consistent] -> ml.CFDBridge.burgers_rusanov_consistent: -- it rests on 9709 other items; items that took an answer from native code: 4561; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+ATTRIBUTION[CFDBridge.burgers_rusanov_step_bounds] -> ml.CFDBridge.burgers_rusanov_step_bounds: -- it rests on 10176 other items; items that took an answer from native code: 4846; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+DISK_BYTES: work=223143124 free_4tb_start=41165123584 free_4tb_end=41165123584 free_ssd_start=60084690944 free_ssd_end=60097736704
+TRANSLATE_STATUS=PASS
+METRIC[bridge_antt_report]: elapsed=2s peak_rss_kb=161608 rc=0
+BRIDGE_ANTT_REPORT=PASS (verdict=accepted:with-axioms, modules=480)
+METRIC[bridge_antt_core_both]: elapsed=2s peak_rss_kb=140848 rc=0
+BRIDGE_CORE_BOTH=PASS (checked: 20421 items, axioms=['Prim.Axiom.ac', 'Prim.Axiom.lem', 'coded.Choice.eps'])
+BRIDGE_ATTRIBUTION[ml.Base.Choice.eps_exists]: -- it rests on 256 other items; items that took an answer from native code: 0; axioms: "Prim.Axiom.lem", "Prim.Axiom.ac"
+BRIDGE_ATTRIBUTION[bridge.Bridge.burgers_rusanov_consistent]: -- it rests on 11563 other items; items that took an answer from native code: 5112; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+BRIDGE_ATTRIBUTION[bridge.Bridge.burgers_rusanov_step_bounds]: -- it rests on 12041 other items; items that took an answer from native code: 5406; axioms: "Prim.Axiom.lem", "coded.Choice.eps"
+BRIDGE_DISK_BYTES: work=6809817 work_ml=235769830 free_4tb_start=41165123584 free_4tb_end=41165123584 free_ssd_start=60078665728 free_ssd_end=60078669824
+BRIDGE_STATUS=PASS
+METRIC[rattle_integration_bridge]: elapsed=63s
+=== PROOF_DIFF (positive vs no_bridge) ===
+--- /media/rausa/4TB/SU2_Versions/CFD_Rattle/phase0a/rattle_bridge_smoke/proofs/Lib.antt	2026-12-24 01:26:56.559551993 +0100
++++ /media/rausa/4TB/SU2_Versions/CFD_Rattle/phase0a/rattle_bridge_smoke/no_bridge/proofs/Lib.antt	2026-12-24 01:26:56.927551592 +0100
+@@ -142,10 +142,7 @@
+   burgers_rusanov_flux_const-returns known =
+       let (pf_fin, _, _) = pflux_q_err known.args.u known.requires in
+       let err_pf = physical_flux_fp_error known.args.u known.requires in
+-      let err_rf =
+-        subst (λ z. Real.◌≤◌ (Real.abs (Real.◌-◌ (real (physical_flux_ieee known.args.u)) z)) eps_pflux)
+-          (sym (burgers_rusanov_consistent (real known.args.u))) err_pf in
+-      (refl, pf_fin, err_rf)
++      (refl, pf_fin, err_pf)
+ 
+   pub main-burgers_rusanov_flux_const-f-requires {𝓁} : main-burgers_rusanov_flux_const-f-requires-goal {𝓁}
+   main-burgers_rusanov_flux_const-f-requires _ = b15_ok
+=== END PROOF_DIFF ===
+Starting local Bazel server (9.3.1) and connecting to it...
+INFO: Starting clean (this may take a while). Use --async if the clean takes more than several minutes.
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //phase0a/rattle_bridge_smoke:rattle_bridge_smoke (5 packages loaded, 6 targets configured)
+Analyzing: target //phase0a/rattle_bridge_smoke:rattle_bridge_smoke (5 packages loaded, 6 targets configured)
+
+Analyzing: target //phase0a/rattle_bridge_smoke:rattle_bridge_smoke (25 packages loaded, 1287 targets configured)
+
+Analyzing: target //phase0a/rattle_bridge_smoke:rattle_bridge_smoke (57 packages loaded, 5035 targets configured)
+
+Analyzing: target //phase0a/rattle_bridge_smoke:rattle_bridge_smoke (130 packages loaded, 5337 targets configured)
+
+Analyzing: target //phase0a/rattle_bridge_smoke:rattle_bridge_smoke (170 packages loaded, 8480 targets configured)
+
+INFO: Analyzed target //phase0a/rattle_bridge_smoke:rattle_bridge_smoke (177 packages loaded, 8840 targets configured).
+[1 / 1] no actions running
+[4 / 61] Action external/rattle+/bazel/compiler_logic.hashes; 0s processwrapper-sandbox
+[9 / 61] checking cached actions
+[9 / 61] [Prepa] Executing genrule @@rattle+//:bootstrapped
+[10 / 61] Running the bodies step of @rattle//library/core:core; 0s processwrapper-sandbox ... (2 actions running)
+[11 / 61] Checking the logic of @rattle//bazel:checked_logic; 1s processwrapper-sandbox ... (2 actions, 1 running)
+[11 / 61] Checking the logic of @rattle//bazel:checked_logic; 10s processwrapper-sandbox ... (2 actions, 1 running)
+[11 / 61] Checking the logic of @rattle//bazel:checked_logic; 40s processwrapper-sandbox ... (2 actions running)
+[12 / 61] Running the interface step of @rattle//library/core:core; 1s processwrapper-sandbox ... (2 actions running)
+[18 / 61] Checking the logic of @rattle//bazel:checked_linux_logic; 0s processwrapper-sandbox ... (2 actions running)
+[25 / 61] Checking the logic of @rattle//bazel:checked_linux_logic; 2s processwrapper-sandbox ... (2 actions, 1 running)
+[25 / 61] Checking the logic of @rattle//bazel:checked_linux_logic; 3s processwrapper-sandbox ... (2 actions running)
+[27 / 61] Checking the logic of @rattle//bazel:checked_linux_logic; 4s processwrapper-sandbox ... (2 actions running)
+[28 / 61] Checking the contracts of @rattle//library/core:core; 6s processwrapper-sandbox ... (2 actions, 1 running)
+[28 / 61] Checking the contracts of @rattle//library/core:core; 8s processwrapper-sandbox ... (2 actions running)
+[28 / 61] Checking the contracts of @rattle//library/core:core; 18s processwrapper-sandbox ... (2 actions running)
+[29 / 61] Checking the contracts of @rattle//library/core:core; 27s processwrapper-sandbox
+[29 / 61] Checking the contracts of @rattle//library/core:core; 38s processwrapper-sandbox
+[29 / 61] Checking the contracts of @rattle//library/core:core; 68s processwrapper-sandbox
+[30 / 61] [Prepa] Checking the contracts of @rattle//library/global:global
+[32 / 61] Checking the contracts of @rattle//library/global:global; 1s processwrapper-sandbox ... (2 actions running)
+[33 / 61] Checking the theorem of @rattle//library/core:core; 1s processwrapper-sandbox ... (2 actions running)
+[34 / 61] Checking the theorem of @rattle//library/core:core; 2s processwrapper-sandbox ... (2 actions running)
+[35 / 61] Checking the theorem of @rattle//library/core:core; 4s processwrapper-sandbox ... (2 actions, 1 running)
+[35 / 61] Checking the theorem of @rattle//library/core:core; 5s processwrapper-sandbox ... (2 actions running)
+[36 / 61] Checking the theorem of @rattle//library/core:core; 6s processwrapper-sandbox ... (2 actions running)
+[36 / 61] Checking the theorem of @rattle//library/core:core; 18s processwrapper-sandbox ... (2 actions running)
+[37 / 61] Checking the theorem of @rattle//library/core:core; 21s processwrapper-sandbox ... (2 actions, 1 running)
+[37 / 61] Checking the theorem of @rattle//library/core:core; 22s processwrapper-sandbox ... (2 actions running)
+[37 / 61] Checking the theorem of @rattle//library/core:core; 33s processwrapper-sandbox ... (2 actions running)
+[37 / 61] Checking the theorem of @rattle//library/core:core; 63s processwrapper-sandbox ... (2 actions running)
+[38 / 61] Checking the theorem of @rattle//library/core:core; 74s processwrapper-sandbox ... (2 actions, 1 running)
+[38 / 61] Checking the theorem of @rattle//library/core:core; 76s processwrapper-sandbox ... (2 actions running)
+[39 / 61] Checking the theorem of @rattle//library/core:core; 77s processwrapper-sandbox ... (2 actions running)
+[40 / 61] Checking the theorem of @rattle//library/core:core; 81s processwrapper-sandbox ... (2 actions, 1 running)
+[41 / 61] Checking the theorem of @rattle//library/core:core; 83s processwrapper-sandbox ... (2 actions running)
+[41 / 61] Checking the theorem of @rattle//library/core:core; 93s processwrapper-sandbox ... (2 actions running)
+[42 / 61] Checking the theorem of @rattle//library/core:core; 94s processwrapper-sandbox ... (2 actions, 1 running)
+[42 / 61] Checking the theorem of @rattle//library/core:core; 96s processwrapper-sandbox ... (2 actions running)
+[43 / 61] Checking the theorem of @rattle//library/core:core; 97s processwrapper-sandbox ... (2 actions running)
+[44 / 61] Checking the theorem of @rattle//library/core:core; 107s processwrapper-sandbox ... (2 actions, 1 running)
+[45 / 61] Checking the theorem of @rattle//library/core:core; 108s processwrapper-sandbox ... (2 actions running)
+[46 / 61] Checking the theorem of @rattle//library/core:core; 109s processwrapper-sandbox ... (2 actions running)
+[47 / 61] Checking the theorem of @rattle//library/core:core; 110s processwrapper-sandbox ... (2 actions running)
+[48 / 61] Checking the theorem of @rattle//library/core:core; 115s processwrapper-sandbox ... (2 actions, 1 running)
+[48 / 61] Checking the theorem of @rattle//library/core:core; 116s processwrapper-sandbox ... (2 actions running)
+[49 / 61] Checking the theorem of @rattle//library/core:core; 117s processwrapper-sandbox ... (2 actions running)
+[49 / 61] Checking the theorem of @rattle//library/core:core; 128s processwrapper-sandbox ... (2 actions running)
+[50 / 61] Checking the theorem of @rattle//library/core:core; 153s processwrapper-sandbox ... (2 actions, 1 running)
+[50 / 61] Checking the theorem of @rattle//library/core:core; 154s processwrapper-sandbox ... (2 actions running)
+[51 / 61] Checking the theorem of @rattle//library/core:core; 155s processwrapper-sandbox ... (2 actions running)
+[51 / 61] Checking the theorem of @rattle//library/core:core; 167s processwrapper-sandbox ... (2 actions running)
+[51 / 61] Checking the theorem of @rattle//library/core:core; 197s processwrapper-sandbox ... (2 actions running)
+[51 / 61] Checking the theorem of @rattle//library/core:core; 257s processwrapper-sandbox ... (2 actions running)
+[51 / 61] Checking the theorem of @rattle//library/core:core; 317s processwrapper-sandbox ... (2 actions running)
+[52 / 61] Checking the theorem of @rattle//library/core:core; 350s processwrapper-sandbox ... (2 actions, 1 running)
+[52 / 61] Checking the theorem of @rattle//library/core:core; 351s processwrapper-sandbox ... (2 actions running)
+[53 / 61] Checking the theorem of @rattle//library/core:core; 353s processwrapper-sandbox ... (2 actions, 1 running)
+[53 / 61] Checking the theorem of @rattle//library/core:core; 354s processwrapper-sandbox ... (2 actions running)
+[53 / 61] Checking the theorem of @rattle//library/core:core; 364s processwrapper-sandbox ... (2 actions running)
+[53 / 61] Checking the theorem of @rattle//library/core:core; 394s processwrapper-sandbox ... (2 actions running)
+[53 / 61] Checking the theorem of @rattle//library/core:core; 454s processwrapper-sandbox ... (2 actions running)
+[53 / 61] Checking the theorem of @rattle//library/core:core; 514s processwrapper-sandbox ... (2 actions running)
+[53 / 61] Checking the theorem of @rattle//library/core:core; 574s processwrapper-sandbox ... (2 actions running)
+[53 / 61] Checking the theorem of @rattle//library/core:core; 634s processwrapper-sandbox ... (2 actions running)
+[54 / 61] Checking the theorem of @rattle//library/std:std; 295s processwrapper-sandbox ... (2 actions, 1 running)
+[54 / 61] Checking the theorem of @rattle//library/std:std; 296s processwrapper-sandbox ... (2 actions running)
+[54 / 61] Checking the theorem of @rattle//library/std:std; 307s processwrapper-sandbox ... (2 actions running)
+[54 / 61] Checking the theorem of @rattle//library/std:std; 337s processwrapper-sandbox ... (2 actions running)
+[55 / 61] Checking the theorem of @rattle//library/std:std; 353s processwrapper-sandbox ... (2 actions, 1 running)
+[55 / 61] Checking the theorem of @rattle//library/std:std; 354s processwrapper-sandbox ... (2 actions running)
+[55 / 61] Checking the theorem of @rattle//library/std:std; 365s processwrapper-sandbox ... (2 actions running)
+[56 / 61] Checking the theorem of @rattle//library/std:std; 370s processwrapper-sandbox
+[56 / 61] Checking the theorem of @rattle//library/std:std; 381s processwrapper-sandbox
+[56 / 61] Checking the theorem of @rattle//library/std:std; 411s processwrapper-sandbox
+[56 / 61] Checking the theorem of @rattle//library/std:std; 471s processwrapper-sandbox
+[56 / 61] Checking the theorem of @rattle//library/std:std; 531s processwrapper-sandbox
+[57 / 61] [Prepa] Checking the typing of @rattle//library/std:std
+[57 / 61] Checking the typing of @rattle//library/std:std; 1s processwrapper-sandbox ... (2 actions running)
+INFO: From Checking the verdict of //phase0a/rattle_bridge_smoke:rattle_bridge_smoke:
+note: this verdict is conditional: its proofs may use these axioms
+
+axiom Prim.Axiom.lem, in antt itself
+    axiom "Prim.Axiom.lem" {ℓ} : "Prim.Axiom.Lem" {ℓ}
+
+axiom coded.Choice.eps, in phase0a/rattle_bridge_smoke/generated/coded/src
+    axiom "coded.Choice.eps" {ℓ} : "coded.Choice.Eps" {ℓ}
+[58 / 61] Checking the typing of @rattle//library/std:std; 6s processwrapper-sandbox ... (2 actions, 1 running)
+[60 / 61] Checking the typing of @rattle//library/std:std; 7s processwrapper-sandbox
+[60 / 61] Checking the typing of @rattle//library/std:std; 17s processwrapper-sandbox
+INFO: Found 1 target...
+Target //phase0a/rattle_bridge_smoke:rattle_bridge_smoke up-to-date:
+  bazel-bin/phase0a/rattle_bridge_smoke/rattle_bridge_smoke
+  bazel-bin/phase0a/rattle_bridge_smoke/rattle_bridge_smoke.verdict.axioms
+INFO: Elapsed time: 1085.819s, Critical Path: 925.15s
+INFO: 61 processes: 5 internal, 56 processwrapper-sandbox.
+INFO: Build completed successfully, 61 total actions
+VERDICT_AXIOMS_OK: ['Prim.Axiom.lem', 'coded.Choice.eps']
+METRIC[rattle_bridge_smoke_build]: elapsed=1090s peak_combined_rss_kb=14402652
+=== VERDICT AXIOMS (/media/rausa/4TB/SU2_Versions/CFD_Rattle/bazel-bin/phase0a/rattle_bridge_smoke/rattle_bridge_smoke.verdict.axioms) ===
+this verdict is conditional: its proofs may use these axioms
+
+axiom Prim.Axiom.lem, in antt itself
+    axiom "Prim.Axiom.lem" {ℓ} : "Prim.Axiom.Lem" {ℓ}
+
+axiom coded.Choice.eps, in phase0a/rattle_bridge_smoke/generated/coded/src
+    axiom "coded.Choice.eps" {ℓ} : "coded.Choice.Eps" {ℓ}
+=== END VERDICT AXIOMS ===
+NEGATIVE_TEST[no_axioms]=PASS (rc=1, matched 'rests on the axiom' + axiom name)
+error: this rests on the axiom `Prim.Axiom.lem`
+error: this rests on the axiom `coded.Choice.eps`
+NEGATIVE_TEST[no_bridge]=PASS (rc=1, matched no_bridge/proofs/Lib.antt:145 + expected type RusanovConstErr)
+   --> phase0a/rattle_bridge_smoke/no_bridge/proofs/Lib.antt:145:22
+      expected type `RusanovConstErr known.args.u (Ieee.mul binary64 (Ieee.mul binary64 known.args.u known.args.u) (Bits.of_bits binary64 4602678819172646912))`
+      but this has type `Real.◌≤◌ (Real.abs (Real.◌-◌ (real (physical_flux_ieee known.args.u)) (physical_flux (real known.args.u)))) eps_pflux`
+RATTLE_INTEGRATION_DISK: free_4tb_start=41165123584 free_4tb_end=41165111296 free_ssd_start=60078665728 free_ssd_end=60078534656
+RATTLE_INTEGRATION_STATUS=PASS
+=== Cold Final Replay PASS (End: 2026-12-24 02:15:04, USB_RESETS=0) ===
