@@ -42,7 +42,7 @@
 
 | ID | Scope | `docs/BLOCKS.md` Cell(s) Moved |
 |---|---|---|
-| `E1-R1` | **Risk 1 (Loops & arrays):** Verified loop over an 80-element array (memory safety, valid indexing, loop invariant; no manual unrolling) | `Model (Euler-ideal-gas-1D)` `Implementation` (`Planned` → `Partially proved`) |
+| `E1-R1` | **Risk 1 (Loops & arrays):** Verified loop over an 80-element array (memory safety, valid indexing, loop invariant; no manual unrolling) | `Mesh (periodic-uniform-1D-80-loop)` `Implementation` (`Planned` → `Implemented`) |
 | `E1-R2` | **Risk 2 (`f64` `sqrt` & division):** Verified `f64` sound-speed kernel (`sqrt(gamma * p / rho)`) with explicit domain (`rho > 0`, `p > 0`, `gamma > 1`, finite) | `Model (Euler-ideal-gas-1D)` `Exact-Real Spec` (`Planned` → `Formally specified`) |
 | `E1-R3` | **Risk 3 (Euler 1D bridge):** Bridge `CFDLean.Euler1D.step_admissible` to native `reals.Dedekind.ℝ` (`Conservative`/`Primitive` map + `Real.sqrt` across `iso_of_bare`) | `Model (Euler-ideal-gas-1D)` `Lean Correspondence` (`E1-STATE`) & `Flux (Rusanov)` `Lean Correspondence` (`E1-FVP`) (`Planned` → `Fully proved under documented assumptions`) |
 | `E1-1` | **State & thermodynamics:** Conservative/primitive conversions, pressure, sound speed (exact-real + `f64` domain contracts) | `Model (Euler-ideal-gas-1D)` `Exact-Real Spec` (`Formally specified` → `Partially proved`) |
