@@ -1,0 +1,16 @@
+-- Phase 1S: the IEEE operations of one lane.
+from RattleFloats.Ieee use binary64
+use RattleIeee.Arithmetic as Ieee
+pub from RattleFloats.Value use IsFinite
+pub from Rattle.blocks1d_core.specs use
+    EachSize, Float, List, Size, abs_ieee, add_ieee, at, burgers_ieee, larger_ieee, rusanov_ieee, ℕ
+
+abbrev pub sub_ieee : Float → Float → Float
+sub_ieee a b = Ieee.sub binary64 a b
+
+abbrev pub mul_ieee : Float → Float → Float
+mul_ieee a b = Ieee.mul binary64 a b
+
+-- The face of S1-1 for Rusanov with Burgers
+abbrev pub burgers_face_ieee : Float → Float → Float
+burgers_face_ieee l r = rusanov_ieee (larger_ieee (abs_ieee l) (abs_ieee r)) (burgers_ieee l) (burgers_ieee r) l r

@@ -1,0 +1,333 @@
+-- Phase 1S: proofs for blocks1d/simd.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌%◌, ◌<◌ as ◌<ℕ◌, ◌≤◌, ◌^◌
+from Rattle.blocks1d_simd.crate.needs {𝓁} use
+    impl-Lanes-4-for-Simd-f64-4-all-returns-goal, impl-Lanes-4-for-Simd-f64-4-plus-returns-goal,
+    impl-Lanes-4-for-Simd-f64-4-minus-returns-goal, impl-Lanes-4-for-Simd-f64-4-times-returns-goal,
+    impl-Lanes-4-for-Simd-f64-4-larger-returns-goal,
+    burgers_flux-times-square-requires-goal, burgers_flux-times-requires-goal, burgers_flux-returns-goal,
+    rusanov-plus-sum-requires-goal, rusanov-times-middle-requires-goal, rusanov-times-factor-requires-goal,
+    rusanov-minus-jump-requires-goal, rusanov-times-push-requires-goal, rusanov-minus-requires-goal, rusanov-returns-goal,
+    burgers_face-rusanov-requires-goal, burgers_face-returns-goal,
+    impl-Lanes-1-for-f64-load-returns-goal, impl-Lanes-1-for-f64-store-returns-goal,
+    impl-Lanes-4-for-Simd-f64-4-load-returns-goal, impl-Lanes-4-for-Simd-f64-4-store-returns-goal, burgers_faces-loop-b-preserved-goal
+from Rattle.blocks1d_simd.specs use Size, abs_ieee, add_ieee, at, burgers_ieee, larger_ieee, burgers_face_ieee, mul_ieee, rusanov_ieee, sub_ieee
+from Rattle.blocks1d_core.specs use half_f
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use
+    Bound, Sized, abs_small, add_sized, face_in, half_sized, mul_sized, size_of, sized_of, sub_sized, wider
+from Rattle.core.specs.Numbers.Simd use floats, replicate, select_lanes, zip_with
+from RattleGenerated.Prelude use inl, inr
+from RattleFloats.Ieee use Float, binary64, canonicalize, fin, inf, nan
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use IsFinite
+use RattleIeee.Compare as Compare
+from native.List use elements, length, lengths, set
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read
+from RattleLanguage.Target use address_space
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat
+from std.Bool use Bool, cond, false, true
+from native.Nat use add_comm, add-mul, div-le_self, eq-or-lt_of_le, lt_of_le_of_lt, one-mul
+from std.List use List, [], ◌∷◌
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- ---- The 4 lanes: these proofs do not know any flux
+
+-- A vector operation gives the IEEE result in each lane, up to the bits of a NaN. A finite result is no NaN.
+plain : (x y : Float) → canonicalize x ≡ y → IsFinite y → x ≡ y
+plain (fin _ _ _) _ is _ = is
+plain (inf _) _ is _ = is
+plain (nan _ _ _) _ is y_fin = absurd (subst IsFinite (sym is) y_fin)
+
+four : (f : Float → Float → Float) (a b r : List Float)
+    → floats r ≡ zip_with f a b → length a ≡ 4 → length b ≡ 4 → length r ≡ 4
+    → (k : ℕ) → k <ℕ 4 → canonicalize (at r k) ≡ f (at a k) (at b k)
+unfolding std.List.zip_with
+four f (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) is _ _ _ zero _ = ap (λ xs. at xs 0) is
+four f (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) is _ _ _ (suc zero) _ = ap (λ xs. at xs 1) is
+four f (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) is _ _ _ (suc (suc zero)) _ = ap (λ xs. at xs 2) is
+four f (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) is _ _ _ (suc (suc (suc zero))) _ = ap (λ xs. at xs 3) is
+four _ _ _ _ _ _ _ _ (suc (suc (suc (suc _)))) lt = absurd (omega only lt)
+four _ _ _ _ _ la lb lr _ _ = absurd (omega only (la, lb, lr))
+
+same_four : (x : Float) (k : ℕ) → k <ℕ 4 → at (replicate 4 x) k ≡ x
+unfolding native.List.replicate
+same_four x zero _ = refl
+same_four x (suc zero) _ = refl
+same_four x (suc (suc zero)) _ = refl
+same_four x (suc (suc (suc zero))) _ = refl
+same_four _ (suc (suc (suc (suc _)))) lt = absurd (omega only lt)
+
+pub impl-Lanes-4-for-Simd-f64-4-all-returns : impl-Lanes-4-for-Simd-f64-4-all-returns-goal
+impl-Lanes-4-for-Simd-f64-4-all-returns known k lt =
+    ap (λ xs. at xs k) known.splat.ensures.value ∙ same_four known.args.x k lt
+
+pub impl-Lanes-4-for-Simd-f64-4-plus-returns : impl-Lanes-4-for-Simd-f64-4-plus-returns-goal
+impl-Lanes-4-for-Simd-f64-4-plus-returns known k lt =
+    plain _ _ (four add_ieee known.args.self known.args.other known.add.result known.add.ensures.value
+      known.ranges.self-length known.ranges.other-length known.add.range-length k lt) (known.requires k lt)
+
+pub impl-Lanes-4-for-Simd-f64-4-minus-returns : impl-Lanes-4-for-Simd-f64-4-minus-returns-goal
+impl-Lanes-4-for-Simd-f64-4-minus-returns known k lt =
+    plain _ _ (four sub_ieee known.args.self known.args.other known.sub.result known.sub.ensures.value
+      known.ranges.self-length known.ranges.other-length known.sub.range-length k lt) (known.requires k lt)
+
+pub impl-Lanes-4-for-Simd-f64-4-times-returns : impl-Lanes-4-for-Simd-f64-4-times-returns-goal
+impl-Lanes-4-for-Simd-f64-4-times-returns known k lt =
+    plain _ _ (four mul_ieee known.args.self known.args.other known.mul.result known.mul.ensures.value
+      known.ranges.self-length known.ranges.other-length known.mul.range-length k lt) (known.requires k lt)
+
+four_larger : (a b r : List Float) (mask : List Bool)
+    → mask ≡ zip_with Compare.lt a b → r ≡ select_lanes mask b a → length a ≡ 4 → length b ≡ 4
+    → (k : ℕ) → k <ℕ 4 → at r k ≡ larger_ieee (at a k) (at b k)
+unfolding std.List.zip_with select_lanes
+four_larger (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) r mask m_is r_is _ _ k lt =
+    ap (λ xs. at xs k) (r_is ∙ ap (λ m. select_lanes m _ _) m_is) ∙ each k lt
+  where
+    each : (k : ℕ) → k <ℕ 4 → at (select_lanes (zip_with Compare.lt (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ [])) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (a0 ∷ a1 ∷ a2 ∷ a3 ∷ [])) k ≡ larger_ieee (at (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) k) (at (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) k)
+    each zero _ = refl
+    each (suc zero) _ = refl
+    each (suc (suc zero)) _ = refl
+    each (suc (suc (suc zero))) _ = refl
+    each (suc (suc (suc (suc _)))) lt = absurd (omega only lt)
+four_larger _ _ _ _ _ _ la lb _ _ = absurd (omega only (la, lb))
+
+pub impl-Lanes-4-for-Simd-f64-4-larger-returns : impl-Lanes-4-for-Simd-f64-4-larger-returns-goal
+impl-Lanes-4-for-Simd-f64-4-larger-returns known k lt =
+    four_larger known.args.self known.args.other known.select.result _ known.simd_lt.ensures.value known.select.ensures.value
+      known.ranges.self-length known.ranges.other-length k lt
+
+-- ---- The Rusanov formula: once for every number of lanes, and for every model
+
+pieces : (a f_l f_r u_l u_r : Float)
+    → Size (2 ^ 42) a → Size (2 ^ 42) f_l → Size (2 ^ 42) f_r → Size 1024 u_l → Size 1024 u_r
+    → IsFinite (add_ieee f_l f_r)
+      × IsFinite (mul_ieee half_f (add_ieee f_l f_r))
+      × IsFinite (mul_ieee a half_f)
+      × IsFinite (sub_ieee u_r u_l)
+      × IsFinite (mul_ieee (mul_ieee a half_f) (sub_ieee u_r u_l))
+pieces a f_l f_r u_l u_r a_in fl_in fr_in ul_in ur_in =
+    let sum = add_sized f_l f_r _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (sized_of (2 ^ 42) _ fl_in) (sized_of (2 ^ 42) _ fr_in) in
+    let middle = mul_sized half_f _ _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) half_sized sum in
+    let factor = mul_sized a half_f _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (sized_of (2 ^ 42) _ a_in) half_sized in
+    let jump = sub_sized u_r u_l _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (sized_of 1024 _ ur_in) (sized_of 1024 _ ul_in) in
+    let push = mul_sized _ _ _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) factor jump in
+    (sum.0, middle.0, factor.0, jump.0, push.0)
+
+pub rusanov-plus-sum-requires : rusanov-plus-sum-requires-goal
+rusanov-plus-sum-requires generics known k lt =
+    let (a, b, c, d, e) = known.requires k lt in (pieces _ _ _ _ _ a b c d e).0
+
+pub rusanov-times-factor-requires : rusanov-times-factor-requires-goal
+rusanov-times-factor-requires generics known k lt =
+    let (a, b, c, d, e) = known.requires k lt in
+    subst IsFinite (sym (ap (mul_ieee _) (known.all-half.ensures.value k lt))) (pieces _ _ _ _ _ a b c d e).2
+
+pub rusanov-minus-jump-requires : rusanov-minus-jump-requires-goal
+rusanov-minus-jump-requires generics known k lt =
+    let (a, b, c, d, e) = known.requires k lt in (pieces _ _ _ _ _ a b c d e).3
+
+pub rusanov-times-middle-requires : rusanov-times-middle-requires-goal
+rusanov-times-middle-requires generics known k lt =
+    let (a, b, c, d, e) = known.requires k lt in
+    subst IsFinite (sym (ap₂ mul_ieee (known.all-half.ensures.value k lt) (known.plus-sum.ensures.value k lt)))
+      (pieces _ _ _ _ _ a b c d e).1
+
+pub rusanov-times-push-requires : rusanov-times-push-requires-goal
+rusanov-times-push-requires generics known k lt =
+    let (a, b, c, d, e) = known.requires k lt in
+    let half = known.all-half.ensures.value k lt in
+    let factor = known.times-factor.ensures.value k lt ∙ ap (mul_ieee _) half in
+    let jump = known.minus-jump.ensures.value k lt in
+    subst IsFinite (sym (ap₂ mul_ieee factor jump)) (pieces _ _ _ _ _ a b c d e).4
+
+pub rusanov-minus-requires : rusanov-minus-requires-goal
+rusanov-minus-requires generics known k lt =
+    let (a, b, c, d, e) = known.requires k lt in
+    let half = known.all-half.ensures.value k lt in
+    let middle = known.times-middle.ensures.value k lt ∙ ap₂ mul_ieee half (known.plus-sum.ensures.value k lt) in
+    let factor = known.times-factor.ensures.value k lt ∙ ap (mul_ieee _) half in
+    let jump = known.minus-jump.ensures.value k lt in
+    let push = known.times-push.ensures.value k lt ∙ ap₂ mul_ieee factor jump in
+    subst IsFinite (sym (ap₂ sub_ieee middle push)) (face_in _ _ _ _ _ (a, b, c, d, e)).0
+
+pub rusanov-returns : rusanov-returns-goal
+rusanov-returns generics known k lt =
+    let (a, b, c, d, e) = known.requires k lt in
+    let half = known.all-half.ensures.value k lt in
+    let middle = known.times-middle.ensures.value k lt ∙ ap₂ mul_ieee half (known.plus-sum.ensures.value k lt) in
+    let factor = known.times-factor.ensures.value k lt ∙ ap (mul_ieee _) half in
+    let jump = known.minus-jump.ensures.value k lt in
+    let push = known.times-push.ensures.value k lt ∙ ap₂ mul_ieee factor jump in
+    let is = known.minus.ensures.value k lt ∙ ap₂ sub_ieee middle push in
+    (subst (Size (2 ^ 60)) (sym is) (size_of (2 ^ 60) _ (face_in _ _ _ _ _ (a, b, c, d, e))), is)
+
+-- ---- Burgers: the only part that knows the flux formula
+
+square : (u : Float) → Size 1024 u → Sized (mul_ieee u u) (Q.◌*◌ (nat 2) (Q.◌*◌ (nat 1024) (nat 1024)))
+square u u_in =
+    mul_sized u u _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+      (sized_of 1024 u u_in) (sized_of 1024 u u_in)
+
+burgers_small : (u : Float) → Size 1024 u → Size (2 ^ 42) (burgers_ieee u)
+burgers_small u u_in =
+    size_of (2 ^ 42) _
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (mul_sized _ half_f _ (nat 1)
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (square u u_in) half_sized))
+
+one_of : (b : Bool) (x y : Float) → Size (2 ^ 42) x → Size (2 ^ 42) y → Size (2 ^ 42) (cond b y x)
+one_of true _ _ _ y_in = y_in
+one_of false _ _ x_in _ = x_in
+
+pub burgers_flux-times-square-requires : burgers_flux-times-square-requires-goal
+burgers_flux-times-square-requires generics known k lt =
+    (square _ (known.requires k lt)).0
+
+pub burgers_flux-times-requires : burgers_flux-times-requires-goal
+burgers_flux-times-requires generics known k lt =
+    let is = ap₂ mul_ieee (known.times-square.ensures.value k lt) (known.all.ensures.value k lt) in
+    subst IsFinite (sym is) (burgers_small _ (known.requires k lt)).0
+
+pub burgers_flux-returns : burgers_flux-returns-goal
+burgers_flux-returns generics known k lt =
+    let is = known.times.ensures.value k lt ∙ ap₂ mul_ieee (known.times-square.ensures.value k lt) (known.all.ensures.value k lt) in
+    (subst (Size (2 ^ 42)) (sym is) (burgers_small _ (known.requires k lt)), is)
+
+pub burgers_face-rusanov-requires : burgers_face-rusanov-requires-goal
+burgers_face-rusanov-requires generics known k lt =
+    let (l_in, r_in) = known.requires k lt in
+    let is = known.larger.ensures.value k lt
+          ∙ ap₂ larger_ieee (known.size-a.ensures.value k lt) (known.size-b.ensures.value k lt) in
+    ( subst (Size (2 ^ 42)) (sym is) (one_of _ _ _ (abs_small _ l_in) (abs_small _ r_in)),
+      (known.burgers_flux.ensures.value k lt).0, (known.burgers_flux-2.ensures.value k lt).0, l_in, r_in )
+
+face_same : (a a' f f' g g' l r : Float) → a ≡ a' → f ≡ f' → g ≡ g' → rusanov_ieee a f g l r ≡ rusanov_ieee a' f' g' l r
+face_same _ _ _ _ _ _ _ _ a_is f_is g_is = cc (a_is, f_is, g_is)
+
+pub burgers_face-returns : burgers_face-returns-goal
+burgers_face-returns generics known k lt =
+    let (sized, is) = known.rusanov.ensures.value k lt in
+    let a = known.larger.ensures.value k lt
+          ∙ ap₂ larger_ieee (known.size-a.ensures.value k lt) (known.size-b.ensures.value k lt) in
+    ( sized,
+      is ∙ face_same _ _ _ _ _ _ (generics.V-Lanes.lane known.args.l k) (generics.V-Lanes.lane known.args.r k) a
+        (known.burgers_flux.ensures.value k lt).1 (known.burgers_flux-2.ensures.value k lt).1 )
+
+
+-- ---- Loops over arrays
+
+set_here : (xs : List Float) (i : ℕ) (v : Float) → i <ℕ length xs → at (set xs i v) i ≡ v
+set_here xs i v inside = grind (inside, elements, lengths)
+
+set_there : (xs : List Float) (i k : ℕ) (v : Float) → k <ℕ i → at (set xs i v) k ≡ at xs k
+set_there xs i k v less = grind (less, elements, lengths)
+
+pub impl-Lanes-1-for-f64-load-returns : impl-Lanes-1-for-f64-load-returns-goal
+impl-Lanes-1-for-f64-load-returns generics known k lt =
+    subst (λ z. known.element-xs.value ≡ at known.args.xs.now z) (omega lt)
+      (sym (read known.args.xs.now known.args.i generics.N known.element-xs.is omega known.ranges.xs-length))
+
+pub impl-Lanes-1-for-f64-store-returns : impl-Lanes-1-for-f64-store-returns-goal
+impl-Lanes-1-for-f64-store-returns generics known =
+    let new = known.end-xs in
+    ( λ k lt.
+        subst (λ z. at known.args.xs.new z ≡ known.args.self) (omega lt)
+          (ap (λ z. at z known.args.i) new ∙ set_here known.args.xs.old known.args.i known.args.self omega),
+      λ k lt. ap (λ z. at z k) new ∙ set_there known.args.xs.old known.args.i k known.args.self omega )
+
+load_four : (xs : List Float) (i : ℕ) (a b c d : Float)
+    → at xs i ≡ a → at xs (i + 1) ≡ b → at xs (i + 2) ≡ c → at xs (i + 3) ≡ d
+    → (k : ℕ) → k <ℕ 4 → at (a ∷ b ∷ c ∷ d ∷ []) k ≡ at xs (i + k)
+load_four xs i a b c d a_is b_is c_is d_is zero _ = sym (ap (at xs) omega ∙ a_is)
+load_four xs i a b c d a_is b_is c_is d_is (suc zero) _ = sym b_is
+load_four xs i a b c d a_is b_is c_is d_is (suc (suc zero)) _ = sym c_is
+load_four xs i a b c d a_is b_is c_is d_is (suc (suc (suc zero))) _ = sym d_is
+load_four xs i a b c d a_is b_is c_is d_is (suc (suc (suc (suc _)))) lt = absurd (omega only lt)
+
+pub impl-Lanes-4-for-Simd-f64-4-load-returns : impl-Lanes-4-for-Simd-f64-4-load-returns-goal
+impl-Lanes-4-for-Simd-f64-4-load-returns generics known k lt =
+    let xs = known.args.xs.now in
+    let len = known.ranges.xs-length in
+    ap (λ z. at z k) known.from_array.ensures.value
+      ∙ load_four xs known.args.i _ _ _ _
+          (read xs _ generics.N known.element-xs.is omega len) (read xs _ generics.N known.element-xs-2.is omega len)
+          (read xs _ generics.N known.element-xs-3.is omega len) (read xs _ generics.N known.element-xs-4.is omega len) k lt
+
+store_four : (xs : List Float) (i : ℕ) (a b c d : Float) → i + 3 <ℕ length xs
+    → ((k : ℕ) → k <ℕ 4 → at (set (set (set (set xs i a) (i + 1) b) (i + 2) c) (i + 3) d) (i + k) ≡ at (a ∷ b ∷ c ∷ d ∷ []) k)
+      × ((k : ℕ) → k <ℕ i → at (set (set (set (set xs i a) (i + 1) b) (i + 2) c) (i + 3) d) k ≡ at xs k)
+store_four xs i a b c d inside = (here, λ k less. grind (less, elements, lengths))
+  where
+    here : (k : ℕ) → k <ℕ 4 → at (set (set (set (set xs i a) (i + 1) b) (i + 2) c) (i + 3) d) (i + k) ≡ at (a ∷ b ∷ c ∷ d ∷ []) k
+    here zero _ = grind (inside, elements, lengths)
+    here (suc zero) _ = grind (inside, elements, lengths)
+    here (suc (suc zero)) _ = grind (inside, elements, lengths)
+    here (suc (suc (suc zero))) _ = grind (inside, elements, lengths)
+    here (suc (suc (suc (suc _)))) lt = absurd (omega only lt)
+
+pub impl-Lanes-4-for-Simd-f64-4-store-returns : impl-Lanes-4-for-Simd-f64-4-store-returns-goal
+impl-Lanes-4-for-Simd-f64-4-store-returns generics known =
+    let new = known.end-xs in
+    let x = known.to_array-x.result in
+    let x_is = known.to_array-x.ensures.value in
+    let len : length x ≡ 4 = ap length x_is ∙ known.ranges.self-length in
+    let (here, there) = store_four known.args.xs.old known.args.i known.element-x.value known.element-x-2.value known.element-x-3.value
+          known.element-x-4.value omega in
+    let same = load_four x 0 _ _ _ _ (read x 0 4 known.element-x.is omega len) (read x 1 4 known.element-x-2.is omega len)
+          (read x 2 4 known.element-x-3.is omega len) (read x 3 4 known.element-x-4.is omega len) in
+    ( λ k lt. ap (λ z. at z (known.args.i + k)) new ∙ here k lt ∙ same k lt ∙ ap (at x) omega ∙ ap (λ z. at z k) x_is,
+      λ k lt. ap (λ z. at z k) new ∙ there k lt )
+
+-- One more group of W cells: the old cells stay, the new cells are the lanes. This does not know the flux.
+next_group : (P : ℕ → Type 0) (i W : ℕ)
+    → ((k : ℕ) → k <ℕ i → P k) → ((k : ℕ) → k <ℕ W → P (i + k))
+    → (k : ℕ) → k <ℕ i + W → P k
+next_group P i zero before new k lt = before k (omega lt)
+next_group P i (suc W) before new k lt =
+    elim (eq-or-lt_of_le (le_last lt)) [
+    | inl last ↦ subst P (sym last) (new W (omega tt))
+    | inr less ↦ next_group P i W before (λ j j_lt. new j (omega j_lt)) k less
+    ]
+  where
+    le_last : k <ℕ i + suc W → k ≤ i + W
+    le_last less = omega less
+
+pub burgers_faces-loop-b-preserved : burgers_faces-loop-b-preserved-goal
+burgers_faces-loop-b-preserved generics known =
+    let W = generics.W in
+    let b = known.loop-b.b in
+    let inside = known.loop-b-test.is in
+    let start = known.i.is in
+    let (here, there) = known.store.ensures.value in
+    let fits = lt_of_le_of_lt (div-le_self generics.N W) known.ranges.generics-N in
+    let next_b = count_up b (generics.N / W) (address_space known.target) inside fits in
+    let l = known.args.l.now in
+    let r = known.args.r.now in
+    let new = known.borrow-store.new in
+    let i = known.i.result in
+    let P : ℕ → Type 0 = λ k. at new k ≡ burgers_face_ieee (at l k) (at r k) in
+    let old : (k : ℕ) → k <ℕ i → P k =
+          λ k lt. there k lt ∙ known.loop-b.invariant.1 k (subst (λ z. k <ℕ z) start lt) in
+    let lanes : (k : ℕ) → k <ℕ W → P (i + k) =
+          λ k lt.
+            here k lt ∙ (known.burgers_face.ensures.value k lt).1
+              ∙ ap₂ burgers_face_ieee (known.load.ensures.value k lt) (known.load-2.ensures.value k lt) in
+    let next_is : (b + 1) % address_space known.target ≡ 1 + b = omega next_b in
+    let size : ((b + 1) % address_space known.target) * W ≡ i + W =
+          ap (λ z. z * W) next_is ∙ add-mul 1 b W ∙ add_comm (1 * W) (b * W) ∙ ap₂ (λ x y. x + y) (sym start) (one-mul W) in
+    ( omega (next_b, inside), λ k lt. next_group P i W old lanes k (subst (λ z. k <ℕ z) size lt) )

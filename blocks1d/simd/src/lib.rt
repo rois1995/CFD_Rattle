@@ -1,0 +1,231 @@
+//! Phase 1S: one kernel for two execution modes: one number at a time (`f64`) and four (`Simd<f64, 4>`).
+
+#![targets("x86_64-linux")]
+#![total]
+
+use core::simd::Simd;
+use core::simd::cmp::SimdPartialOrd;
+use core::simd::num::SimdFloat;
+use core::simd::Select;
+
+/// W numbers that are computed together.
+pub trait Lanes<const W: usize>: Copy {
+    ghost lane: { Self → specs.ℕ → specs.Float };
+
+    fn all(x: f64) -> Self
+        ensures { (k : specs.ℕ) → k < W → lane result k ≡ x };
+
+    fn plus(self, other: Self) -> Self
+        requires { (k : specs.ℕ) → k < W → specs.IsFinite (specs.add_ieee (lane self k) (lane other k)) }
+        ensures { (k : specs.ℕ) → k < W → lane result k ≡ specs.add_ieee (lane self k) (lane other k) };
+
+    fn minus(self, other: Self) -> Self
+        requires { (k : specs.ℕ) → k < W → specs.IsFinite (specs.sub_ieee (lane self k) (lane other k)) }
+        ensures { (k : specs.ℕ) → k < W → lane result k ≡ specs.sub_ieee (lane self k) (lane other k) };
+
+    fn times(self, other: Self) -> Self
+        requires { (k : specs.ℕ) → k < W → specs.IsFinite (specs.mul_ieee (lane self k) (lane other k)) }
+        ensures { (k : specs.ℕ) → k < W → lane result k ≡ specs.mul_ieee (lane self k) (lane other k) };
+
+    fn size(self) -> Self
+        ensures { (k : specs.ℕ) → k < W → lane result k ≡ specs.abs_ieee (lane self k) };
+
+    fn larger(self, other: Self) -> Self
+        ensures { (k : specs.ℕ) → k < W → lane result k ≡ specs.larger_ieee (lane self k) (lane other k) };
+
+    /// Entries i .. i + W - 1 of an array.
+    fn load<const N: usize>(xs: &[f64; N], i: usize) -> Self
+        requires { i + W ≤ N }
+        ensures { (k : specs.ℕ) → k < W → lane result k ≡ specs.at xs.now (i + k) };
+
+    fn store<const N: usize>(self, xs: &mut [f64; N], i: usize)
+        requires { i + W ≤ N }
+        ensures {
+            ((k : specs.ℕ) → k < W → specs.at xs.new (i + k) ≡ lane self k)
+              × ((k : specs.ℕ) → k < i → specs.at xs.new k ≡ specs.at xs.old k)
+        };
+}
+
+impl Lanes<1> for f64 {
+    ghost lane = { λ x k. x };
+
+    #[inline]
+    #[total]
+    fn all(x: f64) -> f64 {
+        x
+    }
+
+    #[inline]
+    #[total]
+    fn plus(self, other: f64) -> f64 {
+        self + other
+    }
+
+    #[inline]
+    #[total]
+    fn minus(self, other: f64) -> f64 {
+        self - other
+    }
+
+    #[inline]
+    #[total]
+    fn times(self, other: f64) -> f64 {
+        self * other
+    }
+
+    #[inline]
+    #[total]
+    fn size(self) -> f64 {
+        self.abs()
+    }
+
+    #[inline]
+    #[total]
+    fn larger(self, other: f64) -> f64 {
+        if self < other { other } else { self }
+    }
+
+    #[inline]
+    #[total]
+    fn load<const N: usize>(xs: &[f64; N], i: usize) -> f64 {
+        xs[i]
+    }
+
+    #[inline]
+    #[total]
+    fn store<const N: usize>(self, xs: &mut [f64; N], i: usize) {
+        xs[i] = self;
+    }
+}
+
+impl Lanes<4> for Simd<f64, 4> {
+    ghost lane = { λ x k. specs.at x k };
+
+    #[inline]
+    #[total]
+    fn all(x: f64) -> Simd<f64, 4> {
+        Simd::<f64, 4>::splat(x)
+    }
+
+    #[inline]
+    #[total]
+    fn plus(self, other: Simd<f64, 4>) -> Simd<f64, 4> {
+        self + other
+    }
+
+    #[inline]
+    #[total]
+    fn minus(self, other: Simd<f64, 4>) -> Simd<f64, 4> {
+        self - other
+    }
+
+    #[inline]
+    #[total]
+    fn times(self, other: Simd<f64, 4>) -> Simd<f64, 4> {
+        self * other
+    }
+
+    #[inline]
+    #[total]
+    fn size(self) -> Simd<f64, 4> {
+        self.abs()
+    }
+
+    #[inline]
+    #[total]
+    fn larger(self, other: Simd<f64, 4>) -> Simd<f64, 4> {
+        self.simd_lt(other).select(other, self)
+    }
+
+    #[inline]
+    #[total]
+    fn load<const N: usize>(xs: &[f64; N], i: usize) -> Simd<f64, 4> {
+        Simd::<f64, 4>::from_array([xs[i], xs[i + 1], xs[i + 2], xs[i + 3]])
+    }
+
+    #[inline]
+    #[total]
+    fn store<const N: usize>(self, xs: &mut [f64; N], i: usize) {
+        let x = self.to_array();
+        xs[i] = x[0];
+        xs[i + 1] = x[1];
+        xs[i + 2] = x[2];
+        xs[i + 3] = x[3];
+    }
+}
+
+/// Burgers flux u² / 2 in every lane.
+#[inline]
+#[total]
+pub fn burgers_flux<const W: usize, V: Lanes<W>>(u: V) -> V
+    requires { (k : specs.ℕ) → k < W → specs.Size 1024 (V-Lanes.lane u k) }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → specs.Size (2 ^ 42) (V-Lanes.lane result k) × (V-Lanes.lane result k ≡ specs.burgers_ieee (V-Lanes.lane u k))
+    }
+{
+    let square = u.times(u);
+    square.times(V::all(0.5))
+}
+
+/// The Rusanov formula in every lane, for any model.
+#[inline]
+#[total]
+pub fn rusanov<const W: usize, V: Lanes<W>>(a: V, f_l: V, f_r: V, u_l: V, u_r: V) -> V
+    requires {
+        (k : specs.ℕ) → k < W
+          → specs.Size (2 ^ 42) (V-Lanes.lane a k)
+            × specs.Size (2 ^ 42) (V-Lanes.lane f_l k)
+            × specs.Size (2 ^ 42) (V-Lanes.lane f_r k)
+            × specs.Size 1024 (V-Lanes.lane u_l k)
+            × specs.Size 1024 (V-Lanes.lane u_r k)
+    }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → specs.Size (2 ^ 60) (V-Lanes.lane result k)
+            × (V-Lanes.lane result k
+              ≡ specs.rusanov_ieee (V-Lanes.lane a k) (V-Lanes.lane f_l k) (V-Lanes.lane f_r k)
+                (V-Lanes.lane u_l k) (V-Lanes.lane u_r k))
+    }
+{
+    let half = V::all(0.5);
+    let sum = f_l.plus(f_r);
+    let middle = half.times(sum);
+    let factor = a.times(half);
+    let jump = u_r.minus(u_l);
+    let push = factor.times(jump);
+    middle.minus(push)
+}
+
+/// The Rusanov face for Burgers in every lane.
+#[inline]
+#[total]
+pub fn burgers_face<const W: usize, V: Lanes<W>>(l: V, r: V) -> V
+    requires { (k : specs.ℕ) → k < W → specs.Size 1024 (V-Lanes.lane l k) × specs.Size 1024 (V-Lanes.lane r k) }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → specs.Size (2 ^ 60) (V-Lanes.lane result k)
+            × (V-Lanes.lane result k ≡ specs.burgers_face_ieee (V-Lanes.lane l k) (V-Lanes.lane r k))
+    }
+{
+    let a = l.size();
+    let b = r.size();
+    rusanov::<W, V>(a.larger(b), burgers_flux::<W, V>(l), burgers_flux::<W, V>(r), l, r)
+}
+
+/// The Burgers faces of N pairs of cells, W at a time: one loop for every execution mode.
+#[total]
+pub fn burgers_faces<const W: usize, const N: usize, V: Lanes<W>>(l: &[f64; N], r: &[f64; N]) -> [f64; N]
+    requires {
+        (1 ≤ W) × (N / W * W ≡ N)
+          × ((i : specs.ℕ) → i < N → specs.Size 1024 (specs.at l.now i) × specs.Size 1024 (specs.at r.now i))
+    }
+    ensures { (i : specs.ℕ) → i < N → specs.at result i ≡ specs.burgers_face_ieee (specs.at l.now i) (specs.at r.now i) }
+{
+    let mut out = [0.0; N];
+    for b in 0..N / W {
+        let i = b * W;
+        burgers_face::<W, V>(V::load::<N>(l, i), V::load::<N>(r, i)).store::<N>(&mut out, i);
+    }
+    out
+}

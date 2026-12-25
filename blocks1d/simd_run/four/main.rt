@@ -1,0 +1,6 @@
+use blocks1d_simd_run::work_four;
+
+/// The expected number was computed outside Rattle.
+fn main() -> u8 {
+    if work_four(1000000) == 1176326379602989846 { 0 } else { 1 }
+}

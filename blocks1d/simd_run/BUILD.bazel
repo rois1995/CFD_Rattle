@@ -1,0 +1,39 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library")
+
+rattle_library(
+    name = "blocks1d_simd_run",
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/cost:blocks1d_cost",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "simd_one",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "one/main.rt",
+    specs = [],
+    srcs = ["one/main.rt"],
+    deps = [
+        ":blocks1d_simd_run",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "simd_four",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "four/main.rt",
+    specs = [],
+    srcs = ["four/main.rt"],
+    deps = [
+        ":blocks1d_simd_run",
+        "@rattle//library/std",
+    ],
+)

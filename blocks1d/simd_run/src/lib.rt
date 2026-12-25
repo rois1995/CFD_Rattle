@@ -1,0 +1,50 @@
+//! For the time of blocks1d/simd: the same work for every execution mode.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use core::simd::Simd;
+
+use blocks1d_cost::sample;
+use blocks1d_simd::{Lanes, burgers_faces};
+
+/// Test data: 1024 small numbers.
+#[total]
+pub fn sample_row(turn: usize) -> [f64; 1024]
+    ensures { (i : specs.ℕ) → i < 1024 → specs.Size 1024 (specs.at result i) }
+{
+    let mut xs = [0.0; 1024];
+    for i in 0..1024 {
+        xs[i] = sample(i, turn);
+    }
+    xs
+}
+
+/// Each round computes 1024 faces, W at a time. The next input depends on one of them, so no round can be left out.
+#[total]
+pub fn work<const W: usize, V: Lanes<W>>(rounds: usize) -> u64
+    requires { (1 ≤ W) × (1024 / W * W ≡ 1024) }
+{
+    let a = sample_row(0);
+    let b = sample_row(1);
+    let mut hash = 1_u64;
+    for t in 0..rounds {
+        let faces = if hash & 1 == 0 {
+            burgers_faces::<W, 1024, V>(&a, &b)
+        } else {
+            burgers_faces::<W, 1024, V>(&b, &a)
+        };
+        hash = hash.rotate_left(5) ^ faces[t % 1024].to_bits();
+    }
+    hash
+}
+
+#[total]
+pub fn work_one(rounds: usize) -> u64 {
+    work::<1, f64>(rounds)
+}
+
+#[total]
+pub fn work_four(rounds: usize) -> u64 {
+    work::<4, Simd<f64, 4>>(rounds)
+}

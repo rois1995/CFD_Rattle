@@ -1,0 +1,16 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ
+from Rattle.blocks1d_simd_run.crate.needs {𝓁} use sample_row-loop-i-preserved-goal
+from Rattle.blocks1d_core.specs use Size
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use write
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub sample_row-loop-i-preserved : sample_row-loop-i-preserved-goal
+sample_row-loop-i-preserved known =
+    let inside = known.loop-i-test.is in
+    let (_, before) = known.loop-i.invariant in
+    ( omega inside,
+      λ k lt.
+        write (λ _ x. Size 1024 x) known.loop-i.xs known.loop-i.i known.sample-xs.result
+          (omega (inside, known.ranges-loop-i.xs-length)) known.sample-xs.ensures.value before k (omega lt) )

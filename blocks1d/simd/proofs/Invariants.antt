@@ -1,0 +1,13 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌*◌, ◌/◌, ◌<◌ as ◌<ℕ◌, ◌≤◌
+use Rattle.blocks1d_simd.crate.given {𝓁} as given
+from Rattle.blocks1d_simd.specs use at, burgers_face_ieee
+from std.Path use ◌≡◌
+
+abbrev pub burgers_faces : (generics : _) → given.burgers_faces-given generics
+burgers_faces generics = record {
+  loop-b = λ now.
+      (now.b ≤ generics.N / generics.W)
+        × ((i : ℕ) → i <ℕ now.b * generics.W → at now.out i ≡ burgers_face_ieee (at now.l.now i) (at now.r.now i));
+}

@@ -1,0 +1,301 @@
+# S1-R3: texts, programs and negative tests. Read by scripts/s1_check.sh.
+
+@@ simd/src/lib.rt | Lanes
+pub trait Lanes<const W: usize>: Copy {
+    ghost lane: { Self → specs.ℕ → specs.Float };
+
+    fn all(x: f64) -> Self
+        ensures { (k : specs.ℕ) → k < W → lane result k ≡ x };
+
+    fn plus(self, other: Self) -> Self
+        requires { (k : specs.ℕ) → k < W → specs.IsFinite (specs.add_ieee (lane self k) (lane other k)) }
+        ensures { (k : specs.ℕ) → k < W → lane result k ≡ specs.add_ieee (lane self k) (lane other k) };
+
+    fn minus(self, other: Self) -> Self
+        requires { (k : specs.ℕ) → k < W → specs.IsFinite (specs.sub_ieee (lane self k) (lane other k)) }
+        ensures { (k : specs.ℕ) → k < W → lane result k ≡ specs.sub_ieee (lane self k) (lane other k) };
+
+    fn times(self, other: Self) -> Self
+        requires { (k : specs.ℕ) → k < W → specs.IsFinite (specs.mul_ieee (lane self k) (lane other k)) }
+        ensures { (k : specs.ℕ) → k < W → lane result k ≡ specs.mul_ieee (lane self k) (lane other k) };
+
+    fn size(self) -> Self
+        ensures { (k : specs.ℕ) → k < W → lane result k ≡ specs.abs_ieee (lane self k) };
+
+    fn larger(self, other: Self) -> Self
+        ensures { (k : specs.ℕ) → k < W → lane result k ≡ specs.larger_ieee (lane self k) (lane other k) };
+
+    fn load<const N: usize>(xs: &[f64; N], i: usize) -> Self
+        requires { i + W ≤ N }
+        ensures { (k : specs.ℕ) → k < W → lane result k ≡ specs.at xs.now (i + k) };
+
+    fn store<const N: usize>(self, xs: &mut [f64; N], i: usize)
+        requires { i + W ≤ N }
+        ensures {
+            ((k : specs.ℕ) → k < W → specs.at xs.new (i + k) ≡ lane self k)
+              × ((k : specs.ℕ) → k < i → specs.at xs.new k ≡ specs.at xs.old k)
+        };
+}
+
+@@ simd/src/lib.rt | impl Lanes<1> for f64
+impl Lanes<1> for f64 {
+    ghost lane = { λ x k. x };
+
+    #[inline]
+    #[total]
+    fn all(x: f64) -> f64 {
+        x
+    }
+
+    #[inline]
+    #[total]
+    fn plus(self, other: f64) -> f64 {
+        self + other
+    }
+
+    #[inline]
+    #[total]
+    fn minus(self, other: f64) -> f64 {
+        self - other
+    }
+
+    #[inline]
+    #[total]
+    fn times(self, other: f64) -> f64 {
+        self * other
+    }
+
+    #[inline]
+    #[total]
+    fn size(self) -> f64 {
+        self.abs()
+    }
+
+    #[inline]
+    #[total]
+    fn larger(self, other: f64) -> f64 {
+        if self < other { other } else { self }
+    }
+
+    #[inline]
+    #[total]
+    fn load<const N: usize>(xs: &[f64; N], i: usize) -> f64 {
+        xs[i]
+    }
+
+    #[inline]
+    #[total]
+    fn store<const N: usize>(self, xs: &mut [f64; N], i: usize) {
+        xs[i] = self;
+    }
+}
+
+@@ simd/src/lib.rt | impl Lanes<4> for Simd<f64, 4>
+impl Lanes<4> for Simd<f64, 4> {
+    ghost lane = { λ x k. specs.at x k };
+
+    #[inline]
+    #[total]
+    fn all(x: f64) -> Simd<f64, 4> {
+        Simd::<f64, 4>::splat(x)
+    }
+
+    #[inline]
+    #[total]
+    fn plus(self, other: Simd<f64, 4>) -> Simd<f64, 4> {
+        self + other
+    }
+
+    #[inline]
+    #[total]
+    fn minus(self, other: Simd<f64, 4>) -> Simd<f64, 4> {
+        self - other
+    }
+
+    #[inline]
+    #[total]
+    fn times(self, other: Simd<f64, 4>) -> Simd<f64, 4> {
+        self * other
+    }
+
+    #[inline]
+    #[total]
+    fn size(self) -> Simd<f64, 4> {
+        self.abs()
+    }
+
+    #[inline]
+    #[total]
+    fn larger(self, other: Simd<f64, 4>) -> Simd<f64, 4> {
+        self.simd_lt(other).select(other, self)
+    }
+
+    #[inline]
+    #[total]
+    fn load<const N: usize>(xs: &[f64; N], i: usize) -> Simd<f64, 4> {
+        Simd::<f64, 4>::from_array([xs[i], xs[i + 1], xs[i + 2], xs[i + 3]])
+    }
+
+    #[inline]
+    #[total]
+    fn store<const N: usize>(self, xs: &mut [f64; N], i: usize) {
+        let x = self.to_array();
+        xs[i] = x[0];
+        xs[i + 1] = x[1];
+        xs[i + 2] = x[2];
+        xs[i + 3] = x[3];
+    }
+}
+
+@@ simd/src/lib.rt | burgers_flux
+#[inline]
+#[total]
+pub fn burgers_flux<const W: usize, V: Lanes<W>>(u: V) -> V
+    requires { (k : specs.ℕ) → k < W → specs.Size 1024 (V-Lanes.lane u k) }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → specs.Size (2 ^ 42) (V-Lanes.lane result k) × (V-Lanes.lane result k ≡ specs.burgers_ieee (V-Lanes.lane u k))
+    }
+{
+    let square = u.times(u);
+    square.times(V::all(0.5))
+}
+
+@@ simd/src/lib.rt | rusanov
+#[inline]
+#[total]
+pub fn rusanov<const W: usize, V: Lanes<W>>(a: V, f_l: V, f_r: V, u_l: V, u_r: V) -> V
+    requires {
+        (k : specs.ℕ) → k < W
+          → specs.Size (2 ^ 42) (V-Lanes.lane a k)
+            × specs.Size (2 ^ 42) (V-Lanes.lane f_l k)
+            × specs.Size (2 ^ 42) (V-Lanes.lane f_r k)
+            × specs.Size 1024 (V-Lanes.lane u_l k)
+            × specs.Size 1024 (V-Lanes.lane u_r k)
+    }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → specs.Size (2 ^ 60) (V-Lanes.lane result k)
+            × (V-Lanes.lane result k
+              ≡ specs.rusanov_ieee (V-Lanes.lane a k) (V-Lanes.lane f_l k) (V-Lanes.lane f_r k)
+                (V-Lanes.lane u_l k) (V-Lanes.lane u_r k))
+    }
+{
+    let half = V::all(0.5);
+    let sum = f_l.plus(f_r);
+    let middle = half.times(sum);
+    let factor = a.times(half);
+    let jump = u_r.minus(u_l);
+    let push = factor.times(jump);
+    middle.minus(push)
+}
+
+@@ simd/src/lib.rt | burgers_face
+#[inline]
+#[total]
+pub fn burgers_face<const W: usize, V: Lanes<W>>(l: V, r: V) -> V
+    requires { (k : specs.ℕ) → k < W → specs.Size 1024 (V-Lanes.lane l k) × specs.Size 1024 (V-Lanes.lane r k) }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → specs.Size (2 ^ 60) (V-Lanes.lane result k)
+            × (V-Lanes.lane result k ≡ specs.burgers_face_ieee (V-Lanes.lane l k) (V-Lanes.lane r k))
+    }
+{
+    let a = l.size();
+    let b = r.size();
+    rusanov::<W, V>(a.larger(b), burgers_flux::<W, V>(l), burgers_flux::<W, V>(r), l, r)
+}
+
+@@ simd/src/lib.rt | burgers_faces
+#[total]
+pub fn burgers_faces<const W: usize, const N: usize, V: Lanes<W>>(l: &[f64; N], r: &[f64; N]) -> [f64; N]
+    requires {
+        (1 ≤ W) × (N / W * W ≡ N)
+          × ((i : specs.ℕ) → i < N → specs.Size 1024 (specs.at l.now i) × specs.Size 1024 (specs.at r.now i))
+    }
+    ensures { (i : specs.ℕ) → i < N → specs.at result i ≡ specs.burgers_face_ieee (specs.at l.now i) (specs.at r.now i) }
+{
+    let mut out = [0.0; N];
+    for b in 0..N / W {
+        let i = b * W;
+        burgers_face::<W, V>(V::load::<N>(l, i), V::load::<N>(r, i)).store::<N>(&mut out, i);
+    }
+    out
+}
+
+@@ simd/specs/Lib.antt | sub_ieee
+abbrev pub sub_ieee : Float → Float → Float
+sub_ieee a b = Ieee.sub binary64 a b
+
+@@ simd/specs/Lib.antt | mul_ieee
+abbrev pub mul_ieee : Float → Float → Float
+mul_ieee a b = Ieee.mul binary64 a b
+
+@@ simd/specs/Lib.antt | burgers_face_ieee
+abbrev pub burgers_face_ieee : Float → Float → Float
+burgers_face_ieee l r = rusanov_ieee (larger_ieee (abs_ieee l) (abs_ieee r)) (burgers_ieee l) (burgers_ieee r) l r
+
+@@ simd_run/src/lib.rt | sample_row
+#[total]
+pub fn sample_row(turn: usize) -> [f64; 1024]
+    ensures { (i : specs.ℕ) → i < 1024 → specs.Size 1024 (specs.at result i) }
+{
+    let mut xs = [0.0; 1024];
+    for i in 0..1024 {
+        xs[i] = sample(i, turn);
+    }
+    xs
+}
+
+@@ simd_run/src/lib.rt | work
+#[total]
+pub fn work<const W: usize, V: Lanes<W>>(rounds: usize) -> u64
+    requires { (1 ≤ W) × (1024 / W * W ≡ 1024) }
+{
+    let a = sample_row(0);
+    let b = sample_row(1);
+    let mut hash = 1_u64;
+    for t in 0..rounds {
+        let faces = if hash & 1 == 0 {
+            burgers_faces::<W, 1024, V>(&a, &b)
+        } else {
+            burgers_faces::<W, 1024, V>(&b, &a)
+        };
+        hash = hash.rotate_left(5) ^ faces[t % 1024].to_bits();
+    }
+    hash
+}
+
+@@ simd_run/src/lib.rt | work_one
+#[total]
+pub fn work_one(rounds: usize) -> u64 {
+    work::<1, f64>(rounds)
+}
+
+@@ simd_run/src/lib.rt | work_four
+#[total]
+pub fn work_four(rounds: usize) -> u64 {
+    work::<4, Simd<f64, 4>>(rounds)
+}
+
+@@ simd_run/one/main.rt | main
+fn main() -> u8 {
+    if work_one(1000000) == 1176326379602989846 { 0 } else { 1 }
+}
+
+@@ simd_run/four/main.rt | main
+fn main() -> u8 {
+    if work_four(1000000) == 1176326379602989846 { 0 } else { 1 }
+}
+
+@@bin simd_run:simd_one
+@@bin simd_run:simd_four
+
+@@inline simd_run:simd_one | blocks1d_simd::burgers_faces#815ed175ad9b1c96 | _overflow
+@@inline simd_run:simd_four | blocks1d_simd::burgers_faces#42db6afa3ff34303 | _overflow
+
+@@time simd_run:simd_four | simd_run:simd_one | 1.10 | 21
+
+@@neg simd:blocks1d_simd.bad_lane | simd/bad_lane/lib.rt | simd/src/lib.rt | from_array([xs[i], xs[i + 1], xs[i + 2], xs[i + 3]]) | from_array([xs[i], xs[i + 1], xs[i + 3], xs[i + 2]]) | simd/proofs/Lib.antt | impl-Lanes-4-for-Simd-f64-4-load-returns
+
+@@neg simd:blocks1d_simd.bad_larger | simd/bad_larger/lib.rt | simd/src/lib.rt | self.simd_lt(other).select(other, self) | self.simd_lt(other).select(self, other) | simd/proofs/Lib.antt | impl-Lanes-4-for-Simd-f64-4-larger-returns
