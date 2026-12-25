@@ -1,0 +1,31 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use HasVal, val
+use RattleIeee.Bits as Bits
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat, ◌//◌
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_cells_turns.crate.needs {𝓁} use turns-run-end-requires-goal
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use between
+from Rattle.blocks1d_euler.specs use TimeDomain
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+zero_is : HasVal (Bits.of_bits binary64 0) (nat 0)
+unfolding val
+zero_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+end_is : HasVal (Bits.of_bits binary64 4593671619917905920) (1 // 8)
+unfolding val
+end_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+zero_time : TimeDomain (Bits.of_bits binary64 0)
+zero_time = between _ (Bits.of_bits binary64 0) _ (nat 0) (1 // 8) zero_is end_is refl refl
+
+pub turns-run-end-requires : turns-run-end-requires-goal
+turns-run-end-requires known =
+    let u_is = known.loop-i.u-keeps_length ∙ known.loop-t.u-keeps_length ∙ sym known.len-n.ensures.value in
+    ( known.loop-t.f-keeps_length ∙ sym known.len.ensures.value ∙ known.if-len-n.is ∙ sym u_is,
+      known.loop-t.next-keeps_length ∙ sym known.len-else-len-n.ensures.value ∙ known.if-len-n-else-len-n.is ∙ sym u_is,
+      zero_time )

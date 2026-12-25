@@ -1,0 +1,88 @@
+//! The program of S1-2 with the number of cells chosen when the program runs, and the case of E1-6 in the same way.
+
+#![targets("x86_64-linux")]
+
+use std::hint::black_box;
+
+use blocks1d_cells::{all_ok, run, step};
+use blocks1d_core::{Burgers, FixedStep, Rusanov};
+use blocks1d_cost::sample;
+use blocks1d_euler::{
+    Cfl, Euler, initial_e, initial_m, initial_r, reference_e, reference_m, reference_r,
+};
+
+/// The bits of one step, of the end of a run to t = 1 with dt = 0.05, of its time, and its number of steps.
+#[total]
+pub fn steps_hash(u: &mut [[f64; 1]], f: &mut [[f64; 1]], one: &mut [[f64; 1]]) -> u64 {
+    let n = u.len();
+    if f.len() != n || one.len() != n {
+        return 0;
+    }
+    for i in 0..n {
+        u[i] = [sample(i, 0)];
+    }
+    let flux = Rusanov { model: Burgers {} };
+    let rule = FixedStep { lam: 0.25, dt: 0.05, end: 1.0 };
+    if !all_ok::<1, Rusanov<Burgers>>(&flux, u) {
+        return 0;
+    }
+    step::<1, Rusanov<Burgers>>(&flux, 0.25, u, f, one);
+    let mut hash = 1_u64;
+    for i in 0..n {
+        hash = hash.rotate_left(5) ^ one[i][0].to_bits();
+    }
+    let end = run::<1, Rusanov<Burgers>, FixedStep>(&flux, &rule, 0.0, u, f, one, 100);
+    for i in 0..n {
+        hash = hash.rotate_left(5) ^ u[i][0].to_bits();
+    }
+    if end.ok {
+        (hash.rotate_left(5) ^ end.t.to_bits()).rotate_left(5) ^ (end.steps as u64)
+    } else {
+        0
+    }
+}
+
+/// The case of E1-6 on slices of 80 cells: `true` if it ends after 95 steps with the 240 numbers of the reference.
+#[total]
+pub fn euler_ok(u: &mut [[f64; 3]], f: &mut [[f64; 3]], next: &mut [[f64; 3]]) -> bool {
+    let n = u.len();
+    if n != 80 || f.len() != n || next.len() != n {
+        return false;
+    }
+    let r = initial_r();
+    let m = initial_m();
+    let e = initial_e();
+    for i in 0..n {
+        u[i] = [r[i], m[i], e[i]];
+    }
+    let flux = Rusanov { model: Euler {} };
+    let end = run::<3, Rusanov<Euler>, Cfl>(&flux, &Cfl {}, 0.0, u, f, next, 200);
+    let r1 = reference_r();
+    let m1 = reference_m();
+    let e1 = reference_e();
+    let mut same = end.ok && end.steps == 95;
+    for i in 0..n {
+        if u[i][0] != r1[i] || u[i][1] != m1[i] || u[i][2] != e1[i] {
+            same = false;
+        }
+    }
+    same
+}
+
+/// The numbers are those of S1-2, computed outside Rattle (Python f64). `black_box` hides the sizes from the compiler.
+#[total]
+fn main() -> u8 {
+    let sizes: [usize; 5] = black_box([0, 1, 2, 7, 80]);
+    let hashes = [
+        18302628885633696819, 12249790986448805686, 5490474807236992221, 60800687759231940, 15759835957001743086,
+    ];
+    let n = sizes[4];
+    let mut ok = euler_ok(&mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n]);
+    for i in 0..5 {
+        let n = sizes[i];
+        if steps_hash(&mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n]) != hashes[i] {
+            ok = false;
+        }
+    }
+    if ok { 0 } else { 1 }
+}

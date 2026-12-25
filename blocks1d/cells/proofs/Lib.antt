@@ -1,0 +1,314 @@
+-- Phase 1E: proofs for blocks1d/cells. Same way as blocks1d/core; the number of cells is the length of the slice.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌%◌, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use val
+use RattleIeee.Compare as Compare
+from RattleLanguage.Target use address_space
+from native.List use length, lengths
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from std.Bool use Bool, cond, false, true, true≢false
+from std.List use List
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_cells.crate.needs {𝓁} use
+    all_ok-loop-i-preserved-goal,
+    faces-loop-i-init-goal, faces-face-f-requires-goal, faces-loop-i-preserved-goal, faces-returns-goal,
+    step-update-requires-goal, step-returns-goal,
+    run-loop-i-init-goal, run-update-requires-goal, run-loop-i-preserved-goal,
+    update-update_cell-out-requires-goal, update-loop-i-preserved-goal
+from Rattle.blocks1d_core.specs use
+    AllGood, EachIs, EachSize, FacesOf, Size, StepOf, at, larger_ieee, new_ieee, next, prev, row, update_ieee, zero_f
+from Rattle.blocks1d_core.specs.Blocks use Trajectory, top_speed
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, next_inner, next_last, read_row, upto, write_row
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, size_of
+from Rattle.blocks1d_core.specs.Lemmas.Ring use
+    exact_step_conserves, exact_step_constant, next_prev, prev_first, prev_inside, prev_next
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- ---- The loop over the faces
+
+zero_sized : Sized zero_f (nat (2 ^ 42))
+unfolding val
+zero_sized = (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+zero_small : Size (2 ^ 42) zero_f
+zero_small = size_of (2 ^ 42) zero_f zero_sized
+
+larger_left : (a b : Float) → Compare.lt a b ≡ false → larger_ieee a b ≡ a
+larger_left a b is = ap (λ z. cond z b a) is
+
+larger_right : (a b : Float) → Compare.lt a b ≡ true → larger_ieee a b ≡ b
+larger_right a b is = ap (λ z. cond z b a) is
+
+pub faces-loop-i-init : faces-loop-i-init-goal
+unfolding top_speed
+faces-loop-i-init generics known = (omega, known.requires.0, λ k lt. absurd (omega lt), zero_small, refl)
+
+pub faces-face-f-requires : faces-face-f-requires-goal
+faces-face-f-requires generics known =
+    let n = length known.args.u.now in
+    let good = generics.F-FluxBlock.good known.args.flux.now in
+    let inside : known.loop-i.i <ℕ n = omega (known.loop-i-test.is, known.len-n.ensures.value) in
+    let j_in : known.if-i-n.j <ℕ n =
+          elim known.if-i-n.branch [
+          | inl w ↦ omega (w.j-is, inside)
+          | inr w ↦ omega (w.j-is, w.j.is, w.if-i-n.is, inside, known.len-n.ensures.value)
+          ] in
+    ( subst good (read_row _ _ n known.element-u.is inside refl) (known.requires.1 _ inside),
+      subst good (read_row _ _ n known.element-u-2.is j_in refl) (known.requires.1 _ j_in) )
+
+pub faces-loop-i-preserved : faces-loop-i-preserved-goal
+unfolding top_speed
+faces-loop-i-preserved generics known =
+    let u = known.args.u.now in
+    let n = length u in
+    let n_is : known.len-n.result ≡ n = known.len-n.ensures.value in
+    let i = known.loop-i.i in
+    let face = generics.F-FluxBlock.face_ieee known.args.flux.now in
+    let speed = generics.F-FluxBlock.speed_ieee known.args.flux.now in
+    let inside : i <ℕ n = omega (known.loop-i-test.is, n_is) in
+    let j_is : known.if-i-n.j ≡ next n i =
+          elim known.if-i-n.branch [
+          | inl w ↦ w.j-is ∙ sym (next_last i n (omega (w.if-i-n.is, n_is)))
+          | inr w ↦ omega (w.j-is, w.j.is) ∙ sym (next_inner i n (omega (w.if-i-n.is, inside, n_is)))
+          ] in
+    let j_in : known.if-i-n.j <ℕ n =
+          elim known.if-i-n.branch [
+          | inl w ↦ omega (w.j-is, inside)
+          | inr w ↦ omega (w.j-is, w.j.is, w.if-i-n.is, inside, n_is)
+          ] in
+    let l_is = read_row u i n known.element-u.is inside refl in
+    let r_is : known.element-u-2.value ≡ row u (next n i) =
+          sym (read_row u _ n known.element-u-2.is j_in refl) ∙ ap (row u) j_is in
+    let made = known.face-f.ensures.value.0 in
+    let wave_in = known.face-f.ensures.value.1.0 in
+    let wave_is = known.face-f.ensures.value.1.1 in
+    let made_i : EachIs (2 ^ 60) generics.C (face (row u i) (row u (next n i))) known.face-f.result.flux =
+          subst (λ z. EachIs (2 ^ 60) generics.C (face (row u i) z) known.face-f.result.flux) r_is
+            (subst (λ z. EachIs (2 ^ 60) generics.C (face z known.element-u-2.value) known.face-f.result.flux)
+              (sym l_is) made) in
+    let speed_i : known.face-f.result.wave ≡ speed (row u i) (row u (next n i)) =
+          wave_is ∙ ap₂ speed (sym l_is) r_is in
+    let (_, long, before, top_in, top_is) = known.loop-i.invariant in
+    let next_i = count_up i n (address_space known.target) inside known.ranges.u-length in
+    let bigger : (Size (2 ^ 42) known.if-wave-wave.wave)
+          × (known.if-wave-wave.wave ≡ larger_ieee known.loop-i.wave known.face-f.result.wave) =
+          elim known.if-wave-wave.branch [
+          | inl w ↦ (subst (Size (2 ^ 42)) (sym w.wave-is) wave_in, w.wave-is ∙ sym (larger_right _ _ w.if-wave-wave.is))
+          | inr w ↦ (subst (Size (2 ^ 42)) (sym w.wave-is) top_in, w.wave-is ∙ sym (larger_left _ _ w.if-wave-wave.is))
+          ] in
+    let in_out : i <ℕ length known.loop-i.out = omega (inside, long) in
+    ( omega (next_i, inside),
+      grind (long, lengths),
+      λ k lt.
+        write_row (λ k x. EachIs (2 ^ 60) generics.C (face (row u k) (row u (next n k))) x) known.loop-i.out i
+          known.face-f.result.flux in_out made_i before k (omega (lt, next_i)),
+      bigger.0,
+      bigger.1 ∙ ap₂ larger_ieee top_is speed_i ∙ sym (ap (top_speed speed u n) next_i) )
+
+-- ---- The update of the ring
+
+pub update-update_cell-out-requires : update-update_cell-out-requires-goal
+update-update_cell-out-requires generics known =
+    let n = length known.args.u.now in
+    let n_is : known.len-n.result ≡ n = known.len-n.ensures.value in
+    let inside : known.loop-i.i <ℕ n = omega (known.loop-i-test.is, n_is) in
+    let (_, f_long, k_in, u_in, f_in) = known.requires in
+    let j_in : known.if-i-eq0.j <ℕ n =
+          elim known.if-i-eq0.branch [
+          | inl w ↦ omega (w.j-is, w.j.is, inside, n_is)
+          | inr w ↦ omega (w.j-is, w.j.is, w.if-i-eq0.is, inside)
+          ] in
+    ( k_in,
+      subst (EachSize 1024 generics.C) (read_row _ _ _ known.element-u.is inside refl) (u_in _ inside),
+      subst (EachSize (2 ^ 60) generics.C) (read_row _ _ _ known.element-f.is inside f_long) (f_in _ inside),
+      subst (EachSize (2 ^ 60) generics.C) (read_row _ _ _ known.element-f-2.is j_in f_long) (f_in _ j_in) )
+
+pub update-loop-i-preserved : update-loop-i-preserved-goal
+update-loop-i-preserved generics known =
+    let u = known.args.u.now in
+    let n = length u in
+    let n_is : known.len-n.result ≡ n = known.len-n.ensures.value in
+    let i = known.loop-i.i in
+    let inside : i <ℕ n = omega (known.loop-i-test.is, n_is) in
+    let f_long = known.requires.1 in
+    let k = known.args.k in
+    let f = known.args.f.now in
+    let j_in : known.if-i-eq0.j <ℕ n =
+          elim known.if-i-eq0.branch [
+          | inl w ↦ omega (w.j-is, w.j.is, inside, n_is)
+          | inr w ↦ omega (w.j-is, w.j.is, w.if-i-eq0.is, inside)
+          ] in
+    let j_is : known.if-i-eq0.j ≡ prev n i =
+          elim known.if-i-eq0.branch [
+          | inl w ↦ omega (w.j-is, w.j.is, n_is) ∙ sym (prev_first n (omega inside)) ∙ ap (prev n) (sym w.if-i-eq0.is)
+          | inr w ↦ prev_is n i _ (omega (w.j-is, w.j.is, w.if-i-eq0.is))
+          ] in
+    let P : ℕ → List Float → Type 0 =
+          λ i x. EachIs (2 ^ 80) generics.C (new_ieee k (row u i) (row f i) (row f (prev n i))) x in
+    let u_is = read_row u _ n known.element-u.is inside refl in
+    let f_is = read_row f _ n known.element-f.is inside f_long in
+    let g_is : known.element-f-2.value ≡ row f (prev n i) =
+          sym (read_row f _ n known.element-f-2.is j_in f_long) ∙ ap (row f) j_is in
+    let made : P i known.update_cell-out.result =
+          subst (λ z. EachIs (2 ^ 80) generics.C (new_ieee k (row u i) (row f i) z) known.update_cell-out.result) g_is
+            (subst (λ z. EachIs (2 ^ 80) generics.C (new_ieee k (row u i) z known.element-f-2.value) known.update_cell-out.result)
+              (sym f_is)
+              (subst (λ z. EachIs (2 ^ 80) generics.C (new_ieee k z known.element-f.value known.element-f-2.value) known.update_cell-out.result)
+                (sym u_is) known.update_cell-out.ensures.value)) in
+    let (_, long, before) = known.loop-i.invariant in
+    let next_i = count_up i n (address_space known.target) inside known.ranges.u-length in
+    let in_out : i <ℕ length known.loop-i.out = omega (inside, long) in
+    ( omega (next_i, inside),
+      grind (long, lengths),
+      λ k lt. write_row P known.loop-i.out i known.update_cell-out.result in_out made before k (omega (lt, next_i)) )
+  where
+    prev_is : (n i j : ℕ) → suc j ≡ i → j ≡ prev n i
+    prev_is n i j is = subst (λ z. j ≡ prev n z) is (sym (prev_next n j))
+
+-- ---- The run-time test
+
+pub all_ok-loop-i-preserved : all_ok-loop-i-preserved-goal
+all_ok-loop-i-preserved generics known =
+    let i = known.loop-i.i in
+    let u = known.args.u.now in
+    let inside : i <ℕ length u = omega (known.loop-i-test.is, known.len.ensures.value) in
+    let good = generics.F-FluxBlock.good known.args.flux.now in
+    let next_i = count_up i (length u) (address_space known.target) inside known.ranges.u-length in
+    ( omega (next_i, inside),
+      λ passed k lt.
+        elim known.if-not-check.branch [
+        | inl w ↦ absurd (true≢false (sym passed ∙ w.ok-is))
+        | inr w ↦
+            upto (λ k. good (row u k)) i
+              (subst good (sym (read_row u i (length u) known.element-u.is inside refl))
+                (known.check.ensures.value w.if-not-check.is))
+              (known.loop-i.invariant.1 (sym w.ok-is ∙ passed)) k (omega (lt, next_i))
+        ] )
+
+-- ---- The time loop
+
+update_same : (k u u' x x' y y' : Float) → u ≡ u' → x ≡ x' → y ≡ y' → update_ieee k u x y ≡ update_ieee k u' x' y'
+update_same k u u' x x' y y' p q r = grind_qf (p, q, r)
+
+-- The faces and the update together are one step.
+step_of : (c n : ℕ) (k : Float) (face : List Float → List Float → ℕ → Float) (u f out : List (List Float))
+    → FacesOf c n face u f
+    → ((i : ℕ) → i <ℕ n → EachIs (2 ^ 80) c (new_ieee k (row u i) (row f i) (row f (prev n i))) (row out i))
+    → StepOf c n k face u out
+step_of c n k face u f out made new i inside j j_in =
+    let (small, is) = new i inside j j_in in
+    let left_in = prev_inside n i inside in
+    ( small,
+      is ∙ update_same k _ _ _ _ _ _ refl (made i inside j j_in).1
+        ((made (prev n i) left_in j j_in).1
+          ∙ ap (λ z. face (row u (prev n i)) (row u z) j) (next_prev n i inside)) )
+
+-- ---- One step
+
+pub step-update-requires : step-update-requires-goal
+step-update-requires generics known =
+    ( known.requires.1,
+      known.borrow-faces.length ∙ known.requires.0,
+      known.requires.2,
+      λ i inside. generics.F-FluxBlock.small known.args.flux.now _ (known.requires.3 i inside),
+      λ i inside c c_in. (known.faces-wave.ensures.value.0 i inside c c_in).0 )
+
+pub step-returns : step-returns-goal
+step-returns generics known =
+    let n = length known.args.u.now in
+    let face = generics.F-FluxBlock.face_real known.args.flux.now in
+    ( subst (StepOf generics.C n known.args.k (generics.F-FluxBlock.face_ieee known.args.flux.now) known.args.u.now)
+        (sym known.end-out)
+        (step_of generics.C n known.args.k (generics.F-FluxBlock.face_ieee known.args.flux.now) known.args.u.now
+          known.borrow-faces.new known.borrow-update.new known.faces-wave.ensures.value.0 known.update.ensures.value),
+      ( λ lam c. exact_step_conserves n lam face known.args.u.now c,
+        λ lam v c i. exact_step_constant n lam face known.args.u.now v c i ) )
+
+pub run-loop-i-init : run-loop-i-init-goal
+unfolding Trajectory
+run-loop-i-init generics known =
+    (known.requires.2, omega, λ passed. ((refl, refl), known.all_ok-ok.ensures.value passed))
+
+pub run-update-requires : run-update-requires-goal
+run-update-requires generics known =
+    ( known.loop-i.next-keeps_length ∙ known.requires.1 ∙ sym known.loop-i.u-keeps_length,
+      known.borrow-faces.length ∙ known.loop-i.f-keeps_length ∙ known.requires.0 ∙ sym known.loop-i.u-keeps_length,
+      (known.plan-p.ensures.value known.if-ok-then-running.is).1,
+      λ i inside.
+        generics.F-FluxBlock.small known.args.flux.now _
+          ((known.loop-i.invariant.2 known.if-ok.is).1 i (omega (inside, known.loop-i.u-keeps_length))),
+      λ i inside c c_in. (known.faces-wave.ensures.value.0 i inside c c_in).0 )
+
+-- The same state under other names
+renamed : (S : Float → ℕ → Bool → List (List Float) → Type 0) {t t' : Float} {m m' : ℕ} {b b' : Bool} {u u' : List (List Float)}
+    → t' ≡ t → m' ≡ m → b' ≡ b → u' ≡ u → S t m b u → S t' m' b' u'
+renamed S {t = t} {t' = t'} {m = m} {m' = m'} {b = b} {b' = b'} {u = u} p q r s here =
+    subst (S t' m' b') (sym s)
+      (subst (λ z. S t' m' z u) (sym r) (subst (λ z. S t' z b u) (sym q) (subst (λ z. S z m b u) (sym p) here)))
+
+pub run-loop-i-preserved : run-loop-i-preserved-goal
+unfolding Trajectory
+run-loop-i-preserved generics known =
+    let c = generics.C in
+    let n = length known.args.u.old in
+    let i = known.loop-i.i in
+    let good = generics.F-FluxBlock.good known.args.flux.now in
+    let face = generics.F-FluxBlock.face_ieee known.args.flux.now in
+    let speed = generics.F-FluxBlock.speed_ieee known.args.flux.now in
+    let good_time = generics.R-TimeRule.good_time known.args.rule.now in
+    let before_end = generics.R-TimeRule.before_end known.args.rule.now in
+    let lam = generics.R-TimeRule.lam_ieee known.args.rule.now in
+    let time = generics.R-TimeRule.time_ieee known.args.rule.now in
+    let S : Float → ℕ → Bool → List (List Float) → Type 0 =
+          λ t m b u.
+            good_time t × (m ≤ℕ (i + 1) % (2 ^ 32))
+              × (b ≡ true
+                → Trajectory c n good face speed before_end lam time m known.args.t0 known.args.u.old t u
+                  × AllGood n good u) in
+    let next_i : (i + 1) % (2 ^ 32) ≡ suc i = count_up i known.args.most (2 ^ 32) known.loop-i-test.is known.ranges.most in
+    let (time_in, count, path) = known.loop-i.invariant in
+    let more : known.loop-i.steps ≤ℕ (i + 1) % (2 ^ 32) = omega (count, next_i) in
+    let stop : S known.loop-i.t known.loop-i.steps false known.loop-i.u =
+          (time_in, more, λ never. absurd (true≢false (sym never))) in
+    elim known.after-if-ok.branch [
+    | inl w ↦
+        elim w.if-ok-then-running.branch [
+        | inl p ↦
+            elim p.if-all_ok.branch [
+            | inl g ↦
+                let (old, old_good) = path w.if-ok.is in
+                let (t_in, _, k_is, t_is) = w.plan-p.ensures.value p.if-ok-then-running.is in
+                let u = known.loop-i.u in
+                let new = p.borrow-update.new in
+                let n_is : length u ≡ n = known.loop-i.u-keeps_length in
+                let new_n : length new ≡ n =
+                      p.borrow-update.length ∙ known.loop-i.next-keeps_length ∙ known.requires.1 in
+                let wave_is : w.faces-wave.result ≡ top_speed speed u n n =
+                      subst (λ z. w.faces-wave.result ≡ top_speed speed u z z) n_is w.faces-wave.ensures.value.1.1 in
+                let stepped : StepOf c n w.plan-p.result.k face u new =
+                      subst (λ z. StepOf c z w.plan-p.result.k face u new) n_is
+                        (step_of c _ _ face _ _ _ w.faces-wave.ensures.value.0 p.update.ensures.value) in
+                let made : S w.plan-p.result.t (suc known.loop-i.steps) true new =
+                      ( t_in, omega (count, next_i),
+                        λ _.
+                          ( (known.loop-i.t, u, old, old_good,
+                              sym w.running.ensures.value ∙ w.if-running.is,
+                              t_is ∙ ap (time known.loop-i.t) wave_is,
+                              subst (λ z. StepOf c n z face u new) (k_is ∙ ap (lam known.loop-i.t) wave_is) stepped),
+                            subst (λ z. AllGood z good new) new_n (p.all_ok.ensures.value g.if-all_ok.is) ) ) in
+                renamed S (w.t-is ∙ p.t-is ∙ g.t-is) (w.steps-is ∙ p.steps-is ∙ g.steps-is ∙ omega g.steps.is)
+                  (w.ok-is ∙ p.ok-is ∙ g.ok-is ∙ w.if-ok.is) (w.u-is ∙ p.u-is ∙ g.u-is ∙ g.copy_from_slice.ensures.value) made
+            | inr g ↦
+                renamed S (w.t-is ∙ p.t-is ∙ g.t-is) (w.steps-is ∙ p.steps-is ∙ g.steps-is)
+                  (w.ok-is ∙ p.ok-is ∙ g.ok-is) (w.u-is ∙ p.u-is ∙ g.u-is) stop
+            ]
+        | inr p ↦ renamed S (w.t-is ∙ p.t-is) (w.steps-is ∙ p.steps-is) (w.ok-is ∙ p.ok-is) (w.u-is ∙ p.u-is) stop
+        ]
+    | inr w ↦ renamed S w.t-is w.steps-is w.ok-is w.u-is (time_in, more, path)
+    ]

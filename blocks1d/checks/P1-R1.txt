@@ -1,0 +1,260 @@
+# P1-R1: texts, programs and negative tests. Read by scripts/s1_check.sh.
+
+@@ cells/src/lib.rt | faces
+#[total]
+pub fn faces<const C: usize, F: FluxBlock<C>>(flux: &F, u: &[[f64; C]], out: &mut [[f64; C]]) -> f64
+    requires {
+        (length out.old ≡ length u.now)
+          × ((i : specs.ℕ) → i < length u.now → F-FluxBlock.good flux.now (specs.row u.now i))
+    }
+    ensures {
+        specs.FacesOf C (length u.now) (F-FluxBlock.face_ieee flux.now) u.now out.new
+          × (specs.Size (2 ^ 42) result
+            × (result ≡ specs.top_speed (F-FluxBlock.speed_ieee flux.now) u.now (length u.now) (length u.now)))
+    }
+{
+    let n = u.len();
+    let mut wave = 0.0;
+    for i in 0..n {
+        let j = if i + 1 == n { 0 } else { i + 1 };
+        let f = flux.face(&u[i], &u[j]);
+        out[i] = f.flux;
+        if wave < f.wave {
+            wave = f.wave;
+        }
+    }
+    wave
+}
+
+@@ cells/src/lib.rt | update
+#[total]
+pub fn update<const C: usize>(k: f64, u: &[[f64; C]], f: &[[f64; C]], out: &mut [[f64; C]])
+    requires {
+        (length out.old ≡ length u.now) × (length f.now ≡ length u.now)
+          × specs.Size 1024 k
+          × ((i : specs.ℕ) → i < length u.now → specs.EachSize 1024 C (specs.row u.now i))
+          × ((i : specs.ℕ) → i < length u.now → specs.EachSize (2 ^ 60) C (specs.row f.now i))
+    }
+    ensures {
+        (i : specs.ℕ) → i < length u.now
+          → specs.EachIs (2 ^ 80) C
+              (specs.new_ieee k (specs.row u.now i) (specs.row f.now i) (specs.row f.now (specs.prev (length u.now) i)))
+              (specs.row out.new i)
+    }
+{
+    let n = u.len();
+    for i in 0..n {
+        let j = if i == 0 { n - 1 } else { i - 1 };
+        out[i] = update_cell::<C>(k, &u[i], &f[i], &f[j]);
+    }
+}
+
+@@ cells/src/lib.rt | step
+#[total]
+pub fn step<level l, const C: usize, F: FluxBlock<C>>(
+    flux: &F, k: f64, u: &[[f64; C]], f: &mut [[f64; C]], out: &mut [[f64; C]],
+) -> f64
+where
+    l >= 1,
+    logic l
+    requires {
+        (length f.old ≡ length u.now) × (length out.old ≡ length u.now)
+          × specs.Size 1024 k
+          × ((i : specs.ℕ) → i < length u.now → F-FluxBlock.good flux.now (specs.row u.now i))
+    }
+    ensures {
+        specs.StepOf C (length u.now) k (F-FluxBlock.face_ieee flux.now) u.now out.new
+          × specs.ExactStepKeeps (length u.now) (F-FluxBlock.face_real flux.now) u.now
+    }
+{
+    let wave = faces::<C, F>(flux, u, f);
+    update::<C>(k, u, f, out);
+    wave
+}
+
+@@ cells/src/lib.rt | all_ok
+#[total]
+pub fn all_ok<const C: usize, F: FluxBlock<C>>(flux: &F, u: &[[f64; C]]) -> bool
+    ensures { result ≡ true → specs.AllGood (length u.now) (F-FluxBlock.good flux.now) u.now }
+{
+    let mut ok = true;
+    for i in 0..u.len() {
+        if !flux.check(&u[i]) {
+            ok = false;
+        }
+    }
+    ok
+}
+
+@@ cells/src/lib.rt | End
+#[derive(Clone, Copy)]
+pub struct End {
+    pub ok: bool,
+    pub steps: u32,
+    pub t: f64,
+}
+
+@@ cells/src/lib.rt | run
+#[total]
+pub fn run<const C: usize, F: FluxBlock<C>, R: TimeRule>(
+    flux: &F, rule: &R, t0: f64, u: &mut [[f64; C]], f: &mut [[f64; C]], next: &mut [[f64; C]], most: u32,
+) -> End
+    requires {
+        (length f.old ≡ length u.old) × (length next.old ≡ length u.old) × R-TimeRule.good_time rule.now t0
+    }
+    ensures {
+        result.ok ≡ true
+          → specs.Trajectory C (length u.old) (F-FluxBlock.good flux.now) (F-FluxBlock.face_ieee flux.now)
+              (F-FluxBlock.speed_ieee flux.now) (R-TimeRule.before_end rule.now) (R-TimeRule.lam_ieee rule.now)
+              (R-TimeRule.time_ieee rule.now) result.steps t0 u.old result.t u.new
+            × specs.AllGood (length u.old) (F-FluxBlock.good flux.now) u.new
+            × (R-TimeRule.before_end rule.now result.t ≡ false)
+    }
+{
+    let mut t = t0;
+    let mut steps = 0;
+    let mut ok = all_ok::<C, F>(flux, u);
+    for i in 0..most {
+        if ok && rule.running(t) {
+            let wave = faces::<C, F>(flux, u, f);
+            let p = rule.plan(t, wave);
+            if p.ok {
+                update::<C>(p.k, u, f, next);
+                if all_ok::<C, F>(flux, next) {
+                    u.copy_from_slice(next);
+                    t = p.t;
+                    steps = steps + 1;
+                } else {
+                    ok = false;
+                }
+            } else {
+                ok = false;
+            }
+        }
+    }
+    End { ok: ok && !rule.running(t), steps, t }
+}
+
+@@ cells_run/src/main.rt | steps_hash
+#[total]
+pub fn steps_hash(u: &mut [[f64; 1]], f: &mut [[f64; 1]], one: &mut [[f64; 1]]) -> u64 {
+    let n = u.len();
+    if f.len() != n || one.len() != n {
+        return 0;
+    }
+    for i in 0..n {
+        u[i] = [sample(i, 0)];
+    }
+    let flux = Rusanov { model: Burgers {} };
+    let rule = FixedStep { lam: 0.25, dt: 0.05, end: 1.0 };
+    if !all_ok::<1, Rusanov<Burgers>>(&flux, u) {
+        return 0;
+    }
+    step::<1, Rusanov<Burgers>>(&flux, 0.25, u, f, one);
+    let mut hash = 1_u64;
+    for i in 0..n {
+        hash = hash.rotate_left(5) ^ one[i][0].to_bits();
+    }
+    let end = run::<1, Rusanov<Burgers>, FixedStep>(&flux, &rule, 0.0, u, f, one, 100);
+    for i in 0..n {
+        hash = hash.rotate_left(5) ^ u[i][0].to_bits();
+    }
+    if end.ok {
+        (hash.rotate_left(5) ^ end.t.to_bits()).rotate_left(5) ^ (end.steps as u64)
+    } else {
+        0
+    }
+}
+
+@@ cells_run/src/main.rt | euler_ok
+#[total]
+pub fn euler_ok(u: &mut [[f64; 3]], f: &mut [[f64; 3]], next: &mut [[f64; 3]]) -> bool {
+    let n = u.len();
+    if n != 80 || f.len() != n || next.len() != n {
+        return false;
+    }
+    let r = initial_r();
+    let m = initial_m();
+    let e = initial_e();
+    for i in 0..n {
+        u[i] = [r[i], m[i], e[i]];
+    }
+    let flux = Rusanov { model: Euler {} };
+    let end = run::<3, Rusanov<Euler>, Cfl>(&flux, &Cfl {}, 0.0, u, f, next, 200);
+    let r1 = reference_r();
+    let m1 = reference_m();
+    let e1 = reference_e();
+    let mut same = end.ok && end.steps == 95;
+    for i in 0..n {
+        if u[i][0] != r1[i] || u[i][1] != m1[i] || u[i][2] != e1[i] {
+            same = false;
+        }
+    }
+    same
+}
+
+@@ cells_run/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    let sizes: [usize; 5] = black_box([0, 1, 2, 7, 80]);
+    let hashes = [
+        18302628885633696819, 12249790986448805686, 5490474807236992221, 60800687759231940, 15759835957001743086,
+    ];
+    let n = sizes[4];
+    let mut ok = euler_ok(&mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n]);
+    for i in 0..5 {
+        let n = sizes[i];
+        if steps_hash(&mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n]) != hashes[i] {
+            ok = false;
+        }
+    }
+    if ok { 0 } else { 1 }
+}
+
+@@ cells_turns/src/main.rt | turns
+#[total]
+fn turns(count: u32, u: &mut [[f64; 3]], f: &mut [[f64; 3]], next: &mut [[f64; 3]]) -> u64 {
+    let n = u.len();
+    if f.len() != n || next.len() != n {
+        return 0;
+    }
+    let r0 = initial_r();
+    let m0 = initial_m();
+    let e0 = initial_e();
+    let flux = Rusanov { model: Euler {} };
+    let mut hash = 1_u64;
+    for t in 0..count {
+        let k = (hash % 80) as usize;
+        for i in 0..n {
+            let j = (i % 80 + k) % 80;
+            u[i] = [r0[j], m0[j], e0[j]];
+        }
+        let end = run::<3, Rusanov<Euler>, Cfl>(&flux, &Cfl {}, 0.0, u, f, next, 200);
+        let j = (t % 80) as usize;
+        if !end.ok || j >= n {
+            return 0;
+        }
+        hash = hash.rotate_left(5) ^ u[j][0].to_bits();
+        hash = hash.rotate_left(5) ^ u[j][1].to_bits();
+        hash = hash.rotate_left(5) ^ u[j][2].to_bits();
+    }
+    hash
+}
+
+@@ cells_turns/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    let n = black_box(80);
+    let hash = turns(2000, &mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n]);
+    if hash == 8462208594186992699 { 0 } else { 1 }
+}
+
+@@bin cells_run:blocks1d_cells_run
+@@bin cells_turns:blocks1d_cells_turns
+@@bin euler_turns:blocks1d_euler_turns
+
+@@time cells_turns:blocks1d_cells_turns | euler_turns:blocks1d_euler_turns | 1.10 | 21
+
+@@neg cells:blocks1d_cells.bad_place | cells/bad_place/lib.rt | cells/src/lib.rt | out[i] = f.flux; | out[j] = f.flux; | cells/proofs/Lib.antt | faces-loop-i-preserved
+
+@@neg cells:blocks1d_cells.bad_copy | cells/bad_copy/lib.rt | cells/src/lib.rt | u.copy_from_slice(next); | u.copy_from_slice(f); | cells/proofs/Lib.antt | run-loop-i-preserved
