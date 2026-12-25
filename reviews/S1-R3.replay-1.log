@@ -1,0 +1,48 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (16 files)
+CONTRACTS_AND_SPECS_OK=PASS (16 blocks)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/simd_run:simd_one (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/simd_run:simd_one (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/simd_run:simd_one (2 packages loaded, 181 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/simd_run:simd_one up-to-date:
+  bazel-bin/blocks1d/simd_run/simd_one
+INFO: Elapsed time: 1.046s, Critical Path: 0.10s
+INFO: 1 process: 81 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[simd_run:simd_one]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/simd_run:simd_four (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/simd_run:simd_four (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/simd_run:simd_four (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/simd_run:simd_four up-to-date:
+  bazel-bin/blocks1d/simd_run/simd_four
+INFO: Elapsed time: 0.305s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[simd_run:simd_four]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=2s peak_combined_rss_kb=552488
+NEGATIVE_TEST[simd:blocks1d_simd.bad_lane]=PASS (rc=1, proof impl-Lanes-4-for-Simd-f64-4-load-returns, simd/proofs/Lib.antt:262-270)
+error: as printed, the two types differ only where one has `2` (expected), right after `at known.args.xs.now (known.args.i +`, and the other has `3` (found)
+   --> blocks1d/simd/proofs/Lib.antt:269:12
+found 1 error
+NEGATIVE_TEST[simd:blocks1d_simd.bad_larger]=PASS (rc=1, proof impl-Lanes-4-for-Simd-f64-4-larger-returns, simd/proofs/Lib.antt:100-104)
+error: as printed, the two types differ only where one has `select_lanes (bools known.simd_lt.result) known.args.other known.args.self` (expected), right after `known.select.result ≡`
+   --> blocks1d/simd/proofs/Lib.antt:102:100
+found 1 error
+INLINE[simd_run:simd_one]=PASS (blocks1d_simd::burgers_faces#815ed175ad9b1c96: 42 f64 products in it, 0 calls or jumps out of it, all to: _overflow)
+INLINE[simd_run:simd_four]=PASS (blocks1d_simd::burgers_faces#42db6afa3ff34303: 7 f64 products in it, 0 calls or jumps out of it, all to: _overflow)
+TIME[simd_run:simd_one]: median=0.402042s min=0.380287s max=0.415879s runs=21
+TIME[simd_run:simd_four]: median=0.389317s min=0.379349s max=0.416657s runs=21
+RATIO[simd_run:simd_four / simd_run:simd_one]=0.9683 limit=1.10 PASS
+S1_DISK: free_4tb_start=40400879616 free_4tb_end=40400879616 free_ssd_start=71733354496 free_ssd_end=71732948992
+S1_STATUS[S1-R3]=PASS
