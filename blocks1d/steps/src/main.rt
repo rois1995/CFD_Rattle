@@ -1,0 +1,51 @@
+//! One step and a whole run of blocks1d_core with five numbers of cells.
+
+#![targets("x86_64-linux")]
+
+use blocks1d_core::{Burgers, FixedStep, Rusanov, run, step};
+use blocks1d_cost::sample;
+
+/// Test data for N cells: three small numbers in turn.
+#[total]
+pub fn samples<const N: usize>() -> [[f64; 1]; N]
+    ensures { (i : specs.ℕ) → i < N → specs.EachSize 1024 1 (specs.row result i) }
+{
+    let mut u = [[0.0; 1]; N];
+    for i in 0..N {
+        u[i] = [sample(i, 0)];
+    }
+    u
+}
+
+/// The bits of one step, of the end of a run to t = 1 with dt = 0.05, of its time, and its number of steps.
+#[total]
+pub fn steps_hash<const N: usize>() -> u64 {
+    let u = samples::<N>();
+    let flux = Rusanov { model: Burgers {} };
+    let rule = FixedStep { lam: 0.25, dt: 0.05, end: 1.0 };
+    let one = step::<1, N, Rusanov<Burgers>>(&flux, 0.25, &u);
+    let end = run::<1, N, Rusanov<Burgers>, FixedStep>(&flux, &rule, 0.0, &u, 100);
+    let mut hash = 1_u64;
+    for i in 0..N {
+        hash = hash.rotate_left(5) ^ one[i][0].to_bits();
+    }
+    for i in 0..N {
+        hash = hash.rotate_left(5) ^ end.u[i][0].to_bits();
+    }
+    if end.ok {
+        (hash.rotate_left(5) ^ end.t.to_bits()).rotate_left(5) ^ (end.steps as u64)
+    } else {
+        0
+    }
+}
+
+/// The expected numbers were computed outside Rattle (Python f64).
+#[total]
+fn main() -> u8 {
+    let ok = steps_hash::<0>() == 18302628885633696819
+        && steps_hash::<1>() == 12249790986448805686
+        && steps_hash::<2>() == 5490474807236992221
+        && steps_hash::<7>() == 60800687759231940
+        && steps_hash::<80>() == 15759835957001743086;
+    if ok { 0 } else { 1 }
+}

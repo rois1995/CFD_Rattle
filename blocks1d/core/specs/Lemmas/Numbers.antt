@@ -1,6 +1,10 @@
 -- Sizes of f64 results. Copied from euler1d/solver/proofs/Lib.antt.
 from Prim.Native.Nat use ℕ, ◌+◌, ◌^◌
-from RattleFloats.Ieee use Float, binary64, fin, is_nan
+from RattleFloats.Ieee use Float, binary64, fin, inf, is_nan, nan
+from RattleFloats.Proofs.Bounds use T_of_true
+from RattleFloats.Proofs.Compare use le_iff
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
 from RattleFloats.Proofs.FloatOps use InRange, abs_val, add_val, mul_val, sub_val
 from RattleFloats.Proofs.Real use rat_mono, rat_reflects
 from RattleFloats.Proofs.Rounding use fl_error
@@ -19,8 +23,8 @@ use reals.Rational.Rat as Q
 from reals.Rational.Rat use nat, ℚ, ◌//◌
 from reals.Rational.RatLaws use ℚ_algebra
 from reals.Solver.Order use abs-≤, abs_nonneg
-from std.Bool use not
-from std.Path use subst, sym, ◌≡◌
+from std.Bool use false, not, true
+from std.Path use refl, subst, sym, ◌≡◌
 from Rattle.blocks1d_core.specs.Blocks use Size, abs_ieee, half_f, rusanov_ieee
 from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
@@ -167,3 +171,44 @@ abs_small u u_in =
              subst (λ z. Within z (nat (2 ^ 42))) (sym a_val)
                (lin (nonneg & size) (reify atom) unfold follows in tt, lin size (reify atom) unfold follows in tt) in
        (a_fin, both.0, both.1))
+
+pub finite_between : (lo x hi : Float) → IsFinite lo → IsFinite hi
+    → T (Compare.le lo x) → T (Compare.le x hi) → IsFinite x
+finite_between _ (fin _ _ _) _ _ _ _ _ = tt
+finite_between (fin _ _ _) (inf true) _ _ _ never _ = absurd never
+finite_between _ (inf false) (fin _ _ _) _ _ _ never = absurd never
+finite_between (fin _ _ _) (nan _ _ _) _ _ _ never _ = absurd never
+finite_between (inf _) (inf true) _ never _ _ _ = absurd never
+finite_between (inf _) (nan _ _ _) _ never _ _ _ = absurd never
+finite_between (nan _ _ _) (inf true) _ never _ _ _ = absurd never
+finite_between (nan _ _ _) (nan _ _ _) _ never _ _ _ = absurd never
+finite_between _ (inf false) (inf _) _ never _ _ = absurd never
+finite_between _ (inf false) (nan _ _ _) _ never _ _ = absurd never
+
+pub between : (lo x hi : Float) (a b : ℚ) → HasVal lo a → HasVal hi b
+    → Compare.le lo x ≡ true → Compare.le x hi ≡ true
+    → IsFinite x × Real.◌≤◌ (Real.rat a) (real x) × Real.◌≤◌ (real x) (Real.rat b)
+between lo x hi a b (lo_fin, lo_is) (hi_fin, hi_is) above below =
+    let s = T_of_true _ above in
+    let t = T_of_true _ below in
+    let x_fin = finite_between lo x hi lo_fin hi_fin s t in
+    (x_fin,
+      rat_mono _ _ (subst (λ z. Q.◌≤◌ z (val x)) lo_is ((le_iff lo x lo_fin x_fin).0 s)),
+      rat_mono _ _ (subst (λ z. Q.◌≤◌ (val x) z) hi_is ((le_iff x hi x_fin hi_fin).0 t)))
+
+low_box : HasVal (Bits.of_bits binary64 13875590451928498176) (Q.neg (nat 1024))
+unfolding val
+low_box = (tt, lin tt (reify atom) unfold follows in tt)
+
+high_box : HasVal (Bits.of_bits binary64 4652218415073722368) (nat 1024)
+unfolding val
+high_box = (tt, lin tt (reify atom) unfold follows in tt)
+
+-- A float that passes the two tests -1024 ≤ x and x ≤ 1024
+pub in_box : (x : Float)
+    → Compare.le (Bits.of_bits binary64 13875590451928498176) x ≡ true
+    → Compare.le x (Bits.of_bits binary64 4652218415073722368) ≡ true
+    → Size 1024 x
+in_box x low high =
+    let (x_fin, a, b) = between _ x _ _ _ low_box high_box low high in
+    (x_fin, subst (λ z. Real.◌≤◌ z (real x)) (rat-neg (nat 1024)) a, b)

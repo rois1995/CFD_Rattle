@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌, ◌^◌
 use Rattle.blocks1d_core.crate.given {𝓁} as given
-from Rattle.blocks1d_core.specs use EachIs, Size, at, next, row, rusanov_ieee, top_speed
+from Rattle.blocks1d_core.specs use AllGood, EachIs, Size, Trajectory, at, true, new_ieee, next, prev, row, rusanov_ieee, top_speed
 from std.Path use ◌≡◌
 
 abbrev pub impl-FluxBlock-C-for-Rusanov-M-face : (generics : _) → given.impl-FluxBlock-C-for-Rusanov-M-face-given generics
@@ -24,4 +24,40 @@ faces generics = record {
               (row now.out k))
         × Size (2 ^ 42) now.wave
         × (now.wave ≡ top_speed (generics.F-FluxBlock.speed_ieee now.flux.now) now.u.now generics.N now.i);
+}
+
+abbrev pub update_cell : (generics : _) → given.update_cell-given generics
+update_cell generics = record {
+  loop-c = λ now.
+      (now.c ≤ generics.C)
+        × EachIs (2 ^ 80) now.c (new_ieee now.k now.u.now now.right.now now.left.now) now.out;
+}
+
+abbrev pub update : (generics : _) → given.update-given generics
+update generics = record {
+  loop-i = λ now.
+      (now.i ≤ generics.N)
+        × ((i : ℕ) → i < now.i
+          → EachIs (2 ^ 80) generics.C
+              (new_ieee now.k (row now.u.now i) (row now.f.now i) (row now.f.now (prev generics.N i)))
+              (row now.out i));
+}
+
+abbrev pub all_ok : (generics : _) → given.all_ok-given generics
+all_ok generics = record {
+  loop-i = λ now.
+      (now.i ≤ generics.N) × (now.ok ≡ true → AllGood now.i (generics.F-FluxBlock.good now.flux.now) now.u.now);
+}
+
+abbrev pub run : (generics : _) → given.run-given generics
+run generics = record {
+  loop-i = λ now.
+      generics.R-TimeRule.good_time now.rule.now now.t
+        × (now.steps ≤ now.i)
+        × (now.ok ≡ true
+          → Trajectory generics.C generics.N (generics.F-FluxBlock.good now.flux.now)
+              (generics.F-FluxBlock.face_ieee now.flux.now) (generics.F-FluxBlock.speed_ieee now.flux.now)
+              (generics.R-TimeRule.before_end now.rule.now) (generics.R-TimeRule.lam_ieee now.rule.now)
+              (generics.R-TimeRule.time_ieee now.rule.now) now.steps now.t0 now.u0.now now.t now.u
+            × AllGood generics.N (generics.F-FluxBlock.good now.flux.now) now.u);
 }

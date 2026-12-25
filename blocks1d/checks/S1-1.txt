@@ -14,6 +14,9 @@ pub trait ModelBlock<const C: usize> {
     ghost flux_real: { Self → specs.List specs.Float → specs.ℕ → specs.ℝ };
     ghost small: { (self : Self) → (u : specs.List specs.Float) → good self u → specs.EachSize 1024 C u };
 
+    fn check(&self, u: &[f64; C]) -> bool
+        ensures { result ≡ specs.true → good self.now u.now };
+
     fn cell(&self, u: &[f64; C]) -> Cell<C>
         requires { good self.now u.now }
         ensures {
@@ -29,7 +32,11 @@ pub trait FluxBlock<const C: usize> {
     ghost speed_ieee: { Self → specs.List specs.Float → specs.List specs.Float → specs.Float };
     ghost face_real: { Self → specs.List specs.Float → specs.List specs.Float → specs.ℕ → specs.ℝ };
     ghost flux_real: { Self → specs.List specs.Float → specs.ℕ → specs.ℝ };
+    ghost small: { (self : Self) → (u : specs.List specs.Float) → good self u → specs.EachSize 1024 C u };
     ghost consistent: { (self : Self) → (u : specs.List specs.Float) → (k : specs.ℕ) → face_real self u u k ≡ flux_real self u k };
+
+    fn check(&self, u: &[f64; C]) -> bool
+        ensures { result ≡ specs.true → good self.now u.now };
 
     fn face(&self, l: &[f64; C], r: &[f64; C]) -> Cell<C>
         requires { good self.now l.now × good self.now r.now }
@@ -77,6 +84,11 @@ impl<const C: usize, M: ModelBlock<C>> FluxBlock<C> for Rusanov<M> {
     ghost flux_real = { λ it u k. M-ModelBlock.flux_real it.model u k };
 
     #[total]
+    fn check(&self, u: &[f64; C]) -> bool {
+        self.model.check(u)
+    }
+
+    #[total]
     fn face(&self, l: &[f64; C], r: &[f64; C]) -> Cell<C> {
         let a = self.model.cell(l);
         let b = self.model.cell(r);
@@ -95,6 +107,11 @@ impl ModelBlock<1> for Burgers {
     ghost flux_ieee = { λ _ u _. specs.burgers_ieee (specs.at u 0) };
     ghost wave_ieee = { λ _ u. specs.abs_ieee (specs.at u 0) };
     ghost flux_real = { λ _ u _. specs.burgers_real (specs.real (specs.at u 0)) };
+
+    #[total]
+    fn check(&self, u: &[f64; 1]) -> bool {
+        -1024.0 <= u[0] && u[0] <= 1024.0
+    }
 
     #[total]
     fn cell(&self, u: &[f64; 1]) -> Cell<1> {

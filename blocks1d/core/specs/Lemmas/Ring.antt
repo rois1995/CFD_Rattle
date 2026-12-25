@@ -1,0 +1,83 @@
+-- The periodic step in real numbers, for every flux, every number of cells and every component.
+from Prim.Native.Nat use suc, zero, ℕ, ◌-◌ as ◌-ℕ◌, ◌<◌ as ◌<ℕ◌
+use native.Nat as Nat
+from Rattle.blocks1d_core.specs.Blocks use at, exact_step, next, prev, row, total
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use next_inner, next_last
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from RattleFloats.Ieee use Float
+from RattleFloats.Rounds use real
+use RattleFloats.Solve.Real as RS
+use reals.Field.CompleteField as Real
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from std.List use List
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+
+-- The right neighbour of the left neighbour is the cell itself.
+pub next_prev : (n i : ℕ) → i <ℕ n → next n (prev n i) ≡ i
+unfolding prev
+next_prev zero zero inside = absurd (omega inside)
+next_prev (suc n) zero _ = next_last n (suc n) refl
+next_prev n (suc i) inside = next_inner i n inside
+
+pub prev_inside : (n i : ℕ) → i <ℕ n → prev n i <ℕ n
+unfolding prev
+prev_inside zero zero inside = absurd (omega inside)
+prev_inside (suc n) zero inside = omega
+prev_inside n (suc i) inside = omega inside
+
+pub prev_first : (n : ℕ) → 0 <ℕ n → prev n 0 ≡ n -ℕ 1
+unfolding prev
+prev_first zero inside = absurd (omega inside)
+prev_first (suc n) _ = omega
+
+pub prev_next : (n i : ℕ) → prev n (suc i) ≡ i
+unfolding prev
+prev_next n i = refl
+
+-- The differences of the cells 0 .. j - 1 leave the last face minus the periodic one.
+telescope : (n j : ℕ) (f : ℕ → ℝ)
+    → total (suc j) (λ i. Real.◌-◌ (f i) (f (prev (suc n) i))) ≡ Real.◌-◌ (f j) (f n)
+unfolding prev total
+telescope n zero f = RS.ring (reify RS.atom) unfold RS.alike in tt
+telescope n (suc j) f =
+    ap (λ z. Real.◌+◌ z (Real.◌-◌ (f (suc j)) (f j))) (telescope n j f) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+total_update : (n : ℕ) (lam : ℝ) (new q d : ℕ → ℝ)
+    → ((i : ℕ) → i <ℕ n → new i ≡ Real.◌-◌ (q i) (Real.◌*◌ lam (d i)))
+    → total n new ≡ Real.◌-◌ (total n q) (Real.◌*◌ lam (total n d))
+unfolding total
+total_update zero lam new q d is = RS.ring (reify RS.atom) unfold RS.alike in tt
+total_update (suc n) lam new q d is =
+    ap₂ Real.◌+◌ (total_update n lam new q d λ i h. is i omega) (is n omega)
+    ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+-- One step keeps the total of each component, for every flux function and every lam.
+pub exact_step_conserves : (n : ℕ) (lam : ℝ) (face : List Float → List Float → ℕ → ℝ) (u : List (List Float)) (c : ℕ)
+    → total n (exact_step n lam face u c) ≡ total n (λ i. real (at (row u i) c))
+unfolding total
+exact_step_conserves zero lam face u c = refl
+exact_step_conserves (suc m) lam face u c =
+    let n : ℕ = suc m in
+    let f : ℕ → ℝ = λ i. face (row u i) (row u (next n i)) c in
+    let q : ℕ → ℝ = λ i. real (at (row u i) c) in
+    total_update n lam (exact_step n lam face u c) q (λ i. Real.◌-◌ (f i) (f (prev n i)))
+      (λ i h.
+        ap (λ j. Real.◌-◌ (q i) (Real.◌*◌ lam (Real.◌-◌ (f i) (face (row u (prev n i)) (row u j) c))))
+          (sym (next_prev n i h)))
+    ∙ ap (λ z. Real.◌-◌ (total n q) (Real.◌*◌ lam z)) (telescope m m f)
+    ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+-- If all cells are equal, one step changes nothing, for every flux function and every lam.
+pub exact_step_constant : (n : ℕ) (lam : ℝ) (face : List Float → List Float → ℕ → ℝ) (u : List (List Float))
+    (v : List Float) (c i : ℕ)
+    → ((j : ℕ) → j <ℕ n → row u j ≡ v)
+    → i <ℕ n
+    → exact_step n lam face u c i ≡ real (at v c)
+exact_step_constant n lam face u v c i same inside =
+    let right_is : row u (next n i) ≡ v = same (next n i) (Nat.mod-lt (suc i) (omega inside)) in
+    let left_is : row u (prev n i) ≡ v = same (prev n i) (prev_inside n i inside) in
+    ap₂ (λ x y. Real.◌-◌ (real (at x c)) (Real.◌*◌ lam (Real.◌-◌ (face x y c) (face (row u (prev n i)) x c))))
+      (same i inside) right_is
+    ∙ ap (λ z. Real.◌-◌ (real (at v c)) (Real.◌*◌ lam (Real.◌-◌ (face v v c) (face z v c)))) left_is
+    ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)

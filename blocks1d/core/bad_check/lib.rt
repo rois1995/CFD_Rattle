@@ -1,0 +1,346 @@
+#![targets("x86_64-linux")]
+#![total]
+
+/// The flux and the largest wave speed of one cell.
+#[derive(Clone, Copy)]
+pub struct Cell<const C: usize> {
+    pub flux: [f64; C],
+    pub wave: f64,
+}
+
+/// A model with C conserved values in a cell.
+pub trait ModelBlock<const C: usize> {
+    ghost good: { Self → specs.List specs.Float → Type 0 };
+    ghost flux_ieee: { Self → specs.List specs.Float → specs.ℕ → specs.Float };
+    ghost wave_ieee: { Self → specs.List specs.Float → specs.Float };
+    ghost flux_real: { Self → specs.List specs.Float → specs.ℕ → specs.ℝ };
+    ghost small: { (self : Self) → (u : specs.List specs.Float) → good self u → specs.EachSize 1024 C u };
+
+    /// The run-time test of a cell.
+    fn check(&self, u: &[f64; C]) -> bool
+        ensures { result ≡ specs.true → good self.now u.now };
+
+    fn cell(&self, u: &[f64; C]) -> Cell<C>
+        requires { good self.now u.now }
+        ensures {
+            specs.EachIs (2 ^ 42) C (flux_ieee self.now u.now) result.flux
+              × (specs.Size (2 ^ 42) result.wave × (result.wave ≡ wave_ieee self.now u.now))
+        };
+}
+
+/// A two-cell flux.
+pub trait FluxBlock<const C: usize> {
+    ghost good: { Self → specs.List specs.Float → Type 0 };
+    ghost face_ieee: { Self → specs.List specs.Float → specs.List specs.Float → specs.ℕ → specs.Float };
+    ghost speed_ieee: { Self → specs.List specs.Float → specs.List specs.Float → specs.Float };
+    ghost face_real: { Self → specs.List specs.Float → specs.List specs.Float → specs.ℕ → specs.ℝ };
+    ghost flux_real: { Self → specs.List specs.Float → specs.ℕ → specs.ℝ };
+    ghost small: { (self : Self) → (u : specs.List specs.Float) → good self u → specs.EachSize 1024 C u };
+    ghost consistent: { (self : Self) → (u : specs.List specs.Float) → (k : specs.ℕ) → face_real self u u k ≡ flux_real self u k };
+
+    fn check(&self, u: &[f64; C]) -> bool
+        ensures { result ≡ specs.true → good self.now u.now };
+
+    fn face(&self, l: &[f64; C], r: &[f64; C]) -> Cell<C>
+        requires { good self.now l.now × good self.now r.now }
+        ensures {
+            specs.EachIs (2 ^ 60) C (face_ieee self.now l.now r.now) result.flux
+              × (specs.Size (2 ^ 42) result.wave × (result.wave ≡ speed_ieee self.now l.now r.now))
+        };
+}
+
+/// One component of the Rusanov face: (f_l + f_r) / 2 - (a / 2) (u_r - u_l).
+#[total]
+pub fn face_f64(a: f64, f_l: f64, f_r: f64, u_l: f64, u_r: f64) -> f64
+    requires {
+        specs.Size (2 ^ 42) a
+            × specs.Size (2 ^ 42) f_l
+            × specs.Size (2 ^ 42) f_r
+            × specs.Size 1024 u_l
+            × specs.Size 1024 u_r
+    }
+    ensures { specs.Size (2 ^ 60) result × (result ≡ specs.rusanov_ieee a f_l f_r u_l u_r) }
+{
+    0.5 * (f_l + f_r) - (a * 0.5) * (u_r - u_l)
+}
+
+/// Rusanov, once for every model.
+#[derive(Clone, Copy)]
+pub struct Rusanov<M> {
+    pub model: M,
+}
+
+impl<const C: usize, M: ModelBlock<C>> FluxBlock<C> for Rusanov<M> {
+    ghost good = { λ it u. M-ModelBlock.good it.model u };
+    ghost face_ieee = {
+        λ it l r k. specs.rusanov_ieee
+        (specs.larger_ieee (M-ModelBlock.wave_ieee it.model l) (M-ModelBlock.wave_ieee it.model r))
+        (M-ModelBlock.flux_ieee it.model l k) (M-ModelBlock.flux_ieee it.model r k) (specs.at l k) (specs.at r k)
+    };
+    ghost speed_ieee = { λ it l r. specs.larger_ieee (M-ModelBlock.wave_ieee it.model l) (M-ModelBlock.wave_ieee it.model r) };
+    ghost face_real = {
+        λ it l r k. specs.rusanov_real
+        (specs.real (specs.larger_ieee (M-ModelBlock.wave_ieee it.model l) (M-ModelBlock.wave_ieee it.model r)))
+        (M-ModelBlock.flux_real it.model l k) (M-ModelBlock.flux_real it.model r k)
+        (specs.real (specs.at l k)) (specs.real (specs.at r k))
+    };
+    ghost flux_real = { λ it u k. M-ModelBlock.flux_real it.model u k };
+
+    #[total]
+    fn check(&self, u: &[f64; C]) -> bool {
+        self.model.check(u)
+    }
+
+    #[total]
+    fn face(&self, l: &[f64; C], r: &[f64; C]) -> Cell<C> {
+        let a = self.model.cell(l);
+        let b = self.model.cell(r);
+        let wave = if a.wave < b.wave { b.wave } else { a.wave };
+        let mut flux = [0.0; C];
+        for k in 0..C {
+            flux[k] = face_f64(wave, a.flux[k], b.flux[k], l[k], r[k]);
+        }
+        Cell { flux, wave }
+    }
+}
+
+/// Burgers: one conserved value u, flux u² / 2, wave speed |u|.
+#[derive(Clone, Copy)]
+pub struct Burgers {}
+
+impl ModelBlock<1> for Burgers {
+    ghost good = { λ _ u. specs.EachSize 1024 1 u };
+    ghost flux_ieee = { λ _ u _. specs.burgers_ieee (specs.at u 0) };
+    ghost wave_ieee = { λ _ u. specs.abs_ieee (specs.at u 0) };
+    ghost flux_real = { λ _ u _. specs.burgers_real (specs.real (specs.at u 0)) };
+
+    #[total]
+    fn check(&self, u: &[f64; 1]) -> bool {
+        -1024.0 <= u[0] && u[0] <= 1024.0
+    }
+
+    #[total]
+    fn cell(&self, u: &[f64; 1]) -> Cell<1> {
+        Cell { flux: [burgers_flux_f64(u[0])], wave: u[0].abs() }
+    }
+}
+
+#[total]
+pub fn burgers_flux_f64(u: f64) -> f64
+    requires { specs.Size 1024 u }
+    ensures { specs.Size (2 ^ 42) result × (result ≡ specs.burgers_ieee u) }
+{
+    (u * u) * 0.5
+}
+
+/// The faces of a ring of N cells: entry k is between cell k and its right neighbour. `wave` is the largest of 0 and the speeds.
+#[derive(Clone, Copy)]
+pub struct Faces<const C: usize, const N: usize> {
+    pub flux: [[f64; C]; N],
+    pub wave: f64,
+}
+
+/// The loop over the faces, once for every flux, every C and every N.
+#[total]
+pub fn faces<const C: usize, const N: usize, F: FluxBlock<C>>(flux: &F, u: &[[f64; C]; N]) -> Faces<C, N>
+    requires { (i : specs.ℕ) → i < N → F-FluxBlock.good flux.now (specs.row u.now i) }
+    ensures {
+        specs.FacesOf C N (F-FluxBlock.face_ieee flux.now) u.now result.flux
+          × (specs.Size (2 ^ 42) result.wave
+            × (result.wave ≡ specs.top_speed (F-FluxBlock.speed_ieee flux.now) u.now N N))
+    }
+{
+    let mut out = [[0.0; C]; N];
+    let mut wave = 0.0;
+    for i in 0..N {
+        let j = if i + 1 == N { 0 } else { i + 1 };
+        let f = flux.face(&u[i], &u[j]);
+        out[i] = f.flux;
+        if wave < f.wave {
+            wave = f.wave;
+        }
+    }
+    Faces { flux: out, wave }
+}
+
+/// One cell: u - k (right face - left face), for each component.
+#[total]
+pub fn update_cell<const C: usize>(k: f64, u: &[f64; C], right: &[f64; C], left: &[f64; C]) -> [f64; C]
+    requires {
+        specs.Size 1024 k
+          × specs.EachSize 1024 C u.now
+          × specs.EachSize (2 ^ 60) C right.now
+          × specs.EachSize (2 ^ 60) C left.now
+    }
+    ensures { specs.EachIs (2 ^ 80) C (specs.new_ieee k u.now right.now left.now) result }
+{
+    let mut out = [0.0; C];
+    for c in 0..C {
+        out[c] = u[c] - k * (right[c] - left[c]);
+    }
+    out
+}
+
+/// Forward Euler on a ring: cell i takes face i and the face of its left neighbour. `k` is dt / dx.
+#[total]
+pub fn update<const C: usize, const N: usize>(k: f64, u: &[[f64; C]; N], f: &[[f64; C]; N]) -> [[f64; C]; N]
+    requires {
+        specs.Size 1024 k
+          × ((i : specs.ℕ) → i < N → specs.EachSize 1024 C (specs.row u.now i))
+          × ((i : specs.ℕ) → i < N → specs.EachSize (2 ^ 60) C (specs.row f.now i))
+    }
+    ensures {
+        (i : specs.ℕ) → i < N
+          → specs.EachIs (2 ^ 80) C
+              (specs.new_ieee k (specs.row u.now i) (specs.row f.now i) (specs.row f.now (specs.prev N i)))
+              (specs.row result i)
+    }
+{
+    let mut out = [[0.0; C]; N];
+    for i in 0..N {
+        let j = if i == 0 { N - 1 } else { i - 1 };
+        out[i] = update_cell(k, &u[i], &f[i], &f[j]);
+    }
+    out
+}
+
+/// What a time rule says about the next step; only valid if `ok`. `k` is dt / dx, `t` the new time.
+#[derive(Clone, Copy)]
+pub struct Plan {
+    pub ok: bool,
+    pub k: f64,
+    pub t: f64,
+}
+
+/// Chooses the time step from the time and the largest speed.
+pub trait TimeRule {
+    ghost good_time: { Self → specs.Float → Type 0 };
+    ghost before_end: { Self → specs.Float → specs.Bool };
+    ghost lam_ieee: { Self → (t wave : specs.Float) → specs.Float };
+    ghost time_ieee: { Self → (t wave : specs.Float) → specs.Float };
+
+    fn running(&self, t: f64) -> bool
+        requires { good_time self.now t }
+        ensures { result ≡ before_end self.now t };
+
+    fn plan(&self, t: f64, wave: f64) -> Plan
+        requires { good_time self.now t × specs.Size (2 ^ 42) wave }
+        ensures {
+            result.ok ≡ specs.true
+              → good_time self.now result.t
+                × specs.Size 1024 result.k
+                × (result.k ≡ lam_ieee self.now t wave)
+                × (result.t ≡ time_ieee self.now t wave)
+        };
+}
+
+/// Constant steps until the end time: `lam` is dt / dx.
+#[derive(Clone, Copy)]
+pub struct FixedStep {
+    pub lam: f64,
+    pub dt: f64,
+    pub end: f64,
+}
+
+impl TimeRule for FixedStep {
+    ghost good_time = { λ self t. specs.Size 1024 t };
+    ghost before_end = { λ self t. specs.less_ieee t self.end };
+    ghost lam_ieee = { λ self t wave. self.lam };
+    ghost time_ieee = { λ self t wave. specs.add_ieee t self.dt };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        t < self.end
+    }
+
+    #[total]
+    fn plan(&self, t: f64, wave: f64) -> Plan {
+        if -1024.0 <= self.lam && self.lam <= 1024.0 && -1024.0 <= self.dt && self.dt <= 1024.0 {
+            let next = t + self.dt;
+            Plan { ok: -1024.0 <= next && next <= 1024.0, k: self.lam, t: next }
+        } else {
+            Plan { ok: false, k: self.lam, t }
+        }
+    }
+}
+
+/// One periodic step, once for every flux, every C and every N.
+#[total]
+pub fn step<level l, const C: usize, const N: usize, F: FluxBlock<C>>(flux: &F, k: f64, u: &[[f64; C]; N]) -> [[f64; C]; N]
+where
+    l >= 1,
+    logic l
+    requires {
+        specs.Size 1024 k × ((i : specs.ℕ) → i < N → F-FluxBlock.good flux.now (specs.row u.now i))
+    }
+    ensures {
+        specs.StepOf C N k (F-FluxBlock.face_ieee flux.now) u.now result
+          × specs.ExactStepKeeps N (F-FluxBlock.face_real flux.now) u.now
+    }
+{
+    let f = faces::<C, N, F>(flux, u);
+    update::<C, N>(k, u, &f.flux)
+}
+
+/// `true` only if every cell passes the test of the flux.
+#[total]
+pub fn all_ok<const C: usize, const N: usize, F: FluxBlock<C>>(flux: &F, u: &[[f64; C]; N]) -> bool
+    ensures { result ≡ specs.true → specs.AllGood N (F-FluxBlock.good flux.now) u.now }
+{
+    let mut ok = true;
+    for i in 0..N {
+        if !flux.check(&u[i]) {
+            ok = false;
+        }
+    }
+    ok
+}
+
+/// The end of a run after `steps` steps; only valid if `ok`.
+#[derive(Clone, Copy)]
+pub struct Run<const C: usize, const N: usize> {
+    pub ok: bool,
+    pub steps: u32,
+    pub t: f64,
+    pub u: [[f64; C]; N],
+}
+
+/// The time loop, once for every flux, every time rule, every C and every N: at most `most` steps.
+#[total]
+pub fn run<const C: usize, const N: usize, F: FluxBlock<C>, R: TimeRule>(
+    flux: &F, rule: &R, t0: f64, u0: &[[f64; C]; N], most: u32,
+) -> Run<C, N>
+    requires { R-TimeRule.good_time rule.now t0 }
+    ensures {
+        result.ok ≡ specs.true
+          → specs.Trajectory C N (F-FluxBlock.good flux.now) (F-FluxBlock.face_ieee flux.now)
+              (F-FluxBlock.speed_ieee flux.now) (R-TimeRule.before_end rule.now) (R-TimeRule.lam_ieee rule.now)
+              (R-TimeRule.time_ieee rule.now) result.steps t0 u0.now result.t result.u
+            × specs.AllGood N (F-FluxBlock.good flux.now) result.u
+            × (R-TimeRule.before_end rule.now result.t ≡ specs.false)
+    }
+{
+    let mut u = *u0;
+    let mut t = t0;
+    let mut steps = 0;
+    let mut ok = all_ok::<C, N, F>(flux, u0);
+    for i in 0..most {
+        if ok && rule.running(t) {
+            let f = faces::<C, N, F>(flux, &u);
+            let p = rule.plan(t, f.wave);
+            if p.ok {
+                let next = update::<C, N>(p.k, &u, &f.flux);
+                if p.ok {
+                    u = next;
+                    t = p.t;
+                    steps = steps + 1;
+                } else {
+                    ok = false;
+                }
+            } else {
+                ok = false;
+            }
+        }
+    }
+    Run { ok: ok && !rule.running(t), steps, t, u }
+}

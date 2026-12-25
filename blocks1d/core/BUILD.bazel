@@ -18,6 +18,7 @@ rattle_library(
         "specs/Lemmas.antt",
         "specs/Lemmas/Arrays.antt",
         "specs/Lemmas/Numbers.antt",
+        "specs/Lemmas/Ring.antt",
         "specs/Lib.antt",
     ],
     srcs = ["bad_law/lib.rt"],
@@ -37,6 +38,7 @@ rattle_library(
         "specs/Lemmas.antt",
         "specs/Lemmas/Arrays.antt",
         "specs/Lemmas/Numbers.antt",
+        "specs/Lemmas/Ring.antt",
         "specs/Lib.antt",
     ],
     srcs = ["bad_formula/lib.rt"],
@@ -56,8 +58,49 @@ rattle_library(
         "specs/Lemmas.antt",
         "specs/Lemmas/Arrays.antt",
         "specs/Lemmas/Numbers.antt",
+        "specs/Lemmas/Ring.antt",
         "specs/Lib.antt",
     ],
     srcs = ["bad_place/lib.rt"],
+    deps = ["@rattle//library/std"],
+)
+
+rattle_library(
+    name = "blocks1d_core.bad_cell",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_cell/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Arrays.antt",
+        "specs/Lemmas/Numbers.antt",
+        "specs/Lemmas/Ring.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_cell/lib.rt"],
+    deps = ["@rattle//library/std"],
+)
+
+rattle_library(
+    name = "blocks1d_core.bad_check",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_check/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Arrays.antt",
+        "specs/Lemmas/Numbers.antt",
+        "specs/Lemmas/Ring.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_check/lib.rt"],
     deps = ["@rattle//library/std"],
 )

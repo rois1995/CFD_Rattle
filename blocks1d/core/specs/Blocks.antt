@@ -7,9 +7,10 @@ use RattleIeee.Bits as Bits
 use RattleIeee.Compare as Compare
 use reals.Field.CompleteField as Real
 from reals.Dedekind.Real use ℝ_field
-from reals.Field.CompleteField use rat, whole, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Field.CompleteField use rat, whole, 𝟘, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
 from reals.Rational.Rat use ◌//◌
-from std.Bool use cond, false
+from std.Bool use cond
+pub from std.Bool use Bool, false, true
 from std.Path use ◌≡◌
 pub from RattleFloats.Ieee use Float
 pub from RattleFloats.Rounds use real
@@ -76,7 +77,71 @@ abbrev pub FacesOf : (c n : ℕ) → (List Float → List Float → ℕ → Floa
 FacesOf c n face u out =
     (i : ℕ) → i <ℕ n → EachIs (2 ^ 60) c (face (row u i) (row u (next n i))) (row out i)
 
--- The largest speed of the first m faces, compared one after the other
+-- The largest of 0 and the speeds of the first m faces, compared one after the other
 unfoldable pub top_speed : (List Float → List Float → Float) → List (List Float) → (n m : ℕ) → Float
 top_speed speed u n zero = zero_f
 top_speed speed u n (suc m) = larger_ieee (top_speed speed u n m) (speed (row u m) (row u (next n m)))
+
+-- The left neighbour of cell i
+unfoldable pub prev : ℕ → ℕ → ℕ
+prev zero zero = zero
+prev (suc n) zero = n
+prev _ (suc i) = i
+
+abbrev pub update_ieee : (k u right left : Float) → Float
+update_ieee k u right left = Ieee.sub binary64 u (Ieee.mul binary64 k (Ieee.sub binary64 right left))
+
+-- Component c of a new cell, from the cell and its two faces
+abbrev pub new_ieee : (k : Float) (u right left : List Float) → ℕ → Float
+new_ieee k u right left c = update_ieee k (at u c) (at right c) (at left c)
+
+-- `out` is the state after one f64 step of the flux `face` from the state u.
+abbrev pub StepOf : (c n : ℕ) (k : Float) → (List Float → List Float → ℕ → Float) → (u out : List (List Float)) → Type 0
+StepOf c n k face u out =
+    (i : ℕ) → i <ℕ n
+      → EachIs (2 ^ 80) c
+          (λ j. update_ieee k (at (row u i) j) (face (row u i) (row u (next n i)) j)
+            (face (row u (prev n i)) (row u i) j))
+          (row out i)
+
+-- The same step in real numbers, component c of cell i. The cells are the f64 cells.
+abbrev pub exact_step : (n : ℕ) (lam : ℝ) → (List Float → List Float → ℕ → ℝ) → (u : List (List Float)) → (c i : ℕ) → ℝ
+exact_step n lam face u c i =
+    real (at (row u i) c) - lam * (face (row u i) (row u (next n i)) c - face (row u (prev n i)) (row u i) c)
+
+-- q 0 + … + q (n - 1)
+unfoldable pub total : ℕ → (ℕ → ℝ) → ℝ
+total zero q = 𝟘
+total (suc n) q = total n q + q n
+
+-- One step in real numbers keeps the total of each component, for every lam,
+-- and it changes nothing if all cells are equal.
+abbrev pub ExactStepKeeps : (n : ℕ) → (List Float → List Float → ℕ → ℝ) → (u : List (List Float)) → Type 1
+ExactStepKeeps n face u =
+    ((lam : ℝ) (c : ℕ) → total n (exact_step n lam face u c) ≡ total n (λ i. real (at (row u i) c)))
+      × ((lam : ℝ) (v : List Float) (c i : ℕ)
+        → ((j : ℕ) → j <ℕ n → row u j ≡ v) → i <ℕ n → exact_step n lam face u c i ≡ real (at v c))
+
+abbrev pub less_ieee : Float → Float → Bool
+less_ieee a b = Compare.lt a b
+
+abbrev pub add_ieee : Float → Float → Float
+add_ieee a b = Ieee.add binary64 a b
+
+abbrev pub AllGood : ℕ → (List Float → Type 0) → List (List Float) → Type 0
+AllGood n good u = (i : ℕ) → i <ℕ n → good (row u i)
+
+-- (t, u) comes from (t0, u0) in `steps` steps. Every state before it is good and before the end time.
+-- lam and time are the rule: dt / dx and the new time, from the time and the largest speed.
+unfoldable pub Trajectory : (c n : ℕ) → (good : List Float → Type 0) → (face : List Float → List Float → ℕ → Float)
+    → (speed : List Float → List Float → Float) → (before_end : Float → Bool) → (lam time : Float → Float → Float)
+    → (steps : ℕ) → (t0 : Float) (u0 : List (List Float)) (t : Float) (u : List (List Float)) → Type 0
+Trajectory c n good face speed before_end lam time zero t0 u0 t u = (t ≡ t0) × (u ≡ u0)
+Trajectory c n good face speed before_end lam time (suc m) t0 u0 t u =
+    (t' : Float) ×
+    (u' : List (List Float)) ×
+      Trajectory c n good face speed before_end lam time m t0 u0 t' u'
+        × AllGood n good u'
+        × (before_end t' ≡ true)
+        × (t ≡ time t' (top_speed speed u' n n))
+        × StepOf c n (lam t' (top_speed speed u' n n)) face u' u

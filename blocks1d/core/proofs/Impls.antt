@@ -23,5 +23,8 @@ mod _ (C : ℕ) (M : Type 0) (M-ModelBlock : ModelBlock-Members M C) where
         ≡ M-ModelBlock.flux_real it.model u k
   impl-FluxBlock-C-for-Rusanov-M-consistent it u k = same_cells _ _ _
 
+  pub impl-FluxBlock-C-for-Rusanov-M-small : (it : Rusanov M) → (u : List Float) → M-ModelBlock.good it.model u → EachSize 1024 C u
+  impl-FluxBlock-C-for-Rusanov-M-small it u u_in = M-ModelBlock.small it.model u u_in
+
 pub impl-ModelBlock-1-for-Burgers-small : (it : Burgers) → (u : List Float) → EachSize 1024 1 u → EachSize 1024 1 u
 impl-ModelBlock-1-for-Burgers-small _ _ u_in = u_in

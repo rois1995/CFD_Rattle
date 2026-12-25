@@ -1,0 +1,10 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+use Rattle.blocks1d_steps.crate.given {𝓁} as given
+from Rattle.blocks1d_core.specs use EachSize, row
+
+abbrev pub samples : (generics : _) → given.samples-given generics
+samples generics = record {
+  loop-i = λ now. (now.i ≤ generics.N) × ((k : ℕ) → k < now.i → EachSize 1024 1 (row now.u k));
+}

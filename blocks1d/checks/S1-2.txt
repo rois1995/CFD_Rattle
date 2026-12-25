@@ -1,0 +1,286 @@
+# S1-2: texts, program and negative tests. Read by scripts/s1_check.sh.
+
+@@ core/src/lib.rt | update_cell
+#[total]
+pub fn update_cell<const C: usize>(k: f64, u: &[f64; C], right: &[f64; C], left: &[f64; C]) -> [f64; C]
+    requires {
+        specs.Size 1024 k
+          × specs.EachSize 1024 C u.now
+          × specs.EachSize (2 ^ 60) C right.now
+          × specs.EachSize (2 ^ 60) C left.now
+    }
+    ensures { specs.EachIs (2 ^ 80) C (specs.new_ieee k u.now right.now left.now) result }
+{
+    let mut out = [0.0; C];
+    for c in 0..C {
+        out[c] = u[c] - k * (right[c] - left[c]);
+    }
+    out
+}
+
+@@ core/src/lib.rt | update
+#[total]
+pub fn update<const C: usize, const N: usize>(k: f64, u: &[[f64; C]; N], f: &[[f64; C]; N]) -> [[f64; C]; N]
+    requires {
+        specs.Size 1024 k
+          × ((i : specs.ℕ) → i < N → specs.EachSize 1024 C (specs.row u.now i))
+          × ((i : specs.ℕ) → i < N → specs.EachSize (2 ^ 60) C (specs.row f.now i))
+    }
+    ensures {
+        (i : specs.ℕ) → i < N
+          → specs.EachIs (2 ^ 80) C
+              (specs.new_ieee k (specs.row u.now i) (specs.row f.now i) (specs.row f.now (specs.prev N i)))
+              (specs.row result i)
+    }
+{
+    let mut out = [[0.0; C]; N];
+    for i in 0..N {
+        let j = if i == 0 { N - 1 } else { i - 1 };
+        out[i] = update_cell(k, &u[i], &f[i], &f[j]);
+    }
+    out
+}
+
+@@ core/src/lib.rt | step
+#[total]
+pub fn step<level l, const C: usize, const N: usize, F: FluxBlock<C>>(flux: &F, k: f64, u: &[[f64; C]; N]) -> [[f64; C]; N]
+where
+    l >= 1,
+    logic l
+    requires {
+        specs.Size 1024 k × ((i : specs.ℕ) → i < N → F-FluxBlock.good flux.now (specs.row u.now i))
+    }
+    ensures {
+        specs.StepOf C N k (F-FluxBlock.face_ieee flux.now) u.now result
+          × specs.ExactStepKeeps N (F-FluxBlock.face_real flux.now) u.now
+    }
+{
+    let f = faces::<C, N, F>(flux, u);
+    update::<C, N>(k, u, &f.flux)
+}
+
+@@ core/src/lib.rt | all_ok
+#[total]
+pub fn all_ok<const C: usize, const N: usize, F: FluxBlock<C>>(flux: &F, u: &[[f64; C]; N]) -> bool
+    ensures { result ≡ specs.true → specs.AllGood N (F-FluxBlock.good flux.now) u.now }
+{
+    let mut ok = true;
+    for i in 0..N {
+        if !flux.check(&u[i]) {
+            ok = false;
+        }
+    }
+    ok
+}
+
+@@ core/src/lib.rt | run
+#[total]
+pub fn run<const C: usize, const N: usize, F: FluxBlock<C>, R: TimeRule>(
+    flux: &F, rule: &R, t0: f64, u0: &[[f64; C]; N], most: u32,
+) -> Run<C, N>
+    requires { R-TimeRule.good_time rule.now t0 }
+    ensures {
+        result.ok ≡ specs.true
+          → specs.Trajectory C N (F-FluxBlock.good flux.now) (F-FluxBlock.face_ieee flux.now)
+              (F-FluxBlock.speed_ieee flux.now) (R-TimeRule.before_end rule.now) (R-TimeRule.lam_ieee rule.now)
+              (R-TimeRule.time_ieee rule.now) result.steps t0 u0.now result.t result.u
+            × specs.AllGood N (F-FluxBlock.good flux.now) result.u
+            × (R-TimeRule.before_end rule.now result.t ≡ specs.false)
+    }
+{
+    let mut u = *u0;
+    let mut t = t0;
+    let mut steps = 0;
+    let mut ok = all_ok::<C, N, F>(flux, u0);
+    for i in 0..most {
+        if ok && rule.running(t) {
+            let f = faces::<C, N, F>(flux, &u);
+            let p = rule.plan(t, f.wave);
+            if p.ok {
+                let next = update::<C, N>(p.k, &u, &f.flux);
+                if all_ok::<C, N, F>(flux, &next) {
+                    u = next;
+                    t = p.t;
+                    steps = steps + 1;
+                } else {
+                    ok = false;
+                }
+            } else {
+                ok = false;
+            }
+        }
+    }
+    Run { ok: ok && !rule.running(t), steps, t, u }
+}
+
+@@ core/src/lib.rt | Plan
+pub struct Plan {
+    pub ok: bool,
+    pub k: f64,
+    pub t: f64,
+}
+
+@@ core/src/lib.rt | TimeRule
+pub trait TimeRule {
+    ghost good_time: { Self → specs.Float → Type 0 };
+    ghost before_end: { Self → specs.Float → specs.Bool };
+    ghost lam_ieee: { Self → (t wave : specs.Float) → specs.Float };
+    ghost time_ieee: { Self → (t wave : specs.Float) → specs.Float };
+
+    fn running(&self, t: f64) -> bool
+        requires { good_time self.now t }
+        ensures { result ≡ before_end self.now t };
+
+    fn plan(&self, t: f64, wave: f64) -> Plan
+        requires { good_time self.now t × specs.Size (2 ^ 42) wave }
+        ensures {
+            result.ok ≡ specs.true
+              → good_time self.now result.t
+                × specs.Size 1024 result.k
+                × (result.k ≡ lam_ieee self.now t wave)
+                × (result.t ≡ time_ieee self.now t wave)
+        };
+}
+
+@@ core/src/lib.rt | FixedStep
+pub struct FixedStep {
+    pub lam: f64,
+    pub dt: f64,
+    pub end: f64,
+}
+
+@@ core/src/lib.rt | impl TimeRule for FixedStep
+impl TimeRule for FixedStep {
+    ghost good_time = { λ self t. specs.Size 1024 t };
+    ghost before_end = { λ self t. specs.less_ieee t self.end };
+    ghost lam_ieee = { λ self t wave. self.lam };
+    ghost time_ieee = { λ self t wave. specs.add_ieee t self.dt };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        t < self.end
+    }
+
+    #[total]
+    fn plan(&self, t: f64, wave: f64) -> Plan {
+        if -1024.0 <= self.lam && self.lam <= 1024.0 && -1024.0 <= self.dt && self.dt <= 1024.0 {
+            let next = t + self.dt;
+            Plan { ok: -1024.0 <= next && next <= 1024.0, k: self.lam, t: next }
+        } else {
+            Plan { ok: false, k: self.lam, t }
+        }
+    }
+}
+
+@@ core/src/lib.rt | Run
+pub struct Run<const C: usize, const N: usize> {
+    pub ok: bool,
+    pub steps: u32,
+    pub t: f64,
+    pub u: [[f64; C]; N],
+}
+
+@@ core/specs/Blocks.antt | prev
+unfoldable pub prev : ℕ → ℕ → ℕ
+prev zero zero = zero
+prev (suc n) zero = n
+prev _ (suc i) = i
+
+@@ core/specs/Blocks.antt | update_ieee
+abbrev pub update_ieee : (k u right left : Float) → Float
+update_ieee k u right left = Ieee.sub binary64 u (Ieee.mul binary64 k (Ieee.sub binary64 right left))
+
+@@ core/specs/Blocks.antt | new_ieee
+abbrev pub new_ieee : (k : Float) (u right left : List Float) → ℕ → Float
+new_ieee k u right left c = update_ieee k (at u c) (at right c) (at left c)
+
+@@ core/specs/Blocks.antt | StepOf
+abbrev pub StepOf : (c n : ℕ) (k : Float) → (List Float → List Float → ℕ → Float) → (u out : List (List Float)) → Type 0
+StepOf c n k face u out =
+    (i : ℕ) → i <ℕ n
+      → EachIs (2 ^ 80) c
+          (λ j. update_ieee k (at (row u i) j) (face (row u i) (row u (next n i)) j)
+            (face (row u (prev n i)) (row u i) j))
+          (row out i)
+
+@@ core/specs/Blocks.antt | exact_step
+abbrev pub exact_step : (n : ℕ) (lam : ℝ) → (List Float → List Float → ℕ → ℝ) → (u : List (List Float)) → (c i : ℕ) → ℝ
+exact_step n lam face u c i =
+    real (at (row u i) c) - lam * (face (row u i) (row u (next n i)) c - face (row u (prev n i)) (row u i) c)
+
+@@ core/specs/Blocks.antt | total
+unfoldable pub total : ℕ → (ℕ → ℝ) → ℝ
+total zero q = 𝟘
+total (suc n) q = total n q + q n
+
+@@ core/specs/Blocks.antt | ExactStepKeeps
+abbrev pub ExactStepKeeps : (n : ℕ) → (List Float → List Float → ℕ → ℝ) → (u : List (List Float)) → Type 1
+ExactStepKeeps n face u =
+    ((lam : ℝ) (c : ℕ) → total n (exact_step n lam face u c) ≡ total n (λ i. real (at (row u i) c)))
+      × ((lam : ℝ) (v : List Float) (c i : ℕ)
+        → ((j : ℕ) → j <ℕ n → row u j ≡ v) → i <ℕ n → exact_step n lam face u c i ≡ real (at v c))
+
+@@ core/specs/Blocks.antt | less_ieee
+abbrev pub less_ieee : Float → Float → Bool
+less_ieee a b = Compare.lt a b
+
+@@ core/specs/Blocks.antt | add_ieee
+abbrev pub add_ieee : Float → Float → Float
+add_ieee a b = Ieee.add binary64 a b
+
+@@ core/specs/Blocks.antt | AllGood
+abbrev pub AllGood : ℕ → (List Float → Type 0) → List (List Float) → Type 0
+AllGood n good u = (i : ℕ) → i <ℕ n → good (row u i)
+
+@@ core/specs/Blocks.antt | Trajectory
+unfoldable pub Trajectory : (c n : ℕ) → (good : List Float → Type 0) → (face : List Float → List Float → ℕ → Float)
+    → (speed : List Float → List Float → Float) → (before_end : Float → Bool) → (lam time : Float → Float → Float)
+    → (steps : ℕ) → (t0 : Float) (u0 : List (List Float)) (t : Float) (u : List (List Float)) → Type 0
+Trajectory c n good face speed before_end lam time zero t0 u0 t u = (t ≡ t0) × (u ≡ u0)
+Trajectory c n good face speed before_end lam time (suc m) t0 u0 t u =
+    (t' : Float) ×
+    (u' : List (List Float)) ×
+      Trajectory c n good face speed before_end lam time m t0 u0 t' u'
+        × AllGood n good u'
+        × (before_end t' ≡ true)
+        × (t ≡ time t' (top_speed speed u' n n))
+        × StepOf c n (lam t' (top_speed speed u' n n)) face u' u
+
+@@ steps/src/main.rt | steps_hash
+#[total]
+pub fn steps_hash<const N: usize>() -> u64 {
+    let u = samples::<N>();
+    let flux = Rusanov { model: Burgers {} };
+    let rule = FixedStep { lam: 0.25, dt: 0.05, end: 1.0 };
+    let one = step::<1, N, Rusanov<Burgers>>(&flux, 0.25, &u);
+    let end = run::<1, N, Rusanov<Burgers>, FixedStep>(&flux, &rule, 0.0, &u, 100);
+    let mut hash = 1_u64;
+    for i in 0..N {
+        hash = hash.rotate_left(5) ^ one[i][0].to_bits();
+    }
+    for i in 0..N {
+        hash = hash.rotate_left(5) ^ end.u[i][0].to_bits();
+    }
+    if end.ok {
+        (hash.rotate_left(5) ^ end.t.to_bits()).rotate_left(5) ^ (end.steps as u64)
+    } else {
+        0
+    }
+}
+
+@@ steps/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    let ok = steps_hash::<0>() == 18302628885633696819
+        && steps_hash::<1>() == 12249790986448805686
+        && steps_hash::<2>() == 5490474807236992221
+        && steps_hash::<7>() == 60800687759231940
+        && steps_hash::<80>() == 15759835957001743086;
+    if ok { 0 } else { 1 }
+}
+
+@@bin steps:blocks1d_steps
+
+@@neg core:blocks1d_core.bad_cell | core/bad_cell/lib.rt | core/src/lib.rt | out[i] = update_cell(k, &u[i], &f[i], &f[j]); | out[j] = update_cell(k, &u[i], &f[i], &f[j]); | core/proofs/Lib.antt | update-loop-i-preserved
+
+@@neg core:blocks1d_core.bad_check | core/bad_check/lib.rt | core/src/lib.rt | if all_ok::<C, N, F>(flux, &next) { | if p.ok { | core/proofs/Lib.antt | run-loop-i-preserved
