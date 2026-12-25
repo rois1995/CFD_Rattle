@@ -51,7 +51,7 @@ from Rattle.euler1d_solver.specs use
     CellFluxResult, GammaDomain, Primitive, PrimitiveResult, Size, cell_en_flux, cell_mom_flux, cell_wave,
     FaceResult, face_ieee, half_f, AllSize, AllStates, AllTests, cell, en_at, face_en, face_mass, face_mom, same_f, state_test, mass_at, mom_at, wave_at, top_wave, initial_r, initial_m, initial_e, reference_r, reference_m, reference_e, zero_f, StepOf, before_end, TimeDomain, Trajectory, UpdateResult, dt_ieee, dx_f, end_f, smaller_ieee,
     time_ieee, larger_ieee, pair_wave, rusanov_face, face_of, left, right, speed, step, total, update_ieee, en_flux_ieee, flux_en, flux_mass, flux_mom, mom_flux_ieee, wave_end, wave_end_ieee, StateBox, StateDomain, energy, momentum, one_f,
-    StepNear, StepClose, lam_ieee, val_at, vel_at, snd_at, mom_flux_at, en_flux_at, exact_r, exact_m, exact_e, cfl_f, FaceNear, end_real, pair_end, mom_real, en_real, FluxNear, WaveNear, cell_snd, cell_prs, cell_vel, pressure_ieee, pressure_real, PressureNear, sound_ieee, two_f, velocity_ieee
+    StepBalance, StepNear, StepClose, lam_ieee, val_at, vel_at, snd_at, mom_flux_at, en_flux_at, exact_r, exact_m, exact_e, cfl_f, FaceNear, end_real, pair_end, mom_real, en_real, FluxNear, WaveNear, cell_snd, cell_prs, cell_vel, pressure_ieee, pressure_real, PressureNear, sound_ieee, two_f, velocity_ieee
 from RattleFloats.Ieee use Float, binary64, fin, inf, is_nan, nan, with_sign
 from RattleFloats.Proofs.FloatOps use
     InRange, abs_val, add_val, div_val, mul_val, root_nonneg, root_squares, root_to_round_near, sqrt_val, sub_val
@@ -77,6 +77,7 @@ use reals.Field.CompleteField as Real
 from reals.Field.CompleteField use operations
 from reals.Field.FieldLaws use rat-lt, ≤_of_<, ≤_of_not-lt
 use reals.Field.RatField
+use reals.Field.Size as Size
 from reals.Field.RatField use ℚ_field
 use reals.Rational.Rat as Q
 from reals.Rational.Rat use inv, nat, ℚ, ◌//◌
@@ -511,6 +512,9 @@ wave_end_sized u c u_in c_in =
 -- Reading a size in ℝ
 rat-abs : (q : ℚ) → Real.rat {R = ℝ} (Q.abs q) ≡ Real.abs (Real.rat q)
 rat-abs = unfold operations ℚ_field in RatField.rat-abs ℝ
+
+whole-suc : (n : ℕ) → Real.rat {R = ℝ} (nat (suc n)) ≡ Real.◌+◌ (Real.rat (nat n)) Real.𝟙
+whole-suc = Size.whole-suc {R = ℝ}
 
 rat-neg : (q : ℚ) → Real.rat {R = ℝ} (Q.neg q) ≡ Real.neg (Real.rat q)
 rat-neg = unfold operations ℚ_field in RatField.rat-neg ℝ
@@ -2839,12 +2843,126 @@ step_close t r m e t1 r1 m1 e1 t_in all (mass, mom, en, wave, faces, _, new_r, n
             k_fin k0 k1 (finite_as _ _ _ (faces.3 i lt)) (finite_as _ _ _ (faces.3 j lj)) e_ok e_ok'
             e_in refl (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt) (RS.lin (tt) (reify RS.atom) unfold RS.follows in tt) (rough_fits (nat 7205) (nat 1024) (1 // (2 ^ 13)) (lin (tt) (reify atom) unfold follows in tt)) )
 
+-- ---- F1-6: the totals in one f64 step
+
+-- One new cell: the update formula, and sizes of what goes in
+abbrev Parts : (k q a b out : Float) (c n : ℚ) → Type 0
+Parts k q a b out c n =
+    (out ≡ update_ieee k q a b)
+      × Sized q n × Sized a (nat (2 ^ 26)) × Sized b (nat (2 ^ 26))
+      × Within (Q.◌*◌ (val k) (val a)) c × Within (Q.◌*◌ (val k) (val b)) c
+
+abbrev LamOk : Float → Type 0
+LamOk k = IsFinite k × (Q.◌≤◌ (nat 0) (val k)) × (Q.◌≤◌ (val k) (nat 11))
+
+abbrev AllParts : (k : Float) (r m e r1 m1 e1 : List Float) → Type 0
+AllParts k r m e r1 m1 e1 =
+    LamOk k
+      × ((i : ℕ) → i <ℕ 80
+          → Parts k (cell r i) (mass_at two_f r m e i) (mass_at two_f r m e (left 79 i)) (cell r1 i) (nat 10) (nat 16)
+            × Parts k (cell m i) (mom_at two_f r m e i) (mom_at two_f r m e (left 79 i)) (cell m1 i) (nat 258) (nat 64)
+            × Parts k (cell e i) (en_at two_f r m e i) (en_at two_f r m e (left 79 i)) (cell e1 i) (nat 7205) (nat 1024))
+
+step_parts : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float)
+    → TimeDomain t → AllStates two_f r m e
+    → StepOf t r m e t1 r1 m1 e1
+    → AllParts (lam_ieee t r m e) r m e r1 m1 e1
+step_parts t r m e t1 r1 m1 e1 t_in all (mass, mom, en, wave, faces, _, new_r, new_m, new_e) =
+    subst (λ z. AllParts (Ieee.div binary64 (dt_ieee t z) dx_f) r m e r1 m1 e1) faces.4.2 (k_ok, go)
+  where
+    k : Float
+    k = Ieee.div binary64 (dt_ieee t wave) dx_f
+    k_ok : LamOk k
+    k_ok = (step_facts t r m e wave t_in all faces.4.2 faces.4.1).0.1
+    go : (i : ℕ) → i <ℕ 80
+          → Parts k (cell r i) (mass_at two_f r m e i) (mass_at two_f r m e (left 79 i)) (cell r1 i) (nat 10) (nat 16)
+            × Parts k (cell m i) (mom_at two_f r m e i) (mom_at two_f r m e (left 79 i)) (cell m1 i) (nat 258) (nat 64)
+            × Parts k (cell e i) (en_at two_f r m e i) (en_at two_f r m e (left 79 i)) (cell e1 i) (nat 7205) (nat 1024)
+    go i lt =
+        let ok = (step_facts t r m e wave t_in all faces.4.2 faces.4.1).1 in
+        let j = left 79 i in
+        let lj = left_inside i lt in
+        let (r_ok, m_ok, e_ok) = ok i lt in
+        let (r_ok', m_ok', e_ok') = ok j lj in
+        let ((r_fin, x1, x2), m_in, e_in) = box _ _ _ (all i lt).0 in
+        ( ( (new_r.1 i lt).1 ∙ ap₂ (update_ieee k (cell r i)) (faces.1 i lt).1 (faces.1 j lj).1,
+            (r_fin, (lin (x1) (reify atom) unfold follows in tt), x2),
+            sized_as _ _ (finite_as _ _ _ (faces.1 i lt)) r_ok.0, sized_as _ _ (finite_as _ _ _ (faces.1 j lj)) r_ok'.0,
+            r_ok.1, r_ok'.1 ),
+          ( (new_m.1 i lt).1 ∙ ap₂ (update_ieee k (cell m i)) (faces.2 i lt).1 (faces.2 j lj).1,
+            m_in,
+            sized_as _ _ (finite_as _ _ _ (faces.2 i lt)) m_ok.0, sized_as _ _ (finite_as _ _ _ (faces.2 j lj)) m_ok'.0,
+            m_ok.1, m_ok'.1 ),
+          ( (new_e.1 i lt).1 ∙ ap₂ (update_ieee k (cell e i)) (faces.3 i lt).1 (faces.3 j lj).1,
+            e_in,
+            sized_as _ _ (finite_as _ _ _ (faces.3 i lt)) e_ok.0, sized_as _ _ (finite_as _ _ _ (faces.3 j lj)) e_ok'.0,
+            e_ok.1, e_ok'.1 ) )
+
+-- A new cell against the same update without rounding, with the f64 faces
+cell_drift : (k q a b out : Float) (c n : ℚ) → LamOk k → Parts k q a b out c n
+    → (Q.◌≤◌ (nat 0) c) → (Q.◌≤◌ c (nat (2 ^ 20))) → (Q.◌≤◌ n (nat (2 ^ 20)))
+    → Apart (real out) (Real.◌-◌ (real q) (Real.◌*◌ (real k) (Real.◌-◌ (real a) (real b)))) (Real.rat (rough c n))
+cell_drift k q a b out c n (k_fin, k0, k1) (is, q_in, a_in, b_in, ka, kb) c0 c1 n1 =
+    subst (λ z. Apart (real z) (Real.◌-◌ (real q) (Real.◌*◌ (real k) (Real.◌-◌ (real a) (real b)))) (Real.rat (rough c n))) (sym is)
+      (near_real _ _ _ _ (update_round k q a b c n k_fin k0 k1 q_in a_in b_in ka kb c0 c1 n1)
+        (rat-sub _ _ ∙ ap (Real.◌-◌ (real q)) (rat-mul _ _ ∙ ap (Real.◌*◌ (real k)) (rat-sub _ _))))
+
+total_apart : (j : ℕ) (x y : ℕ → ℝ) (d : ℝ)
+    → ((i : ℕ) → i ≤ℕ j → Apart (x i) (y i) d)
+    → Apart (total j x) (total j y) (Real.◌*◌ (Real.rat (nat (suc j))) d)
+unfolding total
+total_apart zero x y d near =
+    weaker _ _ _ _ (near 0 omega) (RS.lin (tt) (reify RS.atom) unfold RS.follows in tt)
+total_apart (suc j) x y d near =
+    let (a1, a2) = of_abs_le _ _ (total_apart j x y d λ i h. near i omega) in
+    let (b1, b2) = of_abs_le _ _ (near (suc j) omega) in
+    let more = RS.multiple d (RS.of_≡ (whole-suc (suc j))) in
+    abs_le _ _ (RS.lin (a1 RS.& b1 RS.& more) (reify RS.atom) unfold RS.follows in tt) (RS.lin (a2 RS.& b2 RS.& more) (reify RS.atom) unfold RS.follows in tt)
+
+-- Whatever the faces are, they cancel in the sum over the periodic cells.
+total_drift : (n : ℕ) (lam d : ℝ) (new q flux : ℕ → ℝ)
+    → ((i : ℕ) → i ≤ℕ n → Apart (new i) (Real.◌-◌ (q i) (Real.◌*◌ lam (Real.◌-◌ (flux i) (flux (left n i))))) d)
+    → Apart (total n new) (total n q) (Real.◌*◌ (Real.rat (nat (suc n))) d)
+total_drift n lam d new q flux near =
+    subst (λ z. Apart (total n new) z (Real.◌*◌ (Real.rat (nat (suc n))) d)) same
+      (total_apart n new (λ i. (Real.◌-◌ (q i) (Real.◌*◌ lam (Real.◌-◌ (flux i) (flux (left n i)))))) d near)
+  where
+    same : total n (λ i. (Real.◌-◌ (q i) (Real.◌*◌ lam (Real.◌-◌ (flux i) (flux (left n i)))))) ≡ total n q
+    same =
+        total_update n lam _ q (λ i. (Real.◌-◌ (flux i) (flux (left n i)))) (λ i h. refl)
+        ∙ ap (λ z. (Real.◌-◌ (total n q) (Real.◌*◌ lam z))) (telescope n n flux)
+        ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+eighty : (c n : ℚ) (e : ℚ) → (Q.◌≤◌ (Q.◌*◌ (nat 80) (rough c n)) e) → (Real.◌≤◌ (Real.◌*◌ (Real.rat {R = ℝ} (nat 80)) (Real.rat (rough c n))) (Real.rat e))
+eighty c n e h = subst (λ z. Real.◌≤◌ z (Real.rat e)) (rat-mul _ _) (rat_mono _ _ h)
+
+step_balance : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float)
+    → TimeDomain t → AllStates two_f r m e
+    → StepOf t r m e t1 r1 m1 e1
+    → StepBalance 40 36 31 r m e r1 m1 e1
+step_balance t r m e t1 r1 m1 e1 t_in all made =
+    let (k_ok, parts) = step_parts t r m e t1 r1 m1 e1 t_in all made in
+    let k = lam_ieee t r m e in
+    ( weaker _ _ _ _
+        (total_drift 79 (real k) _ (val_at r1) (val_at r) (λ i. real (mass_at two_f r m e i))
+          (λ i h. cell_drift k _ _ _ _ _ _ k_ok (parts i omega).0 (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt)))
+        (eighty (nat 10) (nat 16) (1 // (2 ^ 40)) (lin (tt) (reify atom) unfold follows in tt)),
+      weaker _ _ _ _
+        (total_drift 79 (real k) _ (val_at m1) (val_at m) (λ i. real (mom_at two_f r m e i))
+          (λ i h. cell_drift k _ _ _ _ _ _ k_ok (parts i omega).1 (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt)))
+        (eighty (nat 258) (nat 64) (1 // (2 ^ 36)) (lin (tt) (reify atom) unfold follows in tt)),
+      weaker _ _ _ _
+        (total_drift 79 (real k) _ (val_at e1) (val_at e) (λ i. real (en_at two_f r m e i))
+          (λ i h. cell_drift k _ _ _ _ _ _ k_ok (parts i omega).2 (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt)))
+        (eighty (nat 7205) (nat 1024) (1 // (2 ^ 31)) (lin (tt) (reify atom) unfold follows in tt)) )
+
 -- All the facts of one step, from the step itself
 abbrev StepAll : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float) → Type 0
 StepAll t r m e t1 r1 m1 e1 =
     TimeDomain t1
       × StepOf t r m e t1 r1 m1 e1
       × StepNear 19 16 13 t r m e r1 m1 e1
+      × StepBalance 40 36 31 r m e r1 m1 e1
 
 step_all : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float)
     → TimeDomain t → AllStates two_f r m e
@@ -2852,7 +2970,8 @@ step_all : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float)
     → StepAll t r m e t1 r1 m1 e1
 step_all t r m e t1 r1 m1 e1 t_in all t1_in made =
     ( t1_in, made,
-      step_close t r m e t1 r1 m1 e1 t_in all made )
+      step_close t r m e t1 r1 m1 e1 t_in all made,
+      step_balance t r m e t1 r1 m1 e1 t_in all made )
 
 pub step_f64-faces_f64-f-requires : step_f64-faces_f64-f-requires-goal
 step_f64-faces_f64-f-requires known = (gamma_two, known.requires.1)

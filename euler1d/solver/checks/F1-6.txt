@@ -1,0 +1,52 @@
+# F1-6: texts that must be in euler1d/solver, and the negative tests. Read by scripts/e1_solver_check.sh.
+
+@@ src/main.rt | step_f64
+#[total]
+pub fn step_f64(t: f64, r: &[f64; 80], m: &[f64; 80], e: &[f64; 80]) -> Next
+    requires { specs.TimeDomain t × specs.AllStates specs.two_f r.now m.now e.now }
+    ensures {
+        result.ok ≡ true
+          → specs.TimeDomain result.t
+            × specs.StepOf t r.now m.now e.now result.t result.r result.m result.e
+            × specs.StepNear 19 16 13 t r.now m.now e.now result.r result.m result.e
+            × specs.StepBalance 40 36 31 r.now m.now e.now result.r result.m result.e
+    }
+{
+    let f = faces_f64(2.0, r, m, e);
+    if 0.0 < f.wave {
+        let left = 0.125 - t;
+        let by_cfl = 0.4 * 0.0125 / f.wave;
+        let dt = if by_cfl < left { by_cfl } else { left };
+        if 0.0 <= dt && dt <= 0.125 {
+            let k = dt / 0.0125;
+            let sum = t + dt;
+            let t1 = if dt == left { 0.125 } else if sum < 0.125 { sum } else { 0.125 };
+            let r1 = update_f64(k, r, &f.mass);
+            let m1 = update_f64(k, m, &f.mom);
+            let e1 = update_f64(k, e, &f.en);
+            Next { ok: 0.0 <= t1 && t1 <= 0.125, t: t1, r: r1, m: m1, e: e1 }
+        } else {
+            Next { ok: false, t, r: *r, m: *m, e: *e }
+        }
+    } else {
+        Next { ok: false, t, r: *r, m: *m, e: *e }
+    }
+}
+
+@@ specs/Lib.antt | total
+unfoldable pub total : ℕ → (ℕ → ℝ) → ℝ
+total zero q = q zero
+total (suc n) q = total n q + q (suc n)
+
+@@ specs/Lib.antt | val_at
+abbrev pub val_at : List Float → ℕ → ℝ
+val_at xs k = real (cell xs k)
+
+@@ specs/Lib.antt | StepBalance
+abbrev pub StepBalance : (i j l : ℕ) (r m e r1 m1 e1 : List Float) → Type 0
+StepBalance i j l r m e r1 m1 e1 =
+    (Real.abs (total 79 (val_at r1) - total 79 (val_at r)) ≤ rat (1 // (2 ^ i)))
+      × (Real.abs (total 79 (val_at m1) - total 79 (val_at m)) ≤ rat (1 // (2 ^ j)))
+      × (Real.abs (total 79 (val_at e1) - total 79 (val_at e)) ≤ rat (1 // (2 ^ l)))
+
+@@neg euler1d_solver.bad_balance | bad_balance/main.rt | specs.StepBalance 40 36 31 r.now | specs.StepBalance 40 36 60 r.now | step_f64-returns
