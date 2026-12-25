@@ -1,0 +1,29 @@
+-- Phase 1S: loop invariants of blocks1d/euler.
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+use Rattle.blocks1d_euler.crate.given {𝓁} as given
+from Rattle.blocks1d_core.specs use at, row
+from Rattle.blocks1d_euler.specs use cell
+use RattleIeee.Compare as Compare
+from std.Bool use true
+from std.Path use ◌≡◌
+
+abbrev pub cells : given.cells-given
+cells = record {
+  loop-i = λ now.
+      (now.i ≤ 80)
+        × ((k : ℕ) → k < now.i
+          → (at (row now.u k) 0 ≡ cell now.r.now k)
+            × (at (row now.u k) 1 ≡ cell now.m.now k)
+            × (at (row now.u k) 2 ≡ cell now.e.now k));
+}
+
+abbrev pub same_col : given.same_col-given
+same_col = record {
+  loop-i = λ now.
+      (now.i ≤ 80)
+        × (now.ok ≡ true
+          → (k : ℕ) → k < now.i
+          → Compare.eq (at (row now.u.now k) now.c) (cell now.b.now k) ≡ true);
+}

@@ -1,0 +1,25 @@
+//! The reference case of E1-6 on the generic solver.
+
+#![targets("x86_64-linux")]
+
+use blocks1d_euler::{cells, initial_e, initial_m, initial_r, reference_e, reference_m, reference_r, run_euler, same_col};
+
+/// 0: every step stayed in the domain, and after 95 steps the end time was reached and the result is
+/// equal to the reference table.
+/// 1: a state or a step size left the domain, or 200 steps were not enough.
+/// 2: another number of steps, or a result that is not equal to the reference table.
+#[total]
+pub fn main() -> u8
+    ensures { result ≡ 0 → specs.GoodRun }
+{
+    let u0 = cells(&initial_r(), &initial_m(), &initial_e());
+    let end = run_euler(&u0);
+    if end.ok {
+        let same_r = same_col(&end.u, 0, &reference_r());
+        let same_m = same_col(&end.u, 1, &reference_m());
+        let same_e = same_col(&end.u, 2, &reference_e());
+        if end.steps == 95 && same_r && same_m && same_e { 0 } else { 2 }
+    } else {
+        1
+    }
+}

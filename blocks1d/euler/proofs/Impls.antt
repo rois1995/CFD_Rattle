@@ -1,0 +1,25 @@
+-- Phase 1S: the law `small` of the Euler model.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+from Rattle.blocks1d_core.specs use EachSize
+from Rattle.blocks1d_euler.specs use good_cell
+from Rattle.blocks1d_euler.types use Euler
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from RattleFloats.Ieee use Float
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from std.List use List
+
+pub impl-ModelBlock-3-for-Euler-small : (it : Euler) → (u : List Float) → good_cell u → EachSize 1024 3 u
+impl-ModelBlock-3-for-Euler-small _ u (((r_fin, r1, r2), (m_fin, m1, m2), (e_fin, e1, e2)), _) = all
+  where
+    all : EachSize 1024 3 u
+    all zero _ =
+        ( r_fin, RS.lin r1 (reify RS.atom) unfold RS.follows in tt, RS.lin r2 (reify RS.atom) unfold RS.follows in tt )
+    all (suc zero) _ =
+        ( m_fin, RS.lin m1 (reify RS.atom) unfold RS.follows in tt, RS.lin m2 (reify RS.atom) unfold RS.follows in tt )
+    all (suc (suc zero)) _ =
+        ( e_fin, RS.lin e1 (reify RS.atom) unfold RS.follows in tt, RS.lin e2 (reify RS.atom) unfold RS.follows in tt )
+    all (suc (suc (suc k))) lt = absurd (omega lt)

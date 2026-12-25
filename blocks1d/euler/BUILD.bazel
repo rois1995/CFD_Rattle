@@ -1,0 +1,41 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks1d_euler",
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_euler.bad_mass",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_mass/lib.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_mass/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_euler.bad_cfl",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_cfl/lib.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_cfl/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)

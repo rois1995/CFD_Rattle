@@ -1,0 +1,933 @@
+-- Phase 1S: proofs for blocks1d/euler. The lemmas about one cell are those of E1-6.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌<◌ as ◌<ℕ◌, ◌^◌, ◌≤◌ as ◌≤ℕ◌
+from Rattle.blocks1d_euler.crate.needs {𝓁} use
+    cell_flux_f64-not_nan_mul-en-goal,
+    cell_flux_f64-returns-goal,
+    cells-loop-i-preserved-goal,
+    cells-returns-goal,
+    impl-ModelBlock-3-for-Euler-cell-cell_flux_f64-f-requires-goal,
+    impl-ModelBlock-3-for-Euler-cell-returns-goal,
+    impl-ModelBlock-3-for-Euler-check-returns-goal,
+    impl-ModelBlock-3-for-Euler-check-state_ok-requires-goal,
+    impl-TimeRule-for-Cfl-plan-returns-goal,
+    initial_e-returns-goal,
+    initial_m-returns-goal,
+    initial_r-returns-goal,
+    pressure_f64-not_nan_div-result-goal,
+    pressure_f64-not_nan_mul-result-3-goal,
+    pressure_f64-not_nan_sub-result-2-goal,
+    pressure_f64-returns-goal,
+    primitive_f64-returns-goal,
+    primitive_f64-sqrt-c-requires-goal,
+    reference_e-returns-goal,
+    reference_m-returns-goal,
+    reference_r-returns-goal,
+    run_euler-returns-goal,
+    run_euler-run-requires-goal,
+    same_col-loop-i-preserved-goal,
+    same_col-returns-goal,
+    state_ok-pressure_f64-requires-goal,
+    state_ok-returns-goal
+from Rattle.blocks1d_euler.specs use
+    AllStates, CellFluxResult, GammaDomain, Size, StateBox, StateDomain, StepOf, TimeDomain, Trajectory, UpdateResult, before_end, cell, cell_en_flux, cell_mom_flux, cell_wave, cfl_lam, cfl_time, col, dt_ieee, dx_f, en_at, en_flux_ieee, end_f, euler_face, euler_flux, euler_speed, euler_wave, face_en, face_mass, face_mom, good_cell, initial_e, initial_m, initial_r, larger_ieee, left, mass_at, mom_at, mom_flux_ieee, one_f, pair_wave, pressure_ieee, reference_e, reference_m, reference_r, right, smaller_ieee, sound_ieee, tab, time_ieee, top_wave, two_f, update_ieee, velocity_ieee, wave_at, wave_end_ieee, zero_f
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, Sized, Within, add_sized, between, face_in, in_range, mul_sized, near_fl, not_nan_T, product_within, rounded, size_of, sized_of, sub_sized, wider
+use Rattle.blocks1d_core.specs.Blocks as B
+from Rattle.blocks1d_core.specs.Blocks use prev, top_speed, Trajectory as BlockRun
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read as read_at, read_row, upto, write_row
+from Rattle.blocks1d_core.types use Plan
+from RattleGenerated.Prelude use ◌∷◌
+from std.List use []
+from Rattle.blocks1d_core.specs.Lemmas.Ring use next_prev, prev_inside
+from RattleFloats.Ieee use Float, binary64, fin, inf, is_nan, nan, with_sign
+from RattleFloats.Proofs.FloatOps use
+    InRange, abs_val, add_val, div_val, mul_val, root_nonneg, root_squares, root_to_round_near, sqrt_val, sub_val
+from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
+from RattleFloats.Proofs.Compare use le_iff, lt_iff
+from RattleFloats.Proofs.Real use abs_le, of_abs_le, rat_mono, rat_nonneg, rat_reflects, ≤_refl as r_refl, ≤_trans as r_trans
+from RattleFloats.Proofs.Rounding use fl_error, fl_nonneg
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, root, root_to_round, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from native.List use elements, get_elem?, get_elem?-eq-get_or, get_or, length, lengths, replicate, set
+use native.Nat as Nat
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use operations
+from reals.Field.FieldLaws use rat-lt, ≤_of_<, ≤_of_not-lt
+use reals.Field.RatField
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use inv, nat, ℚ, ◌//◌
+from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
+from reals.Rational.RatLaws use stable, ℚ_algebra
+from reals.Solver.Order use abs-≤, abs_nonneg
+from std.Bool use Bool, cond, false, not, true
+from std.List use List
+from std.Logic use inl, inr
+from std.Option use some
+from RattleLanguage.Target use address_space
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+div_sized : (x y : Float) (a d : ℚ)
+    → Bound (Q.◌*◌ a d) → Sized x a → IsFinite y
+    → Q.◌<◌ Q.𝟘 (val y) → Q.◌≤◌ (inv (val y)) d
+    → Sized (Ieee.div binary64 x y) (Q.◌*◌ (nat 2) (Q.◌*◌ a d))
+div_sized x y a d bound (x_fin, x1, x2) y_fin y_pos i_high =
+    let i_low = inv-pos (val y) y_pos in
+    let quot_in = product_within (val x) (inv (val y)) a d (x1, x2)
+          (lin (i_low & i_high) (reify atom) unfold follows in tt, i_high) in
+    rounded _ _ _ bound quot_in
+      (div_val binary64 x y x_fin y_fin (λ z. lin (z & y_pos) (reify atom) unfold follows in tt)
+        (in_range _ _ bound quot_in))
+
+one_sized : Sized one_f (nat 1)
+unfolding val
+one_sized =
+    (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+two_is : HasVal two_f (nat 2)
+unfolding val
+two_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+abbrev Box : (r m e : Float) → Type 0
+Box r m e =
+    (IsFinite r × Q.◌≤◌ (1 // 16) (val r) × Q.◌≤◌ (val r) (nat 16)) × Sized m (nat 64) × Sized e (nat 1024)
+
+gamma_sized : (gamma : Float) → GammaDomain gamma → Sized gamma (nat 16)
+gamma_sized gamma (g_fin, low, high) =
+    let g1 = rat_reflects (nat 1) (val gamma) (≤_of_< _ _ low) in
+    (g_fin, lin g1 (reify atom) unfold follows in tt, rat_reflects (val gamma) (nat 16) high)
+
+minus_64 : Real.neg (Real.whole {R = ℝ} 64) ≡ Real.rat (Q.neg (nat 64))
+minus_64 = RS.to_≡ (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+
+box : (r m e : Float) → StateBox r m e → Box r m e
+box r m e ((r_fin, r1, r2), (m_fin, m1, m2), (e_fin, e1, e2)) =
+    ( (r_fin, rat_reflects (1 // 16) (val r) r1, rat_reflects (val r) (nat 16) r2),
+      (m_fin, rat_reflects (Q.neg (nat 64)) (val m) (subst (λ z. Real.◌≤◌ z (real m)) minus_64 m1),
+        rat_reflects (val m) (nat 64) m2),
+      (e_fin,
+        lin (rat_reflects (nat 0) (val e) e1) (reify atom) unfold follows in tt,
+        rat_reflects (val e) (nat 1024) e2) )
+
+inverse_high : (y d : ℚ) → Q.◌<◌ Q.𝟘 y → Q.◌≤◌ Q.𝟙 (Q.◌*◌ d y) → Q.◌≤◌ (inv y) d
+inverse_high y d pos large =
+    stable _ _ λ beyond.
+      let i_is = mul-inv_of_pos y pos in
+      lin (i_is & beyond ✕ pos & large) (reify atom) unfold follows in tt
+
+pressure_parts : (gamma r m e : Float)
+    → GammaDomain gamma
+    → StateBox r m e
+    → Sized (Ieee.div binary64 (Ieee.mul binary64 m m) (Ieee.mul binary64 two_f r)) (nat (2 ^ 18))
+      × Sized
+          (Ieee.sub binary64 e (Ieee.div binary64 (Ieee.mul binary64 m m) (Ieee.mul binary64 two_f r)))
+          (nat (2 ^ 20))
+pressure_parts gamma r m e g_in state_in =
+    let ((r_fin, r1, r2), m_in, e_in) = box r m e state_in in
+    let r_in : Sized r (nat 16) =
+      (r_fin, lin r1 (reify atom) unfold follows in tt, r2) in
+    let two_in : Sized two_f (nat 2) = unfold val in
+      (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let small : (n : ℚ) → Q.◌≤◌ Q.𝟙 n → Q.◌≤◌ n (nat (2 ^ 500)) → Bound n = λ n a b. (a, b) in
+    let sq = mul_sized m m (nat 64) (nat 64)
+          (small _ (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt)) m_in m_in in
+    let (d_fin, d_low) = twice_low r r_fin r1 r2 in
+    let d_pos : Q.◌<◌ Q.𝟘 (val (Ieee.mul binary64 two_f r)) = lin d_low (reify atom) unfold follows in tt in
+    let q = div_sized (Ieee.mul binary64 m m) (Ieee.mul binary64 two_f r) _ (nat 16)
+          (small _ (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt)) sq d_fin d_pos
+          (inverse_high _ (nat 16) d_pos (lin d_low (reify atom) unfold follows in tt)) in
+    let inner = sub_sized e _ (nat 1024) _
+          (small _ (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt)) e_in q in
+    (wider _ _ _ (lin tt (reify atom) unfold follows in tt) q,
+      wider _ _ _ (lin tt (reify atom) unfold follows in tt) inner)
+  where
+    twice_low : (r : Float) → IsFinite r → Q.◌≤◌ (1 // 16) (val r) → Q.◌≤◌ (val r) (nat 16)
+        → IsFinite (Ieee.mul binary64 two_f r) × Q.◌≤◌ (1 // 16) (val (Ieee.mul binary64 two_f r))
+    twice_low r r_fin r1 r2 =
+        let (two_fin, two_val) = two_is in
+        let x_is : Q.◌*◌ (val two_f) (val r) ≡ Q.◌*◌ (nat 2) (val r) = ap (λ z. Q.◌*◌ z (val r)) two_val in
+        let x1 : Q.◌≤◌ (1 // 8) (Q.◌*◌ (val two_f) (val r)) = lin (x_is & r1) (reify atom) unfold follows in tt in
+        let x2 : Q.◌≤◌ (Q.◌*◌ (val two_f) (val r)) (nat 32) = lin (x_is & r2) (reify atom) unfold follows in tt in
+        let (p_fin, p_val) = mul_val binary64 two_f r two_fin r_fin
+              (lin (x1 & x2) (reify atom) unfold follows in tt, lin (x1 & x2) (reify atom) unfold follows in tt) in
+        let near = near_fl (Q.◌*◌ (val two_f) (val r)) in
+        let size = abs-≤ ℚ_algebra _ (nat 32) x2 (lin x1 (reify atom) unfold follows in tt) in
+        (p_fin, subst (λ z. Q.◌≤◌ (1 // 16) z) (sym p_val)
+          (lin (near.0 & near.1 & size & x1) (reify atom) unfold follows in tt))
+
+pressure_sized : (gamma r m e : Float)
+    → GammaDomain gamma → StateBox r m e → Sized (pressure_ieee gamma r m e) (nat (2 ^ 27))
+pressure_sized gamma r m e g_in state_in =
+    let g1 = sub_sized gamma one_f (nat 16) (nat 1)
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (gamma_sized gamma g_in) one_sized in
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized _ _ _ _
+        (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        g1 (pressure_parts gamma r m e g_in state_in).1)
+
+nonzero : (r : Float) → Q.◌≤◌ (1 // 16) (val r) → Q.◌<◌ Q.𝟘 (val r)
+nonzero r r1 = lin r1 (reify atom) unfold follows in tt
+
+velocity_sized : (r m e : Float) → StateBox r m e → Sized (velocity_ieee r m) (nat (2 ^ 11))
+velocity_sized r m e state_in =
+    let ((r_fin, r1, r2), m_in, e_in) = box r m e state_in in
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt) (div_sized m r (nat 64) (nat 16)
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+      m_in r_fin (nonzero r r1) (inverse_high _ (nat 16) (nonzero r r1) (lin r1 (reify atom) unfold follows in tt)))
+
+abbrev Pos : Float → ℚ → Type 0
+Pos x n = IsFinite x × Q.◌≤◌ Q.𝟘 (val x) × Q.◌≤◌ (val x) n
+
+pos_of_made : (r : Float) (x n : ℚ)
+    → Q.◌≤◌ Q.𝟘 x → Q.◌≤◌ x n → Bound n → HasVal r (fl binary64 x) → Pos r (Q.◌*◌ (nat 2) n)
+pos_of_made r x n low high bound made =
+    let sized = rounded r x n bound (lin (low & high) (reify atom) unfold follows in tt, high) made in
+    (sized.0, subst (λ z. Q.◌≤◌ Q.𝟘 z) (sym made.1) (fl_nonneg binary64 x low), sized.2)
+
+ratio_pos : (gamma r p : Float)
+    → GammaDomain gamma
+    → IsFinite r × Q.◌≤◌ (1 // 16) (val r) × Q.◌≤◌ (val r) (nat 16)
+    → Pos p (nat (2 ^ 27))
+    → Pos (Ieee.div binary64 (Ieee.mul binary64 gamma p) r) (nat (2 ^ 38))
+ratio_pos gamma r p g_in (r_fin, r1, r2) (p_fin, p1, p2) =
+    let (g_fin, _, g2) = gamma_sized gamma g_in in
+    let g1 : Q.◌≤◌ Q.𝟙 (val gamma) = rat_reflects (nat 1) (val gamma) (≤_of_< _ _ g_in.1) in
+    let m1 : Q.◌≤◌ Q.𝟘 (Q.◌*◌ (val gamma) (val p)) = lin (p1 & g1 ✕ p1) (reify atom) unfold follows in tt in
+    let m2 : Q.◌≤◌ (Q.◌*◌ (val gamma) (val p)) (nat (2 ^ 31)) =
+      lin (p1 & p2 & g2 ✕ p1) (reify atom) unfold follows in tt in
+    let b1 : Bound (nat (2 ^ 31)) =
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let (q_fin, q1, q2) = pos_of_made _ _ (nat (2 ^ 31)) m1 m2 b1
+          (mul_val binary64 gamma p g_fin p_fin
+            (in_range _ _ b1 (lin m1 (reify atom) unfold follows in tt, m2))) in
+    let r_pos = nonzero r r1 in
+    let i_low : Q.◌≤◌ Q.𝟘 (inv (val r)) = lin (inv-pos (val r) r_pos) (reify atom) unfold follows in tt in
+    let i_high = inverse_high (val r) (nat 16) r_pos (lin r1 (reify atom) unfold follows in tt) in
+    let d1 : Q.◌≤◌ Q.𝟘 (Q.◌/◌ (val (Ieee.mul binary64 gamma p)) (val r)) =
+      lin (q1 ✕ i_low) (reify atom) unfold follows in tt in
+    let d2 : Q.◌≤◌ (Q.◌/◌ (val (Ieee.mul binary64 gamma p)) (val r)) (nat (2 ^ 36)) =
+      lin (q1 & q2 & i_low & i_high & q2 ✕ i_low & q1 ✕ i_high) (reify atom) unfold follows in tt in
+    let b2 : Bound (nat (2 ^ 36)) =
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let (d_fin, e1, e2) = pos_of_made _ _ (nat (2 ^ 36)) d1 d2 b2
+          (div_val binary64 _ r q_fin r_fin (λ z. lin (z & r_pos) (reify atom) unfold follows in tt)
+            (in_range _ _ b2 (lin d1 (reify atom) unfold follows in tt, d2))) in
+    (d_fin, e1, lin e2 (reify atom) unfold follows in tt)
+
+root_pos : (x : Float) → Pos x (nat (2 ^ 38)) → Pos (Ieee.sqrt binary64 x) (nat (2 ^ 40))
+root_pos x (x_fin, low, high) =
+    let r_low = root_nonneg (val x) in
+    let (r_sq, _) = root_squares (val x) low in
+    let near = root_to_round_near (val x) in
+    let r_high : Q.◌≤◌ (root (val x)) (nat (2 ^ 38)) =
+      stable _ _ λ beyond.
+        lin (beyond & beyond ✕ r_low & r_sq & high) (reify atom) unfold follows in tt in
+    let t1 : Q.◌≤◌ Q.𝟘 (root_to_round (val x)) = lin (r_low & near) (reify atom) unfold follows in tt in
+    let t2 : Q.◌≤◌ (root_to_round (val x)) (nat (2 ^ 39)) =
+      lin (r_low & r_high & near) (reify atom) unfold follows in tt in
+    let b : Bound (nat (2 ^ 39)) =
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let (s_fin, s1, s2) = pos_of_made _ _ (nat (2 ^ 39)) t1 t2 b
+          (sqrt_val binary64 x x_fin low (in_range _ _ b (lin t1 (reify atom) unfold follows in tt, t2))) in
+    (s_fin, s1, lin s2 (reify atom) unfold follows in tt)
+
+pressure_pos : (gamma r m e : Float)
+    → GammaDomain gamma → StateDomain gamma r m e → Pos (pressure_ieee gamma r m e) (nat (2 ^ 27))
+pressure_pos gamma r m e g_in (state_in, p_low) =
+    let (p_fin, _, p2) = pressure_sized gamma r m e g_in state_in in
+    let p1 = rat_reflects (1 // 1024) (val (pressure_ieee gamma r m e)) p_low in
+    (p_fin, lin p1 (reify atom) unfold follows in tt, p2)
+
+sound_pos : (gamma r m e : Float)
+    → GammaDomain gamma
+    → StateDomain gamma r m e
+    → Pos (sound_ieee gamma r (pressure_ieee gamma r m e)) (nat (2 ^ 40))
+sound_pos gamma r m e g_in s_in =
+    root_pos _ (ratio_pos gamma r _ g_in (box r m e s_in.0).0 (pressure_pos gamma r m e g_in s_in))
+
+at_least : (lo x : Float) (a : ℚ) → HasVal lo a → IsFinite x
+    → Compare.le lo x ≡ true → Real.◌≤◌ (Real.rat a) (real x)
+at_least lo x a (lo_fin, lo_is) x_fin above =
+    rat_mono _ _ (subst (λ z. Q.◌≤◌ z (val x)) lo_is ((le_iff lo x lo_fin x_fin).0 (T_of_true _ above)))
+
+low_r_is : HasVal (Bits.of_bits binary64 4589168020290535424) (1 // 16)
+unfolding val
+low_r_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+high_r_is : HasVal (Bits.of_bits binary64 4625196817309499392) (nat 16)
+unfolding val
+high_r_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+low_m_is : HasVal (Bits.of_bits binary64 13857576053419016192) (Q.neg (nat 64))
+unfolding val
+low_m_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+high_m_is : HasVal (Bits.of_bits binary64 4634204016564240384) (nat 64)
+unfolding val
+high_m_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+low_e_is : HasVal (Bits.of_bits binary64 0) (nat 0)
+unfolding val
+low_e_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+high_e_is : HasVal (Bits.of_bits binary64 4652218415073722368) (nat 1024)
+unfolding val
+high_e_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+low_p_is : HasVal (Bits.of_bits binary64 4562146422526312448) (1 // 1024)
+unfolding val
+low_p_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+box_of_tests : (r m e : Float)
+    → Compare.le (Bits.of_bits binary64 4589168020290535424) r ≡ true
+    → Compare.le r (Bits.of_bits binary64 4625196817309499392) ≡ true
+    → Compare.le (Bits.of_bits binary64 13857576053419016192) m ≡ true
+    → Compare.le m (Bits.of_bits binary64 4634204016564240384) ≡ true
+    → Compare.le (Bits.of_bits binary64 0) e ≡ true
+    → Compare.le e (Bits.of_bits binary64 4652218415073722368) ≡ true
+    → StateBox r m e
+box_of_tests r m e r1 r2 m1 m2 e1 e2 =
+    let (m_fin, m_low, m_high) = between _ m _ _ _ low_m_is high_m_is m1 m2 in
+    ( between _ r _ _ _ low_r_is high_r_is r1 r2,
+      (m_fin, subst (λ z. Real.◌≤◌ z (real m)) (sym minus_64) m_low, m_high),
+      between _ e _ _ _ low_e_is high_e_is e1 e2 )
+
+not_nan_eq : (x : Float) → IsFinite x → is_nan x ≡ false
+not_nan_eq (fin _ _ _) _ = refl
+not_nan_eq _ never = absurd never
+
+gamma_two : GammaDomain two_f
+unfolding val
+gamma_two =
+    (tt,
+      (rat-lt ℝ (nat 1) (val two_f)).0 (lin tt (reify atom) unfold follows in tt),
+      rat_mono _ _ (lin tt (reify atom) unfold follows in tt))
+
+mom_flux_sized : (m u p : Float)
+    → Sized m (nat 64) → Sized u (nat (2 ^ 11)) → Sized p (nat (2 ^ 27))
+    → Sized (mom_flux_ieee m u p) (nat (2 ^ 42))
+mom_flux_sized m u p m_in u_in p_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (add_sized _ p _ _
+        (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (mul_sized m u _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) m_in u_in) p_in)
+
+en_flux_sized : (e u p : Float)
+    → Sized e (nat 1024) → Sized u (nat (2 ^ 11)) → Sized p (nat (2 ^ 27))
+    → Sized (en_flux_ieee e u p) (nat (2 ^ 42))
+en_flux_sized e u p e_in u_in p_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized _ u _ _
+        (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (add_sized e p _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) e_in p_in) u_in)
+
+abs_sized : (u : Float) (n : ℚ) → Sized u n → Sized (with_sign false u) n
+abs_sized u n (u_fin, low, high) =
+    let (a_fin, a_val) = abs_val u u_fin in
+    let size = abs-≤ ℚ_algebra (val u) n high (lin low (reify atom) unfold follows in tt) in
+    let nonneg = abs_nonneg ℚ_algebra (val u) in
+    let both = subst (λ z. Within z n) (sym a_val)
+          (lin (nonneg & size) (reify atom) unfold follows in tt, size) in
+    (a_fin, both.0, both.1)
+
+wave_end_sized : (u c : Float)
+    → Sized u (nat (2 ^ 11)) → Sized c (nat (2 ^ 40)) → Sized (wave_end_ieee u c) (nat (2 ^ 42))
+wave_end_sized u c u_in c_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (add_sized _ c _ _
+        (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (abs_sized u _ u_in) c_in)
+
+moved : (n : ℕ) (x y : Float) → x ≡ y → Sized y (nat n) → Size n x
+moved n x y is y_in = subst (Size n) (sym is) (size_of n y y_in)
+
+pos_sized : (x : Float) (n : ℚ) → Pos x n → Sized x n
+pos_sized x n (x_fin, low, high) = (x_fin, lin (low & high) (reify atom) unfold follows in tt, high)
+
+wave_nonneg : (u c : Float)
+    → Sized u (nat (2 ^ 11)) → Pos c (nat (2 ^ 40)) → Real.◌≤◌ Real.𝟘 (real (wave_end_ieee u c))
+wave_nonneg u c u_in c_in =
+    let (a_fin, a_val) = abs_val u u_in.0 in
+    let a_low : Q.◌≤◌ Q.𝟘 (val (with_sign false u)) =
+      subst (λ z. Q.◌≤◌ Q.𝟘 z) (sym a_val) (abs_nonneg ℚ_algebra (val u)) in
+    let (_, a1, a2) = abs_sized u _ u_in in
+    let sum_in : Within (Q.◌+◌ (val (with_sign false u)) (val c)) (nat (2 ^ 41)) =
+      (lin (a1 & a2 & c_in.1 & c_in.2) (reify atom) unfold follows in tt,
+        lin (a1 & a2 & c_in.1 & c_in.2) (reify atom) unfold follows in tt) in
+    let b : Bound (nat (2 ^ 41)) =
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let made = add_val binary64 _ c a_fin c_in.0 (in_range _ _ b sum_in) in
+    rat_nonneg _ (subst (λ z. Q.◌≤◌ Q.𝟘 z) (sym made.1)
+      (fl_nonneg binary64 _ (lin (a_low & c_in.1) (reify atom) unfold follows in tt)))
+
+cell_sized : (gamma r m e : Float)
+    → GammaDomain gamma
+    → StateDomain gamma r m e
+    → Sized (cell_mom_flux gamma r m e) (nat (2 ^ 42))
+      × Sized (cell_en_flux gamma r m e) (nat (2 ^ 42))
+      × Sized (cell_wave gamma r m e) (nat (2 ^ 42))
+      × Real.◌≤◌ Real.𝟘 (real (cell_wave gamma r m e))
+cell_sized gamma r m e g_in s_in =
+    let (_, m_in, e_in) = box r m e s_in.0 in
+    let u_in = velocity_sized r m e s_in.0 in
+    let p_in = pressure_sized gamma r m e g_in s_in.0 in
+    let c_in = sound_pos gamma r m e g_in s_in in
+    ( mom_flux_sized m _ _ m_in u_in p_in, en_flux_sized e _ _ e_in u_in p_in,
+      wave_end_sized _ _ u_in (pos_sized _ _ c_in), wave_nonneg _ _ u_in c_in )
+
+state_sizes : (r m e : Float) → StateBox r m e → Size 1024 r × Size 1024 m × Size 1024 e
+state_sizes r m e state_in =
+    let ((r_fin, r1, r2), m_in, e_in) = box r m e state_in in
+    ( size_of 1024 r (r_fin, lin r1 (reify atom) unfold follows in tt, lin r2 (reify atom) unfold follows in tt),
+      size_of 1024 m (wider m _ _ (lin tt (reify atom) unfold follows in tt) m_in),
+      size_of 1024 e e_in )
+
+lt_yes : (a b : Float) → IsFinite a → IsFinite b → Compare.lt a b ≡ true → Real.◌≤◌ (real a) (real b)
+lt_yes a b a_fin b_fin below =
+    rat_mono _ _ (lin ((lt_iff a b a_fin b_fin).0 (T_of_true _ below)) (reify atom) unfold follows in tt)
+
+lt_no : (a b : Float) → IsFinite a → IsFinite b → Compare.lt a b ≡ false → Real.◌≤◌ (real b) (real a)
+lt_no a b a_fin b_fin above =
+    ≤_of_not-lt (real b) (real a) λ less.
+      absurd (grind_qf (above, true_of_T _ ((lt_iff a b a_fin b_fin).1 ((rat-lt ℝ _ _).1 less))))
+
+to_size : (n : ℕ) (x y : Float) → x ≡ y → Size n x → Size n y
+to_size n x y is x_in = subst (Size n) is x_in
+
+eighth_size : Size 1024 (Bits.of_bits binary64 4593671619917905920)
+unfolding val
+eighth_size = size_of 1024 (Bits.of_bits binary64 4593671619917905920)
+    (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+zero_sized : Sized zero_f (nat (2 ^ 42))
+unfolding val
+zero_sized =
+    (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+dx_low : IsFinite dx_f × Q.◌≤◌ (1 // 128) (val dx_f)
+unfolding val
+dx_low = (tt, lin tt (reify atom) unfold follows in tt)
+
+end_is : HasVal end_f (1 // 8)
+unfolding val
+end_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+in_time : (t : Float) → Compare.le zero_f t ≡ true → Compare.le t end_f ≡ true → TimeDomain t
+in_time t above below = between zero_f t end_f (nat 0) (1 // 8) low_e_is end_is above below
+
+zero_time : TimeDomain zero_f
+zero_time = in_time zero_f refl refl
+
+ratio_size : (dt : Float)
+    → Compare.le zero_f dt ≡ true → Compare.le dt end_f ≡ true → Size 1024 (Ieee.div binary64 dt dx_f)
+ratio_size dt above below =
+    let (dt_fin, d1, d2) = in_time dt above below in
+    let low = rat_reflects (nat 0) (val dt) d1 in
+    let high = rat_reflects (val dt) (1 // 8) d2 in
+    let (dx_fin, dx_big) = dx_low in
+    let dx_pos : Q.◌<◌ Q.𝟘 (val dx_f) = lin dx_big (reify atom) unfold follows in tt in
+    let dt_in : Sized dt (nat 1) =
+      (dt_fin, lin low (reify atom) unfold follows in tt, lin high (reify atom) unfold follows in tt) in
+    size_of 1024 (Ieee.div binary64 dt dx_f)
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (div_sized dt dx_f (nat 1) (nat 128)
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          dt_in dx_fin dx_pos
+          (inverse_high _ (nat 128) dx_pos (lin dx_big (reify atom) unfold follows in tt))))
+
+pick : (b c : Bool) (x y : Float) → b ≡ c → cond b x y ≡ cond c x y
+pick b c x y is = ap (λ z. cond z x y) is
+
+smaller_yes : (a b : Float) → Compare.lt a b ≡ true → smaller_ieee a b ≡ a
+smaller_yes a b is = pick _ _ a b is
+
+smaller_no : (a b : Float) → Compare.lt a b ≡ false → smaller_ieee a b ≡ b
+smaller_no a b is = pick _ _ a b is
+
+pub pressure_f64-not_nan_div-result : pressure_f64-not_nan_div-result-goal
+pressure_f64-not_nan_div-result known =
+    not_nan_T _ (pressure_parts _ _ _ _ known.requires.0 known.requires.1).0.0
+
+pub pressure_f64-not_nan_sub-result-2 : pressure_f64-not_nan_sub-result-2-goal
+pressure_f64-not_nan_sub-result-2 known =
+    not_nan_T _ (pressure_parts _ _ _ _ known.requires.0 known.requires.1).1.0
+
+pub pressure_f64-not_nan_mul-result-3 : pressure_f64-not_nan_mul-result-3-goal
+pressure_f64-not_nan_mul-result-3 known =
+    not_nan_T _ (pressure_sized _ _ _ _ known.requires.0 known.requires.1).0
+
+pub pressure_f64-returns : pressure_f64-returns-goal
+pressure_f64-returns known =
+    ((pressure_sized _ _ _ _ known.requires.0 known.requires.1).0, refl)
+
+pub state_ok-pressure_f64-requires : state_ok-pressure_f64-requires-goal
+state_ok-pressure_f64-requires known =
+    (known.requires,
+      box_of_tests _ _ _ known.if-r.is known.if-r-le.is known.if-m.is known.if-m-le.is known.if-e.is
+        known.if-e-le.is)
+
+pub state_ok-returns : state_ok-returns-goal
+state_ok-returns known =
+    elim known.after-if-r.branch [
+    | inl w ↦
+        let is = w.pressure_f64.ensures.value.1 in
+        ( grind_qf (w.if-r.is, w.if-r-le.is, w.if-m.is, w.if-m-le.is, w.if-e.is, w.if-e-le.is, w.value-is, is),
+          λ yes.
+            let above = sym w.value-is ∙ yes in
+            (box_of_tests _ _ _ w.if-r.is w.if-r-le.is w.if-m.is w.if-m-le.is w.if-e.is w.if-e-le.is,
+              subst (λ z. Real.◌≤◌ (Real.rat (1 // 1024)) (real z)) is
+                (at_least _ _ _ low_p_is w.pressure_f64.ensures.value.0 above)) )
+    | inr w ↦
+        ( elim w.not-then-r.branch [
+          | inl v ↦ grind_qf (w.value-is, v.if-r.is)
+          | inr (inl v) ↦ grind_qf (w.value-is, v.if-r.is, v.if-r-le.is)
+          | inr (inr (inl v)) ↦ grind_qf (w.value-is, v.if-r.is, v.if-r-le.is, v.if-m.is)
+          | inr (inr (inr (inl v))) ↦
+              grind_qf (w.value-is, v.if-r.is, v.if-r-le.is, v.if-m.is, v.if-m-le.is)
+          | inr (inr (inr (inr (inl v)))) ↦
+              grind_qf (w.value-is, v.if-r.is, v.if-r-le.is, v.if-m.is, v.if-m-le.is, v.if-e.is)
+          | inr (inr (inr (inr (inr v)))) ↦
+              grind_qf (w.value-is, v.if-r.is, v.if-r-le.is, v.if-m.is, v.if-m-le.is, v.if-e.is, v.if-e-le.is)
+          ],
+          λ yes. absurd (grind_qf (w.value-is, yes)) )
+    ]
+
+pub primitive_f64-sqrt-c-requires : primitive_f64-sqrt-c-requires-goal
+primitive_f64-sqrt-c-requires known =
+    let is = known.pressure_f64-p.ensures.value.1 in
+    subst (λ z. is_nan (sound_ieee known.args.gamma known.args.r z) ≡ false) (sym is)
+      (not_nan_eq _ (sound_pos _ _ _ _ known.requires.0 known.requires.1).0)
+
+pub primitive_f64-returns : primitive_f64-returns-goal
+primitive_f64-returns known =
+    let (p_fin, p_is) = known.pressure_f64-p.ensures.value in
+    let (c_fin, c_low, _) = sound_pos _ _ _ _ known.requires.0 known.requires.1 in
+    let c_is = known.sqrt-c.ensures.value in
+    let c_as = c_is ∙ ap (sound_ieee known.args.gamma known.args.r) p_is in
+    ( (subst IsFinite (sym known.u.is) (velocity_sized _ _ _ known.requires.1.0).0, known.u.is),
+      (p_fin, p_is, subst (λ z. Real.◌≤◌ (Real.rat (1 // 1024)) (real z)) (sym p_is) known.requires.1.1),
+      (subst IsFinite (sym c_as) c_fin, c_is,
+        subst (λ z. Real.◌≤◌ Real.𝟘 (real z)) (sym c_as) (rat_nonneg _ c_low)) )
+
+pub cell_flux_f64-not_nan_mul-en : cell_flux_f64-not_nan_mul-en-goal
+cell_flux_f64-not_nan_mul-en known =
+    let ((_, u_is), (_, p_is, _), _) = known.primitive_f64-w.ensures.value in
+    let en_is = ap₂ (en_flux_ieee known.args.e) u_is p_is in
+    let (_, en_in, _, _) = cell_sized _ _ _ _ known.requires.0 known.requires.1 in
+    not_nan_T _ (subst IsFinite (sym en_is) en_in.0)
+
+pub cell_flux_f64-returns : cell_flux_f64-returns-goal
+cell_flux_f64-returns known =
+    let ((_, u_is), (_, p_is, _), (_, c_is, _)) = known.primitive_f64-w.ensures.value in
+    let c_as = c_is ∙ ap (sound_ieee known.args.gamma known.args.r) p_is in
+    let mom_is = known.mom.is ∙ ap₂ (mom_flux_ieee known.args.m) u_is p_is in
+    let en_is = known.en.is ∙ ap₂ (en_flux_ieee known.args.e) u_is p_is in
+    let wave_is = known.wave.is
+          ∙ ap (λ z. Ieee.add binary64 z known.primitive_f64-w.result.c) known.abs.ensures.value
+          ∙ ap₂ wave_end_ieee u_is c_as in
+    let (mom_in, en_in, wave_in, wave_low) = cell_sized _ _ _ _ known.requires.0 known.requires.1 in
+    ( (moved (2 ^ 42) _ _ mom_is mom_in, mom_is),
+      (moved (2 ^ 42) _ _ en_is en_in, en_is),
+      (moved (2 ^ 42) _ _ wave_is wave_in, wave_is,
+        subst (λ z. Real.◌≤◌ Real.𝟘 (real z)) (sym wave_is) wave_low) )
+
+pub initial_r-returns : initial_r-returns-goal
+unfolding initial_r
+initial_r-returns _ = refl
+
+pub initial_m-returns : initial_m-returns-goal
+unfolding initial_m
+initial_m-returns _ = refl
+
+pub initial_e-returns : initial_e-returns-goal
+unfolding initial_e
+initial_e-returns _ = refl
+
+pub reference_r-returns : reference_r-returns-goal
+unfolding reference_r
+reference_r-returns _ = refl
+
+pub reference_m-returns : reference_m-returns-goal
+unfolding reference_m
+reference_m-returns _ = refl
+
+pub reference_e-returns : reference_e-returns-goal
+unfolding reference_e
+reference_e-returns _ = refl
+
+-- ==== Phase 1S: columns of an array of cells
+
+tab_at : (n : ℕ) (f : ℕ → Float) (k : ℕ) → k <ℕ n → cell (tab n f) k ≡ f k
+unfolding tab
+tab_at zero f k lt = absurd (omega lt)
+tab_at (suc n) f zero lt = refl
+tab_at (suc n) f (suc k) lt = tab_at n (λ i. f (suc i)) k (omega lt)
+
+tab_length : (n : ℕ) (f : ℕ → Float) → length (tab n f) ≡ n
+unfolding tab
+tab_length zero f = refl
+tab_length (suc n) f = ap suc (tab_length n (λ i. f (suc i)))
+
+tab_ext : (n : ℕ) (f : ℕ → Float) (xs : List Float)
+    → length xs ≡ n → ((k : ℕ) → k <ℕ n → f k ≡ cell xs k) → tab n f ≡ xs
+unfolding tab
+tab_ext zero f [] len same = refl
+tab_ext zero f (x ∷ xs) len same = absurd (omega len)
+tab_ext (suc n) f [] len same = absurd (omega len)
+tab_ext (suc n) f (x ∷ xs) len same =
+    ap₂ (λ a b. a ∷ b) (same 0 omega) (tab_ext n (λ i. f (suc i)) xs (omega len) (λ k lt. same (suc k) (omega lt)))
+
+col_at : (c : ℕ) (u : List (List Float)) (k : ℕ) → k <ℕ 80 → cell (col c u) k ≡ B.at (B.row u k) c
+col_at c u k lt = tab_at 80 (λ k. B.at (B.row u k) c) k lt
+
+six : (h : (a b c d e f : Float) → Float) {a b c d e f a' b' c' d' e' f' : Float}
+    → a ≡ a' → b ≡ b' → c ≡ c' → d ≡ d' → e ≡ e' → f ≡ f' → h a b c d e f ≡ h a' b' c' d' e' f'
+six h {a = a} {b = b} {c = c} {d = d} {e = e} {f = f} {a' = a'} {b' = b'} {c' = c'} {d' = d'} {e' = e'} p q r s t u =
+    ap (λ z. h z b c d e f) p ∙ ap (λ z. h a' z c d e f) q ∙ ap (λ z. h a' b' z d e f) r
+    ∙ ap (λ z. h a' b' c' z e f) s ∙ ap (λ z. h a' b' c' d' z f) t ∙ ap (λ z. h a' b' c' d' e' z) u
+
+right_inside : (k : ℕ) → right 79 k <ℕ 80
+right_inside k = Nat.mod-lt (suc k) omega
+
+-- A function of two neighbour cells, on the columns and on the cells
+pair_at : (h : (a b c d e f : Float) → Float) (u : List (List Float)) (k : ℕ) → k <ℕ 80
+    → h (cell (col 0 u) k) (cell (col 1 u) k) (cell (col 2 u) k)
+          (cell (col 0 u) (right 79 k)) (cell (col 1 u) (right 79 k)) (cell (col 2 u) (right 79 k))
+      ≡ h (B.at (B.row u k) 0) (B.at (B.row u k) 1) (B.at (B.row u k) 2)
+          (B.at (B.row u (B.next 80 k)) 0) (B.at (B.row u (B.next 80 k)) 1) (B.at (B.row u (B.next 80 k)) 2)
+pair_at h u k lt =
+    let r = right_inside k in
+    six h (col_at 0 u k lt) (col_at 1 u k lt) (col_at 2 u k lt) (col_at 0 u _ r) (col_at 1 u _ r) (col_at 2 u _ r)
+
+good_columns : (u : List (List Float)) → B.AllGood 80 good_cell u → AllStates two_f (col 0 u) (col 1 u) (col 2 u)
+good_columns u all k lt =
+    subst (λ z. StateDomain two_f (cell (col 0 u) k) (cell (col 1 u) k) z) (sym (col_at 2 u k lt))
+      (subst (λ z. StateDomain two_f (cell (col 0 u) k) z (B.at (B.row u k) 2)) (sym (col_at 1 u k lt))
+        (subst (λ z. StateDomain two_f z (B.at (B.row u k) 1) (B.at (B.row u k) 2)) (sym (col_at 0 u k lt))
+          (all k lt)))
+
+-- ---- Sizes of the faces and of the largest speed
+
+cell_size : (u : List Float) → good_cell u
+    → Size 1024 (B.at u 0) × Size 1024 (B.at u 1) × Size 1024 (B.at u 2)
+cell_size u u_in = state_sizes _ _ _ u_in.0
+
+wave_size : (u : List Float) → good_cell u → Size (2 ^ 42) (euler_wave u)
+wave_size u u_in = size_of (2 ^ 42) _ (cell_sized _ _ _ _ gamma_two u_in).2
+
+larger_is : (a b : Float) → Size (2 ^ 42) a → Size (2 ^ 42) b
+    → Size (2 ^ 42) (larger_ieee a b)
+      × Real.◌≤◌ (real a) (real (larger_ieee a b)) × Real.◌≤◌ (real b) (real (larger_ieee a b))
+larger_is a b a_in b_in = by_test (Compare.lt a b) refl
+  where
+    by_test : (t : Bool) → Compare.lt a b ≡ t
+        → Size (2 ^ 42) (larger_ieee a b)
+          × Real.◌≤◌ (real a) (real (larger_ieee a b)) × Real.◌≤◌ (real b) (real (larger_ieee a b))
+    by_test true is =
+        let now = sym (pick _ _ b a is) in
+        ( subst (Size (2 ^ 42)) now b_in,
+          subst (λ z. Real.◌≤◌ (real a) (real z)) now (lt_yes a b a_in.0 b_in.0 is),
+          subst (λ z. Real.◌≤◌ (real b) (real z)) now (r_refl _) )
+    by_test false is =
+        let now = sym (pick _ _ b a is) in
+        ( subst (Size (2 ^ 42)) now a_in,
+          subst (λ z. Real.◌≤◌ (real a) (real z)) now (r_refl _),
+          subst (λ z. Real.◌≤◌ (real b) (real z)) now (lt_no a b a_in.0 b_in.0 is) )
+
+speed_size : (l r : List Float) → good_cell l → good_cell r → Size (2 ^ 42) (euler_speed l r)
+speed_size l r l_in r_in = (larger_is _ _ (wave_size l l_in) (wave_size r r_in)).0
+
+flux_size : (u : List Float) → good_cell u → (c : ℕ) → c <ℕ 3 → Size (2 ^ 42) (euler_flux u c)
+flux_size u u_in zero _ =
+    size_of (2 ^ 42) _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (sized_of 1024 _ (cell_size u u_in).1))
+flux_size u u_in (suc zero) _ = size_of (2 ^ 42) _ (cell_sized _ _ _ _ gamma_two u_in).0
+flux_size u u_in (suc (suc zero)) _ = size_of (2 ^ 42) _ (cell_sized _ _ _ _ gamma_two u_in).1
+flux_size u u_in (suc (suc (suc c))) lt = absurd (omega lt)
+
+at_size : (u : List Float) → good_cell u → (c : ℕ) → c <ℕ 3 → Size 1024 (B.at u c)
+at_size u u_in zero _ = (cell_size u u_in).0
+at_size u u_in (suc zero) _ = (cell_size u u_in).1
+at_size u u_in (suc (suc zero)) _ = (cell_size u u_in).2
+at_size u u_in (suc (suc (suc c))) lt = absurd (omega lt)
+
+face_size : (l r : List Float) → good_cell l → good_cell r → (c : ℕ) → c <ℕ 3 → Size (2 ^ 60) (euler_face l r c)
+face_size l r l_in r_in c lt =
+    size_of (2 ^ 60) _
+      (face_in _ _ _ _ _
+        (speed_size l r l_in r_in, flux_size l l_in c lt, flux_size r r_in c lt, at_size l l_in c lt, at_size r r_in c lt))
+
+-- The largest of the first m speeds: its size, it is not below any of them, and it is the one of E1-6.
+top_is : (u : List (List Float)) → B.AllGood 80 good_cell u → (m : ℕ) → m ≤ℕ 80
+    → Size (2 ^ 42) (top_speed euler_speed u 80 m)
+      × ((k : ℕ) → k <ℕ m
+        → Real.◌≤◌ (real (wave_at two_f (col 0 u) (col 1 u) (col 2 u) k)) (real (top_speed euler_speed u 80 m)))
+      × (top_speed euler_speed u 80 m ≡ top_wave m two_f (col 0 u) (col 1 u) (col 2 u))
+unfolding top_speed top_wave
+top_is u all zero _ = (size_of (2 ^ 42) _ zero_sized, λ k lt. absurd (omega lt), refl)
+top_is u all (suc m) fits =
+    let inside : m <ℕ 80 = omega fits in
+    let (old_in, old_all, old_is) = top_is u all m (omega fits) in
+    let here = pair_at (pair_wave two_f) u m inside in
+    let (now_in, now_old, now_new) =
+          larger_is (top_speed euler_speed u 80 m) (euler_speed (B.row u m) (B.row u (B.next 80 m))) old_in
+            (speed_size (B.row u m) (B.row u (B.next 80 m)) (all m inside) (all _ (right_inside m))) in
+    ( now_in,
+      λ k lt.
+        upto
+          (λ k. Real.◌≤◌ (real (wave_at two_f (col 0 u) (col 1 u) (col 2 u) k))
+            (real (top_speed euler_speed u 80 (suc m)))) m
+          (subst (λ z. Real.◌≤◌ (real z) (real (top_speed euler_speed u 80 (suc m)))) (sym here) now_new)
+          (λ k less. r_trans _ _ _ (old_all k less) now_old) k lt,
+      ap₂ larger_ieee old_is (sym here) )
+
+-- ---- One generic step is one step of E1-6
+
+left_prev : (k : ℕ) → left 79 k ≡ prev 80 k
+unfolding left prev
+left_prev zero = refl
+left_prev (suc k) = refl
+
+update_col : (c : ℕ) → c <ℕ 3 → (k : Float) (f : ℕ → Float) (u u1 : List (List Float))
+    → ((i : ℕ) → i <ℕ 80 → f i ≡ euler_face (B.row u i) (B.row u (B.next 80 i)) c)
+    → B.StepOf 3 80 k euler_face u u1
+    → UpdateResult k (col c u) (tab 80 f) (col c u1)
+update_col c c_in k f u u1 f_is made =
+    ( tab_length 80 _,
+      λ i inside.
+        let (small, is) = made i inside c c_in in
+        let l_in : left 79 i <ℕ 80 = subst (λ z. z <ℕ 80) (sym (left_prev i)) (prev_inside 80 i inside) in
+        let here = col_at c u1 i inside in
+        let mine : cell (tab 80 f) i ≡ euler_face (B.row u i) (B.row u (B.next 80 i)) c =
+              tab_at 80 f i inside ∙ f_is i inside in
+        let other : cell (tab 80 f) (left 79 i) ≡ euler_face (B.row u (prev 80 i)) (B.row u i) c =
+              tab_at 80 f _ l_in ∙ f_is _ l_in
+                ∙ ap (λ z. euler_face (B.row u z) (B.row u (B.next 80 z)) c) (left_prev i)
+                ∙ ap (λ z. euler_face (B.row u (prev 80 i)) (B.row u z) c) (next_prev 80 i inside) in
+        ( subst IsFinite (sym here) small.0,
+          here ∙ is
+            ∙ ap (λ z. update_ieee k z (euler_face (B.row u i) (B.row u (B.next 80 i)) c)
+                (euler_face (B.row u (prev 80 i)) (B.row u i) c)) (sym (col_at c u i inside))
+            ∙ ap₂ (update_ieee k (cell (col c u) i)) (sym mine) (sym other) ) )
+
+faces_col : (h : ℕ → Float) (c : ℕ) → c <ℕ 3 → (u : List (List Float)) → B.AllGood 80 good_cell u
+    → ((i : ℕ) → i <ℕ 80 → h i ≡ euler_face (B.row u i) (B.row u (B.next 80 i)) c)
+    → (k : ℕ) → k <ℕ 80 → Size (2 ^ 60) (cell (tab 80 h) k) × (cell (tab 80 h) k ≡ h k)
+faces_col h c c_in u all is k lt =
+    let here = tab_at 80 h k lt in
+    ( subst (Size (2 ^ 60)) (sym (here ∙ is k lt)) (face_size (B.row u k) (B.row u (B.next 80 k)) (all k lt) (all _ (right_inside k)) c c_in), here )
+
+step_columns : (t t1 : Float) (u u1 : List (List Float))
+    → B.AllGood 80 good_cell u
+    → t1 ≡ cfl_time t (top_speed euler_speed u 80 80)
+    → B.StepOf 3 80 (cfl_lam t (top_speed euler_speed u 80 80)) euler_face u u1
+    → StepOf t (col 0 u) (col 1 u) (col 2 u) t1 (col 0 u1) (col 1 u1) (col 2 u1)
+step_columns t t1 u u1 all t_is made =
+    let mass = mass_at two_f (col 0 u) (col 1 u) (col 2 u) in
+    let mom = mom_at two_f (col 0 u) (col 1 u) (col 2 u) in
+    let en = en_at two_f (col 0 u) (col 1 u) (col 2 u) in
+    let is0 : (i : ℕ) → i <ℕ 80 → mass i ≡ euler_face (B.row u i) (B.row u (B.next 80 i)) 0 =
+          λ i lt. pair_at (face_mass two_f) u i lt in
+    let is1 : (i : ℕ) → i <ℕ 80 → mom i ≡ euler_face (B.row u i) (B.row u (B.next 80 i)) 1 =
+          λ i lt. pair_at (face_mom two_f) u i lt in
+    let is2 : (i : ℕ) → i <ℕ 80 → en i ≡ euler_face (B.row u i) (B.row u (B.next 80 i)) 2 =
+          λ i lt. pair_at (face_en two_f) u i lt in
+    ( tab 80 mass, tab 80 mom, tab 80 en, top_speed euler_speed u 80 80,
+      ( (tab_length 80 _, tab_length 80 _, tab_length 80 _), faces_col mass 0 omega u all is0,
+        faces_col mom 1 omega u all is1, faces_col en 2 omega u all is2, top_is u all 80 omega ),
+      t_is, update_col 0 omega _ mass u u1 is0 made, update_col 1 omega _ mom u u1 is1 made,
+      update_col 2 omega _ en u u1 is2 made )
+
+-- ---- The generic run is the run of E1-6
+
+trajectory_columns : (n : ℕ) (u0 : List (List Float)) (t : Float) (u : List (List Float))
+    → BlockRun 3 80 good_cell euler_face euler_speed before_end cfl_lam cfl_time n zero_f u0 t u
+    → Trajectory n (col 0 u0) (col 1 u0) (col 2 u0) t (col 0 u) (col 1 u) (col 2 u)
+unfolding BlockRun Trajectory
+trajectory_columns zero u0 t u (t_is, u_is) = (t_is, ap (col 0) u_is, ap (col 1) u_is, ap (col 2) u_is)
+trajectory_columns (suc n) u0 t u (t', u', path, all, early, t_is, made) =
+    ( t', col 0 u', col 1 u', col 2 u', trajectory_columns n u0 t' u' path, good_columns u' all, early,
+      step_columns t' t u' u all t_is made )
+
+-- ==== Goals of the crate: the model, the time rule, the arrays, the run
+
+pub impl-ModelBlock-3-for-Euler-check-state_ok-requires : impl-ModelBlock-3-for-Euler-check-state_ok-requires-goal
+impl-ModelBlock-3-for-Euler-check-state_ok-requires _ = gamma_two
+
+-- The three values that the code reads from a cell are its three components.
+cell_values : (P : Float → Float → Float → Type 0) (u : List Float) {r m e : Float}
+    → length u ≡ 3
+    → get_elem? u 0 ≡ some r → get_elem? u 1 ≡ some m → get_elem? u 2 ≡ some e
+    → P (B.at u 0) (B.at u 1) (B.at u 2) → P r m e
+cell_values P u {r = r} {m = m} {e = e} len r_is m_is e_is here =
+    subst (λ z. P r m z) (read_at u 2 3 e_is omega len)
+      (subst (λ z. P r z (B.at u 2)) (read_at u 1 3 m_is omega len)
+        (subst (λ z. P z (B.at u 1) (B.at u 2)) (read_at u 0 3 r_is omega len) here))
+
+pub impl-ModelBlock-3-for-Euler-check-returns : impl-ModelBlock-3-for-Euler-check-returns-goal
+impl-ModelBlock-3-for-Euler-check-returns known passed =
+    let u = known.args.u.now in
+    cell_values (λ r m e. StateDomain two_f r m e → good_cell u) u known.ranges.u-length
+      known.element-u.is known.element-u-2.is known.element-u-3.is (λ here. here)
+      (known.state_ok.ensures.value.1 passed)
+
+pub impl-ModelBlock-3-for-Euler-cell-cell_flux_f64-f-requires : impl-ModelBlock-3-for-Euler-cell-cell_flux_f64-f-requires-goal
+impl-ModelBlock-3-for-Euler-cell-cell_flux_f64-f-requires known =
+    ( gamma_two,
+      cell_values (StateDomain two_f) known.args.u.now known.ranges.u-length
+        known.element-u.is known.element-u-2.is known.element-u-3.is known.requires )
+
+pub impl-ModelBlock-3-for-Euler-cell-returns : impl-ModelBlock-3-for-Euler-cell-returns-goal
+impl-ModelBlock-3-for-Euler-cell-returns known =
+    let u = known.args.u.now in
+    let f = known.cell_flux_f64-f.result in
+    let ((mom_in, mom_is), (en_in, en_is), (wave_in, wave_is, _)) =
+          cell_values (λ r m e. CellFluxResult two_f r m e f.mom f.en f.wave
+              → CellFluxResult two_f (B.at u 0) (B.at u 1) (B.at u 2) f.mom f.en f.wave)
+            u known.ranges.u-length known.element-u.is known.element-u-2.is known.element-u-3.is (λ here. here)
+            known.cell_flux_f64-f.ensures.value in
+    let mass_is : B.at u 1 ≡ known.element-u-2.value =
+          read_at u 1 3 known.element-u-2.is omega known.ranges.u-length in
+    let all : B.EachIs (2 ^ 42) 3 (euler_flux u) (known.element-u-2.value ∷ f.mom ∷ f.en ∷ []) =
+          each (euler_flux u) (known.element-u-2.value ∷ f.mom ∷ f.en ∷ []) (subst (Size (2 ^ 42)) mass_is (flux_size u known.requires 0 omega), sym mass_is)
+            (mom_in, mom_is) (en_in, en_is) in
+    (all, (wave_in, wave_is))
+  where
+    each : (g : ℕ → Float) (xs : List Float)
+        → (Size (2 ^ 42) (B.at xs 0) × (B.at xs 0 ≡ g 0))
+        → (Size (2 ^ 42) (B.at xs 1) × (B.at xs 1 ≡ g 1))
+        → (Size (2 ^ 42) (B.at xs 2) × (B.at xs 2 ≡ g 2))
+        → B.EachIs (2 ^ 42) 3 g xs
+    each g xs a b c zero _ = a
+    each g xs a b c (suc zero) _ = b
+    each g xs a b c (suc (suc zero)) _ = c
+    each g xs a b c (suc (suc (suc k))) lt = absurd (omega lt)
+
+pub impl-TimeRule-for-Cfl-plan-returns : impl-TimeRule-for-Cfl-plan-returns-goal
+impl-TimeRule-for-Cfl-plan-returns known =
+    let t = known.args.t in
+    let wave = known.args.wave in
+    let S : Plan → Type 0 =
+          λ z.
+          z.ok ≡ true
+            → TimeDomain z.t × Size 1024 z.k × (z.k ≡ cfl_lam t wave) × (z.t ≡ cfl_time t wave) in
+    elim known.if-wave.branch [
+    | inr w ↦ subst S (sym w.value-is) (λ ok. absurd (grind_qf (ok)))
+    | inl w ↦
+        subst S (sym w.value-is)
+          (elim w.after-if-dt.branch [
+          | inr v ↦ subst S (sym v.value-is) (λ ok. absurd (grind_qf (ok)))
+          | inl v ↦
+              subst S (sym v.value-is)
+                (λ ok.
+                  let dt_is : w.if-by_cfl-left.dt ≡ dt_ieee t wave =
+                        elim w.if-by_cfl-left.branch [
+                        | inl u ↦
+                            u.dt-is ∙ sym (smaller_yes w.by_cfl.result w.left.result u.if-by_cfl-left.is)
+                              ∙ ap₂ smaller_ieee w.by_cfl.is w.left.is
+                        | inr u ↦
+                            u.dt-is ∙ sym (smaller_no w.by_cfl.result w.left.result u.if-by_cfl-left.is)
+                              ∙ ap₂ smaller_ieee w.by_cfl.is w.left.is
+                        ] in
+                  let t1_is : v.if-dt-left.t1 ≡ time_ieee t w.if-by_cfl-left.dt =
+                        elim v.if-dt-left.branch [
+                        | inl u ↦
+                            u.t1-is
+                              ∙ sym (pick _ _ end_f (smaller_ieee (Ieee.add binary64 t w.if-by_cfl-left.dt) end_f)
+                                  (ap (Compare.eq w.if-by_cfl-left.dt) (sym w.left.is) ∙ u.if-dt-left.is))
+                        | inr u ↦
+                            u.t1-is
+                              ∙ (elim u.if-sum-lt.branch [
+                                | inl x ↦ x.t1-is ∙ sym (smaller_yes v.sum.result end_f x.if-sum-lt.is)
+                                | inr x ↦ x.t1-is ∙ sym (smaller_no v.sum.result end_f x.if-sum-lt.is)
+                                ])
+                              ∙ ap (λ z. smaller_ieee z end_f) v.sum.is
+                              ∙ sym (pick _ _ end_f (smaller_ieee (Ieee.add binary64 t w.if-by_cfl-left.dt) end_f)
+                                  (ap (Compare.eq w.if-by_cfl-left.dt) (sym w.left.is) ∙ u.if-dt-left.is))
+                        ] in
+                  elim v.after-if-t1.branch [
+                  | inr u ↦ absurd (grind_qf (u.value-is, ok))
+                  | inl u ↦
+                      ( in_time _ u.if-t1.is u.if-t1-le.is,
+                        to_size 1024 _ _ (sym v.k.is)
+                          (ratio_size w.if-by_cfl-left.dt v.if-dt.is v.if-dt-le.is),
+                        v.k.is ∙ ap (λ z. Ieee.div binary64 z dx_f) dt_is,
+                        t1_is ∙ ap (time_ieee t) dt_is )
+                  ])
+          ])
+    ]
+
+pub cells-loop-i-preserved : cells-loop-i-preserved-goal
+cells-loop-i-preserved known =
+    let i = known.loop-i.i in
+    let inside = known.loop-i-test.is in
+    let next_i = count_up i 80 (address_space known.target) inside omega in
+    let r = known.args.r.now in
+    let m = known.args.m.now in
+    let e = known.args.e.now in
+    ( omega (next_i, inside),
+      λ k lt.
+        write_row (λ k x. (B.at x 0 ≡ cell r k) × (B.at x 1 ≡ cell m k) × (B.at x 2 ≡ cell e k)) known.loop-i.u i
+          (known.element-r.value ∷ known.element-m.value ∷ known.element-e.value ∷ [])
+          (omega (inside, known.ranges-loop-i.u-length))
+          ( sym (read_at r i 80 known.element-r.is inside known.ranges.r-length),
+            sym (read_at m i 80 known.element-m.is inside known.ranges.m-length),
+            sym (read_at e i 80 known.element-e.is inside known.ranges.e-length) )
+          known.loop-i.invariant.1 k (omega (lt, next_i)) )
+
+pub cells-returns : cells-returns-goal
+cells-returns known =
+    let all : (k : ℕ) → k <ℕ 80 → _ = λ k lt. known.loop-i.invariant.1 k (omega (known.loop-i-test.is, lt)) in
+    ( tab_ext 80 _ _ known.ranges.r-length (λ k lt. (all k lt).0),
+      tab_ext 80 _ _ known.ranges.m-length (λ k lt. (all k lt).1),
+      tab_ext 80 _ _ known.ranges.e-length (λ k lt. (all k lt).2) )
+
+pub same_col-loop-i-preserved : same_col-loop-i-preserved-goal
+same_col-loop-i-preserved known =
+    let i = known.loop-i.i in
+    let inside = known.loop-i-test.is in
+    let next_i = count_up i 80 (address_space known.target) inside omega in
+    let u = known.args.u.now in
+    let c = known.args.c in
+    let u_is = read_row u i 80 known.element-u.is inside known.ranges.u-length in
+    let x_len : length known.element-u.value ≡ 3 = grind (known.ranges.u-items-length, known.element-u.is, elements, lengths) in
+    let x_is : B.at (B.row u i) c ≡ known.element-u-2.value =
+          ap (λ z. B.at z c) u_is ∙ read_at known.element-u.value c 3 known.element-u-2.is known.requires x_len in
+    let b_is = read_at known.args.b.now i 80 known.element-b.is inside known.ranges.b-length in
+    ( omega (next_i, inside),
+      λ all k lt.
+        elim known.if-not-u-b.branch [
+        | inl w ↦ absurd (grind_qf (w.ok-is, all))
+        | inr w ↦
+            upto (λ n. Compare.eq (B.at (B.row u n) c) (cell known.args.b.now n) ≡ true) i
+              (ap₂ Compare.eq x_is b_is ∙ w.if-not-u-b.is)
+              (known.loop-i.invariant.1 (sym w.ok-is ∙ all)) k (omega (lt, next_i))
+        ] )
+
+pub same_col-returns : same_col-returns-goal
+same_col-returns known passed k lt =
+    ap (λ z. Compare.eq z (cell known.args.b.now k)) (col_at known.args.c known.args.u.now k lt)
+    ∙ known.loop-i.invariant.1 passed k (omega (known.loop-i-test.is, lt))
+
+pub run_euler-run-requires : run_euler-run-requires-goal
+run_euler-run-requires _ = zero_time
+
+pub run_euler-returns : run_euler-returns-goal
+run_euler-returns known passed =
+    let (path, all, done) = known.run.ensures.value passed in
+    ( trajectory_columns known.run.result.steps known.args.u0.now known.run.result.t known.run.result.u path,
+      good_columns known.run.result.u all, done )

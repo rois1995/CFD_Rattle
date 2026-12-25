@@ -1,0 +1,74 @@
+-- Phase 1A: loop invariants of euler1d/solver.
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+use Rattle.blocks1d_concrete.crate.given {𝓁} as given
+from Rattle.blocks1d_concrete.specs use
+    AllStates, FacesUpTo, StateDomain, TimeDomain, Trajectory, two_f, cell, left, state_test, update_ieee
+from RattleFloats.Value use IsFinite
+use RattleIeee.Compare as Compare
+from native.List use length
+from std.Bool use true
+from std.Path use ◌≡◌
+
+abbrev pub all_ok : given.all_ok-given
+all_ok = record {
+  loop-i = λ now.
+      (now.i ≤ 80)
+        × (now.ok ≡ true
+          → (k : ℕ)
+          → k < now.i
+          → StateDomain now.gamma (cell now.r.now k) (cell now.m.now k) (cell now.e.now k))
+        × (((k : ℕ)
+            → k < now.i
+            → state_test now.gamma (cell now.r.now k) (cell now.m.now k) (cell now.e.now k) ≡ true)
+          → now.ok ≡ true);
+}
+
+abbrev pub all_equal : given.all_equal-given
+all_equal = record {
+  loop-i = λ now.
+      (now.i ≤ 80)
+        × (((k : ℕ) → k < now.i → cell now.xs.now k ≡ now.x) → now.ok ≡ true);
+}
+
+abbrev pub faces_f64 : given.faces_f64-given
+faces_f64 = record {
+  loop-i = λ now.
+      (now.i ≤ 80)
+        × FacesUpTo now.i now.gamma now.r.now now.m.now now.e.now now.mass now.mom now.en now.wave;
+}
+
+abbrev pub update_f64 : given.update_f64-given
+update_f64 = record {
+  loop-i = λ now.
+      (now.i ≤ 80)
+        × (length now.out ≡ 80)
+        × ((k : ℕ)
+          → k < now.i
+          → IsFinite (cell now.out k)
+            × (cell now.out k
+              ≡ update_ieee now.k (cell now.q.now k) (cell now.f.now k) (cell now.f.now (left 79 k))));
+}
+
+abbrev pub run_f64 : given.run_f64-given
+run_f64 = record {
+  loop-i = λ now.
+      (now.i ≤ 200)
+        × (now.steps ≤ now.i)
+        × (now.ok ≡ true
+          → Trajectory now.steps now.r0.now now.m0.now now.e0.now now.t now.r now.m now.e
+            × AllStates two_f now.r now.m now.e
+            × TimeDomain now.t);
+}
+
+abbrev pub same_cells : given.same_cells-given
+same_cells = record {
+  loop-i = λ now.
+      (now.i ≤ 80)
+        × (now.ok ≡ true
+          → (k : ℕ)
+          → k < now.i
+          → Compare.eq (cell now.a.now k) (cell now.b.now k) ≡ true);
+}

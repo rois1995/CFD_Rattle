@@ -45,7 +45,11 @@ FREE_SSD_START="$(free_bytes /media/rausa/cfdrattle_tc)"
 # Format of checks/ID.txt (paths from blocks1d/):
 # @@ FILE | LABEL       then a text, up to the next line that starts with @@. It must be in FILE exactly once
 #                       (comment lines dropped, white space normalized).
-# @@bin DIR:TARGET      a program: verified build, zero axioms, exit code 0.
+# @@same FILE | OTHER | NAMES
+#                       each definition or function of NAMES (with ", ") has the same text in FILE and in OTHER (a path
+#                       from the repository root): comment lines dropped, white space normalized. For a function, the
+#                       contract is left out if NAMES starts with "code of ".
+# @@bin DIR:TARGET      a program: verified build, zero axioms, exit code 0. //PKG:TARGET is a program outside blocks1d/.
 # @@neg DIR:TARGET | SOURCE | ORIGINAL | OLD | NEW | PROOFS | PROOF
 #                       SOURCE is ORIGINAL with OLD -> NEW on one line. TARGET must fail in the proving steps
 #                       with exactly one error, inside the proof PROOF of the file PROOFS. If PROOF starts with
@@ -56,6 +60,7 @@ FREE_SSD_START="$(free_bytes /media/rausa/cfdrattle_tc)"
 #                       call, or a jump to another function, fails too.
 # @@time DIR:TARGET | BASE | LIMIT | RUNS
 #                       median user+system CPU time of TARGET <= LIMIT * that of BASE, RUNS runs of each in turn.
+#                       Rows with the same RUNS are measured together.
 python3 - "$PKG" "$SPEC" "$WORK" <<'PY'
 import re, sys
 from pathlib import Path
@@ -81,9 +86,9 @@ def text(path):
     lines = path.read_text("utf-8").splitlines()
     return " ".join(" ".join(l for l in lines if not l.lstrip().startswith(comment)).split())
 
-blocks, lists, cur = [], {"bin": [], "neg": [], "inline": [], "time": []}, None
+blocks, lists, cur = [], {"same": [], "bin": [], "neg": [], "inline": [], "time": []}, None
 for line in spec.read_text("utf-8").splitlines():
-    m = re.match(r"@@(bin|neg|inline|time) (.*)", line)
+    m = re.match(r"@@(same|bin|neg|inline|time) (.*)", line)
     if m:
         lists[m[1]].append([p.strip() for p in m[2].split(" | ")]); cur = None
     elif line.startswith("@@ "):
@@ -101,6 +106,35 @@ for name, label, lines in blocks:
         raise SystemExit(f"ERROR: {root / name}: expected exactly one: {label}")
 print(f"CONTRACTS_AND_SPECS_OK=PASS ({len(blocks)} blocks)")
 
+def part(path, name, code):
+    lines = [l for l in path.read_text("utf-8").splitlines() if not l.lstrip().startswith("//" if path.suffix == ".rt" else "--")]
+    if path.suffix == ".rt":
+        starts = [i for i, l in enumerate(lines) if re.match(rf"(pub )?fn {re.escape(name)}\b", l)]
+        end = r"\}$"
+    else:
+        starts = [i for i, l in enumerate(lines) if re.match(rf"(abbrev |unfoldable )?pub {re.escape(name)} :", l)]
+        end = r"$"
+    if len(starts) != 1:
+        raise SystemExit(f"ERROR: {path}: expected exactly one {name}")
+    i = j = starts[0]
+    while j < len(lines) and not re.match(end, lines[j]):
+        j += 1
+    body = lines[i:j + 1]
+    if code:
+        k = [n for n, l in enumerate(body) if l == "{"]
+        head = [n for n, l in enumerate(body) if re.match(r"    (requires|ensures)|where$", l)]
+        if k and head:
+            body = body[:head[0]] + body[k[0]:]
+    return " ".join(" ".join(body).split())
+
+for name, other, names in lists["same"]:
+    code = names.startswith("code of ")
+    names = names.removeprefix("code of ").split(", ")
+    for n in names:
+        if part(root / name, n, code) != part(Path(other), n, code):
+            raise SystemExit(f"ERROR: {n} is not the same in {root / name} and {other}")
+    print(f"SAME_TEXT[{name} / {other}]=PASS ({len(names)} {'functions, code only' if code else 'definitions'})")
+
 negs = []
 for target, source, original, old, new, proofs, proof in lists["neg"]:
     good = (root / original).read_text("utf-8")
@@ -108,7 +142,7 @@ for target, source, original, old, new, proofs, proof in lists["neg"]:
         raise SystemExit(f"ERROR: {source} is not {original} with {old!r} -> {new!r}")
     lines = (root / proofs).read_text("utf-8").splitlines()
     is_impl = proof.startswith("impl") and proofs == source
-    starts = [i for i, l in enumerate(lines, 1) if (l.startswith(proof) if is_impl else re.match(rf"\s*pub {re.escape(proof)} :", l))]
+    starts = [i for i, l in enumerate(lines, 1) if (l.startswith(proof) if is_impl else re.match(rf"\s*pub {re.escape(proof)}( \{{\S+\}})? :", l))]
     if len(starts) != 1:
         raise SystemExit(f"ERROR: cannot find the proof {proof}")
     end = r"\}" if is_impl else r"(\s*pub |--|mod |\S+ :)"
@@ -121,7 +155,8 @@ for kind in ("inline", "time"):
     (work / kind).write_text("".join(" | ".join(x) + "\n" for x in lists[kind]))
 PY
 
-path_of() { echo "$PKG/${1/://}"; }
+label_of() { case "$1" in //*) echo "$1" ;; *) echo "//$PKG/$1" ;; esac; }
+path_of() { local l; l="$(label_of "$1")"; l="${l#//}"; echo "${l/://}"; }
 
 # The full guard also looks at every file of the Bazel cache (about 40 s), so it runs at the start and at the end.
 phase0a_guard "${GUARD_DIRS[@]}"
@@ -142,7 +177,7 @@ if [ "$WARM" -eq 1 ]; then VB_ARGS=(--warm); fi
 T0="$(date +%s)"
 while read -r target; do
   phase0a_guard
-  bash "$SCRIPT_DIR/verified_build.sh" "${VB_ARGS[@]}" "//$PKG/$target" "$(path_of "$target")" < /dev/null
+  bash "$SCRIPT_DIR/verified_build.sh" "${VB_ARGS[@]}" "$(label_of "$target")" "$(path_of "$target")" < /dev/null
   echo "PROGRAM[$target]=PASS (whole-program verdict, zero axioms, exit code 0)"
   VB_ARGS=(--warm)
 done < "$WORK/bin"
@@ -215,24 +250,25 @@ def run(target):
     if status != 0:
         raise SystemExit(f"ERROR: {target} ended with status {status}")
     return usage.ru_utime + usage.ru_stime
-runs = max(int(r[3]) for r in rows)
-names = list(dict.fromkeys(n for r in rows for n in (r[1], r[0])))
-times = {n: [] for n in names}
-for n in names:
-    run(n)
-for i in range(runs):
-    k = i % len(names)
-    for n in names[k:] + names[:k]:
-        times[n].append(run(n))
-for n in names:
-    t = times[n]
-    print(f"TIME[{n}]: median={statistics.median(t):.4f}s min={min(t):.4f}s max={max(t):.4f}s runs={len(t)}")
 bad = 0
-for target, base, limit, _ in rows:
-    ratio = statistics.median(times[target]) / statistics.median(times[base])
-    ok = ratio <= float(limit)
-    bad += not ok
-    print(f"RATIO[{target} / {base}]={ratio:.4f} limit={limit} {'PASS' if ok else 'FAIL'}")
+for runs in dict.fromkeys(int(r[3]) for r in rows):
+    group = [r for r in rows if int(r[3]) == runs]
+    names = list(dict.fromkeys(n for r in group for n in (r[1], r[0])))
+    times = {n: [] for n in names}
+    for n in names:
+        run(n)
+    for i in range(runs):
+        k = i % len(names)
+        for n in names[k:] + names[:k]:
+            times[n].append(run(n))
+    for n in names:
+        t = times[n]
+        print(f"TIME[{n}]: median={statistics.median(t):.6f}s min={min(t):.6f}s max={max(t):.6f}s runs={len(t)}")
+    for target, base, limit, _ in group:
+        ratio = statistics.median(times[target]) / statistics.median(times[base])
+        ok = ratio <= float(limit)
+        bad += not ok
+        print(f"RATIO[{target} / {base}]={ratio:.4f} limit={limit} {'PASS' if ok else 'FAIL'}")
 sys.exit(1 if bad else 0)
 PY
 fi

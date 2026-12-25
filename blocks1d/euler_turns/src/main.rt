@@ -1,0 +1,42 @@
+//! For the time only: many runs of the reference case on the generic solver.
+
+#![targets("x86_64-linux")]
+
+use blocks1d_euler::{cells, initial_e, initial_m, initial_r, run_euler};
+
+/// The array, turned by k cells.
+#[total]
+fn turned(xs: &[f64; 80], k: usize) -> [f64; 80] {
+    let mut out = [0.0; 80];
+    for i in 0..80 {
+        out[i] = xs[(i + k % 80) % 80];
+    }
+    out
+}
+
+/// `count` runs. The start of each run is turned by a number that depends on the result of the run before.
+#[total]
+fn turns(count: u32) -> u64 {
+    let r0 = initial_r();
+    let m0 = initial_m();
+    let e0 = initial_e();
+    let mut hash = 1_u64;
+    for t in 0..count {
+        let k = (hash % 80) as usize;
+        let end = run_euler(&cells(&turned(&r0, k), &turned(&m0, k), &turned(&e0, k)));
+        if !end.ok {
+            return 0;
+        }
+        let j = (t % 80) as usize;
+        hash = hash.rotate_left(5) ^ end.u[j][0].to_bits();
+        hash = hash.rotate_left(5) ^ end.u[j][1].to_bits();
+        hash = hash.rotate_left(5) ^ end.u[j][2].to_bits();
+    }
+    hash
+}
+
+/// The expected number was computed outside Rattle from the reference tables.
+#[total]
+fn main() -> u8 {
+    if turns(2000) == 8462208594186992699 { 0 } else { 1 }
+}

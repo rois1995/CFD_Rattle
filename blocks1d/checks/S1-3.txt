@@ -1,0 +1,301 @@
+# S1-3: texts, programs, negative tests and time limits. Read by scripts/s1_check.sh.
+
+@@ euler/src/lib.rt | Euler
+pub struct Euler {}
+
+@@ euler/src/lib.rt | impl ModelBlock for Euler
+impl ModelBlock<3> for Euler {
+    ghost good = { λ _ u. specs.good_cell u };
+    ghost flux_ieee = { λ _ u k. specs.euler_flux u k };
+    ghost wave_ieee = { λ _ u. specs.euler_wave u };
+    ghost flux_real = { λ _ u k. specs.euler_flux_real u k };
+
+    #[total]
+    fn check(&self, u: &[f64; 3]) -> bool {
+        state_ok(2.0, u[0], u[1], u[2])
+    }
+
+    #[total]
+    fn cell(&self, u: &[f64; 3]) -> Cell<3> {
+        let f = cell_flux_f64(2.0, u[0], u[1], u[2]);
+        Cell { flux: [u[1], f.mom, f.en], wave: f.wave }
+    }
+}
+
+@@ euler/src/lib.rt | Cfl
+pub struct Cfl {}
+
+@@ euler/src/lib.rt | impl TimeRule for Cfl
+impl TimeRule for Cfl {
+    ghost good_time = { λ _ t. specs.TimeDomain t };
+    ghost before_end = { λ _ t. specs.before_end t };
+    ghost lam_ieee = { λ _ t wave. specs.cfl_lam t wave };
+    ghost time_ieee = { λ _ t wave. specs.cfl_time t wave };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        t < 0.125
+    }
+
+    #[total]
+    fn plan(&self, t: f64, wave: f64) -> Plan {
+        if 0.0 < wave {
+            let left = 0.125 - t;
+            let by_cfl = 0.4 * 0.0125 / wave;
+            let dt = if by_cfl < left { by_cfl } else { left };
+            if 0.0 <= dt && dt <= 0.125 {
+                let k = dt / 0.0125;
+                let sum = t + dt;
+                let t1 = if dt == left { 0.125 } else if sum < 0.125 { sum } else { 0.125 };
+                Plan { ok: 0.0 <= t1 && t1 <= 0.125, k, t: t1 }
+            } else {
+                Plan { ok: false, k: 0.0, t }
+            }
+        } else {
+            Plan { ok: false, k: 0.0, t }
+        }
+    }
+}
+
+@@ euler/src/lib.rt | cells
+#[total]
+pub fn cells(r: &[f64; 80], m: &[f64; 80], e: &[f64; 80]) -> [[f64; 3]; 80]
+    ensures { (specs.col 0 result ≡ r.now) × (specs.col 1 result ≡ m.now) × (specs.col 2 result ≡ e.now) }
+{
+    let mut u = [[0.0; 3]; 80];
+    for i in 0..80 {
+        u[i] = [r[i], m[i], e[i]];
+    }
+    u
+}
+
+@@ euler/src/lib.rt | same_col
+#[total]
+pub fn same_col(u: &[[f64; 3]; 80], c: usize, b: &[f64; 80]) -> bool
+    requires { c < 3 }
+    ensures { result ≡ true → specs.SameCells (specs.col c u.now) b.now }
+{
+    let mut ok = true;
+    for i in 0..80 {
+        if !(u[i][c] == b[i]) {
+            ok = false;
+        }
+    }
+    ok
+}
+
+@@ euler/src/lib.rt | run_euler
+#[total]
+pub fn run_euler(u0: &[[f64; 3]; 80]) -> Run<3, 80>
+    ensures {
+        result.ok ≡ true
+          → specs.Trajectory result.steps (specs.col 0 u0.now) (specs.col 1 u0.now) (specs.col 2 u0.now)
+              result.t (specs.col 0 result.u) (specs.col 1 result.u) (specs.col 2 result.u)
+            × specs.AllStates specs.two_f (specs.col 0 result.u) (specs.col 1 result.u) (specs.col 2 result.u)
+            × (specs.before_end result.t ≡ false)
+    }
+{
+    let flux = Rusanov { model: Euler {} };
+    run::<3, 80, Rusanov<Euler>, Cfl>(&flux, &Cfl {}, 0.0, u0, 200)
+}
+
+@@ euler/specs/Lib.antt | tab
+unfoldable pub tab : (n : ℕ) → (ℕ → Float) → List Float
+tab zero f = []
+tab (suc n) f = f 0 ∷ tab n (λ i. f (suc i))
+
+@@ euler/specs/Lib.antt | col
+abbrev pub col : ℕ → List (List Float) → List Float
+col c u = tab 80 (λ k. B.at (B.row u k) c)
+
+@@ euler/specs/Lib.antt | good_cell
+abbrev pub good_cell : List Float → Type 0
+good_cell u = StateDomain two_f (B.at u 0) (B.at u 1) (B.at u 2)
+
+@@ euler/specs/Lib.antt | euler_flux
+abbrev pub euler_flux : List Float → ℕ → Float
+euler_flux u k =
+    cell (B.at u 1 ∷ cell_mom_flux two_f (B.at u 0) (B.at u 1) (B.at u 2)
+      ∷ cell_en_flux two_f (B.at u 0) (B.at u 1) (B.at u 2) ∷ []) k
+
+@@ euler/specs/Lib.antt | euler_wave
+abbrev pub euler_wave : List Float → Float
+euler_wave u = cell_wave two_f (B.at u 0) (B.at u 1) (B.at u 2)
+
+@@ euler/specs/Lib.antt | euler_speed
+abbrev pub euler_speed : (l r : List Float) → Float
+euler_speed l r = B.larger_ieee (euler_wave l) (euler_wave r)
+
+@@ euler/specs/Lib.antt | euler_face
+abbrev pub euler_face : (l r : List Float) → ℕ → Float
+euler_face l r k = B.rusanov_ieee (euler_speed l r) (euler_flux l k) (euler_flux r k) (B.at l k) (B.at r k)
+
+@@ euler/specs/Lib.antt | vel_real
+abbrev pub vel_real : List Float → ℝ
+vel_real u = real (B.at u 1) * rat (inv (val (B.at u 0)))
+
+@@ euler/specs/Lib.antt | prs_real
+abbrev pub prs_real : List Float → ℝ
+prs_real u = (whole 2 - 𝟙) * (real (B.at u 2) - real (B.at u 1) * vel_real u * rat (1 // 2))
+
+@@ euler/specs/Lib.antt | euler_flux_real
+pub euler_flux_real : List Float → ℕ → ℝ
+euler_flux_real u zero = real (B.at u 1)
+euler_flux_real u (suc zero) = flux_mom (real (B.at u 1)) (real (B.at u 2)) (vel_real u) (prs_real u)
+euler_flux_real u (suc (suc _)) = flux_en (real (B.at u 1)) (real (B.at u 2)) (vel_real u) (prs_real u)
+
+@@ euler/specs/Lib.antt | cfl_lam
+abbrev pub cfl_lam : (t wave : Float) → Float
+cfl_lam t wave = Ieee.div binary64 (dt_ieee t wave) dx_f
+
+@@ euler/specs/Lib.antt | cfl_time
+abbrev pub cfl_time : (t wave : Float) → Float
+cfl_time t wave = time_ieee t (dt_ieee t wave)
+
+@@ euler/specs/Lib.antt | StepOf
+abbrev pub StepOf : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float) → Type 0
+StepOf t r m e t1 r1 m1 e1 =
+    (mass : List Float) ×
+    (mom : List Float) ×
+    (en : List Float) ×
+    (wave : Float) ×
+      FacesResult two_f r m e mass mom en wave
+        × (t1 ≡ time_ieee t (dt_ieee t wave))
+        × UpdateResult (Ieee.div binary64 (dt_ieee t wave) dx_f) r mass r1
+        × UpdateResult (Ieee.div binary64 (dt_ieee t wave) dx_f) m mom m1
+        × UpdateResult (Ieee.div binary64 (dt_ieee t wave) dx_f) e en e1
+
+@@ euler/specs/Lib.antt | Trajectory
+unfoldable pub Trajectory : ℕ → (r0 m0 e0 : List Float) (t : Float) (r m e : List Float) → Type 0
+Trajectory zero r0 m0 e0 t r m e = (t ≡ zero_f) × (r ≡ r0) × (m ≡ m0) × (e ≡ e0)
+Trajectory (suc n) r0 m0 e0 t r m e =
+    (t' : Float) ×
+    (r' : List Float) ×
+    (m' : List Float) ×
+    (e' : List Float) ×
+      Trajectory n r0 m0 e0 t' r' m' e'
+        × AllStates two_f r' m' e'
+        × (before_end t' ≡ true)
+        × StepOf t' r' m' e' t r m e
+
+@@ euler/specs/Lib.antt | GoodRun
+abbrev pub GoodRun : Type 0
+GoodRun =
+    (t : Float) × (r : List Float) × (m : List Float) × (e : List Float) ×
+      Trajectory 95 initial_r initial_m initial_e t r m e
+        × AllStates two_f r m e
+        × (before_end t ≡ false)
+        × SameCells r reference_r
+        × SameCells m reference_m
+        × SameCells e reference_e
+
+@@ euler_run/specs/Lib.antt | GoodRun of blocks1d/euler
+pub from Rattle.blocks1d_euler.specs use GoodRun
+
+@@ euler_run/src/main.rt | main
+#[total]
+pub fn main() -> u8
+    ensures { result ≡ 0 → specs.GoodRun }
+{
+    let u0 = cells(&initial_r(), &initial_m(), &initial_e());
+    let end = run_euler(&u0);
+    if end.ok {
+        let same_r = same_col(&end.u, 0, &reference_r());
+        let same_m = same_col(&end.u, 1, &reference_m());
+        let same_e = same_col(&end.u, 2, &reference_e());
+        if end.steps == 95 && same_r && same_m && same_e { 0 } else { 2 }
+    } else {
+        1
+    }
+}
+
+@@ euler_turns/src/main.rt | turned
+#[total]
+fn turned(xs: &[f64; 80], k: usize) -> [f64; 80] {
+    let mut out = [0.0; 80];
+    for i in 0..80 {
+        out[i] = xs[(i + k % 80) % 80];
+    }
+    out
+}
+
+@@ euler_turns/src/main.rt | turns
+#[total]
+fn turns(count: u32) -> u64 {
+    let r0 = initial_r();
+    let m0 = initial_m();
+    let e0 = initial_e();
+    let mut hash = 1_u64;
+    for t in 0..count {
+        let k = (hash % 80) as usize;
+        let end = run_euler(&cells(&turned(&r0, k), &turned(&m0, k), &turned(&e0, k)));
+        if !end.ok {
+            return 0;
+        }
+        let j = (t % 80) as usize;
+        hash = hash.rotate_left(5) ^ end.u[j][0].to_bits();
+        hash = hash.rotate_left(5) ^ end.u[j][1].to_bits();
+        hash = hash.rotate_left(5) ^ end.u[j][2].to_bits();
+    }
+    hash
+}
+
+@@ euler_turns/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    if turns(2000) == 8462208594186992699 { 0 } else { 1 }
+}
+
+@@ concrete/src/main.rt | turned
+#[total]
+fn turned(xs: &[f64; 80], k: usize) -> [f64; 80] {
+    let mut out = [0.0; 80];
+    for i in 0..80 {
+        out[i] = xs[(i + k % 80) % 80];
+    }
+    out
+}
+
+@@ concrete/src/main.rt | turns
+#[total]
+fn turns(count: u32) -> u64 {
+    let r0 = initial_r();
+    let m0 = initial_m();
+    let e0 = initial_e();
+    let mut hash = 1_u64;
+    for t in 0..count {
+        let k = (hash % 80) as usize;
+        let end = run_f64(&turned(&r0, k), &turned(&m0, k), &turned(&e0, k));
+        if !end.ok {
+            return 0;
+        }
+        let j = (t % 80) as usize;
+        hash = hash.rotate_left(5) ^ end.r[j].to_bits();
+        hash = hash.rotate_left(5) ^ end.m[j].to_bits();
+        hash = hash.rotate_left(5) ^ end.e[j].to_bits();
+    }
+    hash
+}
+
+@@ concrete/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    if turns(2000) == 8462208594186992699 { 0 } else { 1 }
+}
+
+@@same euler/specs/Lib.antt | euler1d/solver/specs/Lib.antt | GammaDomain, StateBox, one_f, two_f, pressure_ieee, velocity_ieee, sound_ieee, StateDomain, state_test, PrimitiveResult, flux_mom, flux_en, mom_flux_ieee, en_flux_ieee, wave_end_ieee, Size, cell_mom_flux, cell_en_flux, cell_wave, CellFluxResult, half_f, larger_ieee, face_ieee, pair_wave, face_mass, face_mom, face_en, right, left, zero_f, cell, AllStates, mass_at, mom_at, en_at, wave_at, top_wave, FacesUpTo, FacesResult, update_ieee, UpdateResult, end_f, dx_f, cfl_f, before_end, TimeDomain, smaller_ieee, dt_ieee, time_ieee, StepOf, Trajectory, initial_r, initial_m, initial_e, reference_r, reference_m, reference_e, SameCells, GoodRun
+@@same euler/src/lib.rt | euler1d/solver/src/main.rt | initial_r, initial_m, initial_e, reference_r, reference_m, reference_e, state_ok, primitive_f64
+@@same euler/src/lib.rt | euler1d/solver/src/main.rt | code of pressure_f64, cell_flux_f64
+@@same concrete/src/main.rt | euler1d/solver/src/main.rt | code of pressure_f64, state_ok, primitive_f64, cell_flux_f64, face_f64, rusanov_f64, all_ok, faces_f64, update_f64, all_equal, constant_step_ok, cell_checks, step_f64, run_f64, same_cells, initial_r, initial_m, initial_e, reference_r, reference_m, reference_e
+
+@@bin euler_run:blocks1d_euler_run
+@@bin euler_turns:blocks1d_euler_turns
+@@bin concrete:blocks1d_concrete
+@@bin //euler1d/solver:euler1d_solver
+
+@@neg euler:blocks1d_euler.bad_mass | euler/bad_mass/lib.rt | euler/src/lib.rt | Cell { flux: [u[1], f.mom, f.en] | Cell { flux: [u[0], f.mom, f.en] | euler/proofs/Lib.antt | impl-ModelBlock-3-for-Euler-cell-returns
+
+@@neg euler:blocks1d_euler.bad_cfl | euler/bad_cfl/lib.rt | euler/src/lib.rt | 0.4 * 0.0125 / wave | 0.5 * 0.0125 / wave | euler/proofs/Lib.antt | impl-TimeRule-for-Cfl-plan-returns
+
+@@time euler_turns:blocks1d_euler_turns | concrete:blocks1d_concrete | 1.10 | 21
+@@time euler_run:blocks1d_euler_run | //euler1d/solver:euler1d_solver | 1.10 | 401
