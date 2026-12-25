@@ -29,11 +29,11 @@ pub fn main() -> u8
     if state_ok(2.0, 4.0, 4.0, 10.0) {
         let w = primitive_f64(2.0, 4.0, 4.0, 10.0);
         let f = cell_flux_f64(2.0, 4.0, 4.0, 10.0);
-        if w.u == 1.0 && w.p == 8.0 && w.c == 2.0 && f.mom == 12.0 && f.en == 18.0 && f.wave == 3.0 {
-            0
-        } else {
-            1
-        }
+        let g = rusanov_f64(2.0, 4.0, 4.0, 10.0, 4.0, 4.0, 10.0);
+        let cell_ok = w.u == 1.0 && w.p == 8.0 && w.c == 2.0;
+        let flux_ok = f.mom == 12.0 && f.en == 18.0 && f.wave == 3.0;
+        let face_ok = g.mass == 4.0 && g.mom == 12.0 && g.en == 18.0 && g.wave == 3.0;
+        if cell_ok && flux_ok && face_ok { 0 } else { 1 }
     } else {
         1
     }

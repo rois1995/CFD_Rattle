@@ -1,0 +1,127 @@
+# E1-3: texts that must be in euler1d/solver, and the negative tests. Read by scripts/e1_solver_check.sh.
+
+@@ src/main.rt | face_f64
+#[total]
+pub fn face_f64(a: f64, f_l: f64, f_r: f64, u_l: f64, u_r: f64) -> f64
+    requires {
+        specs.Size (2 ^ 42) a
+            × specs.Size (2 ^ 42) f_l
+            × specs.Size (2 ^ 42) f_r
+            × specs.Size 1024 u_l
+            × specs.Size 1024 u_r
+    }
+    ensures { specs.Size (2 ^ 60) result × (result ≡ specs.face_ieee a f_l f_r u_l u_r) }
+{
+    0.5 * (f_l + f_r) - (a * 0.5) * (u_r - u_l)
+}
+
+@@ src/main.rt | Face
+#[derive(Clone, Copy)]
+pub struct Face {
+    pub mass: f64,
+    pub mom: f64,
+    pub en: f64,
+    pub wave: f64,
+}
+
+@@ src/main.rt | rusanov_f64
+#[total]
+pub fn rusanov_f64(
+    gamma: f64, r_l: f64, m_l: f64, e_l: f64, r_r: f64, m_r: f64, e_r: f64,
+) -> Face
+    requires {
+        specs.GammaDomain gamma
+            × specs.StateDomain gamma r_l m_l e_l
+            × specs.StateDomain gamma r_r m_r e_r
+    }
+    ensures {
+        specs.FaceResult gamma r_l m_l e_l r_r m_r e_r
+          result.mass result.mom result.en result.wave
+    }
+{
+    let l = cell_flux_f64(gamma, r_l, m_l, e_l);
+    let r = cell_flux_f64(gamma, r_r, m_r, e_r);
+    let wave = if l.wave < r.wave { r.wave } else { l.wave };
+    let mass = face_f64(wave, m_l, m_r, r_l, r_r);
+    let mom = face_f64(wave, l.mom, r.mom, m_l, m_r);
+    let en = face_f64(wave, l.en, r.en, e_l, e_r);
+    Face { mass, mom, en, wave }
+}
+
+@@ src/main.rt | main
+#[total]
+pub fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    if state_ok(2.0, 4.0, 4.0, 10.0) {
+        let w = primitive_f64(2.0, 4.0, 4.0, 10.0);
+        let f = cell_flux_f64(2.0, 4.0, 4.0, 10.0);
+        let g = rusanov_f64(2.0, 4.0, 4.0, 10.0, 4.0, 4.0, 10.0);
+        let cell_ok = w.u == 1.0 && w.p == 8.0 && w.c == 2.0;
+        let flux_ok = f.mom == 12.0 && f.en == 18.0 && f.wave == 3.0;
+        let face_ok = g.mass == 4.0 && g.mom == 12.0 && g.en == 18.0 && g.wave == 3.0;
+        if cell_ok && flux_ok && face_ok { 0 } else { 1 }
+    } else {
+        1
+    }
+}
+
+@@ specs/Lib.antt | half_f
+abbrev pub half_f : Float
+half_f = Bits.of_bits binary64 4602678819172646912
+
+@@ specs/Lib.antt | rusanov_face
+abbrev pub rusanov_face : (a f_l f_r u_l u_r : ℝ) → ℝ
+rusanov_face a f_l f_r u_l u_r = (f_l + f_r) * rat (1 // 2) - a * rat (1 // 2) * (u_r - u_l)
+
+@@ specs/Lib.antt | larger_ieee
+abbrev pub larger_ieee : (a b : Float) → Float
+larger_ieee a b = cond (Compare.lt a b) b a
+
+@@ specs/Lib.antt | face_ieee
+abbrev pub face_ieee : (a f_l f_r u_l u_r : Float) → Float
+face_ieee a f_l f_r u_l u_r =
+    Ieee.sub binary64 (Ieee.mul binary64 half_f (Ieee.add binary64 f_l f_r))
+      (Ieee.mul binary64 (Ieee.mul binary64 a half_f) (Ieee.sub binary64 u_r u_l))
+
+@@ specs/Lib.antt | pair_wave
+abbrev pub pair_wave : (gamma r_l m_l e_l r_r m_r e_r : Float) → Float
+pair_wave gamma r_l m_l e_l r_r m_r e_r =
+    larger_ieee (cell_wave gamma r_l m_l e_l) (cell_wave gamma r_r m_r e_r)
+
+@@ specs/Lib.antt | face_mass
+abbrev pub face_mass : (gamma r_l m_l e_l r_r m_r e_r : Float) → Float
+face_mass gamma r_l m_l e_l r_r m_r e_r =
+    face_ieee (pair_wave gamma r_l m_l e_l r_r m_r e_r) m_l m_r r_l r_r
+
+@@ specs/Lib.antt | face_mom
+abbrev pub face_mom : (gamma r_l m_l e_l r_r m_r e_r : Float) → Float
+face_mom gamma r_l m_l e_l r_r m_r e_r =
+    face_ieee (pair_wave gamma r_l m_l e_l r_r m_r e_r)
+      (cell_mom_flux gamma r_l m_l e_l) (cell_mom_flux gamma r_r m_r e_r) m_l m_r
+
+@@ specs/Lib.antt | face_en
+abbrev pub face_en : (gamma r_l m_l e_l r_r m_r e_r : Float) → Float
+face_en gamma r_l m_l e_l r_r m_r e_r =
+    face_ieee (pair_wave gamma r_l m_l e_l r_r m_r e_r)
+      (cell_en_flux gamma r_l m_l e_l) (cell_en_flux gamma r_r m_r e_r) e_l e_r
+
+@@ specs/Lib.antt | FaceResult
+abbrev pub FaceResult : (gamma r_l m_l e_l r_r m_r e_r mass mom en wave : Float) → Type 0
+FaceResult gamma r_l m_l e_l r_r m_r e_r mass mom en wave =
+    (Size (2 ^ 60) mass × (mass ≡ face_mass gamma r_l m_l e_l r_r m_r e_r))
+      × (Size (2 ^ 60) mom × (mom ≡ face_mom gamma r_l m_l e_l r_r m_r e_r))
+      × (Size (2 ^ 60) en × (en ≡ face_en gamma r_l m_l e_l r_r m_r e_r))
+      × (Size (2 ^ 42) wave × (wave ≡ pair_wave gamma r_l m_l e_l r_r m_r e_r) × (𝟘 ≤ real wave))
+
+@@ proofs/Lib.antt | rusanov_consistent
+pub rusanov_consistent : (a f u : ℝ) → rusanov_face a f f u u ≡ f
+
+@@ proofs/Lib.antt | rusanov_balance
+pub rusanov_balance : (lam a f_l f_r u_l u_r : ℝ)
+    → Real.◌+◌
+          (Real.◌-◌ u_l (Real.◌*◌ lam (rusanov_face a f_l f_r u_l u_r)))
+          (Real.◌+◌ u_r (Real.◌*◌ lam (rusanov_face a f_l f_r u_l u_r)))
+      ≡ Real.◌+◌ u_l u_r
+
+@@neg euler1d_solver.bad_face | bad_face/main.rt | Face { mass, mom, en, wave } | Face { mass, mom: en, en: mom, wave } | rusanov_f64-returns

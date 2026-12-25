@@ -1,17 +1,22 @@
--- Phase 1A (E1-1, E1-2): proofs for euler1d/solver.
+-- Phase 1A (E1-1 to E1-3): proofs for euler1d/solver.
 
 from RattleGenerated.Prelude use ThisTarget
 mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ℕ, ◌^◌
 from Rattle.euler1d_solver.crate.needs {𝓁} use
     cell_flux_f64-not_nan_mul-en-goal, cell_flux_f64-returns-goal, main-cell_flux_f64-f-requires-goal,
+    main-rusanov_f64-g-requires-goal, rusanov_f64-returns-goal, face_f64-returns-goal, face_f64-not_nan_mul-result-3-goal,
+    face_f64-not_nan_sub-result-2-goal,
+    rusanov_f64-face_f64-mass-requires-goal,
+    rusanov_f64-face_f64-mom-requires-goal,
+    rusanov_f64-face_f64-en-requires-goal,
     main-primitive_f64-w-requires-goal, main-state_ok-requires-goal,
     pressure_f64-not_nan_div-result-goal, pressure_f64-not_nan_mul-result-3-goal,
     pressure_f64-not_nan_sub-result-2-goal, pressure_f64-returns-goal, primitive_f64-returns-goal,
     primitive_f64-sqrt-c-requires-goal, state_ok-pressure_f64-requires-goal, state_ok-returns-goal
 from Rattle.euler1d_solver.specs use
     CellFluxResult, GammaDomain, Primitive, PrimitiveResult, Size, cell_en_flux, cell_mom_flux, cell_wave,
-    en_flux_ieee, flux_en, flux_mass, flux_mom, mom_flux_ieee, wave_end, wave_end_ieee, StateBox, StateDomain, energy, momentum, one_f,
+    FaceResult, face_ieee, half_f, larger_ieee, pair_wave, rusanov_face, en_flux_ieee, flux_en, flux_mass, flux_mom, mom_flux_ieee, wave_end, wave_end_ieee, StateBox, StateDomain, energy, momentum, one_f,
     pressure_ieee, sound_ieee, two_f, velocity_ieee
 from RattleFloats.Ieee use Float, binary64, fin, inf, is_nan, nan, with_sign
 from RattleFloats.Proofs.FloatOps use
@@ -40,7 +45,7 @@ from reals.Rational.Rat use inv, nat, ℚ, ◌//◌
 from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
 from reals.Rational.RatLaws use stable, ℚ_algebra
 from reals.Solver.Order use abs-≤, abs_nonneg
-from std.Bool use false, not, true
+from std.Bool use cond, false, not, true
 from std.Logic use inl, inr
 from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
 
@@ -533,6 +538,77 @@ wave_end_bounds vel snd c_low =
       abs_le _ _ (RS.lin (RS.◌&◌ c_low (RS.◌&◌ low high)) (reify RS.atom) unfold RS.follows in tt)
         (RS.lin (RS.◌&◌ c_low (RS.◌&◌ low high)) (reify RS.atom) unfold RS.follows in tt) )
 
+-- ---- E1-3: Rusanov face
+
+half_sized : Sized half_f (nat 1)
+unfolding val
+half_sized =
+    (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+larger_sized : (a b : Float) (n : ℚ) → Sized a n → Sized b n → Sized (larger_ieee a b) n
+larger_sized a b n a_in b_in =
+    elim (Compare.lt a b) as (λ t. Sized (cond t b a) n) [ true ↦ b_in | false ↦ a_in ]
+
+face_sized : (a f_l f_r u_l u_r : Float)
+    → Sized a (nat (2 ^ 42)) → Sized f_l (nat (2 ^ 42)) → Sized f_r (nat (2 ^ 42))
+    → Sized u_l (nat 1024) → Sized u_r (nat 1024)
+    → Sized (face_ieee a f_l f_r u_l u_r) (nat (2 ^ 60))
+face_sized a f_l f_r u_l u_r a_in fl_in fr_in ul_in ur_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized _ _ _ _
+        (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (mul_sized half_f _ _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) half_sized
+          (add_sized f_l f_r _ _
+            (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) fl_in fr_in))
+        (mul_sized _ _ _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (mul_sized a half_f _ _
+            (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) a_in half_sized)
+          (sub_sized u_r u_l _ _
+            (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) ur_in ul_in)))
+
+-- The three facts back from a size in ℝ
+sized_of : (n : ℕ) (x : Float) → Size n x → Sized x (nat n)
+sized_of n x (x_fin, low, high) =
+    (x_fin,
+      rat_reflects _ _ (subst (λ z. Real.◌≤◌ z (real x)) (sym (rat-neg (nat n))) low),
+      rat_reflects _ _ high)
+
+state_sizes : (r m e : Float) → StateBox r m e → Size 1024 r × Size 1024 m × Size 1024 e
+state_sizes r m e state_in =
+    let ((r_fin, r1, r2), m_in, e_in) = box r m e state_in in
+    ( size_of 1024 r (r_fin, lin r1 (reify atom) unfold follows in tt, lin r2 (reify atom) unfold follows in tt),
+      size_of 1024 m (wider m _ _ (lin tt (reify atom) unfold follows in tt) m_in),
+      size_of 1024 e e_in )
+
+jump_sized : (a u_l u_r : Float)
+    → Sized a (nat (2 ^ 42)) → Sized u_l (nat 1024) → Sized u_r (nat 1024)
+    → Sized (Ieee.mul binary64 (Ieee.mul binary64 a half_f) (Ieee.sub binary64 u_r u_l)) (nat (2 ^ 60))
+jump_sized a u_l u_r a_in ul_in ur_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized _ _ _ _
+        (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (mul_sized a half_f _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) a_in half_sized)
+        (sub_sized u_r u_l _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) ur_in ul_in))
+
+wide : (x : Float) → Size 1024 x → Size (2 ^ 42) x
+wide x x_in = size_of (2 ^ 42) x (wider x _ _ (lin tt (reify atom) unfold follows in tt) (sized_of 1024 x x_in))
+
+-- Two equal states: the face is the flux, for any wave speed
+pub rusanov_consistent : (a f u : ℝ) → rusanov_face a f f u u ≡ f
+rusanov_consistent a f u = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+-- What the face adds to the right cell it takes from the left one
+pub rusanov_balance : (lam a f_l f_r u_l u_r : ℝ)
+    → Real.◌+◌
+          (Real.◌-◌ u_l (Real.◌*◌ lam (rusanov_face a f_l f_r u_l u_r)))
+          (Real.◌+◌ u_r (Real.◌*◌ lam (rusanov_face a f_l f_r u_l u_r)))
+      ≡ Real.◌+◌ u_l u_r
+rusanov_balance lam a f_l f_r u_l u_r = RS.ring (reify RS.atom) unfold RS.alike in tt
+
 -- ==== Goals of the crate
 
 pub pressure_f64-not_nan_div-result : pressure_f64-not_nan_div-result-goal
@@ -632,3 +708,63 @@ cell_flux_f64-returns known =
 pub main-cell_flux_f64-f-requires : main-cell_flux_f64-f-requires-goal
 main-cell_flux_f64-f-requires known =
     (gamma_two, known.state_ok.ensures.value.1 known.if-state_ok.is)
+
+face_in : (a f_l f_r u_l u_r : Float)
+    → (Size (2 ^ 42) a) × (Size (2 ^ 42) f_l) × (Size (2 ^ 42) f_r) × (Size 1024 u_l) × (Size 1024 u_r)
+    → Sized (face_ieee a f_l f_r u_l u_r) (nat (2 ^ 60))
+face_in a f_l f_r u_l u_r (a_in, fl_in, fr_in, ul_in, ur_in) =
+    face_sized a f_l f_r u_l u_r (sized_of (2 ^ 42) _ a_in) (sized_of (2 ^ 42) _ fl_in)
+      (sized_of (2 ^ 42) _ fr_in) (sized_of 1024 _ ul_in) (sized_of 1024 _ ur_in)
+
+pub face_f64-returns : face_f64-returns-goal
+face_f64-returns known = (size_of (2 ^ 60) _ (face_in _ _ _ _ _ known.requires), refl)
+
+pub face_f64-not_nan_mul-result-3 : face_f64-not_nan_mul-result-3-goal
+face_f64-not_nan_mul-result-3 known =
+    let (a_in, _, _, ul_in, ur_in) = known.requires in
+    not_nan_T _
+      (jump_sized _ _ _ (sized_of (2 ^ 42) _ a_in) (sized_of 1024 _ ul_in) (sized_of 1024 _ ur_in)).0
+
+pub face_f64-not_nan_sub-result-2 : face_f64-not_nan_sub-result-2-goal
+face_f64-not_nan_sub-result-2 known = not_nan_T _ (face_in _ _ _ _ _ known.requires).0
+
+pub rusanov_f64-face_f64-mass-requires : rusanov_f64-face_f64-mass-requires-goal
+rusanov_f64-face_f64-mass-requires known =
+    let wave_in : Size (2 ^ 42) known.if-wave-wave.wave =
+      elim known.if-wave-wave.branch [
+      | inl w ↦ subst (Size (2 ^ 42)) (sym w.wave-is) known.cell_flux_f64-r.ensures.value.2.0
+      | inr w ↦ subst (Size (2 ^ 42)) (sym w.wave-is) known.cell_flux_f64-l.ensures.value.2.0
+      ] in
+    let (r_l, m_l, e_l) = state_sizes _ _ _ known.requires.1.0 in
+    let (r_r, m_r, e_r) = state_sizes _ _ _ known.requires.2.0 in
+    (wave_in, wide _ m_l, wide _ m_r, r_l, r_r)
+
+pub rusanov_f64-face_f64-mom-requires : rusanov_f64-face_f64-mom-requires-goal
+rusanov_f64-face_f64-mom-requires known =
+    let wave_in : Size (2 ^ 42) known.if-wave-wave.wave =
+      elim known.if-wave-wave.branch [
+      | inl w ↦ subst (Size (2 ^ 42)) (sym w.wave-is) known.cell_flux_f64-r.ensures.value.2.0
+      | inr w ↦ subst (Size (2 ^ 42)) (sym w.wave-is) known.cell_flux_f64-l.ensures.value.2.0
+      ] in
+    let (r_l, m_l, e_l) = state_sizes _ _ _ known.requires.1.0 in
+    let (r_r, m_r, e_r) = state_sizes _ _ _ known.requires.2.0 in
+    (wave_in, known.cell_flux_f64-l.ensures.value.0.0, known.cell_flux_f64-r.ensures.value.0.0, m_l, m_r)
+
+pub rusanov_f64-face_f64-en-requires : rusanov_f64-face_f64-en-requires-goal
+rusanov_f64-face_f64-en-requires known =
+    let wave_in : Size (2 ^ 42) known.if-wave-wave.wave =
+      elim known.if-wave-wave.branch [
+      | inl w ↦ subst (Size (2 ^ 42)) (sym w.wave-is) known.cell_flux_f64-r.ensures.value.2.0
+      | inr w ↦ subst (Size (2 ^ 42)) (sym w.wave-is) known.cell_flux_f64-l.ensures.value.2.0
+      ] in
+    let (r_l, m_l, e_l) = state_sizes _ _ _ known.requires.1.0 in
+    let (r_r, m_r, e_r) = state_sizes _ _ _ known.requires.2.0 in
+    (wave_in, known.cell_flux_f64-l.ensures.value.1.0, known.cell_flux_f64-r.ensures.value.1.0, e_l, e_r)
+
+pub rusanov_f64-returns : rusanov_f64-returns-goal
+rusanov_f64-returns known = grind default_tactic
+
+pub main-rusanov_f64-g-requires : main-rusanov_f64-g-requires-goal
+main-rusanov_f64-g-requires known =
+    let state_in = known.state_ok.ensures.value.1 known.if-state_ok.is in
+    (gamma_two, state_in, state_in)

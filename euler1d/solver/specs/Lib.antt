@@ -1,4 +1,4 @@
--- Phase 1A (E1-1, E1-2): 1D ideal-gas Euler. Exact-real relations, f64 domains, exact IEEE operations.
+-- Phase 1A (E1-1 to E1-3): 1D ideal-gas Euler. Exact-real relations, f64 domains, exact IEEE operations.
 
 from Prim.Native.Nat use ℕ, ◌^◌
 from RattleFloats.Ieee use Float, binary64, with_sign
@@ -12,7 +12,7 @@ from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
 from reals.Field.CompleteField use rat, whole, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from reals.Rational.Rat use ◌//◌
-from std.Bool use Bool, false, ◌&&◌
+from std.Bool use Bool, cond, false, ◌&&◌
 from std.Path use ◌≡◌
 
 -- ---- Exact reals
@@ -126,3 +126,44 @@ CellFluxResult gamma r m e mom en wave =
     (Size (2 ^ 42) mom × (mom ≡ cell_mom_flux gamma r m e))
       × (Size (2 ^ 42) en × (en ≡ cell_en_flux gamma r m e))
       × (Size (2 ^ 42) wave × (wave ≡ cell_wave gamma r m e) × (𝟘 ≤ real wave))
+
+-- ==== E1-3: Rusanov face
+
+abbrev pub half_f : Float
+half_f = Bits.of_bits binary64 4602678819172646912
+
+abbrev pub rusanov_face : (a f_l f_r u_l u_r : ℝ) → ℝ
+rusanov_face a f_l f_r u_l u_r = (f_l + f_r) * rat (1 // 2) - a * rat (1 // 2) * (u_r - u_l)
+
+abbrev pub larger_ieee : (a b : Float) → Float
+larger_ieee a b = cond (Compare.lt a b) b a
+
+abbrev pub face_ieee : (a f_l f_r u_l u_r : Float) → Float
+face_ieee a f_l f_r u_l u_r =
+    Ieee.sub binary64 (Ieee.mul binary64 half_f (Ieee.add binary64 f_l f_r))
+      (Ieee.mul binary64 (Ieee.mul binary64 a half_f) (Ieee.sub binary64 u_r u_l))
+
+abbrev pub pair_wave : (gamma r_l m_l e_l r_r m_r e_r : Float) → Float
+pair_wave gamma r_l m_l e_l r_r m_r e_r =
+    larger_ieee (cell_wave gamma r_l m_l e_l) (cell_wave gamma r_r m_r e_r)
+
+abbrev pub face_mass : (gamma r_l m_l e_l r_r m_r e_r : Float) → Float
+face_mass gamma r_l m_l e_l r_r m_r e_r =
+    face_ieee (pair_wave gamma r_l m_l e_l r_r m_r e_r) m_l m_r r_l r_r
+
+abbrev pub face_mom : (gamma r_l m_l e_l r_r m_r e_r : Float) → Float
+face_mom gamma r_l m_l e_l r_r m_r e_r =
+    face_ieee (pair_wave gamma r_l m_l e_l r_r m_r e_r)
+      (cell_mom_flux gamma r_l m_l e_l) (cell_mom_flux gamma r_r m_r e_r) m_l m_r
+
+abbrev pub face_en : (gamma r_l m_l e_l r_r m_r e_r : Float) → Float
+face_en gamma r_l m_l e_l r_r m_r e_r =
+    face_ieee (pair_wave gamma r_l m_l e_l r_r m_r e_r)
+      (cell_en_flux gamma r_l m_l e_l) (cell_en_flux gamma r_r m_r e_r) e_l e_r
+
+abbrev pub FaceResult : (gamma r_l m_l e_l r_r m_r e_r mass mom en wave : Float) → Type 0
+FaceResult gamma r_l m_l e_l r_r m_r e_r mass mom en wave =
+    (Size (2 ^ 60) mass × (mass ≡ face_mass gamma r_l m_l e_l r_r m_r e_r))
+      × (Size (2 ^ 60) mom × (mom ≡ face_mom gamma r_l m_l e_l r_r m_r e_r))
+      × (Size (2 ^ 60) en × (en ≡ face_en gamma r_l m_l e_l r_r m_r e_r))
+      × (Size (2 ^ 42) wave × (wave ≡ pair_wave gamma r_l m_l e_l r_r m_r e_r) × (𝟘 ≤ real wave))
