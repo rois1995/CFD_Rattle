@@ -4,8 +4,10 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
 use Rattle.euler1d_solver.crate.given {𝓁} as given
-from Rattle.euler1d_solver.specs use FacesUpTo, StateDomain, cell, left, state_test, update_ieee
+from Rattle.euler1d_solver.specs use
+    AllStates, FacesUpTo, StateDomain, TimeDomain, Trajectory, two_f, cell, left, state_test, update_ieee
 from RattleFloats.Value use IsFinite
+use RattleIeee.Compare as Compare
 from native.List use length
 from std.Bool use true
 from std.Path use ◌≡◌
@@ -48,4 +50,25 @@ update_f64 = record {
           → IsFinite (cell now.out k)
             × (cell now.out k
               ≡ update_ieee now.k (cell now.q.now k) (cell now.f.now k) (cell now.f.now (left 79 k))));
+}
+
+abbrev pub run_f64 : given.run_f64-given
+run_f64 = record {
+  loop-i = λ now.
+      (now.i ≤ 200)
+        × (now.steps ≤ now.i)
+        × (now.ok ≡ true
+          → Trajectory now.steps now.r0.now now.m0.now now.e0.now now.t now.r now.m now.e
+            × AllStates two_f now.r now.m now.e
+            × TimeDomain now.t);
+}
+
+abbrev pub same_cells : given.same_cells-given
+same_cells = record {
+  loop-i = λ now.
+      (now.i ≤ 80)
+        × (now.ok ≡ true
+          → (k : ℕ)
+          → k < now.i
+          → Compare.eq (cell now.a.now k) (cell now.b.now k) ≡ true);
 }

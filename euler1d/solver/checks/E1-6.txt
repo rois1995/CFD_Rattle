@@ -1,0 +1,231 @@
+# E1-6: texts that must be in euler1d/solver, and the negative tests. Read by scripts/e1_solver_check.sh.
+
+@@ src/main.rt | Next
+#[derive(Clone, Copy)]
+pub struct Next {
+    pub ok: bool,
+    pub t: f64,
+    pub r: [f64; 80],
+    pub m: [f64; 80],
+    pub e: [f64; 80],
+}
+
+@@ src/main.rt | step_f64
+#[total]
+pub fn step_f64(t: f64, r: &[f64; 80], m: &[f64; 80], e: &[f64; 80]) -> Next
+    requires { specs.TimeDomain t × specs.AllStates specs.two_f r.now m.now e.now }
+    ensures {
+        result.ok ≡ true
+          → specs.TimeDomain result.t
+            × specs.StepOf t r.now m.now e.now result.t result.r result.m result.e
+    }
+{
+    let f = faces_f64(2.0, r, m, e);
+    if 0.0 < f.wave {
+        let left = 0.125 - t;
+        let by_cfl = 0.4 * 0.0125 / f.wave;
+        let dt = if by_cfl < left { by_cfl } else { left };
+        if 0.0 <= dt && dt <= 0.125 {
+            let k = dt / 0.0125;
+            let sum = t + dt;
+            let t1 = if dt == left { 0.125 } else if sum < 0.125 { sum } else { 0.125 };
+            let r1 = update_f64(k, r, &f.mass);
+            let m1 = update_f64(k, m, &f.mom);
+            let e1 = update_f64(k, e, &f.en);
+            Next { ok: 0.0 <= t1 && t1 <= 0.125, t: t1, r: r1, m: m1, e: e1 }
+        } else {
+            Next { ok: false, t, r: *r, m: *m, e: *e }
+        }
+    } else {
+        Next { ok: false, t, r: *r, m: *m, e: *e }
+    }
+}
+
+@@ src/main.rt | Run
+#[derive(Clone, Copy)]
+pub struct Run {
+    pub ok: bool,
+    pub steps: u32,
+    pub t: f64,
+    pub r: [f64; 80],
+    pub m: [f64; 80],
+    pub e: [f64; 80],
+}
+
+@@ src/main.rt | run_f64
+#[total]
+pub fn run_f64(r0: &[f64; 80], m0: &[f64; 80], e0: &[f64; 80]) -> Run
+    ensures {
+        result.ok ≡ true
+          → specs.Trajectory result.steps r0.now m0.now e0.now result.t result.r result.m result.e
+            × specs.AllStates specs.two_f result.r result.m result.e
+            × (specs.before_end result.t ≡ false)
+    }
+{
+    let mut r = *r0;
+    let mut m = *m0;
+    let mut e = *e0;
+    let mut t = 0.0;
+    let mut steps = 0;
+    let mut ok = all_ok(2.0, r0, m0, e0);
+    for i in 0..200_u32 {
+        if ok && t < 0.125 {
+            let n = step_f64(t, &r, &m, &e);
+            if n.ok && all_ok(2.0, &n.r, &n.m, &n.e) {
+                r = n.r;
+                m = n.m;
+                e = n.e;
+                t = n.t;
+                steps = steps + 1;
+            } else {
+                ok = false;
+            }
+        }
+    }
+    Run { ok: ok && !(t < 0.125), steps, t, r, m, e }
+}
+
+@@ src/main.rt | same_cells
+#[total]
+pub fn same_cells(a: &[f64; 80], b: &[f64; 80]) -> bool
+    ensures { result ≡ true → specs.SameCells a.now b.now }
+{
+    let mut ok = true;
+    for i in 0..80 {
+        if !(a[i] == b[i]) {
+            ok = false;
+        }
+    }
+    ok
+}
+
+@@ src/main.rt | cell_checks
+#[total]
+pub fn cell_checks() -> bool
+    ensures { result ≡ true }
+{
+    if state_ok(2.0, 4.0, 4.0, 10.0) {
+        let w = primitive_f64(2.0, 4.0, 4.0, 10.0);
+        let f = cell_flux_f64(2.0, 4.0, 4.0, 10.0);
+        let g = rusanov_f64(2.0, 4.0, 4.0, 10.0, 4.0, 4.0, 10.0);
+        let cell_ok = w.u == 1.0 && w.p == 8.0 && w.c == 2.0;
+        let flux_ok = f.mom == 12.0 && f.en == 18.0 && f.wave == 3.0;
+        let face_ok = g.mass == 4.0 && g.mom == 12.0 && g.en == 18.0 && g.wave == 3.0;
+        cell_ok && flux_ok && face_ok && constant_step_ok()
+    } else {
+        false
+    }
+}
+
+@@ src/main.rt | main
+#[total]
+pub fn main() -> u8
+    ensures { result ≡ 0 → specs.GoodRun }
+{
+    let r0 = initial_r();
+    let m0 = initial_m();
+    let e0 = initial_e();
+    let run = run_f64(&r0, &m0, &e0);
+    if cell_checks() && run.ok {
+        let same_r = same_cells(&run.r, &reference_r());
+        let same_m = same_cells(&run.m, &reference_m());
+        let same_e = same_cells(&run.e, &reference_e());
+        if run.steps == 95 && same_r && same_m && same_e { 0 } else { 2 }
+    } else {
+        1
+    }
+}
+
+@@ specs/Lib.antt | top_wave
+unfoldable pub top_wave : (i : ℕ) (gamma : Float) (r m e : List Float) → Float
+top_wave zero _ _ _ _ = zero_f
+top_wave (suc i) gamma r m e = larger_ieee (top_wave i gamma r m e) (wave_at gamma r m e i)
+
+@@ specs/Lib.antt | FacesUpTo
+abbrev pub FacesUpTo : (i : ℕ) (gamma : Float) (r m e mass mom en : List Float) (wave : Float) → Type 0
+FacesUpTo i gamma r m e mass mom en wave =
+    ((length mass ≡ 80) × (length mom ≡ 80) × (length en ≡ 80))
+      × ((k : ℕ) → k <ℕ i → Size (2 ^ 60) (cell mass k) × (cell mass k ≡ mass_at gamma r m e k))
+      × ((k : ℕ) → k <ℕ i → Size (2 ^ 60) (cell mom k) × (cell mom k ≡ mom_at gamma r m e k))
+      × ((k : ℕ) → k <ℕ i → Size (2 ^ 60) (cell en k) × (cell en k ≡ en_at gamma r m e k))
+      × (Size (2 ^ 42) wave
+          × ((k : ℕ) → k <ℕ i → real (wave_at gamma r m e k) ≤ real wave)
+          × (wave ≡ top_wave i gamma r m e))
+
+@@ specs/Lib.antt | end_f
+abbrev pub end_f : Float
+end_f = Bits.of_bits binary64 4593671619917905920
+
+@@ specs/Lib.antt | dx_f
+abbrev pub dx_f : Float
+dx_f = Bits.of_bits binary64 4578359381184846234
+
+@@ specs/Lib.antt | cfl_f
+abbrev pub cfl_f : Float
+cfl_f = Bits.of_bits binary64 4600877379321698714
+
+@@ specs/Lib.antt | before_end
+abbrev pub before_end : Float → Bool
+before_end t = Compare.lt t end_f
+
+@@ specs/Lib.antt | TimeDomain
+abbrev pub TimeDomain : Float → Type 0
+TimeDomain t = IsFinite t × (𝟘 ≤ real t) × (real t ≤ rat (1 // 8))
+
+@@ specs/Lib.antt | smaller_ieee
+abbrev pub smaller_ieee : (a b : Float) → Float
+smaller_ieee a b = cond (Compare.lt a b) a b
+
+@@ specs/Lib.antt | dt_ieee
+abbrev pub dt_ieee : (t wave : Float) → Float
+dt_ieee t wave =
+    smaller_ieee (Ieee.div binary64 (Ieee.mul binary64 cfl_f dx_f) wave) (Ieee.sub binary64 end_f t)
+
+@@ specs/Lib.antt | time_ieee
+abbrev pub time_ieee : (t dt : Float) → Float
+time_ieee t dt =
+    cond (Compare.eq dt (Ieee.sub binary64 end_f t)) end_f
+      (smaller_ieee (Ieee.add binary64 t dt) end_f)
+
+@@ specs/Lib.antt | StepOf
+abbrev pub StepOf : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float) → Type 0
+StepOf t r m e t1 r1 m1 e1 =
+    (mass : List Float) ×
+    (mom : List Float) ×
+    (en : List Float) ×
+    (wave : Float) ×
+      FacesResult two_f r m e mass mom en wave
+        × (t1 ≡ time_ieee t (dt_ieee t wave))
+        × UpdateResult (Ieee.div binary64 (dt_ieee t wave) dx_f) r mass r1
+        × UpdateResult (Ieee.div binary64 (dt_ieee t wave) dx_f) m mom m1
+        × UpdateResult (Ieee.div binary64 (dt_ieee t wave) dx_f) e en e1
+
+@@ specs/Lib.antt | Trajectory
+unfoldable pub Trajectory : ℕ → (r0 m0 e0 : List Float) (t : Float) (r m e : List Float) → Type 0
+Trajectory zero r0 m0 e0 t r m e = (t ≡ zero_f) × (r ≡ r0) × (m ≡ m0) × (e ≡ e0)
+Trajectory (suc n) r0 m0 e0 t r m e =
+    (t' : Float) ×
+    (r' : List Float) ×
+    (m' : List Float) ×
+    (e' : List Float) ×
+      Trajectory n r0 m0 e0 t' r' m' e'
+        × AllStates two_f r' m' e'
+        × (before_end t' ≡ true)
+        × StepOf t' r' m' e' t r m e
+
+@@ specs/Lib.antt | SameCells
+abbrev pub SameCells : (a b : List Float) → Type 0
+SameCells a b = (k : ℕ) → k <ℕ 80 → Compare.eq (cell a k) (cell b k) ≡ true
+
+@@ specs/Lib.antt | GoodRun
+abbrev pub GoodRun : Type 0
+GoodRun =
+    (t : Float) × (r : List Float) × (m : List Float) × (e : List Float) ×
+      Trajectory 95 initial_r initial_m initial_e t r m e
+        × AllStates two_f r m e
+        × (before_end t ≡ false)
+        × SameCells r reference_r
+        × SameCells m reference_m
+        × SameCells e reference_e
+
+@@neg euler1d_solver.bad_domain | bad_domain/main.rt | if n.ok && all_ok(2.0, &n.r, &n.m, &n.e) { | if n.ok && all_ok(2.0, &r, &n.m, &n.e) { | run_f64-loop-i-preserved

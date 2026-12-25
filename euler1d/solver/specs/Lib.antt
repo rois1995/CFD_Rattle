@@ -1,4 +1,4 @@
--- Phase 1A (E1-1 to E1-4): 1D ideal-gas Euler. Exact-real relations, f64 domains, exact IEEE operations.
+-- Phase 1A (E1-1 to E1-4, E1-6): 1D ideal-gas Euler. Exact-real relations, f64 domains, exact IEEE operations.
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌<◌ as ◌<ℕ◌, ◌^◌
 from RattleFloats.Ieee use Float, binary64, with_sign
@@ -14,7 +14,7 @@ from reals.Field.CompleteField use rat, whole, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌
 from reals.Rational.Rat use ◌//◌
 from native.List use get_or, length
 from std.Bool use Bool, cond, false, true, ◌&&◌
-from std.List use List
+from std.List use List, [], ◌∷◌
 from std.Path use ◌≡◌
 
 -- ---- Exact reals
@@ -243,14 +243,21 @@ wave_at gamma r m e k =
     pair_wave gamma (cell r k) (cell m k) (cell e k)
       (cell r (right 79 k)) (cell m (right 79 k)) (cell e (right 79 k))
 
--- The first i entries of the face arrays are right, and `wave` is not below their speeds.
+-- The largest of 0 and the first i face speeds
+unfoldable pub top_wave : (i : ℕ) (gamma : Float) (r m e : List Float) → Float
+top_wave zero _ _ _ _ = zero_f
+top_wave (suc i) gamma r m e = larger_ieee (top_wave i gamma r m e) (wave_at gamma r m e i)
+
+-- The first i entries of the face arrays are right, and `wave` is the largest of their speeds.
 abbrev pub FacesUpTo : (i : ℕ) (gamma : Float) (r m e mass mom en : List Float) (wave : Float) → Type 0
 FacesUpTo i gamma r m e mass mom en wave =
     ((length mass ≡ 80) × (length mom ≡ 80) × (length en ≡ 80))
       × ((k : ℕ) → k <ℕ i → Size (2 ^ 60) (cell mass k) × (cell mass k ≡ mass_at gamma r m e k))
       × ((k : ℕ) → k <ℕ i → Size (2 ^ 60) (cell mom k) × (cell mom k ≡ mom_at gamma r m e k))
       × ((k : ℕ) → k <ℕ i → Size (2 ^ 60) (cell en k) × (cell en k ≡ en_at gamma r m e k))
-      × (Size (2 ^ 42) wave × ((k : ℕ) → k <ℕ i → real (wave_at gamma r m e k) ≤ real wave))
+      × (Size (2 ^ 42) wave
+          × ((k : ℕ) → k <ℕ i → real (wave_at gamma r m e k) ≤ real wave)
+          × (wave ≡ top_wave i gamma r m e))
 
 abbrev pub FacesResult : (gamma : Float) (r m e mass mom en : List Float) (wave : Float) → Type 0
 FacesResult = FacesUpTo 80
@@ -266,3 +273,334 @@ UpdateResult k q f out =
       × ((i : ℕ) → i <ℕ 80
           → IsFinite (cell out i)
             × (cell out i ≡ update_ieee k (cell q i) (cell f i) (cell f (left 79 i))))
+
+-- ==== E1-6: the reference case (gamma = 2, dx = 1/80, CFL 0.4, end time 1/8) in f64
+
+abbrev pub end_f : Float
+end_f = Bits.of_bits binary64 4593671619917905920
+
+abbrev pub dx_f : Float
+dx_f = Bits.of_bits binary64 4578359381184846234
+
+abbrev pub cfl_f : Float
+cfl_f = Bits.of_bits binary64 4600877379321698714
+
+abbrev pub before_end : Float → Bool
+before_end t = Compare.lt t end_f
+
+abbrev pub TimeDomain : Float → Type 0
+TimeDomain t = IsFinite t × (𝟘 ≤ real t) × (real t ≤ rat (1 // 8))
+
+abbrev pub smaller_ieee : (a b : Float) → Float
+smaller_ieee a b = cond (Compare.lt a b) a b
+
+-- The time left, or CFL dx / wave if that is smaller
+abbrev pub dt_ieee : (t wave : Float) → Float
+dt_ieee t wave =
+    smaller_ieee (Ieee.div binary64 (Ieee.mul binary64 cfl_f dx_f) wave) (Ieee.sub binary64 end_f t)
+
+abbrev pub time_ieee : (t dt : Float) → Float
+time_ieee t dt =
+    cond (Compare.eq dt (Ieee.sub binary64 end_f t)) end_f
+      (smaller_ieee (Ieee.add binary64 t dt) end_f)
+
+-- (t1, r1, m1, e1) is one Rusanov + forward-Euler step after (t, r, m, e).
+abbrev pub StepOf : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float) → Type 0
+StepOf t r m e t1 r1 m1 e1 =
+    (mass : List Float) ×
+    (mom : List Float) ×
+    (en : List Float) ×
+    (wave : Float) ×
+      FacesResult two_f r m e mass mom en wave
+        × (t1 ≡ time_ieee t (dt_ieee t wave))
+        × UpdateResult (Ieee.div binary64 (dt_ieee t wave) dx_f) r mass r1
+        × UpdateResult (Ieee.div binary64 (dt_ieee t wave) dx_f) m mom m1
+        × UpdateResult (Ieee.div binary64 (dt_ieee t wave) dx_f) e en e1
+
+-- (t, r, m, e) comes from (0, r0, m0, e0) in n steps, and every state before it is in
+-- the domain and before the end time.
+unfoldable pub Trajectory : ℕ → (r0 m0 e0 : List Float) (t : Float) (r m e : List Float) → Type 0
+Trajectory zero r0 m0 e0 t r m e = (t ≡ zero_f) × (r ≡ r0) × (m ≡ m0) × (e ≡ e0)
+Trajectory (suc n) r0 m0 e0 t r m e =
+    (t' : Float) ×
+    (r' : List Float) ×
+    (m' : List Float) ×
+    (e' : List Float) ×
+      Trajectory n r0 m0 e0 t' r' m' e'
+        × AllStates two_f r' m' e'
+        × (before_end t' ≡ true)
+        × StepOf t' r' m' e' t r m e
+
+-- The tables of src/main.rt, as bit patterns
+unfoldable pub initial_r : List Float
+initial_r =
+    [ Bits.of_bits binary64 4607251834273271370, Bits.of_bits binary64 4607390237250303696,
+      Bits.of_bits binary64 4607527358957483361, Bits.of_bits binary64 4607662353993888006,
+      Bits.of_bits binary64 4607794390070227791, Bits.of_bits binary64 4607922653140185632,
+      Bits.of_bits binary64 4608046352419283438, Bits.of_bits binary64 4608164725260331390,
+      Bits.of_bits binary64 4608277041855401460, Bits.of_bits binary64 4608382609735335984,
+      Bits.of_bits binary64 4608480778039050285, Bits.of_bits binary64 4608570941526307688,
+      Bits.of_bits binary64 4608652544309226852, Bits.of_bits binary64 4608725083279515399,
+      Bits.of_bits binary64 4608788111210299845, Bits.of_bits binary64 4608841239513427992,
+      Bits.of_bits binary64 4608884140635244099, Bits.of_bits binary64 4608916550076066102,
+      Bits.of_bits binary64 4608938268020914098, Bits.of_bits binary64 4608949160571436151,
+      Bits.of_bits binary64 4608949160571436151, Bits.of_bits binary64 4608938268020914098,
+      Bits.of_bits binary64 4608916550076066102, Bits.of_bits binary64 4608884140635244100,
+      Bits.of_bits binary64 4608841239513427992, Bits.of_bits binary64 4608788111210299846,
+      Bits.of_bits binary64 4608725083279515399, Bits.of_bits binary64 4608652544309226852,
+      Bits.of_bits binary64 4608570941526307688, Bits.of_bits binary64 4608480778039050284,
+      Bits.of_bits binary64 4608382609735335984, Bits.of_bits binary64 4608277041855401458,
+      Bits.of_bits binary64 4608164725260331390, Bits.of_bits binary64 4608046352419283438,
+      Bits.of_bits binary64 4607922653140185632, Bits.of_bits binary64 4607794390070227791,
+      Bits.of_bits binary64 4607662353993888005, Bits.of_bits binary64 4607527358957483361,
+      Bits.of_bits binary64 4607390237250303697, Bits.of_bits binary64 4607251834273271370,
+      Bits.of_bits binary64 4607043587853509484, Bits.of_bits binary64 4606766781899444830,
+      Bits.of_bits binary64 4606492538485085502, Bits.of_bits binary64 4606222548412276212,
+      Bits.of_bits binary64 4605958476259596642, Bits.of_bits binary64 4605701950119680962,
+      Bits.of_bits binary64 4605454551561485346, Bits.of_bits binary64 4605217805879389446,
+      Bits.of_bits binary64 4604993172689249303, Bits.of_bits binary64 4604782036929380255,
+      Bits.of_bits binary64 4604585700321951654, Bits.of_bits binary64 4604405373347436848,
+      Bits.of_bits binary64 4604242167781598522, Bits.of_bits binary64 4604097089841021427,
+      Bits.of_bits binary64 4603971033979452534, Bits.of_bits binary64 4603864777373196240,
+      Bits.of_bits binary64 4603778975129564024, Bits.of_bits binary64 4603714156247920020,
+      Bits.of_bits binary64 4603670720358224028, Bits.of_bits binary64 4603648935257179923,
+      Bits.of_bits binary64 4603648935257179923, Bits.of_bits binary64 4603670720358224027,
+      Bits.of_bits binary64 4603714156247920020, Bits.of_bits binary64 4603778975129564025,
+      Bits.of_bits binary64 4603864777373196240, Bits.of_bits binary64 4603971033979452534,
+      Bits.of_bits binary64 4604097089841021427, Bits.of_bits binary64 4604242167781598521,
+      Bits.of_bits binary64 4604405373347436848, Bits.of_bits binary64 4604585700321951655,
+      Bits.of_bits binary64 4604782036929380256, Bits.of_bits binary64 4604993172689249305,
+      Bits.of_bits binary64 4605217805879389444, Bits.of_bits binary64 4605454551561485347,
+      Bits.of_bits binary64 4605701950119680960, Bits.of_bits binary64 4605958476259596643,
+      Bits.of_bits binary64 4606222548412276214, Bits.of_bits binary64 4606492538485085501,
+      Bits.of_bits binary64 4606766781899444831, Bits.of_bits binary64 4607043587853509484 ]
+
+unfoldable pub initial_m : List Float
+initial_m =
+    [ Bits.of_bits binary64 4611755433900641866, Bits.of_bits binary64 4611893836877674192,
+      Bits.of_bits binary64 4612030958584853857, Bits.of_bits binary64 4612165953621258502,
+      Bits.of_bits binary64 4612297989697598287, Bits.of_bits binary64 4612426252767556128,
+      Bits.of_bits binary64 4612549952046653934, Bits.of_bits binary64 4612668324887701886,
+      Bits.of_bits binary64 4612780641482771956, Bits.of_bits binary64 4612886209362706480,
+      Bits.of_bits binary64 4612984377666420781, Bits.of_bits binary64 4613074541153678184,
+      Bits.of_bits binary64 4613156143936597348, Bits.of_bits binary64 4613228682906885895,
+      Bits.of_bits binary64 4613291710837670341, Bits.of_bits binary64 4613344839140798488,
+      Bits.of_bits binary64 4613387740262614595, Bits.of_bits binary64 4613420149703436598,
+      Bits.of_bits binary64 4613441867648284594, Bits.of_bits binary64 4613452760198806647,
+      Bits.of_bits binary64 4613452760198806647, Bits.of_bits binary64 4613441867648284594,
+      Bits.of_bits binary64 4613420149703436598, Bits.of_bits binary64 4613387740262614596,
+      Bits.of_bits binary64 4613344839140798488, Bits.of_bits binary64 4613291710837670342,
+      Bits.of_bits binary64 4613228682906885895, Bits.of_bits binary64 4613156143936597348,
+      Bits.of_bits binary64 4613074541153678184, Bits.of_bits binary64 4612984377666420780,
+      Bits.of_bits binary64 4612886209362706480, Bits.of_bits binary64 4612780641482771954,
+      Bits.of_bits binary64 4612668324887701886, Bits.of_bits binary64 4612549952046653934,
+      Bits.of_bits binary64 4612426252767556128, Bits.of_bits binary64 4612297989697598287,
+      Bits.of_bits binary64 4612165953621258501, Bits.of_bits binary64 4612030958584853857,
+      Bits.of_bits binary64 4611893836877674193, Bits.of_bits binary64 4611755433900641866,
+      Bits.of_bits binary64 4611547187480879980, Bits.of_bits binary64 4611270381526815326,
+      Bits.of_bits binary64 4610996138112455998, Bits.of_bits binary64 4610726148039646708,
+      Bits.of_bits binary64 4610462075886967138, Bits.of_bits binary64 4610205549747051458,
+      Bits.of_bits binary64 4609958151188855842, Bits.of_bits binary64 4609721405506759942,
+      Bits.of_bits binary64 4609496772316619799, Bits.of_bits binary64 4609285636556750751,
+      Bits.of_bits binary64 4609089299949322150, Bits.of_bits binary64 4608908972974807344,
+      Bits.of_bits binary64 4608745767408969018, Bits.of_bits binary64 4608600689468391923,
+      Bits.of_bits binary64 4608474633606823030, Bits.of_bits binary64 4608368377000566736,
+      Bits.of_bits binary64 4608282574756934520, Bits.of_bits binary64 4608217755875290516,
+      Bits.of_bits binary64 4608174319985594524, Bits.of_bits binary64 4608152534884550419,
+      Bits.of_bits binary64 4608152534884550419, Bits.of_bits binary64 4608174319985594523,
+      Bits.of_bits binary64 4608217755875290516, Bits.of_bits binary64 4608282574756934521,
+      Bits.of_bits binary64 4608368377000566736, Bits.of_bits binary64 4608474633606823030,
+      Bits.of_bits binary64 4608600689468391923, Bits.of_bits binary64 4608745767408969017,
+      Bits.of_bits binary64 4608908972974807344, Bits.of_bits binary64 4609089299949322151,
+      Bits.of_bits binary64 4609285636556750752, Bits.of_bits binary64 4609496772316619801,
+      Bits.of_bits binary64 4609721405506759940, Bits.of_bits binary64 4609958151188855843,
+      Bits.of_bits binary64 4610205549747051456, Bits.of_bits binary64 4610462075886967139,
+      Bits.of_bits binary64 4610726148039646710, Bits.of_bits binary64 4610996138112455997,
+      Bits.of_bits binary64 4611270381526815327, Bits.of_bits binary64 4611547187480879980 ]
+
+unfoldable pub initial_e : List Float
+initial_e =
+    [ Bits.of_bits binary64 4614007233714327114, Bits.of_bits binary64 4614145636691359441,
+      Bits.of_bits binary64 4614282758398539105, Bits.of_bits binary64 4614417753434943749,
+      Bits.of_bits binary64 4614549789511283535, Bits.of_bits binary64 4614678052581241376,
+      Bits.of_bits binary64 4614801751860339182, Bits.of_bits binary64 4614920124701387132,
+      Bits.of_bits binary64 4615032441296457204, Bits.of_bits binary64 4615138009176391729,
+      Bits.of_bits binary64 4615236177480106029, Bits.of_bits binary64 4615326340967363432,
+      Bits.of_bits binary64 4615407943750282595, Bits.of_bits binary64 4615480482720571142,
+      Bits.of_bits binary64 4615543510651355590, Bits.of_bits binary64 4615596638954483737,
+      Bits.of_bits binary64 4615639540076299843, Bits.of_bits binary64 4615671949517121846,
+      Bits.of_bits binary64 4615693667461969843, Bits.of_bits binary64 4615704560012491894,
+      Bits.of_bits binary64 4615704560012491894, Bits.of_bits binary64 4615693667461969842,
+      Bits.of_bits binary64 4615671949517121847, Bits.of_bits binary64 4615639540076299843,
+      Bits.of_bits binary64 4615596638954483736, Bits.of_bits binary64 4615543510651355589,
+      Bits.of_bits binary64 4615480482720571143, Bits.of_bits binary64 4615407943750282595,
+      Bits.of_bits binary64 4615326340967363431, Bits.of_bits binary64 4615236177480106028,
+      Bits.of_bits binary64 4615138009176391727, Bits.of_bits binary64 4615032441296457204,
+      Bits.of_bits binary64 4614920124701387134, Bits.of_bits binary64 4614801751860339182,
+      Bits.of_bits binary64 4614678052581241376, Bits.of_bits binary64 4614549789511283534,
+      Bits.of_bits binary64 4614417753434943750, Bits.of_bits binary64 4614282758398539106,
+      Bits.of_bits binary64 4614145636691359441, Bits.of_bits binary64 4614007233714327115,
+      Bits.of_bits binary64 4613868402767819190, Bits.of_bits binary64 4613729999790786863,
+      Bits.of_bits binary64 4613592878083607199, Bits.of_bits binary64 4613457883047202554,
+      Bits.of_bits binary64 4613325846970862769, Bits.of_bits binary64 4613197583900904928,
+      Bits.of_bits binary64 4613073884621807122, Bits.of_bits binary64 4612955511780759170,
+      Bits.of_bits binary64 4612843195185689100, Bits.of_bits binary64 4612737627305754575,
+      Bits.of_bits binary64 4612639459002040275, Bits.of_bits binary64 4612549295514782872,
+      Bits.of_bits binary64 4612467692731863708, Bits.of_bits binary64 4612395153761575162,
+      Bits.of_bits binary64 4612332125830790715, Bits.of_bits binary64 4612278997527662568,
+      Bits.of_bits binary64 4612236096405846461, Bits.of_bits binary64 4612203686965024457,
+      Bits.of_bits binary64 4612181969020176462, Bits.of_bits binary64 4612171076469654409,
+      Bits.of_bits binary64 4612171076469654409, Bits.of_bits binary64 4612181969020176462,
+      Bits.of_bits binary64 4612203686965024458, Bits.of_bits binary64 4612236096405846460,
+      Bits.of_bits binary64 4612278997527662568, Bits.of_bits binary64 4612332125830790714,
+      Bits.of_bits binary64 4612395153761575162, Bits.of_bits binary64 4612467692731863709,
+      Bits.of_bits binary64 4612549295514782872, Bits.of_bits binary64 4612639459002040275,
+      Bits.of_bits binary64 4612737627305754576, Bits.of_bits binary64 4612843195185689100,
+      Bits.of_bits binary64 4612955511780759170, Bits.of_bits binary64 4613073884621807122,
+      Bits.of_bits binary64 4613197583900904928, Bits.of_bits binary64 4613325846970862770,
+      Bits.of_bits binary64 4613457883047202554, Bits.of_bits binary64 4613592878083607198,
+      Bits.of_bits binary64 4613729999790786863, Bits.of_bits binary64 4613868402767819190 ]
+
+unfoldable pub reference_r : List Float
+reference_r =
+    [ Bits.of_bits binary64 4603991286906389535, Bits.of_bits binary64 4604010163938285420,
+      Bits.of_bits binary64 4604047981427867904, Bits.of_bits binary64 4604104548609762720,
+      Bits.of_bits binary64 4604179582964455371, Bits.of_bits binary64 4604272708184294634,
+      Bits.of_bits binary64 4604383451747565439, Bits.of_bits binary64 4604511242473183863,
+      Bits.of_bits binary64 4604655408456586867, Bits.of_bits binary64 4604815175776971895,
+      Bits.of_bits binary64 4604989668316200821, Bits.of_bits binary64 4605177908953279954,
+      Bits.of_bits binary64 4605378822304843441, Bits.of_bits binary64 4605591239082484110,
+      Bits.of_bits binary64 4605813902042495039, Bits.of_bits binary64 4606045473421061000,
+      Bits.of_bits binary64 4606284543683900844, Bits.of_bits binary64 4606529641376510748,
+      Bits.of_bits binary64 4606779243839359665, Bits.of_bits binary64 4607031788549242012,
+      Bits.of_bits binary64 4607234051829814904, Bits.of_bits binary64 4607360872367289598,
+      Bits.of_bits binary64 4607486759749332513, Bits.of_bits binary64 4607610912227084320,
+      Bits.of_bits binary64 4607732537622752470, Bits.of_bits binary64 4607850858937716683,
+      Bits.of_bits binary64 4607965119749170232, Bits.of_bits binary64 4608074589365949320,
+      Bits.of_bits binary64 4608178567720081508, Bits.of_bits binary64 4608276389974678074,
+      Bits.of_bits binary64 4608367430831567753, Bits.of_bits binary64 4608451108524018146,
+      Bits.of_bits binary64 4608526888481483639, Bits.of_bits binary64 4608594286654934934,
+      Bits.of_bits binary64 4608652872493209473, Bits.of_bits binary64 4608702271563042007,
+      Bits.of_bits binary64 4608742167807941187, Bits.of_bits binary64 4608772305443675080,
+      Bits.of_bits binary64 4608792490485369244, Bits.of_bits binary64 4608802591928305735,
+      Bits.of_bits binary64 4608802542861894706, Bits.of_bits binary64 4608792345345761140,
+      Bits.of_bits binary64 4608772067861362395, Bits.of_bits binary64 4608741842668653892,
+      Bits.of_bits binary64 4608701864978967569, Bits.of_bits binary64 4608652391791564019,
+      Bits.of_bits binary64 4608593740359983361, Bits.of_bits binary64 4608526286288463819,
+      Bits.of_bits binary64 4608450461259166594, Bits.of_bits binary64 4608366750392942446,
+      Bits.of_bits binary64 4608275689248978566, Bits.of_bits binary64 4608177860471033457,
+      Bits.of_bits binary64 4608073890090045309, Bits.of_bits binary64 4607964443494686657,
+      Bits.of_bits binary64 4607850221083100526, Bits.of_bits binary64 4607731953610900825,
+      Bits.of_bits binary64 4607610397252962774, Bits.of_bits binary64 4607486328400028890,
+      Bits.of_bits binary64 4607360538216166254, Bits.of_bits binary64 4607233826990010679,
+      Bits.of_bits binary64 4607031577843485534, Bits.of_bits binary64 4606779287597856174,
+      Bits.of_bits binary64 4606529949254140401, Bits.of_bits binary64 4606285118589928479,
+      Bits.of_bits binary64 4606046310736844784, Bits.of_bits binary64 4605814989036314883,
+      Bits.of_bits binary64 4605592554591763625, Bits.of_bits binary64 4605380336750456937,
+      Bits.of_bits binary64 4605179584737759932, Bits.of_bits binary64 4604991460637602736,
+      Bits.of_bits binary64 4604817033864017853, Bits.of_bits binary64 4604657277200558363,
+      Bits.of_bits binary64 4604513064400650062, Bits.of_bits binary64 4604385169248544971,
+      Bits.of_bits binary64 4604274265885895521, Bits.of_bits binary64 4604180930122839635,
+      Bits.of_bits binary64 4604105641384456780, Bits.of_bits binary64 4604048784907522846,
+      Bits.of_bits binary64 4604010653812403324, Bits.of_bits binary64 4603991450496123440 ]
+
+unfoldable pub reference_m : List Float
+reference_m =
+    [ Bits.of_bits binary64 4608494886533760031, Bits.of_bits binary64 4608513763565655916,
+      Bits.of_bits binary64 4608551581055238400, Bits.of_bits binary64 4608608148237133215,
+      Bits.of_bits binary64 4608683182591825866, Bits.of_bits binary64 4608776307811665129,
+      Bits.of_bits binary64 4608887051374935936, Bits.of_bits binary64 4609014842100554360,
+      Bits.of_bits binary64 4609159008083957363, Bits.of_bits binary64 4609318775404342392,
+      Bits.of_bits binary64 4609493267943571318, Bits.of_bits binary64 4609681508580650451,
+      Bits.of_bits binary64 4609882421932213938, Bits.of_bits binary64 4610094838709854607,
+      Bits.of_bits binary64 4610317501669865537, Bits.of_bits binary64 4610549073048431498,
+      Bits.of_bits binary64 4610788143311271340, Bits.of_bits binary64 4611033241003881244,
+      Bits.of_bits binary64 4611282843466730161, Bits.of_bits binary64 4611535388176612508,
+      Bits.of_bits binary64 4611737651457185401, Bits.of_bits binary64 4611864471994660095,
+      Bits.of_bits binary64 4611990359376703010, Bits.of_bits binary64 4612114511854454817,
+      Bits.of_bits binary64 4612236137250122968, Bits.of_bits binary64 4612354458565087181,
+      Bits.of_bits binary64 4612468719376540730, Bits.of_bits binary64 4612578188993319819,
+      Bits.of_bits binary64 4612682167347452007, Bits.of_bits binary64 4612779989602048571,
+      Bits.of_bits binary64 4612871030458938249, Bits.of_bits binary64 4612954708151388643,
+      Bits.of_bits binary64 4613030488108854136, Bits.of_bits binary64 4613097886282305430,
+      Bits.of_bits binary64 4613156472120579968, Bits.of_bits binary64 4613205871190412501,
+      Bits.of_bits binary64 4613245767435311680, Bits.of_bits binary64 4613275905071045574,
+      Bits.of_bits binary64 4613296090112739739, Bits.of_bits binary64 4613306191555676230,
+      Bits.of_bits binary64 4613306142489265201, Bits.of_bits binary64 4613295944973131634,
+      Bits.of_bits binary64 4613275667488732889, Bits.of_bits binary64 4613245442296024386,
+      Bits.of_bits binary64 4613205464606338064, Bits.of_bits binary64 4613155991418934515,
+      Bits.of_bits binary64 4613097339987353857, Bits.of_bits binary64 4613029885915834315,
+      Bits.of_bits binary64 4612954060886537090, Bits.of_bits binary64 4612870350020312942,
+      Bits.of_bits binary64 4612779288876349064, Bits.of_bits binary64 4612681460098403954,
+      Bits.of_bits binary64 4612577489717415805, Bits.of_bits binary64 4612468043122057153,
+      Bits.of_bits binary64 4612353820710471022, Bits.of_bits binary64 4612235553238271321,
+      Bits.of_bits binary64 4612113996880333270, Bits.of_bits binary64 4611989928027399387,
+      Bits.of_bits binary64 4611864137843536751, Bits.of_bits binary64 4611737426617381177,
+      Bits.of_bits binary64 4611535177470856032, Bits.of_bits binary64 4611282887225226675,
+      Bits.of_bits binary64 4611033548881510900, Bits.of_bits binary64 4610788718217298977,
+      Bits.of_bits binary64 4610549910364215281, Bits.of_bits binary64 4610318588663685379,
+      Bits.of_bits binary64 4610096154219134121, Bits.of_bits binary64 4609883936377827432,
+      Bits.of_bits binary64 4609683184365130426, Bits.of_bits binary64 4609495060264973229,
+      Bits.of_bits binary64 4609320633491388348, Bits.of_bits binary64 4609160876827928858,
+      Bits.of_bits binary64 4609016664028020557, Bits.of_bits binary64 4608888768875915467,
+      Bits.of_bits binary64 4608777865513266016, Bits.of_bits binary64 4608684529750210130,
+      Bits.of_bits binary64 4608609241011827275, Bits.of_bits binary64 4608552384534893340,
+      Bits.of_bits binary64 4608514253439773819, Bits.of_bits binary64 4608495050123493935 ]
+
+unfoldable pub reference_e : List Float
+reference_e =
+    [ Bits.of_bits binary64 4612342252294259216, Bits.of_bits binary64 4612351690810207159,
+      Bits.of_bits binary64 4612370599554998400, Bits.of_bits binary64 4612398883145945807,
+      Bits.of_bits binary64 4612436400323292133, Bits.of_bits binary64 4612482962933211766,
+      Bits.of_bits binary64 4612538334714847169, Bits.of_bits binary64 4612602230077656380,
+      Bits.of_bits binary64 4612674313069357882, Bits.of_bits binary64 4612754196729550396,
+      Bits.of_bits binary64 4612841442999164859, Bits.of_bits binary64 4612935563317704426,
+      Bits.of_bits binary64 4613036019993486169, Bits.of_bits binary64 4613142228382306504,
+      Bits.of_bits binary64 4613253559862311968, Bits.of_bits binary64 4613369345551594948,
+      Bits.of_bits binary64 4613488880683014869, Bits.of_bits binary64 4613611429529319822,
+      Bits.of_bits binary64 4613736230760744280, Bits.of_bits binary64 4613862503115685455,
+      Bits.of_bits binary64 4613989451270870650, Bits.of_bits binary64 4614116271808345343,
+      Bits.of_bits binary64 4614242159190388258, Bits.of_bits binary64 4614366311668140065,
+      Bits.of_bits binary64 4614487937063808216, Bits.of_bits binary64 4614606258378772431,
+      Bits.of_bits binary64 4614720519190225980, Bits.of_bits binary64 4614829988807005070,
+      Bits.of_bits binary64 4614933967161137256, Bits.of_bits binary64 4615031789415733820,
+      Bits.of_bits binary64 4615122830272623499, Bits.of_bits binary64 4615206507965073893,
+      Bits.of_bits binary64 4615282287922539385, Bits.of_bits binary64 4615349686095990677,
+      Bits.of_bits binary64 4615408271934265216, Bits.of_bits binary64 4615457671004097748,
+      Bits.of_bits binary64 4615497567248996927, Bits.of_bits binary64 4615527704884730823,
+      Bits.of_bits binary64 4615547889926424988, Bits.of_bits binary64 4615557991369361479,
+      Bits.of_bits binary64 4615557942302950449, Bits.of_bits binary64 4615547744786816882,
+      Bits.of_bits binary64 4615527467302418136, Bits.of_bits binary64 4615497242109709634,
+      Bits.of_bits binary64 4615457264420023311, Bits.of_bits binary64 4615407791232619763,
+      Bits.of_bits binary64 4615349139801039106, Bits.of_bits binary64 4615281685729519564,
+      Bits.of_bits binary64 4615205860700222338, Bits.of_bits binary64 4615122149833998189,
+      Bits.of_bits binary64 4615031088690034312, Bits.of_bits binary64 4614933259912089201,
+      Bits.of_bits binary64 4614829289531101053, Bits.of_bits binary64 4614719842935742401,
+      Bits.of_bits binary64 4614605620524156269, Bits.of_bits binary64 4614487353051956569,
+      Bits.of_bits binary64 4614365796694018519, Bits.of_bits binary64 4614241727841084636,
+      Bits.of_bits binary64 4614115937657221999, Bits.of_bits binary64 4613989226431066426,
+      Bits.of_bits binary64 4613862397762807216, Bits.of_bits binary64 4613736252639992537,
+      Bits.of_bits binary64 4613611583468134649, Bits.of_bits binary64 4613489168136028687,
+      Bits.of_bits binary64 4613369764209486840, Bits.of_bits binary64 4613254103359221889,
+      Bits.of_bits binary64 4613142886136946260, Bits.of_bits binary64 4613036777216292915,
+      Bits.of_bits binary64 4612936401209944413, Bits.of_bits binary64 4612842339159865815,
+      Bits.of_bits binary64 4612755125773073374, Bits.of_bits binary64 4612675247441343630,
+      Bits.of_bits binary64 4612603141041389479, Bits.of_bits binary64 4612539193465336934,
+      Bits.of_bits binary64 4612483741784012209, Bits.of_bits binary64 4612437073902484266,
+      Bits.of_bits binary64 4612399429533292838, Bits.of_bits binary64 4612371001294825872,
+      Bits.of_bits binary64 4612351935747266111, Bits.of_bits binary64 4612342334089126168 ]
+
+abbrev pub SameCells : (a b : List Float) → Type 0
+SameCells a b = (k : ℕ) → k <ℕ 80 → Compare.eq (cell a k) (cell b k) ≡ true
+
+-- What exit code 0 means: 95 steps from the initial table reach the end time, every state is in the
+-- domain, and the last state is the reference table.
+abbrev pub GoodRun : Type 0
+GoodRun =
+    (t : Float) × (r : List Float) × (m : List Float) × (e : List Float) ×
+      Trajectory 95 initial_r initial_m initial_e t r m e
+        × AllStates two_f r m e
+        × (before_end t ≡ false)
+        × SameCells r reference_r
+        × SameCells m reference_m
+        × SameCells e reference_e

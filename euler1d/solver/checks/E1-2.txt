@@ -21,10 +21,10 @@ pub fn cell_flux_f64(gamma: f64, r: f64, m: f64, e: f64) -> CellFlux
     CellFlux { mom, en, wave }
 }
 
-@@ src/main.rt | main
+@@ src/main.rt | cell_checks
 #[total]
-pub fn main() -> u8
-    ensures { result ≡ 0 }
+pub fn cell_checks() -> bool
+    ensures { result ≡ true }
 {
     if state_ok(2.0, 4.0, 4.0, 10.0) {
         let w = primitive_f64(2.0, 4.0, 4.0, 10.0);
@@ -33,9 +33,9 @@ pub fn main() -> u8
         let cell_ok = w.u == 1.0 && w.p == 8.0 && w.c == 2.0;
         let flux_ok = f.mom == 12.0 && f.en == 18.0 && f.wave == 3.0;
         let face_ok = g.mass == 4.0 && g.mom == 12.0 && g.en == 18.0 && g.wave == 3.0;
-        if cell_ok && flux_ok && face_ok && constant_step_ok() { 0 } else { 1 }
+        cell_ok && flux_ok && face_ok && constant_step_ok()
     } else {
-        1
+        false
     }
 }
 
