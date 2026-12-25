@@ -1,0 +1,68 @@
+# F1-2: texts that must be in euler1d/solver, and the negative tests. Read by scripts/e1_solver_check.sh.
+
+@@ src/main.rt | cell_flux_f64
+#[total]
+pub fn cell_flux_f64(gamma: f64, r: f64, m: f64, e: f64) -> CellFlux
+    requires { specs.GammaDomain gamma × specs.StateDomain gamma r m e }
+    ensures {
+        specs.CellFluxResult gamma r m e result.mom result.en result.wave
+            × specs.FluxNear 35 26 gamma r m e result.mom result.en
+    }
+{
+    let w = primitive_f64(gamma, r, m, e);
+    let mom = m * w.u + w.p;
+    let en = (e + w.p) * w.u;
+    let wave = w.u.abs() + w.c;
+    CellFlux { mom, en, wave }
+}
+
+@@ specs/Lib.antt | CellFluxResult
+abbrev pub CellFluxResult : (gamma r m e mom en wave : Float) → Type 0
+CellFluxResult gamma r m e mom en wave =
+    (Size (2 ^ 42) mom × (mom ≡ cell_mom_flux gamma r m e))
+      × (Size (2 ^ 42) en × (en ≡ cell_en_flux gamma r m e))
+      × (Size (2 ^ 42) wave × (wave ≡ cell_wave gamma r m e) × (𝟘 ≤ real wave))
+
+@@ specs/Lib.antt | pressure_real
+abbrev pub pressure_real : (gamma mom en vel : ℝ) → ℝ
+pressure_real gamma mom en vel = (gamma - 𝟙) * (en - mom * vel * rat (1 // 2))
+
+@@ specs/Lib.antt | PressureNear
+abbrev pub PressureNear : ℕ → (gamma r m e p : Float) → Type 0
+PressureNear n gamma r m e p =
+    Real.abs (real p - pressure_real (real gamma) (real m) (real e) (real m * rat (inv (val r))))
+      ≤ rat (1 // (2 ^ n))
+
+@@ specs/Lib.antt | cell_vel
+abbrev pub cell_vel : (r m : Float) → ℝ
+cell_vel r m = real m * rat (inv (val r))
+
+@@ specs/Lib.antt | cell_prs
+abbrev pub cell_prs : (gamma r m e : Float) → ℝ
+cell_prs gamma r m e = pressure_real (real gamma) (real m) (real e) (cell_vel r m)
+
+@@ specs/Lib.antt | flux_mom
+abbrev pub flux_mom : (mom en vel prs : ℝ) → ℝ
+flux_mom mom _ vel prs = mom * vel + prs
+
+@@ specs/Lib.antt | flux_en
+abbrev pub flux_en : (mom en vel prs : ℝ) → ℝ
+flux_en _ en vel prs = (en + prs) * vel
+
+@@ specs/Lib.antt | FluxNear
+abbrev pub FluxNear : (j k : ℕ) (gamma r m e mom en : Float) → Type 0
+FluxNear j k gamma r m e mom en =
+    (Real.abs (real mom - flux_mom (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)) ≤ rat (1 // (2 ^ j)))
+      × (Real.abs (real en - flux_en (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)) ≤ rat (1 // (2 ^ k)))
+
+@@ proofs/Lib.antt | pressure_domain_error
+pub pressure_domain_error : (gamma r m e : Float)
+    → GammaDomain gamma → StateDomain gamma r m e
+    → PressureNear 36 gamma r m e (pressure_ieee gamma r m e)
+
+@@ proofs/Lib.antt | velocity_fp_error
+pub velocity_fp_error : (gamma r m e : Float)
+    → GammaDomain gamma → StateDomain gamma r m e
+    → Real.◌≤◌ (Real.abs (Real.◌-◌ (real (velocity_ieee r m)) (cell_vel r m))) (Real.rat (1 // (2 ^ 44)))
+
+@@neg euler1d_solver.bad_flux_bound | bad_flux_bound/main.rt | specs.FluxNear 35 26 gamma | specs.FluxNear 35 60 gamma | cell_flux_f64-returns

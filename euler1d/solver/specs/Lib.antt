@@ -118,6 +118,19 @@ en_flux_ieee e u p = Ieee.mul binary64 (Ieee.add binary64 e p) u
 abbrev pub wave_end_ieee : (u c : Float) → Float
 wave_end_ieee u c = Ieee.add binary64 (with_sign false u) c
 
+-- The exact velocity and pressure of the cell (r, m, e)
+abbrev pub cell_vel : (r m : Float) → ℝ
+cell_vel r m = real m * rat (inv (val r))
+
+abbrev pub cell_prs : (gamma r m e : Float) → ℝ
+cell_prs gamma r m e = pressure_real (real gamma) (real m) (real e) (cell_vel r m)
+
+-- The floats are within 2^-j and 2^-k of the exact momentum flux and energy flux of the cell.
+abbrev pub FluxNear : (j k : ℕ) (gamma r m e mom en : Float) → Type 0
+FluxNear j k gamma r m e mom en =
+    (Real.abs (real mom - flux_mom (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)) ≤ rat (1 // (2 ^ j)))
+      × (Real.abs (real en - flux_en (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)) ≤ rat (1 // (2 ^ k)))
+
 -- A finite float between -n and n
 abbrev pub Size : ℕ → Float → Type 0
 Size n x = IsFinite x × (Real.neg (whole n) ≤ real x) × (real x ≤ whole n)
