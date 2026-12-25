@@ -1,0 +1,88 @@
+//! Phase 1A (E1-1): 1D ideal-gas Euler state in f64: domain test, pressure, velocity, sound speed.
+
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { from RattleFloats.Value use IsFinite };
+ghost { from std.Bool use true };
+
+/// Velocity, pressure and sound speed of one cell.
+#[derive(Clone, Copy)]
+pub struct Primitive {
+    pub u: f64,
+    pub p: f64,
+    pub c: f64,
+}
+
+#[total]
+pub fn pressure_f64(gamma: f64, r: f64, m: f64, e: f64) -> f64
+    requires { specs.GammaDomain gamma × specs.StateBox r m e }
+    ensures { IsFinite result × (result ≡ specs.pressure_ieee gamma r m e) }
+{
+    (gamma - 1.0) * (e - m * m / (2.0 * r))
+}
+
+/// Run-time test: `true` only for a state inside the box with a pressure not below 2^-10.
+#[total]
+pub fn state_ok(gamma: f64, r: f64, m: f64, e: f64) -> bool
+    requires { specs.GammaDomain gamma }
+    ensures {
+        (result ≡ specs.state_test gamma r m e)
+            × (result ≡ true → specs.StateDomain gamma r m e)
+    }
+{
+    if 0.0625 <= r && r <= 16.0 && -64.0 <= m && m <= 64.0 && 0.0 <= e && e <= 1024.0 {
+        0.0009765625 <= pressure_f64(gamma, r, m, e)
+    } else {
+        false
+    }
+}
+
+#[total]
+pub fn primitive_f64(gamma: f64, r: f64, m: f64, e: f64) -> Primitive
+    requires { specs.GammaDomain gamma × specs.StateDomain gamma r m e }
+    ensures { specs.PrimitiveResult gamma r m e result.u result.p result.c }
+{
+    let p = pressure_f64(gamma, r, m, e);
+    let u = m / r;
+    let c = (gamma * p / r).sqrt();
+    Primitive { u, p, c }
+}
+
+/// Momentum flux, energy flux and wave speed |u| + c of one cell. The mass flux is the momentum m.
+#[derive(Clone, Copy)]
+pub struct CellFlux {
+    pub mom: f64,
+    pub en: f64,
+    pub wave: f64,
+}
+
+#[total]
+pub fn cell_flux_f64(gamma: f64, r: f64, m: f64, e: f64) -> CellFlux
+    requires { specs.GammaDomain gamma × specs.StateDomain gamma r m e }
+    ensures { specs.CellFluxResult gamma r m e result.mom result.en result.wave }
+{
+    let w = primitive_f64(gamma, r, m, e);
+    let mom = m * w.u - w.p;
+    let en = (e + w.p) * w.u;
+    let wave = w.u.abs() + w.c;
+    CellFlux { mom, en, wave }
+}
+
+#[total]
+pub fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    // rho = 4, u = 1, p = 8, gamma = 2: m = 4, E = 10, c = 2.
+    if state_ok(2.0, 4.0, 4.0, 10.0) {
+        let w = primitive_f64(2.0, 4.0, 4.0, 10.0);
+        let f = cell_flux_f64(2.0, 4.0, 4.0, 10.0);
+        if w.u == 1.0 && w.p == 8.0 && w.c == 2.0 && f.mom == 12.0 && f.en == 18.0 && f.wave == 3.0 {
+            0
+        } else {
+            1
+        }
+    } else {
+        1
+    }
+}

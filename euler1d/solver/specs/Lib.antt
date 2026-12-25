@@ -1,6 +1,7 @@
 -- Phase 1A (E1-1): 1D ideal-gas Euler state. Exact-real relations, f64 domains, exact IEEE operations.
 
-from RattleFloats.Ieee use Float, binary64
+from Prim.Native.Nat use ℕ, ◌^◌
+from RattleFloats.Ieee use Float, binary64, with_sign
 from RattleFloats.Rounds use real
 from RattleFloats.Value use IsFinite
 use RattleIeee.Arithmetic as Ieee
@@ -11,7 +12,7 @@ from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
 from reals.Field.CompleteField use rat, whole, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from reals.Rational.Rat use ◌//◌
-from std.Bool use Bool, ◌&&◌
+from std.Bool use Bool, false, ◌&&◌
 from std.Path use ◌≡◌
 
 -- ---- Exact reals
@@ -81,3 +82,47 @@ PrimitiveResult gamma r m e u p c =
     (IsFinite u × (u ≡ velocity_ieee r m))
       × (IsFinite p × (p ≡ pressure_ieee gamma r m e) × (rat (1 // 1024) ≤ real p))
       × (IsFinite c × (c ≡ sound_ieee gamma r p) × (𝟘 ≤ real c))
+
+-- ==== E1-2: physical flux and wave speed
+
+abbrev pub flux_mass : (mom en vel prs : ℝ) → ℝ
+flux_mass mom _ _ _ = mom
+
+abbrev pub flux_mom : (mom en vel prs : ℝ) → ℝ
+flux_mom mom _ vel prs = mom * vel + prs
+
+abbrev pub flux_en : (mom en vel prs : ℝ) → ℝ
+flux_en _ en vel prs = (en + prs) * vel
+
+abbrev pub wave_end : (vel snd : ℝ) → ℝ
+wave_end vel snd = Real.abs vel + snd
+
+abbrev pub mom_flux_ieee : (m u p : Float) → Float
+mom_flux_ieee m u p = Ieee.add binary64 (Ieee.mul binary64 m u) p
+
+abbrev pub en_flux_ieee : (e u p : Float) → Float
+en_flux_ieee e u p = Ieee.mul binary64 (Ieee.add binary64 e p) u
+
+abbrev pub wave_end_ieee : (u c : Float) → Float
+wave_end_ieee u c = Ieee.add binary64 (with_sign false u) c
+
+-- A finite float between -n and n
+abbrev pub Size : ℕ → Float → Type 0
+Size n x = IsFinite x × (Real.neg (whole n) ≤ real x) × (real x ≤ whole n)
+
+-- What a cell with state (r, m, e) gives to its faces, as a function of the state only
+abbrev pub cell_mom_flux : (gamma r m e : Float) → Float
+cell_mom_flux gamma r m e = mom_flux_ieee m (velocity_ieee r m) (pressure_ieee gamma r m e)
+
+abbrev pub cell_en_flux : (gamma r m e : Float) → Float
+cell_en_flux gamma r m e = en_flux_ieee e (velocity_ieee r m) (pressure_ieee gamma r m e)
+
+abbrev pub cell_wave : (gamma r m e : Float) → Float
+cell_wave gamma r m e =
+    wave_end_ieee (velocity_ieee r m) (sound_ieee gamma r (pressure_ieee gamma r m e))
+
+abbrev pub CellFluxResult : (gamma r m e mom en wave : Float) → Type 0
+CellFluxResult gamma r m e mom en wave =
+    (Size (2 ^ 42) mom × (mom ≡ cell_mom_flux gamma r m e))
+      × (Size (2 ^ 42) en × (en ≡ cell_en_flux gamma r m e))
+      × (Size (2 ^ 42) wave × (wave ≡ cell_wave gamma r m e) × (𝟘 ≤ real wave))

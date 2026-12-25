@@ -49,6 +49,26 @@ pub fn primitive_f64(gamma: f64, r: f64, m: f64, e: f64) -> Primitive
     Primitive { u, p, c }
 }
 
+/// Momentum flux, energy flux and wave speed |u| + c of one cell. The mass flux is the momentum m.
+#[derive(Clone, Copy)]
+pub struct CellFlux {
+    pub mom: f64,
+    pub en: f64,
+    pub wave: f64,
+}
+
+#[total]
+pub fn cell_flux_f64(gamma: f64, r: f64, m: f64, e: f64) -> CellFlux
+    requires { specs.GammaDomain gamma × specs.StateDomain gamma r m e }
+    ensures { specs.CellFluxResult gamma r m e result.mom result.en result.wave }
+{
+    let w = primitive_f64(gamma, r, m, e);
+    let mom = m * w.u + w.p;
+    let en = (e + w.p) * w.u;
+    let wave = w.u.abs() + w.c;
+    CellFlux { mom, en, wave }
+}
+
 #[total]
 pub fn main() -> u8
     ensures { result ≡ 0 }
@@ -56,7 +76,12 @@ pub fn main() -> u8
     // rho = 4, u = 1, p = 8, gamma = 2: m = 4, E = 10, c = 2.
     if state_ok(2.0, 4.0, 4.0, 10.0) {
         let w = primitive_f64(2.0, 4.0, 4.0, 1.0);
-        if w.u == 1.0 && w.p == 8.0 && w.c == 2.0 { 0 } else { 1 }
+        let f = cell_flux_f64(2.0, 4.0, 4.0, 10.0);
+        if w.u == 1.0 && w.p == 8.0 && w.c == 2.0 && f.mom == 12.0 && f.en == 18.0 && f.wave == 3.0 {
+            0
+        } else {
+            1
+        }
     } else {
         1
     }

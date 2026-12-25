@@ -1,0 +1,109 @@
+# E1-2: texts that must be in euler1d/solver, and the negative tests. Read by scripts/e1_solver_check.sh.
+
+@@ src/main.rt | CellFlux
+#[derive(Clone, Copy)]
+pub struct CellFlux {
+    pub mom: f64,
+    pub en: f64,
+    pub wave: f64,
+}
+
+@@ src/main.rt | cell_flux_f64
+#[total]
+pub fn cell_flux_f64(gamma: f64, r: f64, m: f64, e: f64) -> CellFlux
+    requires { specs.GammaDomain gamma × specs.StateDomain gamma r m e }
+    ensures { specs.CellFluxResult gamma r m e result.mom result.en result.wave }
+{
+    let w = primitive_f64(gamma, r, m, e);
+    let mom = m * w.u + w.p;
+    let en = (e + w.p) * w.u;
+    let wave = w.u.abs() + w.c;
+    CellFlux { mom, en, wave }
+}
+
+@@ src/main.rt | main
+#[total]
+pub fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    if state_ok(2.0, 4.0, 4.0, 10.0) {
+        let w = primitive_f64(2.0, 4.0, 4.0, 10.0);
+        let f = cell_flux_f64(2.0, 4.0, 4.0, 10.0);
+        if w.u == 1.0 && w.p == 8.0 && w.c == 2.0 && f.mom == 12.0 && f.en == 18.0 && f.wave == 3.0 {
+            0
+        } else {
+            1
+        }
+    } else {
+        1
+    }
+}
+
+@@ specs/Lib.antt | flux_mass
+abbrev pub flux_mass : (mom en vel prs : ℝ) → ℝ
+flux_mass mom _ _ _ = mom
+
+@@ specs/Lib.antt | flux_mom
+abbrev pub flux_mom : (mom en vel prs : ℝ) → ℝ
+flux_mom mom _ vel prs = mom * vel + prs
+
+@@ specs/Lib.antt | flux_en
+abbrev pub flux_en : (mom en vel prs : ℝ) → ℝ
+flux_en _ en vel prs = (en + prs) * vel
+
+@@ specs/Lib.antt | wave_end
+abbrev pub wave_end : (vel snd : ℝ) → ℝ
+wave_end vel snd = Real.abs vel + snd
+
+@@ specs/Lib.antt | mom_flux_ieee
+abbrev pub mom_flux_ieee : (m u p : Float) → Float
+mom_flux_ieee m u p = Ieee.add binary64 (Ieee.mul binary64 m u) p
+
+@@ specs/Lib.antt | en_flux_ieee
+abbrev pub en_flux_ieee : (e u p : Float) → Float
+en_flux_ieee e u p = Ieee.mul binary64 (Ieee.add binary64 e p) u
+
+@@ specs/Lib.antt | wave_end_ieee
+abbrev pub wave_end_ieee : (u c : Float) → Float
+wave_end_ieee u c = Ieee.add binary64 (with_sign false u) c
+
+@@ specs/Lib.antt | Size
+abbrev pub Size : ℕ → Float → Type 0
+Size n x = IsFinite x × (Real.neg (whole n) ≤ real x) × (real x ≤ whole n)
+
+@@ specs/Lib.antt | cell_mom_flux
+abbrev pub cell_mom_flux : (gamma r m e : Float) → Float
+cell_mom_flux gamma r m e = mom_flux_ieee m (velocity_ieee r m) (pressure_ieee gamma r m e)
+
+@@ specs/Lib.antt | cell_en_flux
+abbrev pub cell_en_flux : (gamma r m e : Float) → Float
+cell_en_flux gamma r m e = en_flux_ieee e (velocity_ieee r m) (pressure_ieee gamma r m e)
+
+@@ specs/Lib.antt | cell_wave
+abbrev pub cell_wave : (gamma r m e : Float) → Float
+cell_wave gamma r m e =
+    wave_end_ieee (velocity_ieee r m) (sound_ieee gamma r (pressure_ieee gamma r m e))
+
+@@ specs/Lib.antt | CellFluxResult
+abbrev pub CellFluxResult : (gamma r m e mom en wave : Float) → Type 0
+CellFluxResult gamma r m e mom en wave =
+    (Size (2 ^ 42) mom × (mom ≡ cell_mom_flux gamma r m e))
+      × (Size (2 ^ 42) en × (en ≡ cell_en_flux gamma r m e))
+      × (Size (2 ^ 42) wave × (wave ≡ cell_wave gamma r m e) × (𝟘 ≤ real wave))
+
+@@ proofs/Lib.antt | flux_of_primitive
+pub flux_of_primitive : (k rho vel prs : ℝ)
+    → (flux_mass (momentum rho vel) (energy k rho vel prs) vel prs ≡ Real.◌*◌ rho vel)
+      × (flux_mom (momentum rho vel) (energy k rho vel prs) vel prs
+          ≡ Real.◌+◌ (Real.◌*◌ (Real.◌*◌ rho vel) vel) prs)
+      × (flux_en (momentum rho vel) (energy k rho vel prs) vel prs
+          ≡ Real.◌*◌ vel (Real.◌+◌ (energy k rho vel prs) prs))
+
+@@ proofs/Lib.antt | wave_end_bounds
+pub wave_end_bounds : (vel snd : ℝ)
+    → Real.◌≤◌ Real.𝟘 snd
+    → Real.◌≤◌ (Real.abs (Real.◌-◌ vel snd)) (wave_end vel snd)
+      × Real.◌≤◌ (Real.abs vel) (wave_end vel snd)
+      × Real.◌≤◌ (Real.abs (Real.◌+◌ vel snd)) (wave_end vel snd)
+
+@@neg euler1d_solver.bad_flux | bad_flux/main.rt | let mom = m * w.u + w.p; | let mom = m * w.u - w.p; | cell_flux_f64-returns

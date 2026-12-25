@@ -2,21 +2,23 @@
 
 from RattleGenerated.Prelude use ThisTarget
 mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ◌^◌
+from Prim.Native.Nat use ℕ, ◌^◌
 from Rattle.euler1d_solver.crate.needs {𝓁} use
+    cell_flux_f64-not_nan_mul-en-goal, cell_flux_f64-returns-goal, main-cell_flux_f64-f-requires-goal,
     main-primitive_f64-w-requires-goal, main-state_ok-requires-goal,
     pressure_f64-not_nan_div-result-goal, pressure_f64-not_nan_mul-result-3-goal,
     pressure_f64-not_nan_sub-result-2-goal, pressure_f64-returns-goal, primitive_f64-returns-goal,
     primitive_f64-sqrt-c-requires-goal, state_ok-pressure_f64-requires-goal, state_ok-returns-goal
 from Rattle.euler1d_solver.specs use
-    GammaDomain, Primitive, PrimitiveResult, StateBox, StateDomain, energy, momentum, one_f,
+    CellFluxResult, GammaDomain, Primitive, PrimitiveResult, Size, cell_en_flux, cell_mom_flux, cell_wave,
+    en_flux_ieee, flux_en, flux_mass, flux_mom, mom_flux_ieee, wave_end, wave_end_ieee, StateBox, StateDomain, energy, momentum, one_f,
     pressure_ieee, sound_ieee, two_f, velocity_ieee
-from RattleFloats.Ieee use Float, binary64, fin, inf, is_nan, nan
+from RattleFloats.Ieee use Float, binary64, fin, inf, is_nan, nan, with_sign
 from RattleFloats.Proofs.FloatOps use
-    InRange, add_val, div_val, mul_val, root_nonneg, root_squares, root_to_round_near, sqrt_val, sub_val
+    InRange, abs_val, add_val, div_val, mul_val, root_nonneg, root_squares, root_to_round_near, sqrt_val, sub_val
 from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
 from RattleFloats.Proofs.Compare use le_iff
-from RattleFloats.Proofs.Real use rat_mono, rat_nonneg, rat_reflects
+from RattleFloats.Proofs.Real use abs_le, of_abs_le, rat_mono, rat_nonneg, rat_reflects, ≤_refl as r_refl
 from RattleFloats.Proofs.Rounding use fl_error, fl_nonneg
 from RattleFloats.Rounds use real
 from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
@@ -29,7 +31,10 @@ use RattleIeee.Compare as Compare
 from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use operations
 from reals.Field.FieldLaws use rat-lt, ≤_of_<
+use reals.Field.RatField
+from reals.Field.RatField use ℚ_field
 use reals.Rational.Rat as Q
 from reals.Rational.Rat use inv, nat, ℚ, ◌//◌
 from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
@@ -37,6 +42,7 @@ from reals.Rational.RatLaws use stable, ℚ_algebra
 from reals.Solver.Order use abs-≤, abs_nonneg
 from std.Bool use false, not, true
 from std.Logic use inl, inr
+from RattleFloats.Support.Numbers use T
 from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
@@ -418,6 +424,120 @@ gamma_two =
       (rat-lt ℝ (nat 1) (val two_f)).0 (lin tt (reify atom) unfold follows in tt),
       rat_mono _ _ (lin tt (reify atom) unfold follows in tt))
 
+-- ---- E1-2: flux and wave speed
+
+mom_flux_sized : (m u p : Float)
+    → Sized m (nat 64) → Sized u (nat (2 ^ 11)) → Sized p (nat (2 ^ 27))
+    → Sized (mom_flux_ieee m u p) (nat (2 ^ 42))
+mom_flux_sized m u p m_in u_in p_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (add_sized _ p _ _
+        (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (mul_sized m u _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) m_in u_in) p_in)
+
+en_flux_sized : (e u p : Float)
+    → Sized e (nat 1024) → Sized u (nat (2 ^ 11)) → Sized p (nat (2 ^ 27))
+    → Sized (en_flux_ieee e u p) (nat (2 ^ 42))
+en_flux_sized e u p e_in u_in p_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized _ u _ _
+        (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (add_sized e p _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) e_in p_in) u_in)
+
+abs_sized : (u : Float) (n : ℚ) → Sized u n → Sized (with_sign false u) n
+abs_sized u n (u_fin, low, high) =
+    let (a_fin, a_val) = abs_val u u_fin in
+    let size = abs-≤ ℚ_algebra (val u) n high (lin low (reify atom) unfold follows in tt) in
+    let nonneg = abs_nonneg ℚ_algebra (val u) in
+    let both = subst (λ z. Within z n) (sym a_val)
+          (lin (nonneg & size) (reify atom) unfold follows in tt, size) in
+    (a_fin, both.0, both.1)
+
+wave_end_sized : (u c : Float)
+    → Sized u (nat (2 ^ 11)) → Sized c (nat (2 ^ 40)) → Sized (wave_end_ieee u c) (nat (2 ^ 42))
+wave_end_sized u c u_in c_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (add_sized _ c _ _
+        (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (abs_sized u _ u_in) c_in)
+
+-- A finite float is not a NaN, in the form of the goals
+finite_ok : (x : Float) → IsFinite x → T (not (is_nan x))
+finite_ok x x_fin = subst (λ b. T (not b)) (sym (not_nan_eq x x_fin)) tt
+
+-- Reading a size in ℝ
+rat-neg : (q : ℚ) → Real.rat {R = ℝ} (Q.neg q) ≡ Real.neg (Real.rat q)
+rat-neg = unfold operations ℚ_field in RatField.rat-neg ℝ
+
+size_of : (n : ℕ) (x : Float) → Sized x (nat n) → Size n x
+size_of n x (x_fin, low, high) =
+    (x_fin, subst (λ z. Real.◌≤◌ z (real x)) (rat-neg (nat n)) (rat_mono _ _ low), rat_mono _ _ high)
+
+moved : (n : ℕ) (x y : Float) → x ≡ y → Sized y (nat n) → Size n x
+moved n x y is y_in = subst (Size n) (sym is) (size_of n y y_in)
+
+pos_sized : (x : Float) (n : ℚ) → Pos x n → Sized x n
+pos_sized x n (x_fin, low, high) = (x_fin, lin (low & high) (reify atom) unfold follows in tt, high)
+
+wave_nonneg : (u c : Float)
+    → Sized u (nat (2 ^ 11)) → Pos c (nat (2 ^ 40)) → Real.◌≤◌ Real.𝟘 (real (wave_end_ieee u c))
+wave_nonneg u c u_in c_in =
+    let (a_fin, a_val) = abs_val u u_in.0 in
+    let a_low : Q.◌≤◌ Q.𝟘 (val (with_sign false u)) =
+      subst (λ z. Q.◌≤◌ Q.𝟘 z) (sym a_val) (abs_nonneg ℚ_algebra (val u)) in
+    let (_, a1, a2) = abs_sized u _ u_in in
+    let sum_in : Within (Q.◌+◌ (val (with_sign false u)) (val c)) (nat (2 ^ 41)) =
+      (lin (a1 & a2 & c_in.1 & c_in.2) (reify atom) unfold follows in tt,
+        lin (a1 & a2 & c_in.1 & c_in.2) (reify atom) unfold follows in tt) in
+    let b : Bound (nat (2 ^ 41)) =
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let made = add_val binary64 _ c a_fin c_in.0 (in_range _ _ b sum_in) in
+    rat_nonneg _ (subst (λ z. Q.◌≤◌ Q.𝟘 z) (sym made.1)
+      (fl_nonneg binary64 _ (lin (a_low & c_in.1) (reify atom) unfold follows in tt)))
+
+-- The three results of a cell, from its state
+cell_sized : (gamma r m e : Float)
+    → GammaDomain gamma
+    → StateDomain gamma r m e
+    → Sized (cell_mom_flux gamma r m e) (nat (2 ^ 42))
+      × Sized (cell_en_flux gamma r m e) (nat (2 ^ 42))
+      × Sized (cell_wave gamma r m e) (nat (2 ^ 42))
+      × Real.◌≤◌ Real.𝟘 (real (cell_wave gamma r m e))
+cell_sized gamma r m e g_in s_in =
+    let (_, m_in, e_in) = box r m e s_in.0 in
+    let u_in = velocity_sized r m e s_in.0 in
+    let p_in = pressure_sized gamma r m e g_in s_in.0 in
+    let c_in = sound_pos gamma r m e g_in s_in in
+    ( mom_flux_sized m _ _ m_in u_in p_in, en_flux_sized e _ _ e_in u_in p_in,
+      wave_end_sized _ _ u_in (pos_sized _ _ c_in), wave_nonneg _ _ u_in c_in )
+
+-- ---- Exact reals: flux and characteristic speeds
+
+pub flux_of_primitive : (k rho vel prs : ℝ)
+    → (flux_mass (momentum rho vel) (energy k rho vel prs) vel prs ≡ Real.◌*◌ rho vel)
+      × (flux_mom (momentum rho vel) (energy k rho vel prs) vel prs
+          ≡ Real.◌+◌ (Real.◌*◌ (Real.◌*◌ rho vel) vel) prs)
+      × (flux_en (momentum rho vel) (energy k rho vel prs) vel prs
+          ≡ Real.◌*◌ vel (Real.◌+◌ (energy k rho vel prs) prs))
+flux_of_primitive k rho vel prs =
+    (refl, refl, RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+-- |u| + c is not below |u - c|, |u| and |u + c|, the sizes of the three characteristic speeds.
+pub wave_end_bounds : (vel snd : ℝ)
+    → Real.◌≤◌ Real.𝟘 snd
+    → Real.◌≤◌ (Real.abs (Real.◌-◌ vel snd)) (wave_end vel snd)
+      × Real.◌≤◌ (Real.abs vel) (wave_end vel snd)
+      × Real.◌≤◌ (Real.abs (Real.◌+◌ vel snd)) (wave_end vel snd)
+wave_end_bounds vel snd c_low =
+    let (low, high) = of_abs_le vel (Real.abs vel) (r_refl (Real.abs vel)) in
+    ( abs_le _ _ (RS.lin (RS.◌&◌ c_low (RS.◌&◌ low high)) (reify RS.atom) unfold RS.follows in tt)
+        (RS.lin (RS.◌&◌ c_low (RS.◌&◌ low high)) (reify RS.atom) unfold RS.follows in tt),
+      RS.lin c_low (reify RS.atom) unfold RS.follows in tt,
+      abs_le _ _ (RS.lin (RS.◌&◌ c_low (RS.◌&◌ low high)) (reify RS.atom) unfold RS.follows in tt)
+        (RS.lin (RS.◌&◌ c_low (RS.◌&◌ low high)) (reify RS.atom) unfold RS.follows in tt) )
+
 -- ==== Goals of the crate
 
 pub pressure_f64-not_nan_div-result : pressure_f64-not_nan_div-result-goal
@@ -490,4 +610,30 @@ main-state_ok-requires _ = gamma_two
 
 pub main-primitive_f64-w-requires : main-primitive_f64-w-requires-goal
 main-primitive_f64-w-requires known =
+    (gamma_two, known.state_ok.ensures.value.1 known.if-state_ok.is)
+
+pub cell_flux_f64-not_nan_mul-en : cell_flux_f64-not_nan_mul-en-goal
+cell_flux_f64-not_nan_mul-en known =
+    let ((_, u_is), (_, p_is, _), _) = known.primitive_f64-w.ensures.value in
+    let en_is = ap₂ (en_flux_ieee known.args.e) u_is p_is in
+    let (_, en_in, _, _) = cell_sized _ _ _ _ known.requires.0 known.requires.1 in
+    finite_ok _ (subst IsFinite (sym en_is) en_in.0)
+
+pub cell_flux_f64-returns : cell_flux_f64-returns-goal
+cell_flux_f64-returns known =
+    let ((_, u_is), (_, p_is, _), (_, c_is, _)) = known.primitive_f64-w.ensures.value in
+    let c_as = c_is ∙ ap (sound_ieee known.args.gamma known.args.r) p_is in
+    let mom_is = known.mom.is ∙ ap₂ (mom_flux_ieee known.args.m) u_is p_is in
+    let en_is = known.en.is ∙ ap₂ (en_flux_ieee known.args.e) u_is p_is in
+    let wave_is = known.wave.is
+          ∙ ap (λ z. Ieee.add binary64 z known.primitive_f64-w.result.c) known.abs.ensures.value
+          ∙ ap₂ wave_end_ieee u_is c_as in
+    let (mom_in, en_in, wave_in, wave_low) = cell_sized _ _ _ _ known.requires.0 known.requires.1 in
+    ( (moved (2 ^ 42) _ _ mom_is mom_in, mom_is),
+      (moved (2 ^ 42) _ _ en_is en_in, en_is),
+      (moved (2 ^ 42) _ _ wave_is wave_in, wave_is,
+        subst (λ z. Real.◌≤◌ Real.𝟘 (real z)) (sym wave_is) wave_low) )
+
+pub main-cell_flux_f64-f-requires : main-cell_flux_f64-f-requires-goal
+main-cell_flux_f64-f-requires known =
     (gamma_two, known.state_ok.ensures.value.1 known.if-state_ok.is)
