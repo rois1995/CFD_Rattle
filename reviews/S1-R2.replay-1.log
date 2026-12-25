@@ -1,0 +1,28 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (3 files)
+CONTRACTS_AND_SPECS_OK=PASS (8 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/ring:blocks1d_ring (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/ring:blocks1d_ring (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/ring:blocks1d_ring (5 packages loaded, 194 targets configured).
+[58 / 70] Checking the contracts of //blocks1d/core:blocks1d_core; 1s linux-sandbox
+[65 / 70] Checking the theorem of //blocks1d/core:blocks1d_core; 0s linux-sandbox
+[66 / 70] [Prepa] Checking the typing of //blocks1d/core:blocks1d_core
+INFO: Found 1 target...
+Target //blocks1d/ring:blocks1d_ring up-to-date:
+  bazel-bin/blocks1d/ring/blocks1d_ring
+INFO: Elapsed time: 5.987s, Critical Path: 5.20s
+INFO: 7 processes: 63 action cache hit, 1 internal, 6 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[ring:blocks1d_ring]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=6s peak_combined_rss_kb=549068
+NEGATIVE_TEST[core:blocks1d_core.bad_place]=PASS (rc=1, proof faces-loop-i-preserved, core/proofs/Lib.antt:164-208)
+error: computed as far as they go, the two types differ only where one has `known.if-i.j` (expected) and the other has `known.loop-i.i` (found), in 4 places
+   --> blocks1d/core/proofs/Lib.antt:205:9
+found 1 error
+S1_DISK: free_4tb_start=40478752768 free_4tb_end=40478752768 free_ssd_start=71869837312 free_ssd_end=71877832704
+S1_STATUS[S1-R2]=PASS
