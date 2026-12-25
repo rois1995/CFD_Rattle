@@ -13,9 +13,9 @@
 | **Phase 1A** | Scalar Compressible Euler 1D (Rusanov + FE, periodic uniform) | `Whole-program verified` | **COMPLETE** ([`PHASE1A_REPORT.md`](PHASE1A_REPORT.md): what is proved, what is only tested, what is open). `E1-R1` (Risk 1: verified 80-cell periodic `[f64; 80]` array loop, no manual unrolling, `-O3`, `∅` axioms, cold final replay `1034s`, `14.86 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `E1-R2` (Risk 2: verified `f64` sound-speed kernel `sqrt(gamma * p / rho)` with explicit domain, exact-real definition + one witness value, `-O3`, `∅` axioms, cold final replay `3081s`, `13.82 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `E1-R3` (Risk 3: three `CFD_Lean` 1D Euler theorems bridged to native `ℝ`, among them `step_admissible`; axioms `lem`, `eps` per theorem, `USB_RESETS=0`) **ACCEPTED** & replayed; `E1-1` (state test, pressure and primitive values in `f64`; exact-real conserved values from primitive values, `-O3`, `∅` axioms, cold final replay `1251s`, `13.53 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `E1-2` (momentum flux, energy flux and wave speed in `f64`; exact-real flux definitions and speed bound, `-O3`, `∅` axioms, cold final replay `1331s`, `13.60 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `E1-3` (three-component Rusanov face in `f64`, consistency in exact reals, `-O3`, `∅` axioms, cold final replay `1330s`, `13.93 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `E1-4` (periodic step on 80 cells in `f64`; conservation and constant states in exact reals, `-O3`, `∅` axioms, cold final replay `1376s`, `13.11 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `E1-5` (positivity of density and pressure for one step if `lam * s ≤ 1`, exact reals; axioms `lem`, `eps`, `USB_RESETS=0`) **ACCEPTED** & replayed; `E1-6` (whole program for `cases/euler-density-wave.json`: exit code `0` implies the 95-step run stayed in the domain and ended on the reference table, `-O3`, `∅` axioms, cold final replay `1181s`, `13.26 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; next: Phase 1B (plan below). Target parity case: `CFD_Lean` `cases/euler-density-wave.json`. |
 | **Phase 1B** | Quantitative FP refinement (`May ℝ` / `Near`) | `Partially proved` | **All milestones `F1-1` to `F1-8` closed; report: [`PHASE1B_REPORT.md`](PHASE1B_REPORT.md).** The status stays `Partially proved`: no bound on the distance from the exact run over many steps, one case only. Absolute error bounds for the `f64` formulas of Phase 1A (plan below); `F1-1` (pressure within `2^-28` of the exact pressure on the state box, `-O3`, `∅` axioms, cold final replay `874s`, `13.74 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `F1-2` (velocity within `2^-44`, momentum flux `2^-35`, energy flux `2^-26`, and pressure `2^-36`, on the domain, `-O3`, `∅` axioms, cold final replay `1077s`, `13.66 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `F1-3` (sound speed within `2^-25` and wave speed `|u| + c` within `2^-24`, on the domain, `-O3`, `∅` axioms, cold final replay `1302s`, `13.40 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `F1-4` (Rusanov face within `2^-20` for the mass, `2^-17` for the momentum and `2^-14` for the energy, on the domain, `-O3`, `∅` axioms, cold final replay `1256s`, `13.16 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `F1-5` (one step on 80 cells, `gamma = 2`: each new cell within `lam 2^-19 + 2^-35` for the density, `lam 2^-16 + 2^-32` for the momentum and `lam 2^-13 + 2^-29` for the energy of the exact step from the same cells, `-O3`, `∅` axioms, cold final replay `859s`, `13.47 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `F1-6` (totals over 80 cells in one `f64` step, `gamma = 2`: density moves by at most `2^-40`, momentum `2^-36`, energy `2^-31`, `-O3`, `∅` axioms, cold final replay `1062s`, `13.30 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `F1-7` (one step, `gamma = 2`, 80 cells: `lam s ≤ 1/2` after all roundings, and positive density and exact pressure if the exact step has a margin; that it has the margin is not proved, `-O3`, `∅` axioms, cold final replay `1307s`, `12.96 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `F1-8` (totals after any number `N` of steps of the reference case, if the domain check passes before each one: at most `N` times the bounds of `F1-6`, `-O3`, `∅` axioms, cold final replay `854s`, `13.71 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. |
 | **Phase 1S** | Block structure: one generic solver skeleton, with fluxes, models and execution modes that plug in | `Partially proved` | **All milestones closed; report: [`PHASE1S_REPORT.md`](PHASE1S_REPORT.md).** The status stays `Partially proved`: mesh, boundary, reconstruction and time method are not interfaces, and the solver does not use lanes yet. Owner decision 2026-12-25 (plan and full text below). `S1-1` (interface of flux and model, cost of the trait `+0.8%`, `-O3`, `∅` axioms, cold final replay `871s`, `12.67 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `S1-R2` (one proved loop for any number of cells known at compile time; run-time number not tried, `-O3`, `∅` axioms, cold final replay `857s`, `13.31 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `S1-2` (generic periodic step and time loop; conservation of the totals and constant state proved once in real numbers, `-O3`, `∅` axioms, cold final replay `871s`, `13.50 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `S1-3` (Euler on the generic solver: the final contract of `E1-6`, the same 240 numbers, time ratio `1.01` in the replay, limit `1.10`, `-O3`, `∅` axioms, cold final replay `1046s`, `13.38 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `S1-4` (Burgers on the same generic step: contracts and proved results of `B-2`; time ratio `0.98`, limit `1.10`, `-O3`, `∅` axioms, cold final replay `933s`, `13.21 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `S1-5` (The rounding bounds of Phase 1B hold on the skeleton; with `run_gas` also for a free number of cells, `gamma`, `dx`, end time and a CFL number up to 0.4, `-O3`, `∅` axioms, cold final replay `869s`, `13.01 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `S1-6` (A third flux costs 36 lines of code and 115 lines of proof, with no change of the skeleton, `-O3`, `∅` axioms, cold final replay `873s`, `13.30 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `S1-R3` (One kernel for 1 number and for 4 lanes, each lane equal to the scalar result; no gain in time measured (ratio `0.99`), because the compiler already uses 4 lanes, `-O3`, `∅` axioms, cold final replay `1389s`, `10.85 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. Next: the owner picks the next phase. |
-| **Phase 1C** | Verified AVX2 SIMD (`Simd<f64, 4>`) | `Planned` | SoA vs AoSoA measured benchmark + lane-wise refinement. |
+| **Phase 1E** | Physics on the skeleton: reconstruction, time method, boundary and mesh as real interfaces, HLL, run-time number of cells, positivity, rounding bounds in the interface | `Planned` | Owner decision 2026-12-25, evening (plan and full text below). It comes before Phase 1C. Next: `P1-R1`. |
+| **Phase 1C** | Verified AVX2 SIMD (`Simd<f64, 4>`) inside the solver | `Planned` | After Phase 1E, with no stop between them; milestones `V1-*` below. |
 | **Phase 1D** | Verified shared-memory multithreading | `Planned` | Disjoint slice partitioning + deterministic reduction. |
-| **Phase 1E** | SSP-RK2/3, HLL, nonuniform periodic meshes, BCs | `Planned` | Composable block extensions. |
 | **Phase 2A** | Cartesian Euler 2D | `Planned` | Multidimensional CFL, geometric conservation, BCs. |
 | **Phase 2B** | Unstructured Euler 2D (triangles) | `Planned` | Face-flux gather first, then graph coloring optimization. |
 | **Phase 3** | MUSCL, limiters, WENO, Roe 3D, median-dual tetrahedra | `Planned` | Individual research milestones. |
@@ -249,6 +249,149 @@ Aggiungi una sezione "Quanto sono generali i limiti di arrotondamento", con la t
 del punto 1 e una frase finale chiara: con lo scheletro di oggi, per quali casi
 (celle, gamma, CFL, tempo finale) posso dichiarare i limiti senza lavoro nuovo.
 ````
+
+## Phase 1E and Phase 1C Milestone Plan (Physics on the Skeleton, then Lanes)
+
+Written by the implementer on 2026-12-25 from the owner decision below. The owner changed the order: Phase 1E comes before Phase 1C, with no stop between them. After the report of Phase 1C the work stops.
+
+Code goes in `blocks1d/`. `euler1d/` and `burgers1d/` do not change. The checks `S1-*` must still pass, and each Evidence says so. "Cell" is a cell of `docs/BLOCKS.md`, in the column `Code Interface` unless another one is named; a row marked "new" is added when its milestone closes. The exact new status of each cell is set in the proposal of the milestone, never above the evidence.
+
+| ID | Scope | `docs/BLOCKS.md` Cell(s) Moved |
+|---|---|---|
+| `P1-R1` | **Number of cells chosen at run time:** the same proved loop, time against the version with a constant `N`; if Rattle does not allow it, the exact limit, its cause and the most general form that is possible | `Mesh (periodic-uniform-1D)` |
+| `P1-1` | **Reconstruction block:** constant value and MUSCL with minmod on one loop; constant state and conservation proved once for every reconstruction that meets the contract | `Reconstruction (piecewise-constant)`, `Reconstruction (MUSCL-minmod)` (new) |
+| `P1-2` | **Time method block:** forward Euler and SSP-RK2 on one time loop; SSP-RK2 is a combination of Euler steps, so the proofs of the step are used again; SSP-RK3 only if it is cheap | `Time (ForwardEuler)`, `Time (SSP-RK2)` (new) |
+| `P1-3` | **HLL flux for `Gas`:** `f64` contract, consistency, and the cost as in `S1-6` (lines of code, lines of proof, changes of the skeleton) | `Flux (HLL)` (new) |
+| `P1-4` | **Boundary block:** periodic and one that is not periodic (free outflow or wall) on one loop; the totals change only by the fluxes at the ends | `Boundary (periodic)`, `Boundary (outflow or wall)` (new) |
+| `P1-5` | **Mesh block:** second case, periodic mesh with cells of different widths | `Mesh (periodic-uniform-1D)`, `Mesh (periodic-nonuniform-1D)` (new) |
+| `P1-6` | **Positivity closed for Rusanov, forward Euler, first order:** a stricter test before each step; if the test passes, the new `f64` state has positive density and pressure; the exact theorem is tied to the `f64` cells by the verifier. For HLL, MUSCL and RK2: what is proved and what is not | `Flux (Rusanov)` and `Model (Euler-ideal-gas-1D)`, column set in the proposal |
+| `P1-7` | **Rounding bounds in the interface:** an optional law that ties the exact flux of a block to its `f64` flux with a bound; from it the bounds of the step and of the totals are proved once. Applied to Rusanov; to HLL if it is cheap, if not it is open work with the reason | `Flux (Rusanov)` |
+| `P1-8` | **Whole programs:** at least two new cases that combine the new parts, with a final contract on exit code `0`, as `E1-6` | the rows of the parts that each program uses, whole-program column |
+| `V1-1` | **Measurement first:** the face loop of the skeleton, scalar against 4 lanes, thousands of cells. A gain is a gain only if 4 lanes take at most `0.80` of the scalar time. Machine code of the scalar program read. Exit rule of the owner: if no loop passes and the compiler already does it, only `V1-2` and `V1-3` follow, then the report. It moves no cell alone, so its gate is joined to `V1-2`; the measurement is still done first and its rule is applied first | joined to `V1-2` |
+| `V1-2` | **`ModelBlock` and `FluxBlock` once for every number of lanes** (`Lanes<W>`), scalar is `W = 1`; each lane equals the scalar IEEE result; which proofs are used again without a change | `Execution (scalar-f64)`, `Execution (AVX2-SIMD)` |
+| `V1-3` | **Burgers with lanes on the skeleton:** the same numbers bit by bit as the scalar program | `Execution (AVX2-SIMD)` |
+| `V1-4` | **Euler (`Gas`, Rusanov) with lanes:** division and square root; the same numbers bit by bit, the same contract as `E1-6` | `Execution (AVX2-SIMD)` |
+| `V1-5` | **The new parts of Phase 1E with lanes:** HLL, MUSCL with minmod, SSP-RK2, the boundary that is not periodic, the mesh with different widths, and the rest when the number of cells is not a multiple of 4; for each part: no new proof, few, or it does not work, and why | `Execution (AVX2-SIMD)` |
+| `V1-6` | **Whole programs with lanes:** the cases of `P1-8` and of `E1-6`, the same results bit by bit, the same contracts, a table of times | `Execution (AVX2-SIMD)`, whole-program column |
+
+Order: `P1-R1` -> `P1-1` -> `P1-2` -> `P1-3` -> `P1-4` -> `P1-5` -> `P1-6` -> `P1-7` -> `P1-8` -> `docs/PHASE1E_REPORT.md` -> `V1-1` -> `V1-2` -> `V1-3` -> `V1-4` -> `V1-5` -> `V1-6` -> `docs/PHASE1C_REPORT.md`, then stop.
+
+**Owner decision 2026-12-25, evening (Phases 1E and 1C), full text as given:**
+
+~~~text
+DECISIONE DEL PROPRIETARIO (2026-12-25, sera): dopo la Fase 1S vengono due fasi di
+fila, senza fermarsi in mezzo:
+  1. Fase 1E — fisica sullo scheletro a blocchi (ID `P1-*`);
+  2. Fase 1C — velocità: le corsie (`Simd<f64, 4>`) dentro il solutore, applicate
+     anche ai pezzi nuovi della 1E (ID `V1-*`).
+Nella roadmap la 1E passa prima della 1C. È un cambio di ordine deciso da me.
+Comincia subito. Valgono tutte le regole della MODALITÀ NOTTE: niente domande, 2 core
+con `~/.local/bin/agent-cpu --two`, stessi file vietati, stessi assiomi permessi,
+commit e push dopo ogni risposta del gate. Una milestone bloccata (8 giri, o un limite
+vero) va in `docs/STATUS.md` sotto "Parked — needs owner", e tu vai avanti con la
+seguente.
+
+=== PERCHÉ ===
+La 1S ha mostrato che i blocchi non costano velocità e che un flusso nuovo si attacca
+senza toccare lo scheletro. Restano quattro blocchi con un solo caso: griglia, bordo,
+ricostruzione, metodo nel tempo. E restano tre buchi: il numero di celle è fisso
+quando si compila, la positività in `f64` non è chiusa, i limiti di arrotondamento non
+sono nell'interfaccia. La 1E chiude questi punti. Poi la 1C porta le corsie nel
+solutore vero, anche sui pezzi nuovi, e misura se c'è un guadagno.
+
+=== PRIMA DI TUTTO ===
+1. Scrivi questa decisione in `docs/STATUS.md` (testo intero) e cambia l'ordine nella
+   roadmap di `PROPOSAL.md`: 1S, 1E, 1C, 1D.
+2. Scrivi in `docs/STATUS.md` il piano delle milestone `P1-*` e `V1-*`, con la cella
+   di `docs/BLOCKS.md` che ognuna muove. Le liste qui sotto sono la traccia. Puoi
+   dividere o unire. Non puoi togliere obiettivi. Una prova di rischio che non muove
+   una cella vera va unita alla milestone seguente.
+
+=== REGOLE DELLE DUE FASI ===
+a. Il codice sta in `blocks1d/`. Puoi estendere lo scheletro. Non modificare
+   `euler1d/` e `burgers1d/`. Nessuna promessa già chiusa diventa più debole: i
+   controlli `S1-*` devono passare ancora, e lo dici nell'Evidence.
+b. Regola di `docs/BLOCKS.md`: un blocco diventa interfaccia quando ha due casi veri.
+   Ogni blocco nuovo della 1E deve finire con due casi che girano sullo stesso ciclo.
+c. Le interfacce seguono CFD_Lean al pin `ae314335`
+   (`.toolchain/cfd_lean_route_b/CFDLean/Exec/FV/Contracts/Blocks/Interfaces.lean`,
+   e i file `MusclKernel`, `LimiterKernel`, `FV1DUnifiedSSP`, `NonuniformKernel`,
+   `FV/Instances/BurgersHLL` in `CFDLean/Exec/`). Scrivi dove segui e dove no.
+d. Dove CFD_Lean ha un caso di riferimento in `cases/` (per esempio
+   `burgers-sine-minmod.json`), il programma verificato deve dare gli stessi numeri
+   bit per bit. Dove non c'è, dillo, e non inventare un riferimento.
+e. Ogni soglia va scritta nel record PRIMA di misurare. Lo scheletro esteso può
+   metterci al massimo il 10% in più di prima sui casi della 1S.
+f. I teoremi in numeri esatti (positività, SSP, limitatori) puoi prenderli da
+   CFD_Lean con il ponte dell'Architettura B, con gli assiomi permessi. Il codice
+   `f64` e il codice macchina restano dimostrati in Rattle con zero assiomi.
+g. Regola di uscita della 1C: vedi `V1-1`.
+
+=== FASE 1E, MILESTONE (TRACCIA) ===
+`P1-R1` Numero di celle scelto mentre il programma gira (non costante di
+   compilazione). Lo stesso ciclo dimostrato, tempo contro la versione con `N`
+   costante. Se Rattle non lo permette, scrivi il limite esatto e la causa, e
+   proponi la forma più generale possibile.
+`P1-1` Blocco Ricostruzione: interfaccia con due casi, valore costante e MUSCL con
+   un limitatore (minmod). Dimostrato una volta: lo stato costante resta costante e
+   la conservazione non cambia, per ogni ricostruzione che rispetta il contratto.
+`P1-2` Blocco Metodo nel tempo: interfaccia con due casi, Eulero in avanti e
+   SSP-RK2. SSP-RK2 scritto come combinazione di passi di Eulero, così le prove del
+   passo si riusano. SSP-RK3 solo se costa poco.
+`P1-3` Flusso HLL per il modello `Gas` (ha una divisione e dei rami): contratto
+   `f64`, consistenza. Misura il costo come in `S1-6`: righe di codice, righe di
+   prova, modifiche allo scheletro.
+`P1-4` Blocco Bordo: interfaccia con due casi, periodico e uno non periodico
+   (uscita libera o parete). Scrivi la legge giusta: i totali cambiano solo per i
+   flussi ai bordi.
+`P1-5` Blocco Griglia: secondo caso, griglia periodica non uniforme.
+`P1-6` Positività chiusa per Rusanov con Eulero in avanti, primo ordine: aggiungi il
+   controllo più stretto prima di ogni passo (quello stimato in
+   `docs/PHASE1S_REPORT.md`) e dimostra: "se il controllo passa, il nuovo stato `f64`
+   ha densità e pressione positive". Collega il teorema esatto alle celle `f64` con
+   il verificatore, non a occhio. Per HLL, MUSCL e RK2 di' cosa è dimostrato e cosa
+   no.
+`P1-7` Limiti di arrotondamento nell'interfaccia: una legge opzionale che lega il
+   flusso esatto di un blocco al suo flusso `f64` con un limite. Da quella legge i
+   limiti del passo e dei totali si dimostrano UNA volta. Applicala a Rusanov. Per
+   HLL fallo se costa poco, se no scrivilo come lavoro aperto con il motivo.
+`P1-8` Programmi interi verificati: almeno due casi nuovi che combinano i pezzi
+   nuovi (per esempio Burgers con MUSCL e minmod, Euler con HLL e SSP-RK2), con
+   contratto finale sul codice di uscita `0`, come `E1-6`.
+Alla fine scrivi `docs/PHASE1E_REPORT.md` con parole semplici: quali blocchi sono
+interfacce vere adesso, cosa è dimostrato una volta sola, il costo misurato di ogni
+pezzo nuovo, cosa non è dimostrato. Poi continua con la 1C senza fermarti.
+
+=== FASE 1C, MILESTONE (TRACCIA) ===
+`V1-1` Prima una misura. Il ciclo delle facce dello scheletro, scalare contro 4
+   corsie, con tante celle da uscire dal rumore (migliaia). Soglia: è un guadagno
+   solo se le 4 corsie usano al massimo 0.80 del tempo scalare. Guarda il codice
+   macchina del programma scalare: il compilatore usa già 4 corsie da solo?
+   REGOLA DI USCITA: se nessun ciclo passa la soglia e il compilatore lo fa già da
+   solo, fai solo `V1-2` e `V1-3`, scrivi il rapporto con i fatti, e fermati.
+`V1-2` `ModelBlock` e `FluxBlock` scritti una volta per ogni numero di corsie
+   (`Lanes<W>` della `S1-R3`). Il caso scalare è `W = 1`. Dimostrato: ogni corsia è
+   uguale al risultato scalare IEEE. Così conservazione, limiti e contratti finali
+   valgono senza rifarli. Di' quali prove hai riusato senza toccarle.
+`V1-3` Burgers con le corsie sullo scheletro: stessi numeri bit per bit del
+   programma scalare.
+`V1-4` Euler (`Gas`, Rusanov) con le corsie: divisione e radice quadrata. Stessi
+   numeri bit per bit, stesso contratto di `E1-6`.
+`V1-5` I pezzi nuovi della 1E con le corsie: HLL (i rami diventano selezioni),
+   MUSCL con minmod, SSP-RK2, il bordo non periodico, la griglia non uniforme, e il
+   resto quando il numero di celle non è multiplo di 4. Per ogni pezzo: funziona
+   senza prove nuove, con poche, o non funziona, e perché.
+`V1-6` Programmi interi con le corsie: i casi di `P1-8` e il caso di `E1-6`, stessi
+   risultati bit per bit, stessi contratti. Tabella dei tempi scalare contro corsie
+   per ogni caso.
+Alla fine scrivi `docs/PHASE1C_REPORT.md` con parole semplici:
+1. il guadagno misurato per ogni caso, anche se è zero;
+2. cosa è stato scritto e dimostrato una volta sola per tutte le fisiche;
+3. cosa ha chiesto lavoro nuovo per ogni pezzo;
+4. cosa non è dimostrato;
+5. cosa consigli dopo, con al massimo 2 opzioni.
+Poi fermati. La fase seguente la scelgo io.
+~~~
 
 ## Host Environment & Resource Log
 

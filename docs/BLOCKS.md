@@ -40,4 +40,4 @@ Status taxonomy (`docs/STATUS.md`): `Planned` · `Implemented` · `Numerically t
 
 *\*`Exact-Real Stability` (`B-5`) covers the 8-cell periodic Burgers incremental form, CFL `1/2`, and discrete maximum principle (`step_bounds`, zero axioms); classical flux monotonicity (`eval_mono_left`/`eval_anti_right`) and TVD (`step_totalVariation_le`) remain open exact-real obligations, and for Phase 1A Euler only the invariant domain is proved (`E1-5`: density and pressure stay positive for one exact-real step, axioms `lem` and `eps`).*
 
-**Later phases (all `Planned`):** Phase 1S (block structure, column `Code Interface`), Phase 1C (`AVX2-SIMD` Execution), Phase 1D (`multithread` Execution), Phase 1E (`SSP-RK2/3`, `HLL`, nonuniform 1D, BCs), Phase 2A–2B (2D Cartesian & unstructured triangles), Phase 3 (`MUSCL`, `WENO`, `Roe-3D`, median-dual tetrahedra).
+**Later phases (all `Planned`):** Phase 1E (`SSP-RK2/3`, `HLL`, `MUSCL` with minmod, nonuniform 1D, BCs), Phase 1C (`AVX2-SIMD` Execution), Phase 1D (`multithread` Execution), Phase 2A–2B (2D Cartesian & unstructured triangles), Phase 3 (other limiters, `WENO`, `Roe-3D`, median-dual tetrahedra).

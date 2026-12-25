@@ -176,16 +176,19 @@ Scheduled after Phase 0.5 (Burgers 1D vertical slice) and before extensive manua
 - **Limit:** the block program is at most 10% slower than the concrete program of today (same case, same 2 cores), with the way to measure written before the measurement.
 - **Rules:** new code in a new folder; `burgers1d/` and `euler1d/` stay as the reference. Plan and full owner text: `docs/STATUS.md`.
 
+### Phase 1E — Physics on the Block Skeleton (scope and order set by the owner on 2026-12-25)
+- **Order:** the owner moved this phase before Phase 1C. The order is 1S, 1E, 1C, 1D.
+- **Scope:** number of cells chosen at run time; reconstruction (constant, MUSCL with minmod), time method (forward Euler, SSP-RK2, and SSP-RK3 only if cheap), boundary (periodic and one that is not) and mesh (uniform and nonuniform periodic) as real interfaces with two instances each; HLL flux; positivity of the `f64` state closed for Rusanov with forward Euler, first order; rounding bounds as an optional law of the interface; whole programs that combine the new parts.
+- **Rules:** code in `blocks1d/`; no closed promise gets weaker; `CFD_Lean` contracts and reference cases at pin `ae314335`. Plan and full owner text: `docs/STATUS.md`.
+
 ### Phase 1C — Verified AVX2 SIMD (`Simd<f64, 4>`)
 - Measured comparison of SoA vs. AoSoA layouts.
 - Lane-wise arithmetic validity and numerical refinement, layout transformations, tail handling, masking, explicit FMA analysis, common quantitative specification (not requiring bitwise equivalence where rounding legitimately differs), machine-code inspection and vectorization benchmarks.
+- **Start and exit rule (owner, 2026-12-25):** first a measurement; a gain is a gain only if 4 lanes take at most `0.80` of the scalar time. Milestones `V1-*` and the full rule: `docs/STATUS.md`.
 
 ### Phase 1D — Verified Shared-Memory Multithreading
 - Disjoint ownership and deterministic partitioning (`std::thread`, `chunks`, `Leveled` locks where needed).
 - Data-race freedom, complete non-overlapping partition coverage, synchronization, reproducibility under documented execution model, correspondence with scalar specification.
-
-### Phase 1E — Additional 1D Schemes
-- SSP-RK2, SSP-RK3 (stage-by-stage admissibility and rounding contracts), HLL flux, nonuniform periodic meshes, additional boundary conditions.
 
 ### Phase 2A — Cartesian Euler 2D
 - Directional fluxes, face orientations, multidimensional CFL, cell volumes/face measures, geometric conservation, constant-state preservation, physical boundary conditions, 2D invariant-domain preservation.
