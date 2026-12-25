@@ -1,0 +1,71 @@
+//! Phase 1S: Burgers on the generic solver of blocks1d_core. The contracts of the two functions, and `main`, are
+//! those of burgers1d (B-2).
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_core::{Burgers, FluxBlock, Rusanov, step};
+
+ghost { from RattleFloats.Value use IsFinite };
+
+#[total]
+pub fn rusanov_flux_f64<level l>(u_l: f64, u_r: f64) -> f64
+where
+    l >= 1,
+    logic l
+    requires { specs.BoundedState u_l × specs.BoundedState u_r }
+    ensures { IsFinite result × (result ≡ specs.rusanov_flux_ieee u_l u_r) }
+{
+    let flux = Rusanov { model: Burgers {} };
+    let f = flux.face(&[u_l], &[u_r]);
+    f.flux[0]
+}
+
+#[total]
+pub fn step_burgers_1d<level l>(u: &[f64; 8], lambda: f64) -> [f64; 8]
+where
+    l >= 1,
+    logic l
+    requires { specs.AllBounded8 u.now × specs.BoundedLambda lambda }
+    ensures { specs.StepResult8 lambda u.now result }
+{
+    let flux = Rusanov { model: Burgers {} };
+    let cells = [[u[0]], [u[1]], [u[2]], [u[3]], [u[4]], [u[5]], [u[6]], [u[7]]];
+    let new = step::<_, 1, 8, Rusanov<Burgers>>(&flux, lambda, &cells);
+    [
+        new[1][0], new[0][0], new[2][0], new[3][0],
+        new[4][0], new[5][0], new[6][0], new[7][0],
+    ]
+}
+
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    let f_const = rusanov_flux_f64::<_>(2.0, 2.0);
+    let f_jump = rusanov_flux_f64::<_>(2.0, 0.0);
+
+    // K = 4 Forward Euler steps on constant state [2.0; 8] with dx = 1/8, dt = 1/32 (lambda = 0.25).
+    let lambda = 0.25;
+    let u0: [f64; 8] = [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0];
+    let u1 = step_burgers_1d::<_>(&u0, lambda);
+    let u2 = step_burgers_1d::<_>(&u1, lambda);
+    let u3 = step_burgers_1d::<_>(&u2, lambda);
+    let u4 = step_burgers_1d::<_>(&u3, lambda);
+
+    // 1 step on a non-constant step-jump profile [2,2,2,2,0,0,0,0] with lambda = 0.25.
+    let uj0: [f64; 8] = [2.0, 2.0, 2.0, 2.0, 0.0, 0.0, 0.0, 0.0];
+    let uj1 = step_burgers_1d::<_>(&uj0, lambda);
+
+    if f_const == 2.0
+        && f_jump == 3.0
+        && u4[0] == 2.0
+        && u4[7] == 2.0
+        && uj1[3] == 1.75
+        && uj1[4] == 0.75
+    {
+        0
+    } else {
+        1
+    }
+}

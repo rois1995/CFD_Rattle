@@ -1,0 +1,39 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "blocks1d_burgers",
+    fallback = False,
+    o3 = True,
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "blocks1d_burgers.bad_order",
+    fallback = False,
+    o3 = True,
+    proofs = ["proofs/Lib.antt"],
+    root = "bad_order/main.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_order/main.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "blocks1d_burgers.bad_value",
+    fallback = False,
+    o3 = True,
+    proofs = ["proofs/Lib.antt"],
+    root = "bad_value/main.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_value/main.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)

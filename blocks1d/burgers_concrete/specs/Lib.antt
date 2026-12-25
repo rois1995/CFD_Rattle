@@ -1,0 +1,178 @@
+-- Phase 0.5 (B-1 & B-2) Burgers 1D exact-real model, Rusanov flux, and periodic uniform 1D step specs.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌<◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64, fin, with_sign
+from RattleFloats.Rounds use real
+from RattleFloats.Value use IsFinite
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from RattleIntegers.Integer use pos
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Rational.Rat use ◌//◌
+from std.Bool use cond, false
+pub from std.Bool use true
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
+
+-- ---- Exact-real Burgers 1D model and Rusanov flux (over native ℝ) ----
+
+abbrev pub physical_flux : ℝ → ℝ
+physical_flux u = Real.◌*◌ (Real.◌*◌ u u) (Real.rat (1 // 2))
+
+abbrev pub wave_speed : ℝ → ℝ → ℝ
+wave_speed u_l u_r = Real.max (Real.abs u_l) (Real.abs u_r)
+
+abbrev pub rusanov_flux : ℝ → ℝ → ℝ
+rusanov_flux u_l u_r =
+    Real.◌-◌
+      (Real.◌*◌ (Real.◌+◌ (physical_flux u_l) (physical_flux u_r)) (Real.rat (1 // 2)))
+      (Real.◌*◌ (Real.◌*◌ (wave_speed u_l u_r) (Real.rat (1 // 2))) (Real.◌-◌ u_r u_l))
+
+-- ---- Pure AnTT IEEE-754 binary64 specifications ----
+
+abbrev pub half_f64 : Float
+half_f64 = Bits.of_bits binary64 4602678819172646912
+
+abbrev pub physical_flux_ieee : Float → Float
+physical_flux_ieee u = Ieee.mul binary64 (Ieee.mul binary64 u u) half_f64
+
+abbrev pub wave_speed_ieee : Float → Float → Float
+wave_speed_ieee u_l u_r =
+    cond (Compare.lt (with_sign false u_l) (with_sign false u_r))
+      (with_sign false u_r)
+      (with_sign false u_l)
+
+abbrev pub rusanov_flux_ieee : Float → Float → Float
+rusanov_flux_ieee u_l u_r =
+    Ieee.sub binary64
+      (Ieee.mul binary64
+        (Ieee.add binary64 (physical_flux_ieee u_l) (physical_flux_ieee u_r))
+        half_f64)
+      (Ieee.mul binary64
+        (Ieee.mul binary64 (wave_speed_ieee u_l u_r) half_f64)
+        (Ieee.sub binary64 u_r u_l))
+
+-- Bounded finite f64 state predicate (|real u| <= 1024).
+abbrev pub BoundedState : Float → Type 0
+BoundedState u = IsFinite u × Real.◌≤◌ (Real.abs (real u)) (Real.whole 1024)
+
+-- ---- Periodic uniform 1D mesh (N = 8) & Forward Euler step ----
+
+abbrev pub next8 : ℕ → ℕ
+next8 i = (i + 1) % 8
+
+abbrev pub prev8 : ℕ → ℕ
+prev8 i = (i + 7) % 8
+
+-- Zero-based list lookups; default 0 / +0.0 is unreachable on the intended domain length u = 8, i < 8.
+abbrev pub cell_r : List ℝ → ℕ → ℝ
+cell_r [] _ = Real.𝟘
+cell_r (x ∷ _) zero = x
+cell_r (_ ∷ xs) (suc i) = cell_r xs i
+
+abbrev pub cell_f : List Float → ℕ → Float
+cell_f [] _ = fin false 0 (pos 0)
+cell_f (x ∷ _) zero = x
+cell_f (_ ∷ xs) (suc i) = cell_f xs i
+
+abbrev pub step_cell_exact : ℝ → List ℝ → ℕ → ℝ
+step_cell_exact lam u i =
+    Real.◌-◌ (cell_r u i)
+      (Real.◌*◌ lam
+        (Real.◌-◌
+          (rusanov_flux (cell_r u i) (cell_r u (next8 i)))
+          (rusanov_flux (cell_r u (prev8 i)) (cell_r u i))))
+
+abbrev pub sum8 : List ℝ → ℝ
+sum8 u =
+    Real.◌+◌
+      (Real.◌+◌ (Real.◌+◌ (cell_r u 0) (cell_r u 1)) (Real.◌+◌ (cell_r u 2) (cell_r u 3)))
+      (Real.◌+◌ (Real.◌+◌ (cell_r u 4) (cell_r u 5)) (Real.◌+◌ (cell_r u 6) (cell_r u 7)))
+
+abbrev pub const8 : ℝ → List ℝ
+const8 c = c ∷ c ∷ c ∷ c ∷ c ∷ c ∷ c ∷ c ∷ []
+
+abbrev pub step_list_exact : ℝ → List ℝ → List ℝ
+step_list_exact lam u =
+    step_cell_exact lam u 0 ∷ step_cell_exact lam u 1 ∷ step_cell_exact lam u 2 ∷ step_cell_exact lam u 3 ∷
+    step_cell_exact lam u 4 ∷ step_cell_exact lam u 5 ∷ step_cell_exact lam u 6 ∷ step_cell_exact lam u 7 ∷ []
+
+abbrev pub right_flux8 : List ℝ → ℕ → ℝ
+right_flux8 u i = rusanov_flux (cell_r u i) (cell_r u (next8 i))
+
+abbrev pub left_flux8 : List ℝ → ℕ → ℝ
+left_flux8 u i = rusanov_flux (cell_r u (prev8 i)) (cell_r u i)
+
+abbrev pub flux_diff8 : List ℝ → ℕ → ℝ
+flux_diff8 u i = Real.◌-◌ (right_flux8 u i) (left_flux8 u i)
+
+abbrev pub flux_diff_list : List ℝ → List ℝ
+flux_diff_list u =
+    flux_diff8 u 0 ∷ flux_diff8 u 1 ∷ flux_diff8 u 2 ∷ flux_diff8 u 3 ∷
+    flux_diff8 u 4 ∷ flux_diff8 u 5 ∷ flux_diff8 u 6 ∷ flux_diff8 u 7 ∷ []
+
+abbrev pub step_cell_ieee : Float → List Float → ℕ → Float
+step_cell_ieee lam u i =
+    Ieee.sub binary64 (cell_f u i)
+      (Ieee.mul binary64 lam
+        (Ieee.sub binary64
+          (rusanov_flux_ieee (cell_f u i) (cell_f u (next8 i)))
+          (rusanov_flux_ieee (cell_f u (prev8 i)) (cell_f u i))))
+
+abbrev pub AllBounded8 : List Float → Type 0
+AllBounded8 u = (i : ℕ) → i < 8 → BoundedState (cell_f u i)
+
+abbrev pub BoundedLambda : Float → Type 0
+BoundedLambda lam = IsFinite lam × Real.◌≤◌ (Real.abs (real lam)) (Real.whole 1)
+
+abbrev pub BoundedFlux : Float → Type 0
+BoundedFlux h = IsFinite h × Real.◌≤◌ (Real.abs (real h)) (Real.whole 200000000)
+
+abbrev pub StepResult8 : Float → List Float → List Float → Type 0
+StepResult8 lam u r =
+    (i : ℕ) → i < 8 → IsFinite (cell_f r i) × (cell_f r i ≡ step_cell_ieee lam u i)
+
+-- ---- Quantitative binary64 rounding tolerances (B-4, derived from fl_error_in_binade on |u| <= 2^10, |lam| <= 1) ----
+
+abbrev pub eps_pflux : ℝ
+eps_pflux = Real.rat (1 // (2 ^ 33))
+
+abbrev pub eps_rflux : ℝ
+eps_rflux = Real.rat (1 // (2 ^ 30))
+
+abbrev pub eps_step : ℝ
+eps_step = Real.rat (1 // (2 ^ 28))
+
+abbrev pub eps_cons : ℝ
+eps_cons = Real.rat (1 // (2 ^ 25))
+
+abbrev pub reals8 : List Float → List ℝ
+reals8 u =
+    real (cell_f u 0) ∷ real (cell_f u 1) ∷ real (cell_f u 2) ∷ real (cell_f u 3) ∷
+    real (cell_f u 4) ∷ real (cell_f u 5) ∷ real (cell_f u 6) ∷ real (cell_f u 7) ∷ []
+
+abbrev pub step_list_ieee : Float → List Float → List Float
+step_list_ieee lam u =
+    step_cell_ieee lam u 0 ∷ step_cell_ieee lam u 1 ∷ step_cell_ieee lam u 2 ∷ step_cell_ieee lam u 3 ∷
+    step_cell_ieee lam u 4 ∷ step_cell_ieee lam u 5 ∷ step_cell_ieee lam u 6 ∷ step_cell_ieee lam u 7 ∷ []
+
+-- ---- Exact-real incremental-form coefficients (B-5, mirrors CFDLean/Schemes/Burgers/RusanovStability.lean) ----
+
+abbrev pub increment_c : ℝ → List ℝ → ℕ → ℝ
+increment_c lam u i =
+    Real.◌*◌ lam
+      (Real.◌*◌
+        (Real.◌-◌ (wave_speed (cell_r u i) (cell_r u (next8 i)))
+          (Real.◌*◌ (Real.◌+◌ (cell_r u i) (cell_r u (next8 i))) (Real.rat (1 // 2))))
+        (Real.rat (1 // 2)))
+
+abbrev pub increment_d : ℝ → List ℝ → ℕ → ℝ
+increment_d lam u i =
+    Real.◌*◌ lam
+      (Real.◌*◌
+        (Real.◌+◌ (wave_speed (cell_r u i) (cell_r u (next8 i)))
+          (Real.◌*◌ (Real.◌+◌ (cell_r u i) (cell_r u (next8 i))) (Real.rat (1 // 2))))
+        (Real.rat (1 // 2)))

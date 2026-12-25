@@ -1,0 +1,139 @@
+# S1-4: texts, programs, negative tests and time limits. Read by scripts/s1_check.sh.
+
+@@ burgers/src/main.rt | rusanov_flux_f64
+#[total]
+pub fn rusanov_flux_f64<level l>(u_l: f64, u_r: f64) -> f64
+where
+    l >= 1,
+    logic l
+    requires { specs.BoundedState u_l × specs.BoundedState u_r }
+    ensures { IsFinite result × (result ≡ specs.rusanov_flux_ieee u_l u_r) }
+{
+    let flux = Rusanov { model: Burgers {} };
+    let f = flux.face(&[u_l], &[u_r]);
+    f.flux[0]
+}
+
+@@ burgers/src/main.rt | step_burgers_1d
+#[total]
+pub fn step_burgers_1d<level l>(u: &[f64; 8], lambda: f64) -> [f64; 8]
+where
+    l >= 1,
+    logic l
+    requires { specs.AllBounded8 u.now × specs.BoundedLambda lambda }
+    ensures { specs.StepResult8 lambda u.now result }
+{
+    let flux = Rusanov { model: Burgers {} };
+    let cells = [[u[0]], [u[1]], [u[2]], [u[3]], [u[4]], [u[5]], [u[6]], [u[7]]];
+    let new = step::<_, 1, 8, Rusanov<Burgers>>(&flux, lambda, &cells);
+    [
+        new[0][0], new[1][0], new[2][0], new[3][0],
+        new[4][0], new[5][0], new[6][0], new[7][0],
+    ]
+}
+
+@@ burgers/src/main.rt | main
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    let f_const = rusanov_flux_f64::<_>(2.0, 2.0);
+    let f_jump = rusanov_flux_f64::<_>(2.0, 0.0);
+
+    let lambda = 0.25;
+    let u0: [f64; 8] = [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0];
+    let u1 = step_burgers_1d::<_>(&u0, lambda);
+    let u2 = step_burgers_1d::<_>(&u1, lambda);
+    let u3 = step_burgers_1d::<_>(&u2, lambda);
+    let u4 = step_burgers_1d::<_>(&u3, lambda);
+
+    let uj0: [f64; 8] = [2.0, 2.0, 2.0, 2.0, 0.0, 0.0, 0.0, 0.0];
+    let uj1 = step_burgers_1d::<_>(&uj0, lambda);
+
+    if f_const == 2.0
+        && f_jump == 3.0
+        && u4[0] == 2.0
+        && u4[7] == 2.0
+        && uj1[3] == 1.75
+        && uj1[4] == 0.75
+    {
+        0
+    } else {
+        1
+    }
+}
+
+@@ burgers/specs/Lib.antt | BoundedState
+abbrev pub BoundedState : Float → Type 0
+BoundedState u = IsFinite u × Real.◌≤◌ (Real.abs (real u)) (Real.whole 1024)
+
+@@ burgers/specs/Lib.antt | AllBounded8
+abbrev pub AllBounded8 : List Float → Type 0
+AllBounded8 u = (i : ℕ) → i < 8 → BoundedState (cell_f u i)
+
+@@ burgers/specs/Lib.antt | BoundedLambda
+abbrev pub BoundedLambda : Float → Type 0
+BoundedLambda lam = IsFinite lam × Real.◌≤◌ (Real.abs (real lam)) (Real.whole 1)
+
+@@ burgers/specs/Lib.antt | StepResult8
+abbrev pub StepResult8 : Float → List Float → List Float → Type 0
+StepResult8 lam u r =
+    (i : ℕ) → i < 8 → IsFinite (cell_f r i) × (cell_f r i ≡ step_cell_ieee lam u i)
+
+@@ burgers_turns/src/main.rt | cell_ok
+#[total]
+fn cell_ok(x: f64) -> bool
+    ensures { result ≡ specs.true → specs.BoundedState x }
+{
+    -1024.0 <= x && x <= 1024.0
+}
+
+@@ burgers_turns/src/main.rt | all_bounded
+#[total]
+fn all_bounded(u: &[f64; 8]) -> bool
+    ensures { result ≡ specs.true → specs.AllBounded8 u.now }
+{
+    cell_ok(u[0]) && cell_ok(u[1]) && cell_ok(u[2]) && cell_ok(u[3])
+        && cell_ok(u[4]) && cell_ok(u[5]) && cell_ok(u[6]) && cell_ok(u[7])
+}
+
+@@ burgers_turns/src/main.rt | turns
+#[total]
+fn turns(count: u32) -> u64 {
+    let mut u = [2.0, 2.0, 2.0, 2.0, 0.0, 0.0, 0.0, 0.0];
+    let mut hash = 1_u64;
+    for t in 0..count {
+        if t % 16 == 0 {
+            u = [2.0, 2.0, 2.0, 2.0, 0.0, 0.0, 0.0, 0.0];
+        }
+        if !all_bounded(&u) {
+            return 0;
+        }
+        u = step_burgers_1d::<_>(&u, 0.25);
+        let j = (t % 8) as usize;
+        hash = (hash ^ u[j].to_bits()).wrapping_mul(0x9E3779B97F4A7C15);
+    }
+    hash
+}
+
+@@ burgers_turns/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    if turns(2000000) == 4071778398295583969 { 0 } else { 1 }
+}
+
+@@same burgers/specs/Lib.antt | burgers1d/specs/Lib.antt | half_f64, physical_flux_ieee, wave_speed_ieee, rusanov_flux_ieee, BoundedState, next8, prev8, cell_f, step_cell_ieee, AllBounded8, BoundedLambda, StepResult8
+@@same burgers/src/main.rt | burgers1d/src/main.rt | main
+@@same burgers_turns/src/main.rt | blocks1d/burgers/src/main.rt | rusanov_flux_f64, step_burgers_1d
+@@same burgers_concrete/src/main.rt | burgers1d/src/main.rt | physical_flux_f64, wave_speed_f64, rusanov_flux_f64, update_cell_f64, step_burgers_1d
+@@same burgers_concrete/src/main.rt | blocks1d/burgers_turns/src/main.rt | cell_ok, all_bounded, turns, main
+
+@@bin burgers:blocks1d_burgers
+@@bin burgers_turns:blocks1d_burgers_turns
+@@bin burgers_concrete:blocks1d_burgers_concrete
+
+@@neg burgers:blocks1d_burgers.bad_order | burgers/bad_order/main.rt | burgers/src/main.rt | new[0][0], new[1][0], | new[1][0], new[0][0], | burgers/proofs/Lib.antt | step_burgers_1d-returns
+
+@@neg burgers:blocks1d_burgers.bad_value | burgers/bad_value/main.rt | burgers/src/main.rt | uj1[4] == 0.75 | uj1[4] == 0.5 | burgers/proofs/Lib.antt | main-returns
+
+@@time burgers_turns:blocks1d_burgers_turns | burgers_concrete:blocks1d_burgers_concrete | 1.10 | 21

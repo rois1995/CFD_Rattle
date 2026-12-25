@@ -1,0 +1,441 @@
+-- Phase 1S: proofs for blocks1d/burgers. The proofs of `main` are those of burgers1d.
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌^◌
+from Rattle.blocks1d_burgers.crate.needs use
+    main-returns-goal,
+    main-rusanov_flux_f64-f_const-requires-goal,
+    main-rusanov_flux_f64-f_jump-requires-goal,
+    main-step_burgers_1d-u1-requires-goal,
+    main-step_burgers_1d-u2-requires-goal,
+    main-step_burgers_1d-u3-requires-goal,
+    main-step_burgers_1d-u4-requires-goal,
+    main-step_burgers_1d-uj1-requires-goal,
+    rusanov_flux_f64-face-f-requires-goal,
+    rusanov_flux_f64-returns-goal,
+    step_burgers_1d-returns-goal,
+    step_burgers_1d-step-new-requires-goal
+from Rattle.blocks1d_burgers.specs use
+    half_f64, physical_flux_ieee, wave_speed_ieee, rusanov_flux_ieee, BoundedState, next8, prev8, cell_f, step_cell_ieee, AllBounded8, BoundedLambda, StepResult8
+use Rattle.blocks1d_core.specs.Blocks as B
+from Rattle.blocks1d_core.specs.Blocks use prev
+from RattleIeee.Round use round
+from RattleIeee.Float use canonical_nan, down, inf, nan, up
+from RattleIeee.Arithmetic use unlike
+from native.Bool use eqb
+from std.Bool use cond
+from Prim.Native.Nat use ◌*◌
+use native.Nat as Nat
+from native.List use get_elem?, get_elem?-eq-get_or, get_or
+from RattleFloats.Ieee use Float, binary64, fin, is_nan, with_sign
+from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
+from RattleFloats.Proofs.FloatOps use InRange, abs_val, add_val, lt_iff, mul_val, sub_val
+from RattleFloats.Proofs.Real use
+    abs_le, of_abs_le, rat-add, rat-mul, rat-sub, rat_mono, rat_reflects, stable as r_stable,
+    total as r_total, ℝ_algebra
+from RattleFloats.Proofs.Rounding use fl_error, fl_error_in_binade, reach
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom as q_atom, follows as q_follows, lin as q_lin, ◌&◌, ◌✕◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, largest, step, underflow_error, unit_error, val
+from RattleGenerated.Prelude use ThisTarget
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use operations
+from reals.Field.FieldLaws use max-eq_left, max-eq_right, max-le
+use reals.Field.RatField
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ, ◌//◌
+from reals.Rational.RatLaws use ℚ_algebra
+from reals.Solver.Order use abs-≤, abs_nonneg, abs_of_nonneg, ≤_refl
+from std.Bool use false, not, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+
+rat-neg : (q : ℚ) → Real.rat {R = ℝ} (Q.neg q) ≡ Real.neg (Real.rat q)
+rat-neg = unfold operations ℚ_field in RatField.rat-neg ℝ
+
+q_to_bounded : (u : Float) (M : ℕ)
+    → Q.◌≤◌ (Q.neg (nat M)) (val u)
+    → Q.◌≤◌ (val u) (nat M)
+    → Real.◌≤◌ (Real.abs (real u)) (Real.whole M)
+q_to_bounded u M lo hi =
+    abs_le _ _
+      (subst (λ z. Real.◌≤◌ z (real u)) (rat-neg (nat M)) (rat_mono _ _ lo))
+      (rat_mono _ _ hi)
+
+elem_is_cell8 : (xs : List Float) (i : ℕ) (v : Float)
+    → native.List.length xs ≡ 8
+    → i < 8
+    → native.List.get_elem? xs i ≡ some v
+    → v ≡ cell_f xs i
+elem_is_cell8 (x0 ∷ x1 ∷ x2 ∷ x3 ∷ x4 ∷ x5 ∷ x6 ∷ x7 ∷ []) zero v _ _ eq = grind_qf
+elem_is_cell8 (x0 ∷ x1 ∷ x2 ∷ x3 ∷ x4 ∷ x5 ∷ x6 ∷ x7 ∷ []) (suc zero) v _ _ eq = grind_qf
+elem_is_cell8 (x0 ∷ x1 ∷ x2 ∷ x3 ∷ x4 ∷ x5 ∷ x6 ∷ x7 ∷ []) (suc (suc zero)) v _ _ eq = grind_qf
+elem_is_cell8 (x0 ∷ x1 ∷ x2 ∷ x3 ∷ x4 ∷ x5 ∷ x6 ∷ x7 ∷ []) (suc (suc (suc zero))) v _ _ eq = grind_qf
+elem_is_cell8 (x0 ∷ x1 ∷ x2 ∷ x3 ∷ x4 ∷ x5 ∷ x6 ∷ x7 ∷ []) (suc (suc (suc (suc zero)))) v _ _ eq = grind_qf
+elem_is_cell8 (x0 ∷ x1 ∷ x2 ∷ x3 ∷ x4 ∷ x5 ∷ x6 ∷ x7 ∷ []) (suc (suc (suc (suc (suc zero))))) v _ _ eq = grind_qf
+elem_is_cell8 (x0 ∷ x1 ∷ x2 ∷ x3 ∷ x4 ∷ x5 ∷ x6 ∷ x7 ∷ []) (suc (suc (suc (suc (suc (suc zero)))))) v _ _ eq = grind_qf
+elem_is_cell8 (x0 ∷ x1 ∷ x2 ∷ x3 ∷ x4 ∷ x5 ∷ x6 ∷ x7 ∷ []) (suc (suc (suc (suc (suc (suc (suc zero))))))) v _ _ eq = grind_qf
+elem_is_cell8 (x0 ∷ x1 ∷ x2 ∷ x3 ∷ x4 ∷ x5 ∷ x6 ∷ x7 ∷ []) (suc (suc (suc (suc (suc (suc (suc (suc _)))))))) _ _ lt _ = absurd (omega only lt)
+elem_is_cell8 _ _ _ lx _ _ = absurd (omega only lx)
+
+step_result8_of : (lam : Float) (u : List Float) (r0 r1 r2 r3 r4 r5 r6 r7 : Float)
+    → (IsFinite r0 × (r0 ≡ step_cell_ieee lam u 0))
+    → (IsFinite r1 × (r1 ≡ step_cell_ieee lam u 1))
+    → (IsFinite r2 × (r2 ≡ step_cell_ieee lam u 2))
+    → (IsFinite r3 × (r3 ≡ step_cell_ieee lam u 3))
+    → (IsFinite r4 × (r4 ≡ step_cell_ieee lam u 4))
+    → (IsFinite r5 × (r5 ≡ step_cell_ieee lam u 5))
+    → (IsFinite r6 × (r6 ≡ step_cell_ieee lam u 6))
+    → (IsFinite r7 × (r7 ≡ step_cell_ieee lam u 7))
+    → StepResult8 lam u (r0 ∷ r1 ∷ r2 ∷ r3 ∷ r4 ∷ r5 ∷ r6 ∷ r7 ∷ [])
+step_result8_of _ _ _ _ _ _ _ _ _ _ p0 _ _ _ _ _ _ _ zero _ = p0
+step_result8_of _ _ _ _ _ _ _ _ _ _ _ p1 _ _ _ _ _ _ (suc zero) _ = p1
+step_result8_of _ _ _ _ _ _ _ _ _ _ _ _ p2 _ _ _ _ _ (suc (suc zero)) _ = p2
+step_result8_of _ _ _ _ _ _ _ _ _ _ _ _ _ p3 _ _ _ _ (suc (suc (suc zero))) _ = p3
+step_result8_of _ _ _ _ _ _ _ _ _ _ _ _ _ _ p4 _ _ _ (suc (suc (suc (suc zero)))) _ = p4
+step_result8_of _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ p5 _ _ (suc (suc (suc (suc (suc zero))))) _ = p5
+step_result8_of _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ p6 _ (suc (suc (suc (suc (suc (suc zero)))))) _ = p6
+step_result8_of _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ p7 (suc (suc (suc (suc (suc (suc (suc zero))))))) _ = p7
+step_result8_of _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (suc (suc (suc (suc (suc (suc (suc (suc _)))))))) lt = absurd (omega only lt)
+
+bounded_const : (bits : ℕ)
+    → Q.◌≤◌ (Q.neg (nat 1024)) (val (Bits.of_bits binary64 bits))
+    → Q.◌≤◌ (val (Bits.of_bits binary64 bits)) (nat 1024)
+    → Real.◌≤◌ (Real.abs (real (Bits.of_bits binary64 bits))) (Real.whole 1024)
+bounded_const bits lo hi = q_to_bounded (Bits.of_bits binary64 bits) 1024 lo hi
+
+abbrev f2_const : Float
+f2_const = Bits.of_bits binary64 4611686018427387904
+
+abbrev f0_const : Float
+f0_const = Bits.of_bits binary64 0
+
+abbrev lam25_const : Float
+lam25_const = Bits.of_bits binary64 4598175219545276416
+
+b2_ok : BoundedState f2_const
+unfolding val
+b2_ok = (tt, bounded_const 4611686018427387904 (q_lin tt (reify q_atom) unfold q_follows in tt) (q_lin tt (reify q_atom) unfold q_follows in tt))
+
+b0_ok : BoundedState f0_const
+unfolding val
+b0_ok = (tt, bounded_const 0 (q_lin tt (reify q_atom) unfold q_follows in tt) (q_lin tt (reify q_atom) unfold q_follows in tt))
+
+lam25_ok : BoundedLambda lam25_const
+unfolding val
+lam25_ok = (tt, q_to_bounded lam25_const 1 (q_lin tt (reify q_atom) unfold q_follows in tt) (q_lin tt (reify q_atom) unfold q_follows in tt))
+
+const2_all8 : (u : List Float) → ((i : ℕ) → i < 8 → cell_f u i ≡ f2_const) → AllBounded8 u
+const2_all8 u eq i lt = subst BoundedState (sym (eq i lt)) b2_ok
+
+const2_step_preserves : (u r : List Float)
+    → ((i : ℕ) → i < 8 → cell_f u i ≡ f2_const)
+    → StepResult8 lam25_const u r
+    → (i : ℕ) → i < 8 → cell_f r i ≡ f2_const
+const2_step_preserves u r u_eq sr i lt =
+    let eq_i = (sr i lt).1 in
+    let ui = u_eq i lt in
+    let un = u_eq (next8 i) omega in
+    let up = u_eq (prev8 i) omega in
+    eq_i ∙ rw (ui, un, up) refl
+
+abbrev u0_list : List Float
+u0_list = f2_const ∷ f2_const ∷ f2_const ∷ f2_const ∷ f2_const ∷ f2_const ∷ f2_const ∷ f2_const ∷ []
+
+u0_const2 : (i : ℕ) → i < 8 → cell_f u0_list i ≡ f2_const
+u0_const2 zero _ = refl
+u0_const2 (suc zero) _ = refl
+u0_const2 (suc (suc zero)) _ = refl
+u0_const2 (suc (suc (suc zero))) _ = refl
+u0_const2 (suc (suc (suc (suc zero)))) _ = refl
+u0_const2 (suc (suc (suc (suc (suc zero))))) _ = refl
+u0_const2 (suc (suc (suc (suc (suc (suc zero)))))) _ = refl
+u0_const2 (suc (suc (suc (suc (suc (suc (suc zero))))))) _ = refl
+u0_const2 (suc (suc (suc (suc (suc (suc (suc (suc _)))))))) lt = absurd (omega only lt)
+
+uj0_bounded : AllBounded8 (f2_const ∷ f2_const ∷ f2_const ∷ f2_const ∷ f0_const ∷ f0_const ∷ f0_const ∷ f0_const ∷ [])
+uj0_bounded zero _ = b2_ok
+uj0_bounded (suc zero) _ = b2_ok
+uj0_bounded (suc (suc zero)) _ = b2_ok
+uj0_bounded (suc (suc (suc zero))) _ = b2_ok
+uj0_bounded (suc (suc (suc (suc zero)))) _ = b0_ok
+uj0_bounded (suc (suc (suc (suc (suc zero))))) _ = b0_ok
+uj0_bounded (suc (suc (suc (suc (suc (suc zero)))))) _ = b0_ok
+uj0_bounded (suc (suc (suc (suc (suc (suc (suc zero))))))) _ = b0_ok
+uj0_bounded (suc (suc (suc (suc (suc (suc (suc (suc _)))))))) lt = absurd (omega only lt)
+
+-- ---- From the blocks to the formulas of burgers1d
+
+unlike_swap : (s t : _) → unlike s t ≡ unlike t s
+unlike_swap true true = refl
+unlike_swap true false = refl
+unlike_swap false true = refl
+unlike_swap false false = refl
+
+-- IEEE multiplication does not depend on the order.
+mul_swap : (x y : Float) → Ieee.mul binary64 x y ≡ Ieee.mul binary64 y x
+mul_swap (nan _ _ _) (nan _ _ _) = refl
+mul_swap (nan _ _ _) (inf _) = refl
+mul_swap (nan _ _ _) (fin _ _ _) = refl
+mul_swap (inf _) (nan _ _ _) = refl
+mul_swap (inf s) (inf t) = ap inf (unlike_swap s t)
+mul_swap (inf s) (fin t n d) = ap (λ z. cond (eqb n 0) canonical_nan (inf z)) (unlike_swap s t)
+mul_swap (fin _ _ _) (nan _ _ _) = refl
+mul_swap (fin s m e) (inf t) = ap (λ z. cond (eqb m 0) canonical_nan (inf z)) (unlike_swap s t)
+mul_swap (fin s m e) (fin t n d) =
+    ap (λ z. round binary64 z (m * up e * (n * up d)) (down e * down d)) (unlike_swap s t)
+    ∙ ap₂ (round binary64 (unlike t s)) (Nat.mul_comm (m * up e) (n * up d)) (Nat.mul_comm (down e) (down d))
+
+to_size : (u : Float) → BoundedState u → B.Size 1024 u
+to_size u (u_fin, u_in) =
+    let (low, high) = of_abs_le (real u) (Real.whole 1024) u_in in
+    (u_fin, low, high)
+
+lambda_size : (k : Float) → BoundedLambda k → B.Size 1024 k
+lambda_size k (k_fin, k_in) =
+    let (low, high) = of_abs_le (real k) (Real.whole 1) k_in in
+    (k_fin, RS.lin low (reify RS.atom) unfold RS.follows in tt, RS.lin high (reify RS.atom) unfold RS.follows in tt)
+
+one_size : (u : List Float) → B.Size 1024 (B.at u 0) → B.EachSize 1024 1 u
+one_size u here zero _ = here
+one_size u here (suc k) lt = absurd (omega lt)
+
+-- Entry i of an array of 8 cells with one value
+abbrev Cells8 : List (List Float) → List Float → Type 0
+Cells8 cells u = (i : ℕ) → i < 8 → B.at (B.row cells i) 0 ≡ cell_f u i
+
+read : {A : Type 0} (xs : List A) (i : ℕ) (x other : A) → get_elem? xs i ≡ some x → x ≡ get_or xs i other
+read [] _ x other is = grind_qf
+read (y ∷ ys) zero x other is = grind_qf
+read (y ∷ ys) (suc i) x other is = read ys i x other is
+
+cells_good : (u : List Float) (cells : List (List Float)) → AllBounded8 u → Cells8 cells u
+    → (i : ℕ) → i < 8 → B.EachSize 1024 1 (B.row cells i)
+cells_good u cells all same i lt =
+    one_size (B.row cells i) (subst (B.Size 1024) (sym (same i lt)) (to_size (cell_f u i) (all i lt)))
+
+-- One number of the result
+out_of : (k : Float) (u : List Float) (new : List (List Float)) (i : ℕ) (r : List Float) (v : Float)
+    → IsFinite (B.at (B.row new i) 0) × (B.at (B.row new i) 0 ≡ step_cell_ieee k u i)
+    → get_elem? new i ≡ some r → get_elem? r 0 ≡ some v
+    → IsFinite v × (v ≡ step_cell_ieee k u i)
+out_of k u new i r v (small, is) row_is v_is =
+    let e : v ≡ B.at (B.row new i) 0 = read r 0 v B.zero_f v_is ∙ ap (λ z. B.at z 0) (read new i r [] row_is) in
+    (subst IsFinite (sym e) small, e ∙ is)
+
+-- The face of the blocks and the one of burgers1d
+face_same : (a b : Float)
+    → B.rusanov_ieee (B.larger_ieee (B.abs_ieee a) (B.abs_ieee b)) (B.burgers_ieee a) (B.burgers_ieee b) a b
+      ≡ rusanov_flux_ieee a b
+face_same a b =
+    ap (λ z. Ieee.sub binary64 z
+        (Ieee.mul binary64 (Ieee.mul binary64 (wave_speed_ieee a b) half_f64) (Ieee.sub binary64 b a)))
+      (mul_swap half_f64 (Ieee.add binary64 (physical_flux_ieee a) (physical_flux_ieee b)))
+
+prev_same : (i : ℕ) → i < 8 → prev 8 i ≡ prev8 i
+unfolding prev
+prev_same zero _ = refl
+prev_same (suc i) lt = omega lt
+
+next_same : (i : ℕ) → B.next 8 i ≡ next8 i
+next_same i = omega
+
+abbrev cells8 : (v0 v1 v2 v3 v4 v5 v6 v7 : Float) → List (List Float)
+cells8 v0 v1 v2 v3 v4 v5 v6 v7 =
+    (v0 ∷ []) ∷ (v1 ∷ []) ∷ (v2 ∷ []) ∷ (v3 ∷ []) ∷ (v4 ∷ []) ∷ (v5 ∷ []) ∷ (v6 ∷ []) ∷ (v7 ∷ []) ∷ []
+
+cells_of : (u : List Float) (v0 v1 v2 v3 v4 v5 v6 v7 : Float)
+    → v0 ≡ cell_f u 0 → v1 ≡ cell_f u 1 → v2 ≡ cell_f u 2 → v3 ≡ cell_f u 3
+    → v4 ≡ cell_f u 4 → v5 ≡ cell_f u 5 → v6 ≡ cell_f u 6 → v7 ≡ cell_f u 7
+    → Cells8 (cells8 v0 v1 v2 v3 v4 v5 v6 v7) u
+cells_of u v0 v1 v2 v3 v4 v5 v6 v7 e0 e1 e2 e3 e4 e5 e6 e7 = all
+  where
+    all : Cells8 (cells8 v0 v1 v2 v3 v4 v5 v6 v7) u
+    all zero _ = e0
+    all (suc zero) _ = e1
+    all (suc (suc zero)) _ = e2
+    all (suc (suc (suc zero))) _ = e3
+    all (suc (suc (suc (suc zero)))) _ = e4
+    all (suc (suc (suc (suc (suc zero))))) _ = e5
+    all (suc (suc (suc (suc (suc (suc zero)))))) _ = e6
+    all (suc (suc (suc (suc (suc (suc (suc zero))))))) _ = e7
+    all (suc (suc (suc (suc (suc (suc (suc (suc _)))))))) lt = absurd (omega lt)
+
+abbrev burgers_face : List Float → List Float → ℕ → Float
+burgers_face l r _ =
+    B.rusanov_ieee (B.larger_ieee (B.abs_ieee (B.at l 0)) (B.abs_ieee (B.at r 0)))
+      (B.burgers_ieee (B.at l 0)) (B.burgers_ieee (B.at r 0)) (B.at l 0) (B.at r 0)
+
+step_same : (k : Float) (u : List Float) (cells new : List (List Float))
+    → Cells8 cells u
+    → B.StepOf 1 8 k (λ l r j. B.rusanov_ieee (B.larger_ieee (B.abs_ieee (B.at l 0)) (B.abs_ieee (B.at r 0)))
+        (B.burgers_ieee (B.at l 0)) (B.burgers_ieee (B.at r 0)) (B.at l j) (B.at r j)) cells new
+    → (i : ℕ) → i < 8 → IsFinite (B.at (B.row new i) 0) × (B.at (B.row new i) 0 ≡ step_cell_ieee k u i)
+step_same k u cells new same made i lt =
+    let (small, is) = made i lt 0 omega in
+    let here = same i lt in
+    let right : B.at (B.row cells (B.next 8 i)) 0 ≡ cell_f u (next8 i) =
+          same (B.next 8 i) (Nat.mod-lt (suc i) omega) ∙ ap (cell_f u) (next_same i) in
+    let left : B.at (B.row cells (prev 8 i)) 0 ≡ cell_f u (prev8 i) =
+          ap (λ j. B.at (B.row cells j) 0) (prev_same i lt) ∙ same (prev8 i) omega in
+    let f_right = face_same (B.at (B.row cells i) 0) (B.at (B.row cells (B.next 8 i)) 0)
+          ∙ ap₂ rusanov_flux_ieee here right in
+    let f_left = face_same (B.at (B.row cells (prev 8 i)) 0) (B.at (B.row cells i) 0)
+          ∙ ap₂ rusanov_flux_ieee left here in
+    ( small.0,
+      is
+      ∙ ap (λ z. Ieee.sub binary64 z (Ieee.mul binary64 k (Ieee.sub binary64
+            (burgers_face (B.row cells i) (B.row cells (B.next 8 i)) 0)
+            (burgers_face (B.row cells (prev 8 i)) (B.row cells i) 0)))) here
+      ∙ ap₂ (λ a b. Ieee.sub binary64 (cell_f u i) (Ieee.mul binary64 k (Ieee.sub binary64 a b))) f_right f_left )
+
+mod _ ⦃this_target : ThisTarget⦄ where
+
+  pub rusanov_flux_f64-face-f-requires {𝓁} : rusanov_flux_f64-face-f-requires-goal {𝓁}
+  rusanov_flux_f64-face-f-requires known =
+      let (l, r) = known.requires in
+      (one_size (known.args.u_l ∷ []) (to_size _ l), one_size (known.args.u_r ∷ []) (to_size _ r))
+
+  pub rusanov_flux_f64-returns {𝓁} : rusanov_flux_f64-returns-goal {𝓁}
+  rusanov_flux_f64-returns known =
+      let (size, is) = known.face-f.ensures.value.0 0 omega in
+      let e = read _ 0 _ B.zero_f known.element-f-flux.is in
+      ( subst IsFinite (sym e) size.0, e ∙ is ∙ face_same known.args.u_l known.args.u_r )
+
+  pub step_burgers_1d-step-new-requires {𝓁} : step_burgers_1d-step-new-requires-goal {𝓁}
+  step_burgers_1d-step-new-requires known =
+      ( lambda_size _ known.requires.1,
+        cells_good known.args.u.now
+          (cells8 known.element-u.value known.element-u-2.value known.element-u-3.value known.element-u-4.value
+            known.element-u-5.value known.element-u-6.value known.element-u-7.value known.element-u-8.value)
+          known.requires.0 (
+          cells_of known.args.u.now known.element-u.value known.element-u-2.value known.element-u-3.value known.element-u-4.value
+            known.element-u-5.value known.element-u-6.value known.element-u-7.value known.element-u-8.value
+            (elem_is_cell8 known.args.u.now 0 known.element-u.value known.ranges.u-length omega known.element-u.is)
+            (elem_is_cell8 known.args.u.now 1 known.element-u-2.value known.ranges.u-length omega known.element-u-2.is)
+            (elem_is_cell8 known.args.u.now 2 known.element-u-3.value known.ranges.u-length omega known.element-u-3.is)
+            (elem_is_cell8 known.args.u.now 3 known.element-u-4.value known.ranges.u-length omega known.element-u-4.is)
+            (elem_is_cell8 known.args.u.now 4 known.element-u-5.value known.ranges.u-length omega known.element-u-5.is)
+            (elem_is_cell8 known.args.u.now 5 known.element-u-6.value known.ranges.u-length omega known.element-u-6.is)
+            (elem_is_cell8 known.args.u.now 6 known.element-u-7.value known.ranges.u-length omega known.element-u-7.is)
+            (elem_is_cell8 known.args.u.now 7 known.element-u-8.value known.ranges.u-length omega known.element-u-8.is)) )
+
+  pub step_burgers_1d-returns {𝓁} : step_burgers_1d-returns-goal {𝓁}
+  step_burgers_1d-returns known =
+      let all = step_same known.args.lambda known.args.u.now
+          (cells8 known.element-u.value known.element-u-2.value known.element-u-3.value known.element-u-4.value
+            known.element-u-5.value known.element-u-6.value known.element-u-7.value known.element-u-8.value)
+          known.step-new.result (
+          cells_of known.args.u.now known.element-u.value known.element-u-2.value known.element-u-3.value known.element-u-4.value
+            known.element-u-5.value known.element-u-6.value known.element-u-7.value known.element-u-8.value
+            (elem_is_cell8 known.args.u.now 0 known.element-u.value known.ranges.u-length omega known.element-u.is)
+            (elem_is_cell8 known.args.u.now 1 known.element-u-2.value known.ranges.u-length omega known.element-u-2.is)
+            (elem_is_cell8 known.args.u.now 2 known.element-u-3.value known.ranges.u-length omega known.element-u-3.is)
+            (elem_is_cell8 known.args.u.now 3 known.element-u-4.value known.ranges.u-length omega known.element-u-4.is)
+            (elem_is_cell8 known.args.u.now 4 known.element-u-5.value known.ranges.u-length omega known.element-u-5.is)
+            (elem_is_cell8 known.args.u.now 5 known.element-u-6.value known.ranges.u-length omega known.element-u-6.is)
+            (elem_is_cell8 known.args.u.now 6 known.element-u-7.value known.ranges.u-length omega known.element-u-7.is)
+            (elem_is_cell8 known.args.u.now 7 known.element-u-8.value known.ranges.u-length omega known.element-u-8.is)) known.step-new.ensures.value.0 in
+      step_result8_of known.args.lambda known.args.u.now
+        known.element-new-2.value known.element-new-4.value known.element-new-6.value known.element-new-8.value
+        known.element-new-10.value known.element-new-12.value known.element-new-14.value known.element-new-16.value
+        (out_of known.args.lambda known.args.u.now known.step-new.result 0 known.element-new.value known.element-new-2.value
+          (all 0 omega) known.element-new.is known.element-new-2.is)
+        (out_of known.args.lambda known.args.u.now known.step-new.result 1 known.element-new-3.value known.element-new-4.value
+          (all 1 omega) known.element-new-3.is known.element-new-4.is)
+        (out_of known.args.lambda known.args.u.now known.step-new.result 2 known.element-new-5.value known.element-new-6.value
+          (all 2 omega) known.element-new-5.is known.element-new-6.is)
+        (out_of known.args.lambda known.args.u.now known.step-new.result 3 known.element-new-7.value known.element-new-8.value
+          (all 3 omega) known.element-new-7.is known.element-new-8.is)
+        (out_of known.args.lambda known.args.u.now known.step-new.result 4 known.element-new-9.value known.element-new-10.value
+          (all 4 omega) known.element-new-9.is known.element-new-10.is)
+        (out_of known.args.lambda known.args.u.now known.step-new.result 5 known.element-new-11.value known.element-new-12.value
+          (all 5 omega) known.element-new-11.is known.element-new-12.is)
+        (out_of known.args.lambda known.args.u.now known.step-new.result 6 known.element-new-13.value known.element-new-14.value
+          (all 6 omega) known.element-new-13.is known.element-new-14.is)
+        (out_of known.args.lambda known.args.u.now known.step-new.result 7 known.element-new-15.value known.element-new-16.value
+          (all 7 omega) known.element-new-15.is known.element-new-16.is)
+
+  pub main-rusanov_flux_f64-f_const-requires {𝓁} : main-rusanov_flux_f64-f_const-requires-goal {𝓁}
+  main-rusanov_flux_f64-f_const-requires _ = (b2_ok, b2_ok)
+
+  pub main-rusanov_flux_f64-f_jump-requires {𝓁} : main-rusanov_flux_f64-f_jump-requires-goal {𝓁}
+  main-rusanov_flux_f64-f_jump-requires _ = (b2_ok, b0_ok)
+
+  pub main-step_burgers_1d-u1-requires {𝓁} : main-step_burgers_1d-u1-requires-goal {𝓁}
+  main-step_burgers_1d-u1-requires _ = (const2_all8 u0_list u0_const2, lam25_ok)
+
+  pub main-step_burgers_1d-u2-requires {𝓁} : main-step_burgers_1d-u2-requires-goal {𝓁}
+  main-step_burgers_1d-u2-requires known =
+      let u1_eq = const2_step_preserves u0_list known.step_burgers_1d-u1.result u0_const2 known.step_burgers_1d-u1.ensures.value in
+      (const2_all8 known.step_burgers_1d-u1.result u1_eq, lam25_ok)
+
+  pub main-step_burgers_1d-u3-requires {𝓁} : main-step_burgers_1d-u3-requires-goal {𝓁}
+  main-step_burgers_1d-u3-requires known =
+      let u1_eq = const2_step_preserves u0_list known.step_burgers_1d-u1.result u0_const2 known.step_burgers_1d-u1.ensures.value in
+      let u2_eq = const2_step_preserves known.step_burgers_1d-u1.result known.step_burgers_1d-u2.result u1_eq known.step_burgers_1d-u2.ensures.value in
+      (const2_all8 known.step_burgers_1d-u2.result u2_eq, lam25_ok)
+
+  pub main-step_burgers_1d-u4-requires {𝓁} : main-step_burgers_1d-u4-requires-goal {𝓁}
+  main-step_burgers_1d-u4-requires known =
+      let u1_eq = const2_step_preserves u0_list known.step_burgers_1d-u1.result u0_const2 known.step_burgers_1d-u1.ensures.value in
+      let u2_eq = const2_step_preserves known.step_burgers_1d-u1.result known.step_burgers_1d-u2.result u1_eq known.step_burgers_1d-u2.ensures.value in
+      let u3_eq = const2_step_preserves known.step_burgers_1d-u2.result known.step_burgers_1d-u3.result u2_eq known.step_burgers_1d-u3.ensures.value in
+      (const2_all8 known.step_burgers_1d-u3.result u3_eq, lam25_ok)
+
+  pub main-step_burgers_1d-uj1-requires {𝓁} : main-step_burgers_1d-uj1-requires-goal {𝓁}
+  main-step_burgers_1d-uj1-requires _ = (uj0_bounded, lam25_ok)
+
+  pub main-returns {𝓁} : main-returns-goal {𝓁}
+  main-returns known =
+      let u1_eq = const2_step_preserves u0_list known.step_burgers_1d-u1.result u0_const2 known.step_burgers_1d-u1.ensures.value in
+      let u2_eq = const2_step_preserves known.step_burgers_1d-u1.result known.step_burgers_1d-u2.result u1_eq known.step_burgers_1d-u2.ensures.value in
+      let u3_eq = const2_step_preserves known.step_burgers_1d-u2.result known.step_burgers_1d-u3.result u2_eq known.step_burgers_1d-u3.ensures.value in
+      let u4_eq = const2_step_preserves known.step_burgers_1d-u3.result known.step_burgers_1d-u4.result u3_eq known.step_burgers_1d-u4.ensures.value in
+      elim known.after-if-f_const-eq.branch [
+        | inl ok ↦ ok.value-is
+        | inr bad ↦
+            elim bad.not-then-f_const-eq.branch [
+              | inl c_ne ↦
+                  let contra : true ≡ false =
+                    subst (λ z. Compare.eq z f2_const ≡ false) known.rusanov_flux_f64-f_const.ensures.value.1 c_ne.if-f_const-eq.is in
+                  grind_qf
+              | inr (inl j_ne) ↦
+                  let contra : true ≡ false =
+                    subst (λ z. Compare.eq z (Bits.of_bits binary64 4613937818241073152) ≡ false) known.rusanov_flux_f64-f_jump.ensures.value.1 j_ne.if-f_jump-eq.is in
+                  grind_qf
+              | inr (inr (inl u40_ne)) ↦
+                  let e = elem_is_cell8 known.step_burgers_1d-u4.result 0 u40_ne.element-u4.value known.step_burgers_1d-u4.range-length omega u40_ne.element-u4.is in
+                  let contra : true ≡ false =
+                    subst (λ z. Compare.eq z f2_const ≡ false) (e ∙ u4_eq 0 omega) u40_ne.if-u4-eq.is in
+                  grind_qf
+              | inr (inr (inr (inl u47_ne))) ↦
+                  let e = elem_is_cell8 known.step_burgers_1d-u4.result 7 u47_ne.element-u4-2.value known.step_burgers_1d-u4.range-length omega u47_ne.element-u4-2.is in
+                  let contra : true ≡ false =
+                    subst (λ z. Compare.eq z f2_const ≡ false) (e ∙ u4_eq 7 omega) u47_ne.if-u4-eq-then-u4-eq.is in
+                  grind_qf
+              | inr (inr (inr (inr (inl uj3_ne)))) ↦
+                  let e = elem_is_cell8 known.step_burgers_1d-uj1.result 3 uj3_ne.element-uj1.value known.step_burgers_1d-uj1.range-length omega uj3_ne.element-uj1.is in
+                  let v = e ∙ (known.step_burgers_1d-uj1.ensures.value 3 omega).1 in
+                  let contra : true ≡ false =
+                    subst (λ z. Compare.eq z (Bits.of_bits binary64 4610560118520545280) ≡ false) v uj3_ne.if-uj1-eq.is in
+                  grind_qf
+              | inr (inr (inr (inr (inr uj4_ne)))) ↦
+                  let e = elem_is_cell8 known.step_burgers_1d-uj1.result 4 uj4_ne.element-uj1-2.value known.step_burgers_1d-uj1.range-length omega uj4_ne.element-uj1-2.is in
+                  let v = e ∙ (known.step_burgers_1d-uj1.ensures.value 4 omega).1 in
+                  let contra : true ≡ false =
+                    subst (λ z. Compare.eq z (Bits.of_bits binary64 4604930618986332160) ≡ false) v uj4_ne.if-uj1-eq-then-uj1-eq.is in
+                  grind_qf
+            ]
+      ]
