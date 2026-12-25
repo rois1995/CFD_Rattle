@@ -1,0 +1,26 @@
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ
+from Rattle.blocks1d_core.crate.declarations {𝓁} use ModelBlock-Members
+from Rattle.blocks1d_hll.crate.declarations {𝓁} use Signals-Members
+from Rattle.blocks1d_core.specs use EachSize
+from Rattle.blocks1d_hll.specs use at, hll_real, left_end, right_end
+from Rattle.blocks1d_hll.specs.Lemmas.Same use same_face
+from Rattle.blocks1d_hll.types use Hll
+from RattleFloats.Ieee use Float
+from RattleFloats.Rounds use real
+from std.List use List
+from std.Path use ◌≡◌
+
+mod _ (C : ℕ) (M : Type 0) (M-ModelBlock : ModelBlock-Members M C) (M-Signals : Signals-Members M C M-ModelBlock) where
+  pub impl-FluxBlock-C-for-Hll-M-consistent : (it : Hll M) → (u : List Float) → (k : ℕ)
+      → hll_real
+          (left_end (M-Signals.slow it.model u) (M-Signals.slow it.model u))
+          (right_end (M-Signals.fast it.model u) (M-Signals.fast it.model u))
+          (M-ModelBlock.flux_real it.model u k) (M-ModelBlock.flux_real it.model u k)
+          (real (at u k)) (real (at u k))
+        ≡ M-ModelBlock.flux_real it.model u k
+  impl-FluxBlock-C-for-Hll-M-consistent it u k = same_face _ _ _ _
+
+  pub impl-FluxBlock-C-for-Hll-M-small : (it : Hll M) → (u : List Float) → M-ModelBlock.good it.model u → EachSize 1024 C u
+  impl-FluxBlock-C-for-Hll-M-small it u u_in = M-ModelBlock.small it.model u u_in

@@ -1,0 +1,71 @@
+-- Size and side of the two ends.
+from Prim.Native.Nat use ℕ, ◌^◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
+from RattleFloats.Proofs.Compare use le_iff, lt_iff
+from RattleFloats.Proofs.FloatOps use neg_val
+from RattleFloats.Proofs.Real use rat_mono, rat_reflects
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use HasVal, IsFinite, val
+use RattleIeee.Compare as Compare
+use RattleIeee.Float as FloatBits
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ
+from reals.Rational.RatLaws use stable, ℚ_algebra
+from std.Bool use Bool, cond, false, true
+from std.Path use ap, refl, subst, sym, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, size_of, sized_of
+from Rattle.blocks1d_hll.specs.Blocks use Size, max_ieee, min_ieee, neg_ieee, not_less, zero_f, zero_r
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub flip_sized : (n : ℕ) (x : Float) → Sized x (nat n) → Sized (neg_ieee x) (nat n)
+flip_sized n x (x_fin, x1, x2) =
+    let (fin, is) = neg_val x x_fin in
+    (fin, lin (is & x2) (reify atom) unfold follows in tt, lin (is & x1) (reify atom) unfold follows in tt)
+
+pub flip : (n : ℕ) (x : Float) → Size n x → Size n (neg_ieee x)
+flip n x x_in = size_of n _ (flip_sized n x (sized_of n x x_in))
+
+pub zero_in : Sized zero_f (nat (2 ^ 42))
+unfolding val
+zero_in = (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+zero_val : val zero_f ≡ Q.𝟘
+unfolding val
+zero_val = lin tt (reify atom) unfold follows in tt
+
+pub max_sized : (n : ℕ) (a b : Float) → Sized a (nat n) → Sized b (nat n) → Sized (max_ieee a b) (nat n)
+max_sized n a b a_in b_in = pick (Compare.le a b)
+  where
+    pick : (t : Bool) → Sized (cond t b a) (nat n)
+    pick true = b_in
+    pick false = a_in
+
+max_low : (a b : Float) → IsFinite a → IsFinite b → Q.◌≤◌ (val a) (val (max_ieee a b))
+max_low a b a_fin b_fin = pick (Compare.le a b) refl
+  where
+    pick : (t : Bool) → Compare.le a b ≡ t → Q.◌≤◌ (val a) (val (cond t b a))
+    pick true is = (le_iff a b a_fin b_fin).0 (T_of_true _ is)
+    pick false _ = lin tt (reify atom) unfold follows in tt
+
+pub right_side : (x : Float) → Size (2 ^ 42) x → not_less (real (max_ieee zero_f x)) zero_r
+right_side x x_in =
+    let low = rat_mono _ _ (max_low zero_f x zero_in.0 x_in.0) in
+    let zero : Real.rat (val zero_f) ≡ Real.rat Q.𝟘 = ap Real.rat zero_val in
+    RS.lin (low RS.& RS.of_≡ zero) (reify RS.atom) unfold RS.follows in tt
+
+pub left_side : (x : Float) → Size (2 ^ 42) x → not_less zero_r (real (min_ieee zero_f x))
+left_side x x_in =
+    let zf = flip_sized (2 ^ 42) zero_f zero_in in
+    let xf = flip_sized (2 ^ 42) x (sized_of (2 ^ 42) x x_in) in
+    let m = max_ieee (neg_ieee zero_f) (neg_ieee x) in
+    let low = max_low (neg_ieee zero_f) (neg_ieee x) zf.0 xf.0 in
+    let (_, is) = neg_val m (max_sized (2 ^ 42) _ _ zf xf).0 in
+    let (_, z_is) = neg_val zero_f zero_in.0 in
+    let side : Q.◌≤◌ (val (neg_ieee m)) Q.𝟘 = lin (low & is & z_is & zero_val) (reify atom) unfold follows in tt in
+    RS.lin (rat_mono _ _ side) (reify RS.atom) unfold RS.follows in tt

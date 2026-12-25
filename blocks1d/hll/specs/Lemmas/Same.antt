@@ -1,0 +1,32 @@
+-- Two equal states give the exact flux of the state.
+from RattleFloats.Ieee use Float
+from RattleFloats.Proofs.Real use rat-mul, rat-sub
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use val
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use inv, ℚ
+from reals.Rational.RatFacts use mul-inv_of_pos
+from reals.Rational.RatLaws use stable, ℚ_algebra, ≤_dec
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_hll.specs.Blocks use hll_real, hll_split
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+split_same : (sl sr : Float) (f u : ℝ) (side : Q.◌≤◌ (val sr) (val sl) ⊎ Q.◌<◌ (val sl) (val sr))
+    → hll_split sl sr f f u u side ≡ f
+split_same sl sr f u (inl _) = refl
+split_same sl sr f u (inr less) =
+    let d = Q.◌-◌ (val sr) (val sl) in
+    let one : Real.◌*◌ (Real.◌-◌ (real sr) (real sl)) (Real.rat (inv d)) ≡ Real.𝟙 =
+          ap (λ z. Real.◌*◌ z (Real.rat (inv d))) (sym (rat-sub _ _)) ∙ sym (rat-mul _ _)
+            ∙ ap Real.rat (mul-inv_of_pos d (lin less (reify atom) unfold follows in tt)) in
+    RS.to_≡ (RS.lin (RS.multiple f (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt)
+
+pub same_face : (sl sr : Float) (f u : ℝ) → hll_real sl sr f f u u ≡ f
+same_face sl sr f u = split_same sl sr f u (≤_dec (val sr) (val sl))

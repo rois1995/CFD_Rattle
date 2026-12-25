@@ -1,0 +1,78 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks1d_hll",
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_hll.bad_still",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_still/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Ends.antt",
+        "specs/Lemmas/Quotient.antt",
+        "specs/Lemmas/Same.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_still/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_hll.bad_slow",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_slow/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Ends.antt",
+        "specs/Lemmas/Quotient.antt",
+        "specs/Lemmas/Same.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_slow/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_hll.bad_law",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_law/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Ends.antt",
+        "specs/Lemmas/Quotient.antt",
+        "specs/Lemmas/Same.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_law/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)

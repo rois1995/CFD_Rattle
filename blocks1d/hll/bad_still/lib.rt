@@ -1,0 +1,110 @@
+//! Phase 1E: the HLL flux, for every model that gives its slowest and fastest signal.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_core::{Burgers, Cell, FluxBlock, ModelBlock};
+
+/// The slowest and the fastest signal of a state: u - c and u + c for a gas.
+pub trait Signals<const C: usize>: ModelBlock<C> {
+    ghost slow: { Self → specs.List specs.Float → specs.Float };
+    ghost fast: { Self → specs.List specs.Float → specs.Float };
+
+    fn signals(&self, u: &[f64; C]) -> (f64, f64)
+        requires { Self-ModelBlock.good self.now u.now }
+        ensures {
+            (specs.Size (2 ^ 42) result.0 × (result.0 ≡ slow self.now u.now))
+              × (specs.Size (2 ^ 42) result.1 × (result.1 ≡ fast self.now u.now))
+        };
+}
+
+impl Signals<1> for Burgers {
+    ghost slow = { λ _ u. specs.at u 0 };
+    ghost fast = { λ _ u. specs.at u 0 };
+
+    #[total]
+    fn signals(&self, u: &[f64; 1]) -> (f64, f64) {
+        (u[0], u[0])
+    }
+}
+
+/// The larger number, as `Scalar.max` of CFD_Lean.
+#[total]
+pub fn largest(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 42) a × specs.Size (2 ^ 42) b }
+    ensures { specs.Size (2 ^ 42) result × (result ≡ specs.max_ieee a b) }
+{
+    if a <= b { b } else { a }
+}
+
+#[total]
+pub fn smallest(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 42) a × specs.Size (2 ^ 42) b }
+    ensures { specs.Size (2 ^ 42) result × (result ≡ specs.min_ieee a b) }
+{
+    -largest(-a, -b)
+}
+
+/// One component of the HLL face, for the signals sl <= 0 <= sr. If both are 0, nothing moves: the flux of the left state.
+#[total]
+pub fn hll_f64(sl: f64, sr: f64, f_l: f64, f_r: f64, u_l: f64, u_r: f64) -> f64
+    requires {
+        (specs.Size (2 ^ 42) sl × specs.not_less specs.zero_r (specs.real sl))
+          × (specs.Size (2 ^ 42) sr × specs.not_less (specs.real sr) specs.zero_r)
+          × specs.Size (2 ^ 42) f_l × specs.Size (2 ^ 42) f_r × specs.Size 1024 u_l × specs.Size 1024 u_r
+    }
+    ensures { specs.Size (2 ^ 60) result × (result ≡ specs.hll_ieee sl sr f_l f_r u_l u_r) }
+{
+    if sl < sr {
+        (sr * f_l - sl * f_r + sl * sr * (u_r - u_l)) / (sr - sl)
+    } else { f_r }
+}
+
+/// The HLL flux (Harten, Lax, van Leer) with the signals of the two states.
+#[derive(Clone, Copy)]
+pub struct Hll<M> {
+    pub model: M,
+}
+
+impl<const C: usize, M: Signals<C>> FluxBlock<C> for Hll<M> {
+    ghost good = { λ it u. M-ModelBlock.good it.model u };
+    ghost face_ieee = {
+        λ it l r k. specs.hll_ieee
+        (specs.left_end (M-Signals.slow it.model l) (M-Signals.slow it.model r))
+        (specs.right_end (M-Signals.fast it.model l) (M-Signals.fast it.model r))
+        (M-ModelBlock.flux_ieee it.model l k) (M-ModelBlock.flux_ieee it.model r k) (specs.at l k) (specs.at r k)
+    };
+    ghost speed_ieee = {
+        λ it l r. specs.hll_speed
+        (specs.left_end (M-Signals.slow it.model l) (M-Signals.slow it.model r))
+        (specs.right_end (M-Signals.fast it.model l) (M-Signals.fast it.model r))
+    };
+    ghost face_real = {
+        λ it l r k. specs.hll_real
+        (specs.left_end (M-Signals.slow it.model l) (M-Signals.slow it.model r))
+        (specs.right_end (M-Signals.fast it.model l) (M-Signals.fast it.model r))
+        (M-ModelBlock.flux_real it.model l k) (M-ModelBlock.flux_real it.model r k)
+        (specs.real (specs.at l k)) (specs.real (specs.at r k))
+    };
+    ghost flux_real = { λ it u k. M-ModelBlock.flux_real it.model u k };
+
+    #[total]
+    fn check(&self, u: &[f64; C]) -> bool {
+        self.model.check(u)
+    }
+
+    #[total]
+    fn face(&self, l: &[f64; C], r: &[f64; C]) -> Cell<C> {
+        let a = self.model.cell(l);
+        let b = self.model.cell(r);
+        let (slow_l, fast_l) = self.model.signals(l);
+        let (slow_r, fast_r) = self.model.signals(r);
+        let sl = smallest(0.0, smallest(slow_l, slow_r));
+        let sr = largest(0.0, largest(fast_l, fast_r));
+        let mut flux = [0.0; C];
+        for k in 0..C {
+            flux[k] = hll_f64(sl, sr, a.flux[k], b.flux[k], l[k], r[k]);
+        }
+        Cell { flux, wave: largest(-sl, sr) }
+    }
+}

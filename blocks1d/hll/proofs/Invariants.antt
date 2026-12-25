@@ -1,0 +1,14 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌^◌, ◌<◌ as ◌<ℕ◌, ℕ
+from std.Path use ◌≡◌
+from Rattle.blocks1d_hll.crate.given {𝓁} use impl-FluxBlock-C-for-Hll-M-face-given
+from Rattle.blocks1d_hll.specs use Size, at, hll_ieee
+
+-- The first k components of the face are done.
+abbrev pub impl-FluxBlock-C-for-Hll-M-face : (generics : _) → impl-FluxBlock-C-for-Hll-M-face-given generics
+impl-FluxBlock-C-for-Hll-M-face generics = record {
+  loop-k = λ it.
+      (j : ℕ) → j <ℕ it.k → Size (2 ^ 60) (at it.flux j)
+        × (at it.flux j ≡ hll_ieee it.sl it.sr (at it.a.flux j) (at it.b.flux j) (at it.l.now j) (at it.r.now j));
+}

@@ -1,0 +1,458 @@
+# P1-3: texts, programs and negative tests. Read by scripts/s1_check.sh.
+
+@@ hll/specs/Blocks.antt | neg_ieee
+abbrev pub neg_ieee : Float → Float
+neg_ieee x = FloatBits.neg x
+
+@@ hll/specs/Blocks.antt | max_ieee
+abbrev pub max_ieee : (a b : Float) → Float
+max_ieee a b = cond (Compare.le a b) b a
+
+@@ hll/specs/Blocks.antt | min_ieee
+abbrev pub min_ieee : (a b : Float) → Float
+min_ieee a b = neg_ieee (max_ieee (neg_ieee a) (neg_ieee b))
+
+@@ hll/specs/Blocks.antt | left_end
+abbrev pub left_end : (slow_l slow_r : Float) → Float
+left_end slow_l slow_r = min_ieee zero_f (min_ieee slow_l slow_r)
+
+@@ hll/specs/Blocks.antt | right_end
+abbrev pub right_end : (fast_l fast_r : Float) → Float
+right_end fast_l fast_r = max_ieee zero_f (max_ieee fast_l fast_r)
+
+@@ hll/specs/Blocks.antt | hll_speed
+abbrev pub hll_speed : (sl sr : Float) → Float
+hll_speed sl sr = max_ieee (neg_ieee sl) sr
+
+@@ hll/specs/Blocks.antt | hll_ieee
+abbrev pub hll_ieee : (sl sr f_l f_r u_l u_r : Float) → Float
+hll_ieee sl sr f_l f_r u_l u_r =
+    cond (Compare.lt sl sr)
+      (Ieee.div binary64
+        (Ieee.add binary64
+          (Ieee.sub binary64 (Ieee.mul binary64 sr f_l) (Ieee.mul binary64 sl f_r))
+          (Ieee.mul binary64 (Ieee.mul binary64 sl sr) (Ieee.sub binary64 u_r u_l)))
+        (Ieee.sub binary64 sr sl))
+      f_l
+
+@@ hll/specs/Blocks.antt | zero_r
+abbrev pub zero_r : ℝ
+zero_r = Real.𝟘
+
+@@ hll/specs/Blocks.antt | not_less
+abbrev pub not_less : ℝ → ℝ → Type 0
+not_less a b = Real.◌≤◌ b a
+
+@@ hll/specs/Blocks.antt | hll_split
+abbrev pub hll_split : (sl sr : Float) (f_l f_r u_l u_r : ℝ)
+    → Q.◌≤◌ (val sr) (val sl) ⊎ Q.◌<◌ (val sl) (val sr) → ℝ
+hll_split sl sr f_l f_r u_l u_r (inl _) = f_l
+hll_split sl sr f_l f_r u_l u_r (inr _) =
+    Real.◌*◌
+      (Real.◌+◌ (Real.◌-◌ (Real.◌*◌ (real sr) f_l) (Real.◌*◌ (real sl) f_r))
+        (Real.◌*◌ (Real.◌*◌ (real sl) (real sr)) (Real.◌-◌ u_r u_l)))
+      (Real.rat (Q.inv (Q.◌-◌ (val sr) (val sl))))
+
+@@ hll/specs/Blocks.antt | hll_real
+abbrev pub hll_real : (sl sr : Float) (f_l f_r u_l u_r : ℝ) → ℝ
+hll_real sl sr f_l f_r u_l u_r = hll_split sl sr f_l f_r u_l u_r (≤_dec (val sr) (val sl))
+
+@@ gas/specs/Lib.antt | pressure_real
+abbrev pub pressure_real : (gamma mom en vel : ℝ) → ℝ
+pressure_real gamma mom en vel = (gamma - 𝟙) * (en - mom * vel * rat (1 // 2))
+
+@@ gas/specs/Lib.antt | cell_vel
+abbrev pub cell_vel : (r m : Float) → ℝ
+cell_vel r m = real m * rat (inv (val r))
+
+@@ gas/specs/Lib.antt | cell_prs
+abbrev pub cell_prs : (gamma r m e : Float) → ℝ
+cell_prs gamma r m e = pressure_real (real gamma) (real m) (real e) (cell_vel r m)
+
+@@ gas/specs/Lib.antt | mom_real
+abbrev pub mom_real : (gamma r m e : Float) → ℝ
+mom_real gamma r m e = flux_mom (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)
+
+@@ gas/specs/Lib.antt | en_real
+abbrev pub en_real : (gamma r m e : Float) → ℝ
+en_real gamma r m e = flux_en (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)
+
+@@ gas/specs/Lib.antt | gas_good
+abbrev pub gas_good : Float → List Float → Type 0
+gas_good gamma u = GammaDomain gamma × StateDomain gamma (B.at u 0) (B.at u 1) (B.at u 2)
+
+@@ gas/specs/Lib.antt | gas_flux
+abbrev pub gas_flux : Float → List Float → ℕ → Float
+gas_flux gamma u k =
+    cell (B.at u 1 ∷ cell_mom_flux gamma (B.at u 0) (B.at u 1) (B.at u 2)
+      ∷ cell_en_flux gamma (B.at u 0) (B.at u 1) (B.at u 2) ∷ []) k
+
+@@ gas/specs/Lib.antt | gas_wave
+abbrev pub gas_wave : Float → List Float → Float
+gas_wave gamma u = cell_wave gamma (B.at u 0) (B.at u 1) (B.at u 2)
+
+@@ gas/specs/Lib.antt | gas_flux_real
+unfoldable pub gas_flux_real : Float → List Float → ℕ → ℝ
+gas_flux_real gamma u zero = real (B.at u 1)
+gas_flux_real gamma u (suc zero) = mom_real gamma (B.at u 0) (B.at u 1) (B.at u 2)
+gas_flux_real gamma u (suc (suc _)) = en_real gamma (B.at u 0) (B.at u 1) (B.at u 2)
+
+@@ gas/specs/Lib.antt | gas_dt
+abbrev pub gas_dt : (dx cfl en t wave : Float) → Float
+gas_dt dx cfl en t wave =
+    smaller_ieee (Ieee.div binary64 (Ieee.mul binary64 cfl dx) wave) (Ieee.sub binary64 en t)
+
+@@ gas/specs/Lib.antt | lam_most_f
+abbrev pub lam_most_f : Float
+lam_most_f = Bits.of_bits binary64 4621819117588971520
+
+@@ gas/specs/Lib.antt | lam_top_f
+abbrev pub lam_top_f : Float
+lam_top_f = Bits.of_bits binary64 4600895393720208196
+
+@@ gas/specs/Lib.antt | lam_test
+abbrev pub lam_test : (lam wave : Float) → Bool
+lam_test lam wave =
+    Compare.le zero_f lam && Compare.le lam lam_most_f && Compare.le (Ieee.mul binary64 lam wave) lam_top_f
+
+@@ gas/specs/Lib.antt | lam_tested
+abbrev pub lam_tested : (lam wave : Float) → Float
+lam_tested lam wave = cond (lam_test lam wave) lam zero_f
+
+@@ gas/specs/Lib.antt | gas_lam
+abbrev pub gas_lam : (dx cfl en t wave : Float) → Float
+gas_lam dx cfl en t wave = lam_tested (Ieee.div binary64 (gas_dt dx cfl en t wave) dx) wave
+
+@@ gas/specs/Lib.antt | gas_time
+abbrev pub gas_time : (dx cfl en t wave : Float) → Float
+gas_time dx cfl en t wave =
+    cond (Compare.eq (gas_dt dx cfl en t wave) (Ieee.sub binary64 en t)) en
+      (smaller_ieee (Ieee.add binary64 t (gas_dt dx cfl en t wave)) en)
+
+@@ gas/specs/Lib.antt | gas_slow
+abbrev pub gas_slow : Float → List Float → Float
+gas_slow gamma u =
+    Ieee.sub binary64 (velocity_ieee (B.at u 0) (B.at u 1))
+      (sound_ieee gamma (B.at u 0) (pressure_ieee gamma (B.at u 0) (B.at u 1) (B.at u 2)))
+
+@@ gas/specs/Lib.antt | gas_fast
+abbrev pub gas_fast : Float → List Float → Float
+gas_fast gamma u =
+    Ieee.add binary64 (velocity_ieee (B.at u 0) (B.at u 1))
+      (sound_ieee gamma (B.at u 0) (pressure_ieee gamma (B.at u 0) (B.at u 1) (B.at u 2)))
+
+@@ hll/src/lib.rt | Signals
+pub trait Signals<const C: usize>: ModelBlock<C> {
+    ghost slow: { Self → specs.List specs.Float → specs.Float };
+    ghost fast: { Self → specs.List specs.Float → specs.Float };
+
+    fn signals(&self, u: &[f64; C]) -> (f64, f64)
+        requires { Self-ModelBlock.good self.now u.now }
+        ensures {
+            (specs.Size (2 ^ 42) result.0 × (result.0 ≡ slow self.now u.now))
+              × (specs.Size (2 ^ 42) result.1 × (result.1 ≡ fast self.now u.now))
+        };
+}
+
+@@ hll/src/lib.rt | impl Signals<1> for Burgers
+impl Signals<1> for Burgers {
+    ghost slow = { λ _ u. specs.at u 0 };
+    ghost fast = { λ _ u. specs.at u 0 };
+
+    #[total]
+    fn signals(&self, u: &[f64; 1]) -> (f64, f64) {
+        (u[0], u[0])
+    }
+}
+
+@@ hll/src/lib.rt | largest
+#[total]
+pub fn largest(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 42) a × specs.Size (2 ^ 42) b }
+    ensures { specs.Size (2 ^ 42) result × (result ≡ specs.max_ieee a b) }
+{
+    if a <= b { b } else { a }
+}
+
+@@ hll/src/lib.rt | smallest
+#[total]
+pub fn smallest(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 42) a × specs.Size (2 ^ 42) b }
+    ensures { specs.Size (2 ^ 42) result × (result ≡ specs.min_ieee a b) }
+{
+    -largest(-a, -b)
+}
+
+@@ hll/src/lib.rt | hll_f64
+#[total]
+pub fn hll_f64(sl: f64, sr: f64, f_l: f64, f_r: f64, u_l: f64, u_r: f64) -> f64
+    requires {
+        (specs.Size (2 ^ 42) sl × specs.not_less specs.zero_r (specs.real sl))
+          × (specs.Size (2 ^ 42) sr × specs.not_less (specs.real sr) specs.zero_r)
+          × specs.Size (2 ^ 42) f_l × specs.Size (2 ^ 42) f_r × specs.Size 1024 u_l × specs.Size 1024 u_r
+    }
+    ensures { specs.Size (2 ^ 60) result × (result ≡ specs.hll_ieee sl sr f_l f_r u_l u_r) }
+{
+    if sl < sr {
+        (sr * f_l - sl * f_r + sl * sr * (u_r - u_l)) / (sr - sl)
+    } else { f_l }
+}
+
+@@ hll/src/lib.rt | Hll
+#[derive(Clone, Copy)]
+pub struct Hll<M> {
+    pub model: M,
+}
+
+@@ hll/src/lib.rt | impl<const C: usize, M: Signals<C>> FluxBlock<C> for Hll<M>
+impl<const C: usize, M: Signals<C>> FluxBlock<C> for Hll<M> {
+    ghost good = { λ it u. M-ModelBlock.good it.model u };
+    ghost face_ieee = {
+        λ it l r k. specs.hll_ieee
+        (specs.left_end (M-Signals.slow it.model l) (M-Signals.slow it.model r))
+        (specs.right_end (M-Signals.fast it.model l) (M-Signals.fast it.model r))
+        (M-ModelBlock.flux_ieee it.model l k) (M-ModelBlock.flux_ieee it.model r k) (specs.at l k) (specs.at r k)
+    };
+    ghost speed_ieee = {
+        λ it l r. specs.hll_speed
+        (specs.left_end (M-Signals.slow it.model l) (M-Signals.slow it.model r))
+        (specs.right_end (M-Signals.fast it.model l) (M-Signals.fast it.model r))
+    };
+    ghost face_real = {
+        λ it l r k. specs.hll_real
+        (specs.left_end (M-Signals.slow it.model l) (M-Signals.slow it.model r))
+        (specs.right_end (M-Signals.fast it.model l) (M-Signals.fast it.model r))
+        (M-ModelBlock.flux_real it.model l k) (M-ModelBlock.flux_real it.model r k)
+        (specs.real (specs.at l k)) (specs.real (specs.at r k))
+    };
+    ghost flux_real = { λ it u k. M-ModelBlock.flux_real it.model u k };
+
+    #[total]
+    fn check(&self, u: &[f64; C]) -> bool {
+        self.model.check(u)
+    }
+
+    #[total]
+    fn face(&self, l: &[f64; C], r: &[f64; C]) -> Cell<C> {
+        let a = self.model.cell(l);
+        let b = self.model.cell(r);
+        let (slow_l, fast_l) = self.model.signals(l);
+        let (slow_r, fast_r) = self.model.signals(r);
+        let sl = smallest(0.0, smallest(slow_l, slow_r));
+        let sr = largest(0.0, largest(fast_l, fast_r));
+        let mut flux = [0.0; C];
+        for k in 0..C {
+            flux[k] = hll_f64(sl, sr, a.flux[k], b.flux[k], l[k], r[k]);
+        }
+        Cell { flux, wave: largest(-sl, sr) }
+    }
+}
+
+@@ gas/src/lib.rt | Gas
+#[derive(Clone, Copy)]
+pub struct Gas {
+    pub gamma: f64,
+}
+
+@@ gas/src/lib.rt | impl ModelBlock<3> for Gas
+impl ModelBlock<3> for Gas {
+    ghost good = { λ it u. specs.gas_good it.gamma u };
+    ghost flux_ieee = { λ it u k. specs.gas_flux it.gamma u k };
+    ghost wave_ieee = { λ it u. specs.gas_wave it.gamma u };
+    ghost flux_real = { λ it u k. specs.gas_flux_real it.gamma u k };
+
+    #[total]
+    fn check(&self, u: &[f64; 3]) -> bool {
+        if 1.0 < self.gamma && self.gamma <= 16.0 {
+            state_ok(self.gamma, u[0], u[1], u[2])
+        } else {
+            false
+        }
+    }
+
+    #[total]
+    fn cell(&self, u: &[f64; 3]) -> Cell<3> {
+        let f = cell_flux_f64(self.gamma, u[0], u[1], u[2]);
+        Cell { flux: [u[1], f.mom, f.en], wave: f.wave }
+    }
+}
+
+@@ gas/src/lib.rt | CflRule
+#[derive(Clone, Copy)]
+pub struct CflRule {
+    pub dx: f64,
+    pub cfl: f64,
+    pub end: f64,
+}
+
+@@ gas/src/lib.rt | impl TimeRule for CflRule
+impl TimeRule for CflRule {
+    ghost good_time = { λ _ t. specs.Size 1024 t };
+    ghost before_end = { λ self t. specs.less_ieee t self.end };
+    ghost lam_ieee = { λ self t wave. specs.gas_lam self.dx self.cfl self.end t wave };
+    ghost time_ieee = { λ self t wave. specs.gas_time self.dx self.cfl self.end t wave };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        t < self.end
+    }
+
+    #[total]
+    fn plan(&self, t: f64, wave: f64) -> Plan {
+        let data_ok = 0.0 < self.dx && self.dx <= 1024.0 && 0.0 <= self.cfl && self.cfl <= 1024.0
+            && 0.0 <= self.end && self.end <= 1024.0;
+        if data_ok && 0.0 < wave {
+            let left = self.end - t;
+            let by_cfl = self.cfl * self.dx / wave;
+            let dt = if by_cfl < left { by_cfl } else { left };
+            let k = dt / self.dx;
+            if 0.0 <= k && k <= 10.0 && k * wave <= 0.401 {
+                let sum = t + dt;
+                let t1 = if dt == left { self.end } else if sum < self.end { sum } else { self.end };
+                Plan { ok: -1024.0 <= t1 && t1 <= 1024.0, k, t: t1 }
+            } else {
+                Plan { ok: false, k: 0.0, t }
+            }
+        } else {
+            Plan { ok: false, k: 0.0, t }
+        }
+    }
+}
+
+@@ gas/src/lib.rt | impl Signals<3> for Gas
+impl Signals<3> for Gas {
+    ghost slow = { λ it u. specs.gas_slow it.gamma u };
+    ghost fast = { λ it u. specs.gas_fast it.gamma u };
+
+    #[total]
+    fn signals(&self, u: &[f64; 3]) -> (f64, f64) {
+        let w = primitive_f64(self.gamma, u[0], u[1], u[2]);
+        (w.u - w.c, w.u + w.c)
+    }
+}
+
+@@ hll_run/src/main.rt | initial_line
+#[total]
+pub fn initial_line() -> [f64; 64] {
+    [
+        0.5490479713573393, 0.646671555295498, 0.7428826119773333, 0.8367545763326854, 0.9273834100291765,
+        1.0138963078555496, 1.095460103312976, 1.171289292463895, 1.240653598764331, 1.3028850060262247,
+        1.3573841917784961, 1.4036262990700656, 1.4411659911292083, 1.469641740200111, 1.4887793092527932,
+        1.4983943930356185, 1.4983943930356183, 1.4887793092527932, 1.469641740200111, 1.4411659911292085,
+        1.4036262990700656, 1.3573841917784963, 1.302885006026225, 1.2406535987643312, 1.1712892924638951,
+        1.095460103312976, 1.0138963078555496, 0.9273834100291766, 0.8367545763326854, 0.7428826119773334,
+        0.6466715552954982, 0.5490479713573394, 0.4509520286426609, 0.353328444704502, 0.2571173880226668,
+        0.1632454236673148, 0.07261658997082367, -0.013896307855549498, -0.09546010331297591, -0.17128929246389468,
+        -0.24065359876433096, -0.3028850060262247, -0.3573841917784962, -0.4036262990700658, -0.441165991129208,
+        -0.4696417402001109, -0.48877930925279317, -0.4983943930356184, -0.4983943930356184, -0.48877930925279317,
+        -0.46964174020011096, -0.4411659911292082, -0.403626299070066, -0.35738419177849634, -0.3028850060262249,
+        -0.2406535987643313, -0.17128929246389485, -0.09546010331297627, -0.013896307855549907, 0.07261658997082343,
+        0.16324542366731426, 0.2571173880226666, 0.3533284447045017, 0.4509520286426603,
+    ]
+}
+
+@@ hll_run/src/main.rt | end_line
+#[total]
+pub fn end_line() -> [f64; 64] {
+    [
+        0.3514186049113689, 0.4111161921075053, 0.47089578697708406, 0.5306275399213884, 0.5901814745077864,
+        0.6494263859173036, 0.7082284801715857, 0.7664498894210796, 0.8239470683812926, 0.8805690378528704,
+        0.936155424434629, 0.9905342325223022, 1.0435192697376368, 1.0949071275023057, 1.1444735925306884,
+        1.1919693301722736, 1.2371146335785452, 1.2795929691704626, 1.3190429627147262, 1.3550483530824076,
+        1.387125281183271, 1.4147060651056778, 1.4371183219850734, 1.4535579164826165, 1.4630537418155682,
+        1.4644218142691325, 1.456205756389807, 1.4366009581532848, 1.403361845593495, 1.3536989300687254,
+        1.2841918887026915, 1.1907917437473137, 1.0690843103338372, 0.9151588832063062, 0.7276007317171619,
+        0.5109056634287379, 0.27447568328153754, -0.0034738964853714503, -0.19983115255922068, -0.296260326325494,
+        -0.3680266992954779, -0.4195712940437559, -0.4544833774676824, -0.4756210030677824, -0.48525557782397133,
+        -0.4852005553273124, -0.4769151608652357, -0.46158465253272357, -0.4401814281293752, -0.4135113542408957,
+        -0.38224896556042487, -0.34696435244592844, -0.30814382583396394, -0.266205803426959, -0.22151248363498344,
+        -0.17437496164849062, -0.12503143495056435, -0.0734008783732329, -0.01087117546979321, 0.056808448675492305,
+        0.11578479825133424, 0.1740804378716665, 0.23278582748101576, 0.29193295614965625,
+    ]
+}
+
+@@ hll_run/src/main.rt | line_ok
+#[total]
+pub fn line_ok(u: &mut [[f64; 1]], w: &mut [[f64; 1]], f: &mut [[f64; 1]], e: &mut [[f64; 1]]) -> bool {
+    let n = u.len();
+    if n != 64 || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return false;
+    }
+    let start = initial_line();
+    for i in 0..n {
+        u[i] = [start[i]];
+    }
+    let space = Scheme { flux: Hll { model: Burgers {} }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} };
+    let rule = CflRule { dx: 0.015625, cfl: 0.2, end: 0.1 };
+    let end = run::<1, Scheme<Hll<Burgers>, Constant, Periodic, Uniform>, ForwardEuler, CflRule>(
+        &space, &ForwardEuler {}, &rule, 0.0, u, w, f, e, 100,
+    );
+    let want = end_line();
+    let mut same = end.ok && end.steps == 48;
+    for i in 0..n {
+        if u[i][0].to_bits() != want[i].to_bits() {
+            same = false;
+        }
+    }
+    same
+}
+
+@@ hll_run/src/main.rt | tube
+#[total]
+pub fn tube<R: Reconstruction<3> + Copy, E: Ends<3> + Copy, K: Method + Copy>(
+    rec: R, ends: E, method: K, u: &mut [[f64; 3]], w: &mut [[f64; 3]], f: &mut [[f64; 3]], e: &mut [[f64; 3]],
+) -> u64 {
+    let n = u.len();
+    if n != 50 || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return 0;
+    }
+    for i in 0..n {
+        u[i] = if i < 25 { [1.0, 0.0, 2.5] } else { [0.125, 0.0, 0.25] };
+    }
+    let space = Scheme { flux: Hll { model: Gas { gamma: 1.4 } }, rec, ends, mesh: Uniform {} };
+    let rule = CflRule { dx: 0.02, cfl: 0.2, end: 0.1 };
+    let end = run::<3, Scheme<Hll<Gas>, R, E, Uniform>, K, CflRule>(&space, &method, &rule, 0.0, u, w, f, e, 200);
+    let mut hash = 1_u64;
+    for i in 0..n {
+        for c in 0..3 {
+            hash = hash.rotate_left(5) ^ u[i][c].to_bits();
+        }
+    }
+    if end.ok {
+        (hash.rotate_left(5) ^ end.t.to_bits()).rotate_left(5) ^ (end.steps as u64)
+    } else {
+        0
+    }
+}
+
+@@ hll_run/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    let line = line_ok(&mut vec![[0.0; 1]; 64], &mut vec![[0.0; 1]; 64], &mut vec![[0.0; 1]; 65], &mut vec![[0.0; 1]; 64]);
+    let first = tube::<Constant, Outflow, ForwardEuler>(Constant {}, Outflow {}, ForwardEuler {},
+        &mut vec![[0.0; 3]; 50], &mut vec![[0.0; 3]; 50], &mut vec![[0.0; 3]; 51], &mut vec![[0.0; 3]; 50],
+    );
+    let second = tube::<Minmod, Outflow, SspRk2>(Minmod {}, Outflow {}, SspRk2 {},
+        &mut vec![[0.0; 3]; 50], &mut vec![[0.0; 3]; 50], &mut vec![[0.0; 3]; 51], &mut vec![[0.0; 3]; 50],
+    );
+    let ring = tube::<Minmod, Periodic, SspRk2>(Minmod {}, Periodic {}, SspRk2 {},
+        &mut vec![[0.0; 3]; 50], &mut vec![[0.0; 3]; 50], &mut vec![[0.0; 3]; 51], &mut vec![[0.0; 3]; 50],
+    );
+    if line && first == 10419281561238549949 && second == 12812195475053280039 && ring == 194810310919736046 {
+        0
+    } else {
+        1
+    }
+}
+
+@@same gas/specs/Lib.antt | blocks1d/euler_bounds/specs/Lib.antt | pressure_real, cell_vel, cell_prs, mom_real, en_real, gas_good, gas_flux, gas_wave, gas_flux_real, gas_dt, lam_most_f, lam_top_f, lam_test, lam_tested, gas_lam, gas_time
+
+@@bin hll_run:blocks1d_hll_run
+
+@@neg hll:blocks1d_hll.bad_still | hll/bad_still/lib.rt | hll/src/lib.rt | } else { f_l } | } else { f_r } | hll/proofs/Lib.antt | hll_f64-returns
+
+@@neg hll:blocks1d_hll.bad_slow | hll/bad_slow/lib.rt | hll/src/lib.rt | let sl = smallest(0.0, smallest(slow_l, slow_r)); | let sl = smallest(0.0, smallest(slow_l, slow_l)); | hll/proofs/Lib.antt | impl-FluxBlock-C-for-Hll-M-face-returns
+
+@@neg hll:blocks1d_hll.bad_law | hll/bad_law/lib.rt | hll/src/lib.rt | ghost flux_real = { λ it u k. M-ModelBlock.flux_real it.model u k }; | ghost flux_real = { λ it u k. specs.zero_r }; | hll/bad_law/lib.rt | impl<const C: usize, M: Signals<C>> FluxBlock<C> for Hll<M> {
+
+@@neg gas:blocks1d_gas.bad_signal | gas/bad_signal/lib.rt | gas/src/lib.rt | (w.u - w.c, w.u + w.c) | (w.u + w.c, w.u - w.c) | gas/proofs/Lib.antt | impl-Signals-3-for-Gas-signals-returns

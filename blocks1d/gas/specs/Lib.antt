@@ -1,0 +1,96 @@
+-- Phase 1E: the definitions for the gas and its time rule (same text as in blocks1d/euler_bounds), and its signals.
+
+pub mod Lemmas
+from Prim.Native.Nat use suc, zero, ℕ
+from RattleFloats.Ieee use Float, binary64, with_sign
+from RattleFloats.Rounds use real
+from RattleFloats.Value use IsFinite, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Analysis.Sqrt use sqrt
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, whole, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Rational.Rat use inv, ◌//◌
+from native.List use get_or, length
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
+pub from Rattle.blocks1d_core.specs use Size, less_ieee
+pub from Rattle.blocks1d_euler.specs use
+    GammaDomain, StateDomain, cell, cell_en_flux, cell_mom_flux, cell_wave, flux_en, flux_mom, pressure_ieee, smaller_ieee,
+    sound_ieee, velocity_ieee, zero_f
+use Rattle.blocks1d_core.specs.Blocks as B
+
+abbrev pub pressure_real : (gamma mom en vel : ℝ) → ℝ
+pressure_real gamma mom en vel = (gamma - 𝟙) * (en - mom * vel * rat (1 // 2))
+
+abbrev pub cell_vel : (r m : Float) → ℝ
+cell_vel r m = real m * rat (inv (val r))
+
+abbrev pub cell_prs : (gamma r m e : Float) → ℝ
+cell_prs gamma r m e = pressure_real (real gamma) (real m) (real e) (cell_vel r m)
+
+abbrev pub mom_real : (gamma r m e : Float) → ℝ
+mom_real gamma r m e = flux_mom (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)
+
+abbrev pub en_real : (gamma r m e : Float) → ℝ
+en_real gamma r m e = flux_en (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)
+
+-- The gas model: a good cell, its f64 fluxes and wave speed, the f64 face
+abbrev pub gas_good : Float → List Float → Type 0
+gas_good gamma u = GammaDomain gamma × StateDomain gamma (B.at u 0) (B.at u 1) (B.at u 2)
+
+abbrev pub gas_flux : Float → List Float → ℕ → Float
+gas_flux gamma u k =
+    cell (B.at u 1 ∷ cell_mom_flux gamma (B.at u 0) (B.at u 1) (B.at u 2)
+      ∷ cell_en_flux gamma (B.at u 0) (B.at u 1) (B.at u 2) ∷ []) k
+
+abbrev pub gas_wave : Float → List Float → Float
+gas_wave gamma u = cell_wave gamma (B.at u 0) (B.at u 1) (B.at u 2)
+
+-- The exact fluxes, largest speed and face, from the f64 cells
+unfoldable pub gas_flux_real : Float → List Float → ℕ → ℝ
+gas_flux_real gamma u zero = real (B.at u 1)
+gas_flux_real gamma u (suc zero) = mom_real gamma (B.at u 0) (B.at u 1) (B.at u 2)
+gas_flux_real gamma u (suc (suc _)) = en_real gamma (B.at u 0) (B.at u 1) (B.at u 2)
+
+-- The time rule: dt is CFL dx / wave, or the time left if that is smaller. lam is dt / dx.
+-- lam is 0 (and the program stops) if it is not in [0, 10] or if lam * wave is above 0.401.
+abbrev pub gas_dt : (dx cfl en t wave : Float) → Float
+gas_dt dx cfl en t wave =
+    smaller_ieee (Ieee.div binary64 (Ieee.mul binary64 cfl dx) wave) (Ieee.sub binary64 en t)
+
+abbrev pub lam_most_f : Float
+lam_most_f = Bits.of_bits binary64 4621819117588971520
+
+abbrev pub lam_top_f : Float
+lam_top_f = Bits.of_bits binary64 4600895393720208196
+
+abbrev pub lam_test : (lam wave : Float) → Bool
+lam_test lam wave =
+    Compare.le zero_f lam && Compare.le lam lam_most_f && Compare.le (Ieee.mul binary64 lam wave) lam_top_f
+
+abbrev pub lam_tested : (lam wave : Float) → Float
+lam_tested lam wave = cond (lam_test lam wave) lam zero_f
+
+abbrev pub gas_lam : (dx cfl en t wave : Float) → Float
+gas_lam dx cfl en t wave = lam_tested (Ieee.div binary64 (gas_dt dx cfl en t wave) dx) wave
+
+abbrev pub gas_time : (dx cfl en t wave : Float) → Float
+gas_time dx cfl en t wave =
+    cond (Compare.eq (gas_dt dx cfl en t wave) (Ieee.sub binary64 en t)) en
+      (smaller_ieee (Ieee.add binary64 t (gas_dt dx cfl en t wave)) en)
+
+-- The signals u - c and u + c
+abbrev pub gas_slow : Float → List Float → Float
+gas_slow gamma u =
+    Ieee.sub binary64 (velocity_ieee (B.at u 0) (B.at u 1))
+      (sound_ieee gamma (B.at u 0) (pressure_ieee gamma (B.at u 0) (B.at u 1) (B.at u 2)))
+
+abbrev pub gas_fast : Float → List Float → Float
+gas_fast gamma u =
+    Ieee.add binary64 (velocity_ieee (B.at u 0) (B.at u 1))
+      (sound_ieee gamma (B.at u 0) (pressure_ieee gamma (B.at u 0) (B.at u 1) (B.at u 2)))

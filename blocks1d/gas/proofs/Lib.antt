@@ -1,0 +1,263 @@
+-- Phase 1E: proofs for blocks1d/gas. Those of the gas and of the time rule have the same text as in blocks1d/euler_bounds.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+from Rattle.blocks1d_gas.crate.needs {𝓁} use
+    impl-ModelBlock-3-for-Gas-cell-cell_flux_f64-f-requires-goal, impl-ModelBlock-3-for-Gas-cell-returns-goal,
+    impl-ModelBlock-3-for-Gas-check-returns-goal, impl-ModelBlock-3-for-Gas-check-state_ok-requires-goal,
+    impl-Signals-3-for-Gas-signals-not_nan_add-result-goal, impl-Signals-3-for-Gas-signals-not_nan_sub-result-goal,
+    impl-Signals-3-for-Gas-signals-primitive_f64-w-requires-goal, impl-Signals-3-for-Gas-signals-returns-goal,
+    impl-TimeRule-for-CflRule-plan-returns-goal
+from Rattle.blocks1d_gas.specs use gas_dt, gas_fast, gas_flux, gas_good, gas_lam, gas_slow, gas_time, lam_most_f, lam_test, lam_tested, lam_top_f
+from Rattle.blocks1d_gas.specs.Lemmas.Sound use box, signals_sized
+from Rattle.blocks1d_euler.specs use
+    CellFluxResult, GammaDomain, Size, StateBox, StateDomain, one_f, pressure_ieee, smaller_ieee, sound_ieee, velocity_ieee, zero_f
+use Rattle.blocks1d_core.specs.Blocks as B
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use read as read_at
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, between, in_box, not_nan_T, size_of, sized_of, wider
+from Rattle.blocks1d_core.types use Plan
+from std.Bool use true≢false, ◌&&◌
+from std.List use [], ◌∷◌
+from RattleFloats.Ieee use Float, binary64, fin, inf, is_nan, nan, with_sign
+from RattleFloats.Proofs.FloatOps use
+    InRange, abs_val, add_val, div_val, mul_val, root_nonneg, root_squares, root_to_round_near, sqrt_val, sub_val
+from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
+from RattleFloats.Proofs.Compare use le_iff, lt_iff
+from RattleFloats.Proofs.Real use abs_le, of_abs_le, rat-add, rat-mul, rat-sub, stable as r_stable, total as r_total, rat_mono, rat_nonneg, rat_reflects, ≤_refl as r_refl, ≤_trans as r_trans
+from RattleFloats.Proofs.Rounding use fl_error, fl_nonneg
+from RattleFloats.Rounds use real
+use RattleFloats.Solve.Rat as QS
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, root, root_to_round, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Analysis.Sqrt use sqrt, sqrt-mul-sqrt_of_nonneg, sqrt_nonneg
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from native.List use elements, get_elem?, get_elem?-eq-get_or, get_or, length, lengths, replicate, set
+use native.Nat as Nat
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use operations
+from reals.Field.FieldLaws use <_of_gap, rat-lt, rat-pos, ≤_of_<, ≤_of_not-lt
+use reals.Field.RatField
+use reals.Field.Size as Size
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use inv, nat, ℚ, ◌//◌
+from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
+from reals.Rational.RatLaws use stable, ℚ_algebra
+from reals.Solver.Order use ≤-max_left, ≤-max_right, max-≤, abs-add, abs-mul, abs_of_nonneg, abs-≤, abs_nonneg
+from std.Bool use Bool, cond, false, not, true
+from std.List use List
+from std.Logic use inl, inr
+from std.Option use some
+from RattleLanguage.Target use address_space
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+zero_is : HasVal zero_f (nat 0)
+unfolding val
+zero_is = (tt, (lin (tt) (reify atom) unfold follows in tt))
+
+ten_is : HasVal lam_most_f (nat 10)
+unfolding val
+ten_is = (tt, (lin (tt) (reify atom) unfold follows in tt))
+
+pick : (b c : Bool) (x y : Float) → b ≡ c → cond b x y ≡ cond c x y
+pick b c x y is = ap (λ z. cond z x y) is
+
+smaller_yes : (a b : Float) → Compare.lt a b ≡ true → smaller_ieee a b ≡ a
+smaller_yes a b is = pick _ _ a b is
+
+smaller_no : (a b : Float) → Compare.lt a b ≡ false → smaller_ieee a b ≡ b
+smaller_no a b is = pick _ _ a b is
+
+one_val : HasVal one_f (nat 1)
+unfolding val
+one_val = (tt, (lin (tt) (reify atom) unfold follows in tt))
+
+sixteen_f : Float
+sixteen_f = Bits.of_bits binary64 4625196817309499392
+
+sixteen_val : HasVal sixteen_f (nat 16)
+unfolding val sixteen_f
+sixteen_val = (tt, (lin (tt) (reify atom) unfold follows in tt))
+
+gamma_finite : (g : Float) → Compare.lt one_f g ≡ true → Compare.le g sixteen_f ≡ true → IsFinite g
+unfolding sixteen_f
+gamma_finite (fin _ _ _) _ _ = tt
+gamma_finite (inf false) _ high = absurd (true≢false (sym high))
+gamma_finite (inf true) low _ = absurd (true≢false (sym low))
+gamma_finite (nan _ _ _) low _ = absurd (true≢false (sym low))
+
+gamma_tested : (g : Float) → Compare.lt one_f g ≡ true → Compare.le g sixteen_f ≡ true → GammaDomain g
+gamma_tested g low high =
+    let g_fin = gamma_finite g low high in
+    let a = (lt_iff one_f g one_val.0 g_fin).0 (T_of_true _ low) in
+    let b = (le_iff g sixteen_f g_fin sixteen_val.0).0 (T_of_true _ high) in
+    ( g_fin, (rat-lt ℝ _ _).0 (subst (λ z. Q.◌<◌ z (val g)) one_val.1 a), rat_mono _ _ (lin (b & sixteen_val.1) (reify atom) unfold follows in tt) )
+
+-- The three values that the code reads from a cell are its three components.
+cell_values : (P : Float → Float → Float → Type 0) (u : List Float) {r m e : Float}
+    → length u ≡ 3
+    → get_elem? u 0 ≡ some r → get_elem? u 1 ≡ some m → get_elem? u 2 ≡ some e
+    → P (B.at u 0) (B.at u 1) (B.at u 2) → P r m e
+cell_values P u {r = r} {m = m} {e = e} len r_is m_is e_is here =
+    subst (λ z. P r m z) (read_at u 2 3 e_is omega len)
+      (subst (λ z. P r z (B.at u 2)) (read_at u 1 3 m_is omega len)
+        (subst (λ z. P z (B.at u 1) (B.at u 2)) (read_at u 0 3 r_is omega len) here))
+
+pub impl-ModelBlock-3-for-Gas-check-state_ok-requires : impl-ModelBlock-3-for-Gas-check-state_ok-requires-goal
+unfolding sixteen_f
+impl-ModelBlock-3-for-Gas-check-state_ok-requires known = gamma_tested _ known.if-gamma.is known.if-gamma-le.is
+
+pub impl-ModelBlock-3-for-Gas-check-returns : impl-ModelBlock-3-for-Gas-check-returns-goal
+unfolding sixteen_f
+impl-ModelBlock-3-for-Gas-check-returns known passed =
+    let u = known.args.u.now in
+    let gamma = known.args.self.now.gamma in
+    elim known.after-if-gamma.branch [
+    | inr w ↦ absurd (true≢false (sym passed ∙ w.value-is))
+    | inl w ↦
+        ( gamma_tested gamma w.if-gamma.is w.if-gamma-le.is,
+          cell_values (λ r m e. StateDomain gamma r m e → StateDomain gamma (B.at u 0) (B.at u 1) (B.at u 2)) u known.ranges.u-length
+            w.element-u.is w.element-u-2.is w.element-u-3.is (λ here. here)
+            (w.state_ok.ensures.value.1 (sym w.value-is ∙ passed)) )
+    ]
+
+pub impl-ModelBlock-3-for-Gas-cell-cell_flux_f64-f-requires : impl-ModelBlock-3-for-Gas-cell-cell_flux_f64-f-requires-goal
+impl-ModelBlock-3-for-Gas-cell-cell_flux_f64-f-requires known =
+    ( known.requires.0,
+      cell_values (StateDomain known.args.self.now.gamma) known.args.u.now known.ranges.u-length
+        known.element-u.is known.element-u-2.is known.element-u-3.is known.requires.1 )
+
+pub impl-ModelBlock-3-for-Gas-cell-returns : impl-ModelBlock-3-for-Gas-cell-returns-goal
+impl-ModelBlock-3-for-Gas-cell-returns known =
+    let u = known.args.u.now in
+    let gamma = known.args.self.now.gamma in
+    let f = known.cell_flux_f64-f.result in
+    let ((mom_in, mom_is), (en_in, en_is), (wave_in, wave_is, _)) =
+          cell_values (λ r m e. CellFluxResult gamma r m e f.mom f.en f.wave
+              → CellFluxResult gamma (B.at u 0) (B.at u 1) (B.at u 2) f.mom f.en f.wave)
+            u known.ranges.u-length known.element-u.is known.element-u-2.is known.element-u-3.is (λ here. here)
+            known.cell_flux_f64-f.ensures.value in
+    let mass_is : B.at u 1 ≡ known.element-u-2.value =
+          read_at u 1 3 known.element-u-2.is omega known.ranges.u-length in
+    let mass_in : Size (2 ^ 42) (B.at u 1) =
+          size_of (2 ^ 42) _ (wider _ _ _ (lin (tt) (reify atom) unfold follows in tt) (box _ _ _ known.requires.1.0).1) in
+    ( each (gas_flux gamma u) (known.element-u-2.value ∷ f.mom ∷ f.en ∷ []) (subst (Size (2 ^ 42)) mass_is mass_in, sym mass_is)
+        (mom_in, mom_is) (en_in, en_is),
+      (wave_in, wave_is) )
+  where
+    each : (g : ℕ → Float) (xs : List Float)
+        → (Size (2 ^ 42) (B.at xs 0) × (B.at xs 0 ≡ g 0))
+        → (Size (2 ^ 42) (B.at xs 1) × (B.at xs 1 ≡ g 1))
+        → (Size (2 ^ 42) (B.at xs 2) × (B.at xs 2 ≡ g 2))
+        → B.EachIs (2 ^ 42) 3 g xs
+    each g xs a b c zero _ = a
+    each g xs a b c (suc zero) _ = b
+    each g xs a b c (suc (suc zero)) _ = c
+    each g xs a b c (suc (suc (suc k))) lt = absurd (omega lt)
+
+-- A step size that passes the test is used as it is.
+lam_passed : (lam wave prod : Float) → prod ≡ Ieee.mul binary64 lam wave
+    → Compare.le zero_f lam ≡ true → Compare.le lam lam_most_f ≡ true → Compare.le prod lam_top_f ≡ true
+    → (lam ≡ lam_tested lam wave) × Size 1024 lam
+lam_passed lam wave prod p_is a b c =
+    let c' = ap (λ z. Compare.le z lam_top_f) (sym p_is) ∙ c in
+    let test : lam_test lam wave ≡ true = ap₂ (λ x y. x && y) (ap₂ (λ x y. x && y) a b) c' in
+    let (l_fin, l0, l1) = between zero_f lam lam_most_f (nat 0) (nat 10) zero_is ten_is a b in
+    let q0 = rat_reflects (nat 0) (val lam) l0 in
+    let q1 = rat_reflects (val lam) (nat 10) l1 in
+    ( sym (pick _ _ lam zero_f test), size_of 1024 _ (l_fin, (lin (q0) (reify atom) unfold follows in tt), (lin (q1) (reify atom) unfold follows in tt)) )
+
+pub impl-TimeRule-for-CflRule-plan-returns : impl-TimeRule-for-CflRule-plan-returns-goal
+impl-TimeRule-for-CflRule-plan-returns known =
+    let t = known.args.t in
+    let wave = known.args.wave in
+    let self = known.args.self.now in
+    let S : Plan → Type 0 =
+          λ z.
+          z.ok ≡ true
+            → Size 1024 z.t × Size 1024 z.k × (z.k ≡ gas_lam self.dx self.cfl self.end t wave)
+              × (z.t ≡ gas_time self.dx self.cfl self.end t wave) in
+    elim known.after-if-data_ok.branch [
+    | inr w ↦ subst S (sym w.value-is) (λ ok. absurd (grind_qf (ok)))
+    | inl w ↦
+        subst S (sym w.value-is)
+          (elim w.after-if-k.branch [
+          | inr v ↦ subst S (sym v.value-is) (λ ok. absurd (grind_qf (ok)))
+          | inl v ↦
+              subst S (sym v.value-is)
+                (λ ok.
+                  let dt = w.if-by_cfl-left.dt in
+                  let dt_is : dt ≡ gas_dt self.dx self.cfl self.end t wave =
+                        elim w.if-by_cfl-left.branch [
+                        | inl u ↦
+                            u.dt-is ∙ sym (smaller_yes w.by_cfl.result w.left.result u.if-by_cfl-left.is)
+                              ∙ ap₂ smaller_ieee w.by_cfl.is w.left.is
+                        | inr u ↦
+                            u.dt-is ∙ sym (smaller_no w.by_cfl.result w.left.result u.if-by_cfl-left.is)
+                              ∙ ap₂ smaller_ieee w.by_cfl.is w.left.is
+                        ] in
+                  let At : Float → Float = λ d. cond (Compare.eq d (Ieee.sub binary64 self.end t)) self.end (smaller_ieee (Ieee.add binary64 t d) self.end) in
+                  let t1_is : v.if-dt-left.t1 ≡ At dt =
+                        elim v.if-dt-left.branch [
+                        | inl u ↦
+                            u.t1-is
+                              ∙ sym (pick _ _ self.end (smaller_ieee (Ieee.add binary64 t dt) self.end)
+                                  (ap (Compare.eq dt) (sym w.left.is) ∙ u.if-dt-left.is))
+                        | inr u ↦
+                            u.t1-is
+                              ∙ (elim u.if-sum-end.branch [
+                                | inl x ↦ x.t1-is ∙ sym (smaller_yes v.sum.result self.end x.if-sum-end.is)
+                                | inr x ↦ x.t1-is ∙ sym (smaller_no v.sum.result self.end x.if-sum-end.is)
+                                ])
+                              ∙ ap (λ z. smaller_ieee z self.end) v.sum.is
+                              ∙ sym (pick _ _ self.end (smaller_ieee (Ieee.add binary64 t dt) self.end)
+                                  (ap (Compare.eq dt) (sym w.left.is) ∙ u.if-dt-left.is))
+                        ] in
+                  let (k_is, k_in) = lam_passed w.k.result wave _ refl v.if-k.is v.if-k-le.is v.if-k-le-then-k-le.is in
+                  elim v.after-if-t1.branch [
+                  | inr u ↦ absurd (true≢false (sym ok ∙ u.value-is))
+                  | inl u ↦
+                      ( in_box _ u.if-t1.is u.if-t1-le.is, k_in,
+                        k_is ∙ ap (λ z. lam_tested z wave) (w.k.is ∙ ap (λ z. Ieee.div binary64 z self.dx) dt_is),
+                        t1_is ∙ ap At dt_is )
+                  ])
+          ])
+    ]
+
+-- ---- The signals
+
+pub impl-Signals-3-for-Gas-signals-primitive_f64-w-requires : impl-Signals-3-for-Gas-signals-primitive_f64-w-requires-goal
+impl-Signals-3-for-Gas-signals-primitive_f64-w-requires known =
+    ( known.requires.0,
+      cell_values (StateDomain known.args.self.now.gamma) known.args.u.now known.ranges.u-length
+        known.element-u.is known.element-u-2.is known.element-u-3.is known.requires.1 )
+
+pub impl-Signals-3-for-Gas-signals-returns : impl-Signals-3-for-Gas-signals-returns-goal
+impl-Signals-3-for-Gas-signals-returns known =
+    let gamma = known.args.self.now.gamma in
+    let u = known.args.u.now in
+    let w = known.primitive_f64-w.result in
+    let ((_, u_is), (_, p_is, _), (_, c_is, _)) = known.primitive_f64-w.ensures.value in
+    let c_as = c_is ∙ ap (sound_ieee gamma known.element-u.value) p_is in
+    cell_values (λ r m e. StateDomain gamma r m e
+        → (w.u ≡ velocity_ieee r m) → (w.c ≡ sound_ieee gamma r (pressure_ieee gamma r m e))
+        → (Size (2 ^ 42) (Ieee.sub binary64 w.u w.c) × (Ieee.sub binary64 w.u w.c ≡ gas_slow gamma u))
+          × (Size (2 ^ 42) (Ieee.add binary64 w.u w.c) × (Ieee.add binary64 w.u w.c ≡ gas_fast gamma u)))
+      u known.ranges.u-length known.element-u.is known.element-u-2.is known.element-u-3.is 
+      (λ s_in u_is c_is.
+        let (slow_in, fast_in) = signals_sized _ _ _ _ known.requires.0 s_in in
+        let slow_is = ap₂ (Ieee.sub binary64) u_is c_is in
+        let fast_is = ap₂ (Ieee.add binary64) u_is c_is in
+        ( (subst (Size (2 ^ 42)) (sym slow_is) (size_of _ _ slow_in), slow_is),
+          (subst (Size (2 ^ 42)) (sym fast_is) (size_of _ _ fast_in), fast_is) ))
+      (cell_values (StateDomain gamma) u known.ranges.u-length
+        known.element-u.is known.element-u-2.is known.element-u-3.is known.requires.1) u_is c_as

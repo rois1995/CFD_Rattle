@@ -1,0 +1,124 @@
+//! The HLL flux on the solver of blocks1d/scheme: the reference case of CFD_Lean for Burgers, and a shock tube with gamma = 1.4.
+
+#![targets("x86_64-linux")]
+
+use blocks1d_core::Burgers;
+use blocks1d_gas::{CflRule, Gas};
+use blocks1d_hll::Hll;
+use blocks1d_scheme::{
+    Constant, Ends, ForwardEuler, Method, Minmod, Outflow, Periodic, Reconstruction, Scheme, SspRk2, Uniform, run,
+};
+
+/// Step 0 of hll-burgers-line.json, from fv1d of CFD_Lean.
+#[total]
+pub fn initial_line() -> [f64; 64] {
+    [
+        0.5490479713573393, 0.646671555295498, 0.7428826119773333, 0.8367545763326854, 0.9273834100291765,
+        1.0138963078555496, 1.095460103312976, 1.171289292463895, 1.240653598764331, 1.3028850060262247,
+        1.3573841917784961, 1.4036262990700656, 1.4411659911292083, 1.469641740200111, 1.4887793092527932,
+        1.4983943930356185, 1.4983943930356183, 1.4887793092527932, 1.469641740200111, 1.4411659911292085,
+        1.4036262990700656, 1.3573841917784963, 1.302885006026225, 1.2406535987643312, 1.1712892924638951,
+        1.095460103312976, 1.0138963078555496, 0.9273834100291766, 0.8367545763326854, 0.7428826119773334,
+        0.6466715552954982, 0.5490479713573394, 0.4509520286426609, 0.353328444704502, 0.2571173880226668,
+        0.1632454236673148, 0.07261658997082367, -0.013896307855549498, -0.09546010331297591, -0.17128929246389468,
+        -0.24065359876433096, -0.3028850060262247, -0.3573841917784962, -0.4036262990700658, -0.441165991129208,
+        -0.4696417402001109, -0.48877930925279317, -0.4983943930356184, -0.4983943930356184, -0.48877930925279317,
+        -0.46964174020011096, -0.4411659911292082, -0.403626299070066, -0.35738419177849634, -0.3028850060262249,
+        -0.2406535987643313, -0.17128929246389485, -0.09546010331297627, -0.013896307855549907, 0.07261658997082343,
+        0.16324542366731426, 0.2571173880226666, 0.3533284447045017, 0.4509520286426603,
+    ]
+}
+
+/// Step 48 of hll-burgers-line.json, from fv1d of CFD_Lean.
+#[total]
+pub fn end_line() -> [f64; 64] {
+    [
+        0.3514186049113689, 0.4111161921075053, 0.47089578697708406, 0.5306275399213884, 0.5901814745077864,
+        0.6494263859173036, 0.7082284801715857, 0.7664498894210796, 0.8239470683812926, 0.8805690378528704,
+        0.936155424434629, 0.9905342325223022, 1.0435192697376368, 1.0949071275023057, 1.1444735925306884,
+        1.1919693301722736, 1.2371146335785452, 1.2795929691704626, 1.3190429627147262, 1.3550483530824076,
+        1.387125281183271, 1.4147060651056778, 1.4371183219850734, 1.4535579164826165, 1.4630537418155682,
+        1.4644218142691325, 1.456205756389807, 1.4366009581532848, 1.403361845593495, 1.3536989300687254,
+        1.2841918887026915, 1.1907917437473137, 1.0690843103338372, 0.9151588832063062, 0.7276007317171619,
+        0.5109056634287379, 0.27447568328153754, -0.0034738964853714503, -0.19983115255922068, -0.296260326325494,
+        -0.3680266992954779, -0.4195712940437559, -0.4544833774676824, -0.4756210030677824, -0.48525557782397133,
+        -0.4852005553273124, -0.4769151608652357, -0.46158465253272357, -0.4401814281293752, -0.4135113542408957,
+        -0.38224896556042487, -0.34696435244592844, -0.30814382583396394, -0.266205803426959, -0.22151248363498344,
+        -0.17437496164849062, -0.12503143495056435, -0.0734008783732329, -0.01087117546979321, 0.056808448675492305,
+        0.11578479825133424, 0.1740804378716665, 0.23278582748101576, 0.29193295614965625,
+    ]
+}
+
+/// The reference case: first order, forward Euler, CFL 0.4 / 2 (CFD_Lean adds the speeds of the two faces of a cell).
+#[total]
+pub fn line_ok(u: &mut [[f64; 1]], w: &mut [[f64; 1]], f: &mut [[f64; 1]], e: &mut [[f64; 1]]) -> bool {
+    let n = u.len();
+    if n != 64 || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return false;
+    }
+    let start = initial_line();
+    for i in 0..n {
+        u[i] = [start[i]];
+    }
+    let space = Scheme { flux: Hll { model: Burgers {} }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} };
+    let rule = CflRule { dx: 0.015625, cfl: 0.2, end: 0.1 };
+    let end = run::<1, Scheme<Hll<Burgers>, Constant, Periodic, Uniform>, ForwardEuler, CflRule>(
+        &space, &ForwardEuler {}, &rule, 0.0, u, w, f, e, 100,
+    );
+    let want = end_line();
+    let mut same = end.ok && end.steps == 48;
+    for i in 0..n {
+        if u[i][0].to_bits() != want[i].to_bits() {
+            same = false;
+        }
+    }
+    same
+}
+
+/// Shock tube, 50 cells, to t = 0.1: a number made from the bits of the end and of its time, and from the number of steps.
+#[total]
+pub fn tube<R: Reconstruction<3> + Copy, E: Ends<3> + Copy, K: Method + Copy>(
+    rec: R, ends: E, method: K, u: &mut [[f64; 3]], w: &mut [[f64; 3]], f: &mut [[f64; 3]], e: &mut [[f64; 3]],
+) -> u64 {
+    let n = u.len();
+    if n != 50 || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return 0;
+    }
+    for i in 0..n {
+        u[i] = if i < 25 { [1.0, 0.0, 2.5] } else { [0.125, 0.0, 0.25] };
+    }
+    let space = Scheme { flux: Hll { model: Gas { gamma: 1.4 } }, rec, ends, mesh: Uniform {} };
+    let rule = CflRule { dx: 0.02, cfl: 0.2, end: 0.1 };
+    let end = run::<3, Scheme<Hll<Gas>, R, E, Uniform>, K, CflRule>(&space, &method, &rule, 0.0, u, w, f, e, 200);
+    let mut hash = 1_u64;
+    for i in 0..n {
+        for c in 0..3 {
+            hash = hash.rotate_left(5) ^ u[i][c].to_bits();
+        }
+    }
+    if end.ok {
+        (hash.rotate_left(5) ^ end.t.to_bits()).rotate_left(5) ^ (end.steps as u64)
+    } else {
+        0
+    }
+}
+
+/// The three numbers of the shock tube were computed outside Rattle (Python f64).
+#[total]
+fn main() -> u8 {
+    let line = line_ok(&mut vec![[0.0; 1]; 64], &mut vec![[0.0; 1]; 64], &mut vec![[0.0; 1]; 65], &mut vec![[0.0; 1]; 64]);
+    let first = tube::<Constant, Outflow, ForwardEuler>(Constant {}, Outflow {}, ForwardEuler {},
+        &mut vec![[0.0; 3]; 50], &mut vec![[0.0; 3]; 50], &mut vec![[0.0; 3]; 51], &mut vec![[0.0; 3]; 50],
+    );
+    let second = tube::<Minmod, Outflow, SspRk2>(Minmod {}, Outflow {}, SspRk2 {},
+        &mut vec![[0.0; 3]; 50], &mut vec![[0.0; 3]; 50], &mut vec![[0.0; 3]; 51], &mut vec![[0.0; 3]; 50],
+    );
+    let ring = tube::<Minmod, Periodic, SspRk2>(Minmod {}, Periodic {}, SspRk2 {},
+        &mut vec![[0.0; 3]; 50], &mut vec![[0.0; 3]; 50], &mut vec![[0.0; 3]; 51], &mut vec![[0.0; 3]; 50],
+    );
+    if line && first == 10419281561238549949 && second == 12812195475053280039 && ring == 194810310919736046 {
+        0
+    } else {
+        1
+    }
+}

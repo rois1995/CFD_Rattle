@@ -1,0 +1,168 @@
+-- Phase 1E: proofs for blocks1d/hll.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌^◌
+from RattleFloats.Ieee use Float, binary64, fits
+from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
+from RattleFloats.Proofs.Compare use lt_iff
+from RattleFloats.Proofs.Real use rat_reflects
+from RattleFloats.Rounds use real
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Solve.Rat use atom, follows, lin
+from reals.Rational.RatLaws use ℚ_algebra
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use IsFinite, val
+use RattleIeee.Compare as Compare
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from RattleLanguage.Target use address_space
+from std.Bool use Bool, cond, false, true
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read, write
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use not_nan_T, size_of, sized_of, wider
+from Rattle.blocks1d_hll.crate.needs {𝓁} use
+    smallest-largest-requires-goal, impl-Signals-1-for-Burgers-signals-returns-goal,
+    hll_f64-not_nan_sub-result-goal, hll_f64-not_nan_mul-result-then-sl-sr-3-goal,
+    hll_f64-not_nan_add-result-goal, hll_f64-not_nan_div-result-goal, hll_f64-returns-goal,
+    impl-FluxBlock-C-for-Hll-M-face-smallest-sl-requires-goal,
+    impl-FluxBlock-C-for-Hll-M-face-largest-sr-requires-goal,
+    impl-FluxBlock-C-for-Hll-M-face-hll_f64-flux-requires-goal,
+    impl-FluxBlock-C-for-Hll-M-face-loop-k-preserved-goal,
+    impl-FluxBlock-C-for-Hll-M-face-largest-2-requires-goal,
+    impl-FluxBlock-C-for-Hll-M-face-returns-goal
+from Rattle.blocks1d_hll.specs use Size, at, hll_ieee, left_end, max_ieee, min_ieee, neg_ieee, not_less, right_end, zero_f, zero_r
+from Rattle.blocks1d_hll.specs.Lemmas.Ends use flip, left_side, right_side, zero_in
+from Rattle.blocks1d_hll.specs.Lemmas.Quotient use Steps, steps
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub impl-Signals-1-for-Burgers-signals-returns : impl-Signals-1-for-Burgers-signals-returns-goal
+impl-Signals-1-for-Burgers-signals-returns known =
+    let is = read _ 0 1 known.element-u.is omega known.ranges.u-length in
+    let sized = subst (Size (2 ^ 42)) is
+          (size_of (2 ^ 42) _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (sized_of 1024 _ (known.requires 0 omega)))) in
+    ((sized, sym is), (sized, sym is))
+
+pub smallest-largest-requires : smallest-largest-requires-goal
+smallest-largest-requires known = (flip _ _ known.requires.0, flip _ _ known.requires.1)
+
+-- What the code computes if sl < sr
+chain : (sl sr f_l f_r u_l u_r : Float) → T (fits binary64 sl) → T (fits binary64 sr)
+    → (Size (2 ^ 42) sl × not_less zero_r (real sl)) × (Size (2 ^ 42) sr × not_less (real sr) zero_r)
+        × Size (2 ^ 42) f_l × Size (2 ^ 42) f_r × Size 1024 u_l × Size 1024 u_r
+    → Compare.lt sl sr ≡ true
+    → Steps sl sr f_l f_r u_l u_r
+chain sl sr f_l f_r u_l u_r l_fit r_fit ((l_in, l), (r_in, r), fl_in, fr_in, ul_in, ur_in) less =
+    steps sl sr f_l f_r u_l u_r l_fit r_fit (sized_of _ _ l_in) (sized_of _ _ r_in)
+      (rat_reflects _ _ (RS.lin l (reify RS.atom) unfold RS.follows in tt))
+      (rat_reflects _ _ (RS.lin r (reify RS.atom) unfold RS.follows in tt))
+      ((lt_iff sl sr l_in.0 r_in.0).0 (T_of_true _ less))
+      (sized_of _ _ fl_in) (sized_of _ _ fr_in) (sized_of _ _ ul_in) (sized_of _ _ ur_in)
+
+pub hll_f64-not_nan_sub-result : hll_f64-not_nan_sub-result-goal
+hll_f64-not_nan_sub-result known = not_nan_T _ (chain _ _ _ _ _ _ known.ranges.sl.0 known.ranges.sr.0 known.requires known.if-sl-sr.is).both
+
+pub hll_f64-not_nan_mul-result-then-sl-sr-3 : hll_f64-not_nan_mul-result-then-sl-sr-3-goal
+hll_f64-not_nan_mul-result-then-sl-sr-3 known = not_nan_T _ (chain _ _ _ _ _ _ known.ranges.sl.0 known.ranges.sr.0 known.requires known.if-sl-sr.is).moved
+
+pub hll_f64-not_nan_add-result : hll_f64-not_nan_add-result-goal
+hll_f64-not_nan_add-result known = not_nan_T _ (chain _ _ _ _ _ _ known.ranges.sl.0 known.ranges.sr.0 known.requires known.if-sl-sr.is).top
+
+pub hll_f64-not_nan_div-result : hll_f64-not_nan_div-result-goal
+hll_f64-not_nan_div-result known = not_nan_T _ (chain _ _ _ _ _ _ known.ranges.sl.0 known.ranges.sr.0 known.requires known.if-sl-sr.is).all.0
+
+taken : (x y : Float) {t : Bool} → t ≡ true → cond t x y ≡ x
+taken x y is = ap (λ (t : Bool). cond t x y) is
+
+left_out : (x y : Float) {t : Bool} → t ≡ false → cond t x y ≡ y
+left_out x y is = ap (λ (t : Bool). cond t x y) is
+
+pub hll_f64-returns : hll_f64-returns-goal
+hll_f64-returns known = elim known.if-sl-sr.branch [
+  | inl w ↦
+      let less = w.if-sl-sr.is in
+      let is = w.value-is ∙ sym (taken _ known.args.f_l less) in
+      ( subst (Size (2 ^ 60)) (sym w.value-is)
+          (size_of _ _ (chain _ _ _ _ _ _ known.ranges.sl.0 known.ranges.sr.0 known.requires less).all), is )
+  | inr w ↦
+      let is = w.value-is ∙ sym (left_out _ known.args.f_l w.if-sl-sr.is) in
+      ( subst (Size (2 ^ 60)) (sym w.value-is)
+          (size_of _ _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (sized_of (2 ^ 42) _ known.requires.2))), is )
+]
+
+pub impl-FluxBlock-C-for-Hll-M-face-smallest-sl-requires : impl-FluxBlock-C-for-Hll-M-face-smallest-sl-requires-goal
+impl-FluxBlock-C-for-Hll-M-face-smallest-sl-requires generics known = (size_of _ _ zero_in, known.smallest.ensures.value.0)
+
+pub impl-FluxBlock-C-for-Hll-M-face-largest-sr-requires : impl-FluxBlock-C-for-Hll-M-face-largest-sr-requires-goal
+impl-FluxBlock-C-for-Hll-M-face-largest-sr-requires generics known = (size_of _ _ zero_in, known.largest.ensures.value.0)
+
+pub impl-FluxBlock-C-for-Hll-M-face-largest-2-requires : impl-FluxBlock-C-for-Hll-M-face-largest-2-requires-goal
+impl-FluxBlock-C-for-Hll-M-face-largest-2-requires generics known =
+    (flip _ _ known.smallest-sl.ensures.value.0, known.largest-sr.ensures.value.0)
+
+pub impl-FluxBlock-C-for-Hll-M-face-hll_f64-flux-requires : impl-FluxBlock-C-for-Hll-M-face-hll_f64-flux-requires-goal
+impl-FluxBlock-C-for-Hll-M-face-hll_f64-flux-requires generics known =
+    let c = generics.C in
+    let k = known.loop-k.k in
+    let inside = known.loop-k-test.is in
+    let small = generics.M-ModelBlock.small known.args.self.now.model in
+    let (sl_in, sl_is) = known.smallest-sl.ensures.value in
+    let (sr_in, sr_is) = known.largest-sr.ensures.value in
+    ( (sl_in, subst (λ z. not_less zero_r (real z)) (sym sl_is) (left_side _ known.smallest.ensures.value.0)),
+      (sr_in, subst (λ z. not_less (real z) zero_r) (sym sr_is) (right_side _ known.largest.ensures.value.0)),
+      subst (Size (2 ^ 42)) (read _ k c known.element-a-flux.is inside known.cell-a.range-flux-length)
+        (known.cell-a.ensures.value.0 k inside).0,
+      subst (Size (2 ^ 42)) (read _ k c known.element-b-flux.is inside known.cell-b.range-flux-length)
+        (known.cell-b.ensures.value.0 k inside).0,
+      subst (Size 1024) (read _ k c known.element-l.is inside known.ranges.l-length)
+        (small known.args.l.now known.requires.0 k inside),
+      subst (Size 1024) (read _ k c known.element-r.is inside known.ranges.r-length)
+        (small known.args.r.now known.requires.1 k inside) )
+
+face_same : (sl sr : Float) {f_l f_l' f_r f_r' u_l u_l' u_r u_r' : Float}
+    → f_l ≡ f_l' → f_r ≡ f_r' → u_l ≡ u_l' → u_r ≡ u_r'
+    → hll_ieee sl sr f_l f_r u_l u_r ≡ hll_ieee sl sr f_l' f_r' u_l' u_r'
+face_same sl sr {f_l' = f} {f_r' = g} {u_l = u} {u_r = v} a b c d =
+    ap₂ (λ x y. hll_ieee sl sr x y u v) a b ∙ ap₂ (λ x y. hll_ieee sl sr f g x y) c d
+
+pub impl-FluxBlock-C-for-Hll-M-face-loop-k-preserved : impl-FluxBlock-C-for-Hll-M-face-loop-k-preserved-goal
+impl-FluxBlock-C-for-Hll-M-face-loop-k-preserved generics known =
+    let c = generics.C in
+    let i = known.loop-k.k in
+    let inside = known.loop-k-test.is in
+    let formula : ℕ → Float = λ k. hll_ieee known.smallest-sl.result known.largest-sr.result (at known.cell-a.result.flux k)
+          (at known.cell-b.result.flux k) (at known.args.l.now k) (at known.args.r.now k) in
+    let (sized, is) = known.hll_f64-flux.ensures.value in
+    let made : known.hll_f64-flux.result ≡ formula i =
+          is ∙ sym (face_same known.smallest-sl.result known.largest-sr.result
+            (read _ i c known.element-a-flux.is inside known.cell-a.range-flux-length)
+            (read _ i c known.element-b-flux.is inside known.cell-b.range-flux-length)
+            (read _ i c known.element-l.is inside known.ranges.l-length)
+            (read _ i c known.element-r.is inside known.ranges.r-length)) in
+    let next_i = count_up i c (address_space known.target) inside known.ranges.generics-C in
+    λ k lt.
+      write (λ k x. Size (2 ^ 60) x × (x ≡ formula k)) known.loop-k.flux i known.hll_f64-flux.result
+        (omega (inside, known.ranges-loop-k.flux-length)) (sized, made) known.loop-k.invariant k (omega (lt, next_i))
+
+pub impl-FluxBlock-C-for-Hll-M-face-returns : impl-FluxBlock-C-for-Hll-M-face-returns-goal
+impl-FluxBlock-C-for-Hll-M-face-returns generics known =
+    let it = known.args.self.now.model in
+    let (slow_l, fast_l) = known.signals-slow_l.ensures.value in
+    let (slow_r, fast_r) = known.signals-slow_r.ensures.value in
+    let sl_is : known.smallest-sl.result ≡ left_end (generics.M-Signals.slow it known.args.l.now) (generics.M-Signals.slow it known.args.r.now) =
+          known.smallest-sl.ensures.value.1 ∙ ap (min_ieee zero_f) (known.smallest.ensures.value.1 ∙ ap₂ min_ieee slow_l.1 slow_r.1) in
+    let sr_is : known.largest-sr.result ≡ right_end (generics.M-Signals.fast it known.args.l.now) (generics.M-Signals.fast it known.args.r.now) =
+          known.largest-sr.ensures.value.1 ∙ ap (max_ieee zero_f) (known.largest.ensures.value.1 ∙ ap₂ max_ieee fast_l.1 fast_r.1) in
+    let (wave_in, wave_is) = known.largest-2.ensures.value in
+    ( λ k lt.
+        let (sized, is) = known.loop-k.invariant k (omega (lt, known.loop-k-test.is)) in
+        ( sized,
+          is ∙ ap₂ (λ a b. hll_ieee a b (at known.cell-a.result.flux k) (at known.cell-b.result.flux k) (at known.args.l.now k) (at known.args.r.now k)) sl_is sr_is
+            ∙ ap₂ (λ x y. hll_ieee
+                (left_end (generics.M-Signals.slow it known.args.l.now) (generics.M-Signals.slow it known.args.r.now))
+                (right_end (generics.M-Signals.fast it known.args.l.now) (generics.M-Signals.fast it known.args.r.now))
+                x y (at known.args.l.now k) (at known.args.r.now k))
+              (known.cell-a.ensures.value.0 k lt).1 (known.cell-b.ensures.value.0 k lt).1 ),
+      (wave_in, wave_is ∙ ap₂ (λ a b. max_ieee (neg_ieee a) b) sl_is sr_is) )

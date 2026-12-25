@@ -1,0 +1,62 @@
+from RattleFloats.Ieee use binary64
+from RattleFloats.Value use val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Compare as Compare
+use RattleIeee.Float as FloatBits
+use reals.Field.CompleteField as Real
+from reals.Dedekind.Real use ℝ_field
+use reals.Rational.Rat as Q
+from reals.Rational.RatLaws use ≤_dec
+from std.Bool use cond
+from std.Logic use inl, inr, ◌⊎◌
+pub from Rattle.blocks1d_core.specs use EachIs, EachSize, Float, List, Size, at, real, zero_f, ℕ, ℝ
+
+abbrev pub neg_ieee : Float → Float
+neg_ieee x = FloatBits.neg x
+
+-- max and min as in CFD_Lean
+abbrev pub max_ieee : (a b : Float) → Float
+max_ieee a b = cond (Compare.le a b) b a
+
+abbrev pub min_ieee : (a b : Float) → Float
+min_ieee a b = neg_ieee (max_ieee (neg_ieee a) (neg_ieee b))
+
+-- The two ends of the fan between two cells, never on the same side of 0
+abbrev pub left_end : (slow_l slow_r : Float) → Float
+left_end slow_l slow_r = min_ieee zero_f (min_ieee slow_l slow_r)
+
+abbrev pub right_end : (fast_l fast_r : Float) → Float
+right_end fast_l fast_r = max_ieee zero_f (max_ieee fast_l fast_r)
+
+abbrev pub hll_speed : (sl sr : Float) → Float
+hll_speed sl sr = max_ieee (neg_ieee sl) sr
+
+-- (sr f_l - sl f_r + sl sr (u_r - u_l)) / (sr - sl) if sl < sr, else f_l
+abbrev pub hll_ieee : (sl sr f_l f_r u_l u_r : Float) → Float
+hll_ieee sl sr f_l f_r u_l u_r =
+    cond (Compare.lt sl sr)
+      (Ieee.div binary64
+        (Ieee.add binary64
+          (Ieee.sub binary64 (Ieee.mul binary64 sr f_l) (Ieee.mul binary64 sl f_r))
+          (Ieee.mul binary64 (Ieee.mul binary64 sl sr) (Ieee.sub binary64 u_r u_l)))
+        (Ieee.sub binary64 sr sl))
+      f_l
+
+abbrev pub zero_r : ℝ
+zero_r = Real.𝟘
+
+abbrev pub not_less : ℝ → ℝ → Type 0
+not_less a b = Real.◌≤◌ b a
+
+-- The same formula in real numbers. The two ends are f64 numbers.
+abbrev pub hll_split : (sl sr : Float) (f_l f_r u_l u_r : ℝ)
+    → Q.◌≤◌ (val sr) (val sl) ⊎ Q.◌<◌ (val sl) (val sr) → ℝ
+hll_split sl sr f_l f_r u_l u_r (inl _) = f_l
+hll_split sl sr f_l f_r u_l u_r (inr _) =
+    Real.◌*◌
+      (Real.◌+◌ (Real.◌-◌ (Real.◌*◌ (real sr) f_l) (Real.◌*◌ (real sl) f_r))
+        (Real.◌*◌ (Real.◌*◌ (real sl) (real sr)) (Real.◌-◌ u_r u_l)))
+      (Real.rat (Q.inv (Q.◌-◌ (val sr) (val sl))))
+
+abbrev pub hll_real : (sl sr : Float) (f_l f_r u_l u_r : ℝ) → ℝ
+hll_real sl sr f_l f_r u_l u_r = hll_split sl sr f_l f_r u_l u_r (≤_dec (val sr) (val sl))

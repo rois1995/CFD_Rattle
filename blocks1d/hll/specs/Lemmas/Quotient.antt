@@ -1,0 +1,173 @@
+-- The HLL quotient in f64 is never larger than 2^60, also for a tiny difference of the two ends.
+from Prim.Native.Nat use suc, zero, ℕ, ◌^◌
+from RattleFloats.Ieee use Float, binary64, fin, fits, inf, nan
+from RattleFloats.Proofs.FloatOps use InRange, add_val, div_val, mul_val, neg_val, sub_val
+from RattleFloats.Proofs.Rounding use //_mono, fl_mono, fl_of_nonneg
+from RattleFloats.Proofs.RoundRat use round_rat-val, val-round_rat
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌, ◌✕◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Float as FloatBits
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use inv, nat, ℚ, ◌//◌
+from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
+from reals.Rational.RatLaws use stable, ℚ_algebra, ≤_dec
+from reals.Solver.Order use abs-≤
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, Sized, Within, near_fl, product_within, rounded, sub_sized, wider
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abbrev pub tiny : ℚ
+tiny = 1 // (2 ^ 1074)
+
+-- A float number is not changed by rounding.
+pub held_pos : (x : Float) → T (fits binary64 x) → IsFinite x → Q.◌<◌ Q.𝟘 (val x) → fl binary64 (val x) ≡ val x
+held_pos x fit x_fin pos =
+    let same = round_rat-val binary64 x fit pos in
+    sym (val-round_rat binary64 (val x) (subst IsFinite (sym same) x_fin)) ∙ ap val same
+
+-- The least number above 0
+units : (n : ℕ) → Q.◌<◌ Q.𝟘 (n // (2 ^ 1074)) → Q.◌≤◌ tiny (n // (2 ^ 1074))
+units zero pos = absurd (lin pos (reify atom) unfold follows in tt)
+units (suc n) _ = //_mono 1 (suc n) (2 ^ 1074) omega
+
+pub least : (x : ℚ) → Q.◌≤◌ Q.𝟘 x → Q.◌<◌ Q.𝟘 (fl binary64 x) → Q.◌≤◌ tiny (fl binary64 x)
+least x low pos =
+    let is = fl_of_nonneg binary64 x low in
+    subst (Q.◌≤◌ tiny) (sym is) (units _ (subst (Q.◌<◌ Q.𝟘) is pos))
+
+-- Rounding a number within b at most doubles b, if b is not below the least number.
+pub twice : (x b : ℚ) → Q.◌≤◌ tiny b → Within x b → Within (fl binary64 x) (Q.◌*◌ (nat 2) b)
+twice x b low (x1, x2) =
+    let size : Q.◌≤◌ (Q.abs x) b = abs-≤ ℚ_algebra x b x2 (lin x1 (reify atom) unfold follows in tt) in
+    let near = near_fl x in
+    (lin (near.1 & x1 & size & low) (reify atom) unfold follows in tt,
+      lin (near.0 & x2 & size & low) (reify atom) unfold follows in tt)
+
+-- The difference d of the ends in f64: not below the least number, and each end is at most d.
+pub gap : (sl sr : Float) (d : ℚ)
+    → Q.◌≤◌ (val sl) Q.𝟘 → Q.◌≤◌ Q.𝟘 (val sr)
+    → Q.◌<◌ (val sl) (val sr)
+    → d ≡ fl binary64 (Q.◌-◌ (val sr) (val sl))
+    → Q.◌<◌ Q.𝟘 d
+    → Q.◌≤◌ tiny d × Within (val sl) (Q.◌*◌ (nat 2) d) × Within (val sr) (Q.◌*◌ (nat 2) d)
+gap sl sr d l r less is pos =
+    let x = Q.◌-◌ (val sr) (val sl) in
+    let x0 : Q.◌≤◌ Q.𝟘 x = lin (l & r) (reify atom) unfold follows in tt in
+    let low : Q.◌≤◌ tiny d = subst (Q.◌≤◌ tiny) (sym is) (least x x0 (subst (Q.◌<◌ Q.𝟘) is pos)) in
+    let size : Q.◌≤◌ (Q.abs x) x = abs-≤ ℚ_algebra x x (lin tt (reify atom) unfold follows in tt) (lin x0 (reify atom) unfold follows in tt) in
+    let near = (near_fl x).1 in
+    let most : Q.◌≤◌ x (Q.◌*◌ (nat 2) d) = lin (near & size & low & is & x0) (reify atom) unfold follows in tt in
+    (low, (lin (most & l & r) (reify atom) unfold follows in tt, lin (most & l & r) (reify atom) unfold follows in tt),
+      (lin (most & l & r) (reify atom) unfold follows in tt, lin (most & l & r) (reify atom) unfold follows in tt))
+
+flipped : (x : Float) → T (fits binary64 x) → T (fits binary64 (FloatBits.neg x))
+unfolding fits
+flipped (fin _ _ _) fit = fit
+flipped (inf _) fit = fit
+flipped (nan _ _ _) fit = fit
+
+-- Two different f64 numbers have a difference in f64 that is not 0.
+pub apart : (sl sr : Float) → T (fits binary64 sl) → T (fits binary64 sr) → IsFinite sl → IsFinite sr
+    → Q.◌≤◌ (val sl) Q.𝟘 → Q.◌≤◌ Q.𝟘 (val sr)
+    → Q.◌<◌ (val sl) (val sr)
+    → Q.◌<◌ Q.𝟘 (fl binary64 (Q.◌-◌ (val sr) (val sl)))
+apart sl sr l_fit r_fit l_fin r_fin l r less = elim (≤_dec (val sr) Q.𝟘) [
+  | inr pos ↦
+      let up = fl_mono binary64 (val sr) (Q.◌-◌ (val sr) (val sl)) (lin l (reify atom) unfold follows in tt) in
+      let same = held_pos sr r_fit r_fin pos in
+      lin (up & same & pos) (reify atom) unfold follows in tt
+  | inl none ↦
+      let (n_fin, n_is) = neg_val sl l_fin in
+      let pos : Q.◌<◌ Q.𝟘 (val (FloatBits.neg sl)) = lin (n_is & none & less) (reify atom) unfold follows in tt in
+      let up = fl_mono binary64 (val (FloatBits.neg sl)) (Q.◌-◌ (val sr) (val sl)) (lin (n_is & r) (reify atom) unfold follows in tt) in
+      let same = held_pos (FloatBits.neg sl) (flipped sl l_fit) n_fin pos in
+      lin (up & same & pos) (reify atom) unfold follows in tt
+]
+
+abbrev pub Under : Float → ℚ → Type 0
+Under r b = IsFinite r × Within (val r) b
+
+grown : (r : Float) (x b : ℚ) → Q.◌≤◌ tiny b → Q.◌≤◌ b (nat (2 ^ 500)) → Within x b
+    → (InRange binary64 x → HasVal r (fl binary64 x)) → Under r (Q.◌*◌ (nat 2) b)
+grown r x b low high (x1, x2) gives =
+    let (r_fin, r_is) = gives (lin (x1 & high) (reify atom) unfold follows in tt, lin (x2 & high) (reify atom) unfold follows in tt) in
+    (r_fin, subst (λ z. Within z (Q.◌*◌ (nat 2) b)) (sym r_is) (twice x b low (x1, x2)))
+
+-- All that the code computes, in its order
+pub record Steps (sl sr f_l f_r u_l u_r : Float) : Type 0 where
+  pub left : IsFinite (Ieee.mul binary64 sr f_l)
+  pub right : IsFinite (Ieee.mul binary64 sl f_r)
+  pub both : IsFinite (Ieee.sub binary64 (Ieee.mul binary64 sr f_l) (Ieee.mul binary64 sl f_r))
+  pub ends : IsFinite (Ieee.mul binary64 sl sr)
+  pub jump : IsFinite (Ieee.sub binary64 u_r u_l)
+  pub moved : IsFinite (Ieee.mul binary64 (Ieee.mul binary64 sl sr) (Ieee.sub binary64 u_r u_l))
+  pub top : IsFinite (Ieee.add binary64
+          (Ieee.sub binary64 (Ieee.mul binary64 sr f_l) (Ieee.mul binary64 sl f_r))
+          (Ieee.mul binary64 (Ieee.mul binary64 sl sr) (Ieee.sub binary64 u_r u_l)))
+  pub under : IsFinite (Ieee.sub binary64 sr sl)
+  pub all : Sized (Ieee.div binary64 (Ieee.add binary64
+          (Ieee.sub binary64 (Ieee.mul binary64 sr f_l) (Ieee.mul binary64 sl f_r))
+          (Ieee.mul binary64 (Ieee.mul binary64 sl sr) (Ieee.sub binary64 u_r u_l))) (Ieee.sub binary64 sr sl)) (nat (2 ^ 60))
+
+pub steps : (sl sr f_l f_r u_l u_r : Float)
+    → T (fits binary64 sl) → T (fits binary64 sr)
+    → Sized sl (nat (2 ^ 42)) → Sized sr (nat (2 ^ 42))
+    → Q.◌≤◌ (val sl) Q.𝟘 → Q.◌≤◌ Q.𝟘 (val sr) → Q.◌<◌ (val sl) (val sr)
+    → Sized f_l (nat (2 ^ 42)) → Sized f_r (nat (2 ^ 42)) → Sized u_l (nat 1024) → Sized u_r (nat 1024)
+    → Steps sl sr f_l f_r u_l u_r
+steps sl sr f_l f_r u_l u_r l_fit r_fit (l_fin, l1, l2) (r_fin, r1, r2) l r less (fl_fin, fl1, fl2) (fr_fin, fr1, fr2) ul_in ur_in =
+    let l_in : Within (val sl) (nat (2 ^ 42)) = (l1, l2) in
+    let r_in : Within (val sr) (nat (2 ^ 42)) = (r1, r2) in
+    let fl_in : Within (val f_l) (nat (2 ^ 42)) = (fl1, fl2) in
+    let fr_in : Within (val f_r) (nat (2 ^ 42)) = (fr1, fr2) in
+    let x = Q.◌-◌ (val sr) (val sl) in
+    let (d_fin, d_is) = sub_val binary64 sr sl r_fin l_fin
+          (lin (l_in.0 & l_in.1 & r_in.0 & r_in.1) (reify atom) unfold follows in tt, lin (l_in.0 & l_in.1 & r_in.0 & r_in.1) (reify atom) unfold follows in tt) in
+    let d = val (Ieee.sub binary64 sr sl) in
+    let pos : Q.◌<◌ Q.𝟘 d = subst (Q.◌<◌ Q.𝟘) (sym d_is) (apart sl sr l_fit r_fit l_fin r_fin l r less) in
+    let (low, l_d, r_d) = gap sl sr d l r less d_is pos in
+    let x_in : Within x (nat (2 ^ 43)) = (lin (l_in.0 & l_in.1 & r_in.0 & r_in.1) (reify atom) unfold follows in tt, lin (l_in.0 & l_in.1 & r_in.0 & r_in.1) (reify atom) unfold follows in tt) in
+    let d_in = twice x (nat (2 ^ 43)) (lin tt (reify atom) unfold follows in tt) x_in in
+    let high : Q.◌≤◌ d (nat (2 ^ 44)) = lin (d_in.1 & d_is) (reify atom) unfold follows in tt in
+    let two_d = Q.◌*◌ (nat 2) d in
+    let b1 = Q.◌*◌ two_d (nat (2 ^ 42)) in
+    let ok1 : Q.◌≤◌ tiny b1 = lin (low & pos) (reify atom) unfold follows in tt in
+    let ok2 : Q.◌≤◌ b1 (nat (2 ^ 500)) = lin high (reify atom) unfold follows in tt in
+    let (a_fin, a_in) = grown (Ieee.mul binary64 sr f_l) _ b1 ok1 ok2 (product_within _ _ _ _ r_d fl_in) (mul_val binary64 sr f_l r_fin fl_fin) in
+    let (b_fin, b_in) = grown (Ieee.mul binary64 sl f_r) _ b1 ok1 ok2 (product_within _ _ _ _ l_d fr_in) (mul_val binary64 sl f_r l_fin fr_fin) in
+    let (e_fin, e_in) = grown (Ieee.mul binary64 sl sr) _ b1 ok1 ok2 (product_within _ _ _ _ l_d r_in) (mul_val binary64 sl sr l_fin r_fin) in
+    let b2 = Q.◌*◌ (nat 4) b1 in
+    let (c_fin, c_in) = grown (Ieee.sub binary64 (Ieee.mul binary64 sr f_l) (Ieee.mul binary64 sl f_r)) _ b2
+          (lin (low & pos) (reify atom) unfold follows in tt) (lin high (reify atom) unfold follows in tt)
+          (lin (a_in.0 & b_in.1) (reify atom) unfold follows in tt, lin (a_in.1 & b_in.0) (reify atom) unfold follows in tt)
+          (sub_val binary64 _ _ a_fin b_fin) in
+    let (j_fin, j1, j2) = sub_sized u_r u_l (nat 1024) (nat 1024)
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) ur_in ul_in in
+    let b3 = Q.◌*◌ (Q.◌*◌ (nat 2) b1) (Q.◌*◌ (nat 2) (Q.◌+◌ (nat 1024) (nat 1024))) in
+    let (m_fin, m_in) = grown (Ieee.mul binary64 (Ieee.mul binary64 sl sr) (Ieee.sub binary64 u_r u_l)) _ b3
+          (lin (low & pos) (reify atom) unfold follows in tt) (lin high (reify atom) unfold follows in tt)
+          (product_within _ _ _ _ e_in (j1, j2)) (mul_val binary64 _ _ e_fin j_fin) in
+    let b4 = Q.◌*◌ (nat (2 ^ 58)) d in
+    let (n_fin, n_in) = grown (Ieee.add binary64 (Ieee.sub binary64 (Ieee.mul binary64 sr f_l) (Ieee.mul binary64 sl f_r)) (Ieee.mul binary64 (Ieee.mul binary64 sl sr) (Ieee.sub binary64 u_r u_l))) _ b4
+          (lin (low & pos) (reify atom) unfold follows in tt) (lin high (reify atom) unfold follows in tt)
+          (lin (c_in.0 & m_in.0 & pos) (reify atom) unfold follows in tt, lin (c_in.1 & m_in.1 & pos) (reify atom) unfold follows in tt)
+          (add_val binary64 _ _ c_fin m_fin) in
+    let t = val (Ieee.add binary64 (Ieee.sub binary64 (Ieee.mul binary64 sr f_l) (Ieee.mul binary64 sl f_r)) (Ieee.mul binary64 (Ieee.mul binary64 sl sr) (Ieee.sub binary64 u_r u_l))) in
+    let i_pos = inv-pos d pos in
+    let one = mul-inv_of_pos d pos in
+    let q_in : Within (Q.◌*◌ t (inv d)) (nat (2 ^ 59)) =
+          (lin (multiple (nat (2 ^ 59)) one & n_in.0 ✕ i_pos) (reify atom) unfold follows in tt,
+            lin (multiple (nat (2 ^ 59)) one & n_in.1 ✕ i_pos) (reify atom) unfold follows in tt) in
+    let bound : Bound (nat (2 ^ 59)) = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    record {
+      left = a_fin; right = b_fin; both = c_fin; ends = e_fin; jump = j_fin; moved = m_fin; top = n_fin; under = d_fin;
+      all = wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+          (rounded _ _ _ bound q_in
+            (div_val binary64 _ _ n_fin d_fin (λ z. lin (z & pos) (reify atom) unfold follows in tt)
+              (lin q_in.0 (reify atom) unfold follows in tt, lin q_in.1 (reify atom) unfold follows in tt)));
+    }
