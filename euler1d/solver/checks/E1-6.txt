@@ -64,6 +64,7 @@ pub fn run_f64(r0: &[f64; 80], m0: &[f64; 80], e0: &[f64; 80]) -> Run
           → specs.Trajectory result.steps r0.now m0.now e0.now result.t result.r result.m result.e
             × specs.AllStates specs.two_f result.r result.m result.e
             × (specs.before_end result.t ≡ false)
+            × specs.TotalsNear 40 36 31 result.steps r0.now m0.now e0.now result.r result.m result.e
     }
 {
     let mut r = *r0;

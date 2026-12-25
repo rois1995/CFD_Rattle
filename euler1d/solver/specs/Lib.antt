@@ -464,6 +464,15 @@ Trajectory (suc n) r0 m0 e0 t r m e =
         × (before_end t' ≡ true)
         × StepOf t' r' m' e' t r m e
 
+-- ==== F1-8: the totals after any number of steps
+
+-- After n steps the totals of mass, momentum and energy moved by at most n 2^-i, n 2^-j and n 2^-l.
+abbrev pub TotalsNear : (i j l n : ℕ) (r0 m0 e0 r m e : List Float) → Type 0
+TotalsNear i j l n r0 m0 e0 r m e =
+    (Real.abs (total 79 (val_at r) - total 79 (val_at r0)) ≤ whole n * rat (1 // (2 ^ i)))
+      × (Real.abs (total 79 (val_at m) - total 79 (val_at m0)) ≤ whole n * rat (1 // (2 ^ j)))
+      × (Real.abs (total 79 (val_at e) - total 79 (val_at e0)) ≤ whole n * rat (1 // (2 ^ l)))
+
 -- The tables of src/main.rt, as bit patterns
 unfoldable pub initial_r : List Float
 initial_r =

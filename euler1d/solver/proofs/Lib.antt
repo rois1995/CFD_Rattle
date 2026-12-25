@@ -13,6 +13,7 @@ from Rattle.euler1d_solver.crate.needs {𝓁} use
     run_f64-all_ok-requires-goal,
     run_f64-loop-i-init-goal,
     run_f64-loop-i-preserved-goal,
+    run_f64-returns-goal,
     initial_r-returns-goal,
     initial_m-returns-goal,
     initial_e-returns-goal,
@@ -51,7 +52,7 @@ from Rattle.euler1d_solver.specs use
     CellFluxResult, GammaDomain, Primitive, PrimitiveResult, Size, cell_en_flux, cell_mom_flux, cell_wave,
     FaceResult, face_ieee, half_f, AllSize, AllStates, AllTests, cell, en_at, face_en, face_mass, face_mom, same_f, state_test, mass_at, mom_at, wave_at, top_wave, initial_r, initial_m, initial_e, reference_r, reference_m, reference_e, zero_f, StepOf, before_end, TimeDomain, Trajectory, UpdateResult, dt_ieee, dx_f, end_f, smaller_ieee,
     time_ieee, larger_ieee, pair_wave, rusanov_face, face_of, left, right, speed, step, total, update_ieee, en_flux_ieee, flux_en, flux_mass, flux_mom, mom_flux_ieee, wave_end, wave_end_ieee, StateBox, StateDomain, energy, momentum, one_f,
-    CflKept, MarginKept, inner, StepBalance, StepNear, StepClose, lam_ieee, val_at, vel_at, snd_at, mom_flux_at, en_flux_at, exact_r, exact_m, exact_e, cfl_f, FaceNear, end_real, pair_end, mom_real, en_real, FluxNear, WaveNear, cell_snd, cell_prs, cell_vel, pressure_ieee, pressure_real, PressureNear, sound_ieee, two_f, velocity_ieee
+    TotalsNear, CflKept, MarginKept, inner, StepBalance, StepNear, StepClose, lam_ieee, val_at, vel_at, snd_at, mom_flux_at, en_flux_at, exact_r, exact_m, exact_e, cfl_f, FaceNear, end_real, pair_end, mom_real, en_real, FluxNear, WaveNear, cell_snd, cell_prs, cell_vel, pressure_ieee, pressure_real, PressureNear, sound_ieee, two_f, velocity_ieee
 from RattleFloats.Ieee use Float, binary64, fin, inf, is_nan, nan, with_sign
 from RattleFloats.Proofs.FloatOps use
     InRange, abs_val, add_val, div_val, mul_val, root_nonneg, root_squares, root_to_round_near, sqrt_val, sub_val
@@ -3175,6 +3176,80 @@ step_f64-returns known =
                   ])
           ])
     ]
+
+-- ---- F1-8: the totals after any number of steps
+
+time_kept : (t dt : Float) → TimeDomain t → IsFinite dt → (Q.◌≤◌ (nat 0) (val dt)) → (Q.◌≤◌ (val dt) (nat 1)) → TimeDomain (time_ieee t dt)
+time_kept t dt (t_fin, t_low, t_high) d_fin d0 d1 = go (Compare.eq dt (Ieee.sub binary64 end_f t))
+  where
+    end_in : TimeDomain end_f
+    end_in = in_time end_f refl refl
+    x0 : (Q.◌≤◌ (nat 0) (Q.◌+◌ (val t) (val dt)))
+    x0 = (lin (rat_reflects (nat 0) (val t) t_low & d0) (reify atom) unfold follows in tt)
+    x1 : (Q.◌≤◌ (Q.◌+◌ (val t) (val dt)) (nat 2))
+    x1 = (lin (rat_reflects (val t) (1 // 8) t_high & d1) (reify atom) unfold follows in tt)
+    sum : HasVal (Ieee.add binary64 t dt) (fl binary64 (Q.◌+◌ (val t) (val dt)))
+    sum = add_val binary64 t dt t_fin d_fin (in_range _ (nat 2) ((lin (tt) (reify atom) unfold follows in tt), (lin (tt) (reify atom) unfold follows in tt)) ((lin (x0) (reify atom) unfold follows in tt), x1))
+    go : (b : Bool) → TimeDomain (cond b end_f (smaller_ieee (Ieee.add binary64 t dt) end_f))
+    go true = end_in
+    go false =
+        let is = sum.1 in
+        let e_is = end_is.1 in
+        let (s_fin, s0, _, s_end) = smaller_facts (Ieee.add binary64 t dt) end_f sum.0 end_is.0
+              (lin (is & fl_nonneg binary64 _ x0) (reify atom) unfold follows in tt) (lin (e_is) (reify atom) unfold follows in tt) in
+        (s_fin, rat_nonneg _ s0, rat_mono _ _ (lin (s_end & e_is) (reify atom) unfold follows in tt))
+
+step_time : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float)
+    → TimeDomain t → AllStates two_f r m e
+    → StepOf t r m e t1 r1 m1 e1
+    → TimeDomain t1
+step_time t r m e t1 r1 m1 e1 t_in all (_, _, _, wave, faces, t1_is, _, _, _) =
+    let (d_fin, d0, d1) = (step_facts t r m e wave t_in all faces.4.2 faces.4.1).0.0 in
+    subst TimeDomain (sym t1_is) (time_kept t _ t_in d_fin d0 d1)
+
+no_move : (x y d : ℝ) → x ≡ y → Apart x y (Real.◌*◌ (Real.rat (nat zero)) d)
+no_move x y d is =
+    let same = RS.of_≡ is in
+    abs_le _ _ (RS.lin (same) (reify RS.atom) unfold RS.follows in tt) (RS.lin (same) (reify RS.atom) unfold RS.follows in tt)
+
+one_more_move : (n : ℕ) (x y z d : ℝ) → Apart y z (Real.◌*◌ (Real.rat (nat n)) d) → Apart x y d
+    → Apart x z (Real.◌*◌ (Real.rat (nat (suc n))) d)
+one_more_move n x y z d far near =
+    let (a1, a2) = of_abs_le _ _ far in
+    let (b1, b2) = of_abs_le _ _ near in
+    let more = RS.multiple d (RS.of_≡ (whole-suc n)) in
+    abs_le _ _ (RS.lin (a1 RS.& b1 RS.& more) (reify RS.atom) unfold RS.follows in tt) (RS.lin (a2 RS.& b2 RS.& more) (reify RS.atom) unfold RS.follows in tt)
+
+path_facts : (n : ℕ) (r0 m0 e0 : List Float) (t : Float) (r m e : List Float)
+    → Trajectory n r0 m0 e0 t r m e
+    → TimeDomain t × TotalsNear 40 36 31 n r0 m0 e0 r m e
+unfolding Trajectory
+path_facts zero r0 m0 e0 t r m e (t_is, r_is, m_is, e_is) =
+    ( subst TimeDomain (sym t_is) zero_time,
+      ( no_move _ _ _ (ap (λ z. total 79 (val_at z)) r_is), no_move _ _ _ (ap (λ z. total 79 (val_at z)) m_is),
+        no_move _ _ _ (ap (λ z. total 79 (val_at z)) e_is) ) )
+path_facts (suc n) r0 m0 e0 t r m e (t', r', m', e', path, here, _, made) =
+    let (t_in, (a, b, c)) = path_facts n r0 m0 e0 t' r' m' e' path in
+    let (x, y, z) = step_balance t' r' m' e' t r m e t_in here made in
+    ( step_time t' r' m' e' t r m e t_in here made,
+      (one_more_move n _ _ _ _ a x, one_more_move n _ _ _ _ b y, one_more_move n _ _ _ _ c z) )
+
+-- For any number of steps n
+pub totals_any_steps : (n : ℕ) (r0 m0 e0 : List Float) (t : Float) (r m e : List Float)
+    → Trajectory n r0 m0 e0 t r m e
+    → TotalsNear 40 36 31 n r0 m0 e0 r m e
+totals_any_steps n r0 m0 e0 t r m e path = (path_facts n r0 m0 e0 t r m e path).1
+
+pub run_f64-returns : run_f64-returns-goal
+run_f64-returns known =
+    elim known.after-if-ok-2.branch [
+    | inl w ↦
+        λ ok.
+          let (path, here, _) = known.loop-i.invariant.2 w.if-ok-2.is in
+          (path, here, w.if-not-t-lt.is, totals_any_steps _ _ _ _ _ _ _ _ path)
+    | inr w ↦ λ ok. absurd (grind_qf (w.value-is, ok))
+    ]
+
 
 pub run_f64-all_ok-ok-requires : run_f64-all_ok-ok-requires-goal
 run_f64-all_ok-ok-requires _ = gamma_two
