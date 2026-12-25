@@ -1,0 +1,30 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (12 files)
+CONTRACTS_AND_SPECS_OK=PASS (51 blocks)
+SAME_TEXT[euler_bounds/specs/Lib.antt / euler1d/solver/specs/Lib.antt]=PASS (34 definitions)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/euler_bounds:blocks1d_euler_bounds (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/euler_bounds:blocks1d_euler_bounds (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/euler_bounds:blocks1d_euler_bounds (2 packages loaded, 177 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/euler_bounds:blocks1d_euler_bounds up-to-date:
+  bazel-bin/blocks1d/euler_bounds/blocks1d_euler_bounds
+INFO: Elapsed time: 0.937s, Critical Path: 0.09s
+INFO: 1 process: 69 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[euler_bounds:blocks1d_euler_bounds]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=1s peak_combined_rss_kb=544804
+NEGATIVE_TEST[euler_bounds:blocks1d_euler_bounds.bad_cfl]=PASS (rc=1, proof impl-TimeRule-for-CflRule-plan-returns, euler_bounds/proofs/Lib.antt:2445-2501)
+error: expected type `Compare.le (Ieee.mul binary64 w.k.result known.args.wave) lam_top_f ≡ true`
+    --> blocks1d/euler_bounds/proofs/Lib.antt:2491:95
+found 1 error
+NEGATIVE_TEST[euler_bounds:blocks1d_euler_bounds.bad_totals]=PASS (rc=1, proof run_gas-returns, euler_bounds/proofs/Lib.antt:2505-2509)
+error: as printed, the two types differ only where one has `1` (expected), right after `GasTotals`, and the other has `generics.N` (found)
+    --> blocks1d/euler_bounds/proofs/Lib.antt:2509:15
+found 1 error
+S1_DISK: free_4tb_start=40401850368 free_4tb_end=40401850368 free_ssd_start=71679930368 free_ssd_end=71679741952
+S1_STATUS[S1-5]=PASS
