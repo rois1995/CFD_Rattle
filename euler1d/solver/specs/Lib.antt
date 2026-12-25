@@ -1,6 +1,6 @@
--- Phase 1A (E1-1 to E1-3): 1D ideal-gas Euler. Exact-real relations, f64 domains, exact IEEE operations.
+-- Phase 1A (E1-1 to E1-4): 1D ideal-gas Euler. Exact-real relations, f64 domains, exact IEEE operations.
 
-from Prim.Native.Nat use ℕ, ◌^◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌<◌ as ◌<ℕ◌, ◌^◌
 from RattleFloats.Ieee use Float, binary64, with_sign
 from RattleFloats.Rounds use real
 from RattleFloats.Value use IsFinite
@@ -12,7 +12,9 @@ from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
 from reals.Field.CompleteField use rat, whole, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from reals.Rational.Rat use ◌//◌
-from std.Bool use Bool, cond, false, ◌&&◌
+from native.List use get_or, length
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List
 from std.Path use ◌≡◌
 
 -- ---- Exact reals
@@ -167,3 +169,100 @@ FaceResult gamma r_l m_l e_l r_r m_r e_r mass mom en wave =
       × (Size (2 ^ 60) mom × (mom ≡ face_mom gamma r_l m_l e_l r_r m_r e_r))
       × (Size (2 ^ 60) en × (en ≡ face_en gamma r_l m_l e_l r_r m_r e_r))
       × (Size (2 ^ 42) wave × (wave ≡ pair_wave gamma r_l m_l e_l r_r m_r e_r) × (𝟘 ≤ real wave))
+
+-- ==== E1-4: periodic step on the cells 0 .. n (exact reals, any n) and on 80 cells (f64)
+
+abbrev pub right : ℕ → ℕ → ℕ
+right n k = suc k % suc n
+
+unfoldable pub left : ℕ → ℕ → ℕ
+left n zero = n
+left _ (suc k) = k
+
+abbrev pub speed : (vel snd : ℕ → ℝ) → ℕ → ℕ → ℝ
+speed vel snd j k = Real.max (wave_end (vel j) (snd j)) (wave_end (vel k) (snd k))
+
+abbrev pub update : (lam a_l a_r f_l f_c f_r u_l u_c u_r : ℝ) → ℝ
+update lam a_l a_r f_l f_c f_r u_l u_c u_r =
+    u_c - lam * (rusanov_face a_r f_c f_r u_c u_r - rusanov_face a_l f_l f_c u_l u_c)
+
+-- One forward-Euler step of one component: `f` its flux in each cell, `q` its value, lam = dt / dx
+abbrev pub step : ℕ → ℝ → (vel snd f q : ℕ → ℝ) → ℕ → ℝ
+step n lam vel snd f q i =
+    update lam (speed vel snd (left n i) i) (speed vel snd i (right n i))
+      (f (left n i)) (f i) (f (right n i)) (q (left n i)) (q i) (q (right n i))
+
+-- The right face of cell k
+abbrev pub face_of : ℕ → (vel snd f q : ℕ → ℝ) → ℕ → ℝ
+face_of n vel snd f q k =
+    rusanov_face (speed vel snd k (right n k)) (f k) (f (right n k)) (q k) (q (right n k))
+
+-- q 0 + q 1 + … + q n
+unfoldable pub total : ℕ → (ℕ → ℝ) → ℝ
+total zero q = q zero
+total (suc n) q = total n q + q (suc n)
+
+abbrev pub zero_f : Float
+zero_f = Bits.of_bits binary64 0
+
+abbrev pub cell : List Float → ℕ → Float
+cell xs i = get_or xs i zero_f
+
+abbrev pub AllStates : (gamma : Float) (r m e : List Float) → Type 0
+AllStates gamma r m e = (k : ℕ) → k <ℕ 80 → StateDomain gamma (cell r k) (cell m k) (cell e k)
+
+abbrev pub AllTests : (gamma : Float) (r m e : List Float) → Type 0
+AllTests gamma r m e = (k : ℕ) → k <ℕ 80 → state_test gamma (cell r k) (cell m k) (cell e k) ≡ true
+
+abbrev pub same_f : (x y : Float) → Bool
+same_f x y = Compare.eq x y
+
+abbrev pub AllEqual : List Float → Float → Type 0
+AllEqual xs x = (k : ℕ) → k <ℕ 80 → cell xs k ≡ x
+
+abbrev pub AllSize : ℕ → List Float → Type 0
+AllSize n xs = (length xs ≡ 80) × ((k : ℕ) → k <ℕ 80 → Size n (cell xs k))
+
+abbrev pub mass_at : (gamma : Float) (r m e : List Float) → ℕ → Float
+mass_at gamma r m e k =
+    face_mass gamma (cell r k) (cell m k) (cell e k)
+      (cell r (right 79 k)) (cell m (right 79 k)) (cell e (right 79 k))
+
+abbrev pub mom_at : (gamma : Float) (r m e : List Float) → ℕ → Float
+mom_at gamma r m e k =
+    face_mom gamma (cell r k) (cell m k) (cell e k)
+      (cell r (right 79 k)) (cell m (right 79 k)) (cell e (right 79 k))
+
+abbrev pub en_at : (gamma : Float) (r m e : List Float) → ℕ → Float
+en_at gamma r m e k =
+    face_en gamma (cell r k) (cell m k) (cell e k)
+      (cell r (right 79 k)) (cell m (right 79 k)) (cell e (right 79 k))
+
+abbrev pub wave_at : (gamma : Float) (r m e : List Float) → ℕ → Float
+wave_at gamma r m e k =
+    pair_wave gamma (cell r k) (cell m k) (cell e k)
+      (cell r (right 79 k)) (cell m (right 79 k)) (cell e (right 79 k))
+
+-- The first i entries of the face arrays are right, and `wave` is not below their speeds.
+abbrev pub FacesUpTo : (i : ℕ) (gamma : Float) (r m e mass mom en : List Float) (wave : Float) → Type 0
+FacesUpTo i gamma r m e mass mom en wave =
+    ((length mass ≡ 80) × (length mom ≡ 80) × (length en ≡ 80))
+      × ((k : ℕ) → k <ℕ i → Size (2 ^ 60) (cell mass k) × (cell mass k ≡ mass_at gamma r m e k))
+      × ((k : ℕ) → k <ℕ i → Size (2 ^ 60) (cell mom k) × (cell mom k ≡ mom_at gamma r m e k))
+      × ((k : ℕ) → k <ℕ i → Size (2 ^ 60) (cell en k) × (cell en k ≡ en_at gamma r m e k))
+      × (Size (2 ^ 42) wave × ((k : ℕ) → k <ℕ i → real (wave_at gamma r m e k) ≤ real wave))
+
+abbrev pub FacesResult : (gamma : Float) (r m e mass mom en : List Float) (wave : Float) → Type 0
+FacesResult = FacesUpTo 80
+
+abbrev pub update_ieee : (k q right left : Float) → Float
+update_ieee k q right left =
+    Ieee.sub binary64 q (Ieee.mul binary64 k (Ieee.sub binary64 right left))
+
+-- Cell i takes its own face and the face of its left neighbour.
+abbrev pub UpdateResult : (k : Float) (q f out : List Float) → Type 0
+UpdateResult k q f out =
+    (length out ≡ 80)
+      × ((i : ℕ) → i <ℕ 80
+          → IsFinite (cell out i)
+            × (cell out i ≡ update_ieee k (cell q i) (cell f i) (cell f (left 79 i))))

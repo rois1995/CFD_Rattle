@@ -1,0 +1,253 @@
+# E1-4: texts that must be in euler1d/solver, and the negative tests. Read by scripts/e1_solver_check.sh.
+
+@@ src/main.rt | all_ok
+#[total]
+pub fn all_ok(gamma: f64, r: &[f64; 80], m: &[f64; 80], e: &[f64; 80]) -> bool
+    requires { specs.GammaDomain gamma }
+    ensures {
+        (result ≡ true → specs.AllStates gamma r.now m.now e.now)
+            × (specs.AllTests gamma r.now m.now e.now → result ≡ true)
+    }
+{
+    let mut ok = true;
+    for i in 0..80 {
+        if !state_ok(gamma, r[i], m[i], e[i]) {
+            ok = false;
+        }
+    }
+    ok
+}
+
+@@ src/main.rt | Faces
+#[derive(Clone, Copy)]
+pub struct Faces {
+    pub mass: [f64; 80],
+    pub mom: [f64; 80],
+    pub en: [f64; 80],
+    pub wave: f64,
+}
+
+@@ src/main.rt | faces_f64
+#[total]
+pub fn faces_f64(gamma: f64, r: &[f64; 80], m: &[f64; 80], e: &[f64; 80]) -> Faces
+    requires { specs.GammaDomain gamma × specs.AllStates gamma r.now m.now e.now }
+    ensures {
+        specs.FacesResult gamma r.now m.now e.now result.mass result.mom result.en result.wave
+    }
+{
+    let mut mass = [0.0; 80];
+    let mut mom = [0.0; 80];
+    let mut en = [0.0; 80];
+    let mut wave = 0.0;
+    for i in 0..80 {
+        let j = if i == 79 { 0 } else { i + 1 };
+        let f = rusanov_f64(gamma, r[i], m[i], e[i], r[j], m[j], e[j]);
+        mass[i] = f.mass;
+        mom[i] = f.mom;
+        en[i] = f.en;
+        if wave < f.wave {
+            wave = f.wave;
+        }
+    }
+    Faces { mass, mom, en, wave }
+}
+
+@@ src/main.rt | update_f64
+#[total]
+pub fn update_f64(k: f64, q: &[f64; 80], f: &[f64; 80]) -> [f64; 80]
+    requires { specs.Size 1024 k × specs.AllSize 1024 q.now × specs.AllSize (2 ^ 60) f.now }
+    ensures { specs.UpdateResult k q.now f.now result }
+{
+    let mut out = [0.0; 80];
+    for i in 0..80 {
+        let j = if i == 0 { 79 } else { i - 1 };
+        out[i] = q[i] - k * (f[i] - f[j]);
+    }
+    out
+}
+
+@@ src/main.rt | all_equal
+#[total]
+pub fn all_equal(xs: &[f64; 80], x: f64) -> bool
+    requires { specs.same_f x x ≡ true }
+    ensures { specs.AllEqual xs.now x → result ≡ true }
+{
+    let mut ok = true;
+    for i in 0..80 {
+        if !(xs[i] == x) {
+            ok = false;
+        }
+    }
+    ok
+}
+
+@@ src/main.rt | constant_step_ok
+#[total]
+pub fn constant_step_ok() -> bool
+    ensures { result ≡ true }
+{
+    let r = [4.0; 80];
+    let m = [4.0; 80];
+    let e = [10.0; 80];
+    if all_ok(2.0, &r, &m, &e) {
+        let f = faces_f64(2.0, &r, &m, &e);
+        let r1 = update_f64(0.125, &r, &f.mass);
+        let m1 = update_f64(0.125, &m, &f.mom);
+        let e1 = update_f64(0.125, &e, &f.en);
+        let r_ok = all_equal(&r1, 4.0);
+        let m_ok = all_equal(&m1, 4.0);
+        let e_ok = all_equal(&e1, 10.0);
+        r_ok && m_ok && e_ok
+    } else {
+        false
+    }
+}
+
+@@ src/main.rt | main
+#[total]
+pub fn main() -> u8
+    ensures { result ≡ 0 }
+{
+    if state_ok(2.0, 4.0, 4.0, 10.0) {
+        let w = primitive_f64(2.0, 4.0, 4.0, 10.0);
+        let f = cell_flux_f64(2.0, 4.0, 4.0, 10.0);
+        let g = rusanov_f64(2.0, 4.0, 4.0, 10.0, 4.0, 4.0, 10.0);
+        let cell_ok = w.u == 1.0 && w.p == 8.0 && w.c == 2.0;
+        let flux_ok = f.mom == 12.0 && f.en == 18.0 && f.wave == 3.0;
+        let face_ok = g.mass == 4.0 && g.mom == 12.0 && g.en == 18.0 && g.wave == 3.0;
+        if cell_ok && flux_ok && face_ok && constant_step_ok() { 0 } else { 1 }
+    } else {
+        1
+    }
+}
+
+@@ specs/Lib.antt | right
+abbrev pub right : ℕ → ℕ → ℕ
+right n k = suc k % suc n
+
+@@ specs/Lib.antt | left
+unfoldable pub left : ℕ → ℕ → ℕ
+left n zero = n
+left _ (suc k) = k
+
+@@ specs/Lib.antt | speed
+abbrev pub speed : (vel snd : ℕ → ℝ) → ℕ → ℕ → ℝ
+speed vel snd j k = Real.max (wave_end (vel j) (snd j)) (wave_end (vel k) (snd k))
+
+@@ specs/Lib.antt | update
+abbrev pub update : (lam a_l a_r f_l f_c f_r u_l u_c u_r : ℝ) → ℝ
+update lam a_l a_r f_l f_c f_r u_l u_c u_r =
+    u_c - lam * (rusanov_face a_r f_c f_r u_c u_r - rusanov_face a_l f_l f_c u_l u_c)
+
+@@ specs/Lib.antt | step
+abbrev pub step : ℕ → ℝ → (vel snd f q : ℕ → ℝ) → ℕ → ℝ
+step n lam vel snd f q i =
+    update lam (speed vel snd (left n i) i) (speed vel snd i (right n i))
+      (f (left n i)) (f i) (f (right n i)) (q (left n i)) (q i) (q (right n i))
+
+@@ specs/Lib.antt | face_of
+abbrev pub face_of : ℕ → (vel snd f q : ℕ → ℝ) → ℕ → ℝ
+face_of n vel snd f q k =
+    rusanov_face (speed vel snd k (right n k)) (f k) (f (right n k)) (q k) (q (right n k))
+
+@@ specs/Lib.antt | total
+unfoldable pub total : ℕ → (ℕ → ℝ) → ℝ
+total zero q = q zero
+total (suc n) q = total n q + q (suc n)
+
+@@ specs/Lib.antt | zero_f
+abbrev pub zero_f : Float
+zero_f = Bits.of_bits binary64 0
+
+@@ specs/Lib.antt | cell
+abbrev pub cell : List Float → ℕ → Float
+cell xs i = get_or xs i zero_f
+
+@@ specs/Lib.antt | AllStates
+abbrev pub AllStates : (gamma : Float) (r m e : List Float) → Type 0
+AllStates gamma r m e = (k : ℕ) → k <ℕ 80 → StateDomain gamma (cell r k) (cell m k) (cell e k)
+
+@@ specs/Lib.antt | AllTests
+abbrev pub AllTests : (gamma : Float) (r m e : List Float) → Type 0
+AllTests gamma r m e = (k : ℕ) → k <ℕ 80 → state_test gamma (cell r k) (cell m k) (cell e k) ≡ true
+
+@@ specs/Lib.antt | same_f
+abbrev pub same_f : (x y : Float) → Bool
+same_f x y = Compare.eq x y
+
+@@ specs/Lib.antt | AllEqual
+abbrev pub AllEqual : List Float → Float → Type 0
+AllEqual xs x = (k : ℕ) → k <ℕ 80 → cell xs k ≡ x
+
+@@ specs/Lib.antt | AllSize
+abbrev pub AllSize : ℕ → List Float → Type 0
+AllSize n xs = (length xs ≡ 80) × ((k : ℕ) → k <ℕ 80 → Size n (cell xs k))
+
+@@ specs/Lib.antt | mass_at
+abbrev pub mass_at : (gamma : Float) (r m e : List Float) → ℕ → Float
+mass_at gamma r m e k =
+    face_mass gamma (cell r k) (cell m k) (cell e k)
+      (cell r (right 79 k)) (cell m (right 79 k)) (cell e (right 79 k))
+
+@@ specs/Lib.antt | mom_at
+abbrev pub mom_at : (gamma : Float) (r m e : List Float) → ℕ → Float
+mom_at gamma r m e k =
+    face_mom gamma (cell r k) (cell m k) (cell e k)
+      (cell r (right 79 k)) (cell m (right 79 k)) (cell e (right 79 k))
+
+@@ specs/Lib.antt | en_at
+abbrev pub en_at : (gamma : Float) (r m e : List Float) → ℕ → Float
+en_at gamma r m e k =
+    face_en gamma (cell r k) (cell m k) (cell e k)
+      (cell r (right 79 k)) (cell m (right 79 k)) (cell e (right 79 k))
+
+@@ specs/Lib.antt | wave_at
+abbrev pub wave_at : (gamma : Float) (r m e : List Float) → ℕ → Float
+wave_at gamma r m e k =
+    pair_wave gamma (cell r k) (cell m k) (cell e k)
+      (cell r (right 79 k)) (cell m (right 79 k)) (cell e (right 79 k))
+
+@@ specs/Lib.antt | FacesUpTo
+abbrev pub FacesUpTo : (i : ℕ) (gamma : Float) (r m e mass mom en : List Float) (wave : Float) → Type 0
+FacesUpTo i gamma r m e mass mom en wave =
+    ((length mass ≡ 80) × (length mom ≡ 80) × (length en ≡ 80))
+      × ((k : ℕ) → k <ℕ i → Size (2 ^ 60) (cell mass k) × (cell mass k ≡ mass_at gamma r m e k))
+      × ((k : ℕ) → k <ℕ i → Size (2 ^ 60) (cell mom k) × (cell mom k ≡ mom_at gamma r m e k))
+      × ((k : ℕ) → k <ℕ i → Size (2 ^ 60) (cell en k) × (cell en k ≡ en_at gamma r m e k))
+      × (Size (2 ^ 42) wave × ((k : ℕ) → k <ℕ i → real (wave_at gamma r m e k) ≤ real wave))
+
+@@ specs/Lib.antt | FacesResult
+abbrev pub FacesResult : (gamma : Float) (r m e mass mom en : List Float) (wave : Float) → Type 0
+FacesResult = FacesUpTo 80
+
+@@ specs/Lib.antt | update_ieee
+abbrev pub update_ieee : (k q right left : Float) → Float
+update_ieee k q right left =
+    Ieee.sub binary64 q (Ieee.mul binary64 k (Ieee.sub binary64 right left))
+
+@@ specs/Lib.antt | UpdateResult
+abbrev pub UpdateResult : (k : Float) (q f out : List Float) → Type 0
+UpdateResult k q f out =
+    (length out ≡ 80)
+      × ((i : ℕ) → i <ℕ 80
+          → IsFinite (cell out i)
+            × (cell out i ≡ update_ieee k (cell q i) (cell f i) (cell f (left 79 i))))
+
+@@ proofs/Lib.antt | right_left
+pub right_left : (n k : ℕ) → k ≤ℕ n → right n (left n k) ≡ k
+
+@@ proofs/Lib.antt | step_is
+pub step_is : (n k : ℕ) (lam : ℝ) (vel snd f q : ℕ → ℝ)
+    → k ≤ℕ n
+    → step n lam vel snd f q k
+      ≡ Real.◌-◌ (q k) (Real.◌*◌ lam (Real.◌-◌ (face_of n vel snd f q k) (face_of n vel snd f q (left n k))))
+
+@@ proofs/Lib.antt | step_conserves
+pub step_conserves : (n : ℕ) (lam : ℝ) (vel snd f q : ℕ → ℝ)
+    → total n (step n lam vel snd f q) ≡ total n q
+
+@@ proofs/Lib.antt | step_constant
+pub step_constant : (n k : ℕ) (lam u c flux value : ℝ)
+    → step n lam (λ _. u) (λ _. c) (λ _. flux) (λ _. value) k ≡ value
+
+@@neg euler1d_solver.bad_array | bad_array/main.rt | mass[i] = f.mass; | mass[i] = f.mom; | faces_f64-loop-i-preserved

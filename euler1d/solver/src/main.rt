@@ -1,4 +1,5 @@
-//! Phase 1A (E1-1 to E1-3): 1D ideal-gas Euler in f64: domain test, primitive values, flux, wave speed, Rusanov face.
+//! Phase 1A (E1-1 to E1-4): 1D ideal-gas Euler in f64: domain test, primitive values, flux, wave speed,
+//! Rusanov face, periodic step on 80 cells.
 
 #![targets("x86_64-linux")]
 #![total]
@@ -116,6 +117,108 @@ pub fn rusanov_f64(
     Face { mass, mom, en, wave }
 }
 
+/// `true` only if all 80 cells pass `state_ok`.
+#[total]
+pub fn all_ok(gamma: f64, r: &[f64; 80], m: &[f64; 80], e: &[f64; 80]) -> bool
+    requires { specs.GammaDomain gamma }
+    ensures {
+        (result ≡ true → specs.AllStates gamma r.now m.now e.now)
+            × (specs.AllTests gamma r.now m.now e.now → result ≡ true)
+    }
+{
+    let mut ok = true;
+    for i in 0..80 {
+        if !state_ok(gamma, r[i], m[i], e[i]) {
+            ok = false;
+        }
+    }
+    ok
+}
+
+/// Entry k is the face between cell k and its right neighbour; `wave` is not below any face speed.
+#[derive(Clone, Copy)]
+pub struct Faces {
+    pub mass: [f64; 80],
+    pub mom: [f64; 80],
+    pub en: [f64; 80],
+    pub wave: f64,
+}
+
+#[total]
+pub fn faces_f64(gamma: f64, r: &[f64; 80], m: &[f64; 80], e: &[f64; 80]) -> Faces
+    requires { specs.GammaDomain gamma × specs.AllStates gamma r.now m.now e.now }
+    ensures {
+        specs.FacesResult gamma r.now m.now e.now result.mass result.mom result.en result.wave
+    }
+{
+    let mut mass = [0.0; 80];
+    let mut mom = [0.0; 80];
+    let mut en = [0.0; 80];
+    let mut wave = 0.0;
+    for i in 0..80 {
+        let j = if i == 79 { 0 } else { i + 1 };
+        let f = rusanov_f64(gamma, r[i], m[i], e[i], r[j], m[j], e[j]);
+        mass[i] = f.mass;
+        mom[i] = f.mom;
+        en[i] = f.en;
+        if wave < f.wave {
+            wave = f.wave;
+        }
+    }
+    Faces { mass, mom, en, wave }
+}
+
+/// One component of the forward-Euler step; `k` is dt / dx.
+#[total]
+pub fn update_f64(k: f64, q: &[f64; 80], f: &[f64; 80]) -> [f64; 80]
+    requires { specs.Size 1024 k × specs.AllSize 1024 q.now × specs.AllSize (2 ^ 60) f.now }
+    ensures { specs.UpdateResult k q.now f.now result }
+{
+    let mut out = [0.0; 80];
+    for i in 0..80 {
+        let j = if i == 0 { 79 } else { i - 1 };
+        out[i] = q[i] - k * (f[i] - f[j]);
+    }
+    out
+}
+
+/// `true` if every cell of `xs` is `x`.
+#[total]
+pub fn all_equal(xs: &[f64; 80], x: f64) -> bool
+    requires { specs.same_f x x ≡ true }
+    ensures { specs.AllEqual xs.now x → result ≡ true }
+{
+    let mut ok = true;
+    for i in 0..80 {
+        if !(xs[i] == x) {
+            ok = false;
+        }
+    }
+    ok
+}
+
+/// One periodic step on a constant state gives the same state back, in all 80 cells.
+#[total]
+pub fn constant_step_ok() -> bool
+    ensures { result ≡ true }
+{
+    let r = [4.0; 80];
+    let m = [4.0; 80];
+    let e = [10.0; 80];
+    if all_ok(2.0, &r, &m, &e) {
+        let f = faces_f64(2.0, &r, &m, &e);
+        let r1 = update_f64(0.125, &r, &f.mass);
+        let m1 = update_f64(0.125, &m, &f.mom);
+        let e1 = update_f64(0.125, &e, &f.en);
+        let r_ok = all_equal(&r1, 4.0);
+        let m_ok = all_equal(&m1, 4.0);
+        let e_ok = all_equal(&e1, 10.0);
+        r_ok && m_ok && e_ok
+    } else {
+        false
+    }
+}
+
 #[total]
 pub fn main() -> u8
     ensures { result ≡ 0 }
@@ -129,7 +232,7 @@ pub fn main() -> u8
         let cell_ok = w.u == 1.0 && w.p == 8.0 && w.c == 2.0;
         let flux_ok = f.mom == 12.0 && f.en == 18.0 && f.wave == 3.0;
         let face_ok = g.mass == 4.0 && g.mom == 12.0 && g.en == 18.0 && g.wave == 3.0;
-        if cell_ok && flux_ok && face_ok { 0 } else { 1 }
+        if cell_ok && flux_ok && face_ok && constant_step_ok() { 0 } else { 1 }
     } else {
         1
     }
