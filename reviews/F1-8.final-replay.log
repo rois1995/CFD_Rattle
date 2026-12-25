@@ -1,0 +1,410 @@
+SHA: 0c82b03ce6d1b0e7766527246fe300a6b7dcafcd
+START_TS: 2026-12-25 14:32:06
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (7 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Starting local Bazel server (9.3.1) and connecting to it...
+INFO: Starting clean (this may take a while). Use --async if the clean takes more than several minutes.
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (5 packages loaded, 6 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (5 packages loaded, 6 targets configured)
+
+Analyzing: target //euler1d/solver:euler1d_solver (48 packages loaded, 2994 targets configured)
+
+Analyzing: target //euler1d/solver:euler1d_solver (67 packages loaded, 4502 targets configured)
+
+Analyzing: target //euler1d/solver:euler1d_solver (145 packages loaded, 6270 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (174 packages loaded, 8299 targets configured).
+
+[5 / 59] Executing genrule @@rattle+//:bootstrapped; 0s linux-sandbox ... (2 actions running)
+[9 / 59] Checking the logic of @rattle//bazel:checked_logic; 0s linux-sandbox ... (2 actions, 1 running)
+[9 / 59] Checking the logic of @rattle//bazel:checked_logic; 11s linux-sandbox ... (2 actions, 1 running)
+[9 / 59] Checking the logic of @rattle//bazel:checked_logic; 28s linux-sandbox ... (2 actions running)
+[11 / 59] Checking the contracts of @rattle//library/core:core; 0s linux-sandbox ... (2 actions, 1 running)
+[21 / 59] Checking the contracts of @rattle//library/core:core; 2s linux-sandbox ... (2 actions running)
+[22 / 59] Checking the contracts of @rattle//library/core:core; 3s linux-sandbox ... (2 actions, 1 running)
+[22 / 59] Checking the contracts of @rattle//library/core:core; 5s linux-sandbox ... (2 actions running)
+[24 / 59] Checking the contracts of @rattle//library/core:core; 6s linux-sandbox ... (2 actions running)
+[26 / 59] Checking the contracts of @rattle//library/core:core; 7s linux-sandbox ... (2 actions running)
+[27 / 59] Checking the contracts of @rattle//library/core:core; 16s linux-sandbox
+[27 / 59] Checking the contracts of @rattle//library/core:core; 26s linux-sandbox
+[27 / 59] Checking the contracts of @rattle//library/core:core; 56s linux-sandbox
+[28 / 59] [Prepa] Checking the contracts of @rattle//library/global:global
+[31 / 59] Checking the theorem of @rattle//library/core:core; 1s linux-sandbox
+[32 / 59] Checking the theorem of @rattle//library/core:core; 3s linux-sandbox ... (2 actions running)
+[33 / 59] Checking the theorem of @rattle//library/core:core; 4s linux-sandbox ... (2 actions running)
+[34 / 59] Checking the theorem of @rattle//library/core:core; 6s linux-sandbox ... (2 actions running)
+[34 / 59] Checking the theorem of @rattle//library/core:core; 16s linux-sandbox ... (2 actions running)
+[35 / 59] Checking the theorem of @rattle//library/core:core; 18s linux-sandbox ... (2 actions, 1 running)
+[35 / 59] Checking the theorem of @rattle//library/core:core; 19s linux-sandbox ... (2 actions running)
+[35 / 59] Checking the theorem of @rattle//library/core:core; 29s linux-sandbox ... (2 actions running)
+[35 / 59] Checking the theorem of @rattle//library/core:core; 59s linux-sandbox ... (2 actions running)
+[36 / 59] Checking the theorem of @rattle//library/core:core; 60s linux-sandbox ... (2 actions, 1 running)
+[36 / 59] Checking the theorem of @rattle//library/core:core; 62s linux-sandbox ... (2 actions running)
+[37 / 59] Checking the theorem of @rattle//library/core:core; 64s linux-sandbox ... (2 actions running)
+[38 / 59] Checking the theorem of @rattle//library/core:core; 65s linux-sandbox ... (2 actions, 1 running)
+[39 / 59] Checking the theorem of @rattle//library/core:core; 67s linux-sandbox ... (2 actions running)
+[40 / 59] Checking the theorem of @rattle//library/core:core; 76s linux-sandbox ... (2 actions, 1 running)
+[40 / 59] Checking the theorem of @rattle//library/core:core; 78s linux-sandbox ... (2 actions running)
+[41 / 59] Checking the theorem of @rattle//library/core:core; 79s linux-sandbox ... (2 actions running)
+[42 / 59] Checking the theorem of @rattle//library/core:core; 86s linux-sandbox ... (2 actions, 1 running)
+[43 / 59] Checking the theorem of @rattle//library/core:core; 88s linux-sandbox ... (2 actions running)
+[45 / 59] Checking the theorem of @rattle//library/core:core; 89s linux-sandbox ... (2 actions, 1 running)
+[45 / 59] Checking the theorem of @rattle//library/core:core; 91s linux-sandbox ... (2 actions running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 93s linux-sandbox ... (2 actions, 1 running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 95s linux-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 97s linux-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/core:core; 105s linux-sandbox ... (2 actions running)
+[48 / 59] Checking the theorem of @rattle//library/core:core; 128s linux-sandbox ... (2 actions, 1 running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 129s linux-sandbox ... (2 actions, 1 running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 131s linux-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 141s linux-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 171s linux-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/core:core; 231s linux-sandbox ... (2 actions running)
+[50 / 59] Checking the theorem of @rattle//library/core:core; 272s linux-sandbox ... (2 actions, 1 running)
+[50 / 59] Checking the theorem of @rattle//library/core:core; 274s linux-sandbox ... (2 actions running)
+[51 / 59] Checking the theorem of @rattle//library/core:core; 275s linux-sandbox ... (2 actions running)
+[51 / 59] Checking the theorem of @rattle//library/core:core; 284s linux-sandbox ... (2 actions running)
+[51 / 59] Checking the theorem of @rattle//library/core:core; 314s linux-sandbox ... (2 actions running)
+[51 / 59] Checking the theorem of @rattle//library/core:core; 374s linux-sandbox ... (2 actions running)
+[51 / 59] Checking the theorem of @rattle//library/core:core; 434s linux-sandbox ... (2 actions running)
+[51 / 59] Checking the theorem of @rattle//library/core:core; 494s linux-sandbox ... (2 actions running)
+[52 / 59] Checking the theorem of @rattle//library/std:std; 237s linux-sandbox ... (2 actions, 1 running)
+[52 / 59] Checking the theorem of @rattle//library/std:std; 239s linux-sandbox ... (2 actions running)
+[52 / 59] Checking the theorem of @rattle//library/std:std; 249s linux-sandbox ... (2 actions running)
+[52 / 59] Checking the theorem of @rattle//library/std:std; 279s linux-sandbox ... (2 actions running)
+[53 / 59] Checking the theorem of @rattle//library/std:std; 283s linux-sandbox ... (2 actions, 1 running)
+[53 / 59] Checking the theorem of @rattle//library/std:std; 285s linux-sandbox ... (2 actions running)
+[53 / 59] Checking the theorem of @rattle//library/std:std; 294s linux-sandbox ... (2 actions running)
+[54 / 59] Checking the theorem of @rattle//library/std:std; 316s linux-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 327s linux-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 357s linux-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 417s linux-sandbox
+[55 / 59] [Prepa] Checking the typing of @rattle//library/std:std
+[55 / 59] Checking the verdict of //euler1d/solver:euler1d_solver; 1s linux-sandbox ... (2 actions running)
+[56 / 59] Checking the typing of @rattle//library/std:std; 6s linux-sandbox ... (2 actions, 1 running)
+[58 / 59] Checking the typing of @rattle//library/std:std; 8s linux-sandbox
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 851.258s, Critical Path: 722.71s
+INFO: 59 processes: 5 internal, 54 linux-sandbox.
+INFO: Build completed successfully, 59 total actions
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=854s peak_combined_rss_kb=14374308
+NEGATIVE_TEST[euler1d_solver.bad_totals]=PASS (rc=1, proof run_f64-returns, proofs/Lib.antt:3243-3253)
+error: as printed, the two types differ only where one has `60` (expected), right after `TotalsNear 40 36`, and the other has `31` (found)
+    --> euler1d/solver/proofs/Lib.antt:3249:42
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=40479834112 free_4tb_end=40479825920 free_ssd_start=71829590016 free_ssd_end=71994916864
+E1_SOLVER_STATUS[F1-8]=PASS
+== older milestone E1-1
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (20 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 1.187s, Critical Path: 0.11s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=2s peak_combined_rss_kb=528924
+NEGATIVE_TEST[euler1d_solver.bad_unchecked]=PASS (rc=1, proof cell_checks-primitive_f64-w-requires, proofs/Lib.antt:1796-1799)
+error: as printed, the two types differ only where one has `4607182418800017408` (expected), right after `… ) (Bits.of_bits binary64 4616189618054758400) (Bits.of_bits binary64`
+    --> euler1d/solver/proofs/Lib.antt:1798:17
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=40479825920 free_4tb_end=40479825920 free_ssd_start=71994929152 free_ssd_end=71981047808
+E1_SOLVER_STATUS[E1-1]=PASS
+== older milestone E1-2
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (17 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.890s, Critical Path: 0.10s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=1s peak_combined_rss_kb=533496
+NEGATIVE_TEST[euler1d_solver.bad_flux]=PASS (rc=1, proof cell_flux_f64-returns, proofs/Lib.antt:1807-1823)
+error: as printed, the two types first differ where one has `Ieee.sub` (expected), at the start, and the other has `mom_flux_ieee` (found)
+    --> euler1d/solver/proofs/Lib.antt:1811:33
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=40479825920 free_4tb_end=40479825920 free_ssd_start=71981060096 free_ssd_end=71967367168
+E1_SOLVER_STATUS[E1-2]=PASS
+== older milestone E1-3
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (15 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.914s, Critical Path: 0.09s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=1s peak_combined_rss_kb=536152
+NEGATIVE_TEST[euler1d_solver.bad_face]=PASS (rc=1, proof rusanov_f64-returns, proofs/Lib.antt:2099-2106)
+error: expected type `rusanov_f64-ensures-as-written {𝓁} record {} known.this-call known.args.gamma known.args.r_l known.args.m_l known.args.e_l known.args.r_r known.args.m_r known.args.e_r record {mass = known.face_f64-mass.result; mom = known.face_f64-en.result; en = known.face_f64-mom.result; 
+    --> euler1d/solver/proofs/Lib.antt:2101:5
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=40479825920 free_4tb_end=40479825920 free_ssd_start=71967379456 free_ssd_end=71953502208
+E1_SOLVER_STATUS[E1-3]=PASS
+== older milestone E1-4
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (34 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.764s, Critical Path: 0.08s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=1s peak_combined_rss_kb=539360
+NEGATIVE_TEST[euler1d_solver.bad_array]=PASS (rc=1, proof faces_f64-loop-i-preserved, proofs/Lib.antt:2233-2305)
+error: computed as far as they go, the two types differ only where one has `known.rusanov_f64-f.result.mom` (expected) and the other has `known.rusanov_f64-f.result.mass` (found), in 4 places
+    --> euler1d/solver/proofs/Lib.antt:2292:9
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=40479825920 free_4tb_end=40479825920 free_ssd_start=71953514496 free_ssd_end=71939637248
+E1_SOLVER_STATUS[E1-4]=PASS
+== older milestone E1-6
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (21 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.784s, Critical Path: 0.07s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=1s peak_combined_rss_kb=541384
+NEGATIVE_TEST[euler1d_solver.bad_domain]=PASS (rc=1, proof run_f64-loop-i-preserved, proofs/Lib.antt:3264-3296)
+error: as printed, the two types first differ where one has `two_f` (expected), right after `AllStates`, and the other has `(Bits.of_bits binary64 4611686018427387904)` (found)
+    --> euler1d/solver/proofs/Lib.antt:3285:23
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=40479825920 free_4tb_end=40479825920 free_ssd_start=71939649536 free_ssd_end=71925764096
+E1_SOLVER_STATUS[E1-6]=PASS
+== older milestone F1-1
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (7 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.659s, Critical Path: 0.06s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=0s peak_combined_rss_kb=542808
+NEGATIVE_TEST[euler1d_solver.bad_bound]=PASS (rc=1, proof pressure_f64-returns, proofs/Lib.antt:1739-1743)
+error: as printed, the two types first differ where one has `60` (expected), right after `PressureNear`, and the other has `28` (found)
+    --> euler1d/solver/proofs/Lib.antt:1742:7
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=40479825920 free_4tb_end=40479825920 free_ssd_start=71925776384 free_ssd_end=71911899136
+E1_SOLVER_STATUS[F1-1]=PASS
+== older milestone F1-2
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (11 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.625s, Critical Path: 0.05s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=0s peak_combined_rss_kb=544256
+NEGATIVE_TEST[euler1d_solver.bad_flux_bound]=PASS (rc=1, proof cell_flux_f64-returns, proofs/Lib.antt:1807-1823)
+error: as printed, the two types differ only where one has `60` (expected), right after `FluxNear 35`, and the other has `26` (found)
+    --> euler1d/solver/proofs/Lib.antt:1821:7
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=40479825920 free_4tb_end=40479825920 free_ssd_start=71911911424 free_ssd_end=71898030080
+E1_SOLVER_STATUS[F1-2]=PASS
+== older milestone F1-3
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (10 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.621s, Critical Path: 0.08s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=1s peak_combined_rss_kb=544624
+NEGATIVE_TEST[euler1d_solver.bad_wave_bound]=PASS (rc=1, proof cell_flux_f64-returns, proofs/Lib.antt:1807-1823)
+error: as printed, the two types differ only where one has `60` (expected), right after `WaveNear`, and the other has `24` (found)
+    --> euler1d/solver/proofs/Lib.antt:1822:7
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=40479825920 free_4tb_end=40479825920 free_ssd_start=71898042368 free_ssd_end=71884165120
+E1_SOLVER_STATUS[F1-3]=PASS
+== older milestone F1-4
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (12 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.558s, Critical Path: 0.07s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=1s peak_combined_rss_kb=545856
+NEGATIVE_TEST[euler1d_solver.bad_face_bound]=PASS (rc=1, proof rusanov_f64-returns, proofs/Lib.antt:2099-2106)
+error: computed as far as they go, the two types differ only where one has `1152921504606846976` (expected) and the other has `16384` (found)
+    --> euler1d/solver/proofs/Lib.antt:2101:5
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=40479825920 free_4tb_end=40479825920 free_ssd_start=71884177408 free_ssd_end=71870287872
+E1_SOLVER_STATUS[F1-4]=PASS
+== older milestone F1-5
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (21 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.587s, Critical Path: 0.07s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=1s peak_combined_rss_kb=547048
+NEGATIVE_TEST[euler1d_solver.bad_step_bound]=PASS (rc=1, proof step_f64-returns, proofs/Lib.antt:3116-3179)
+error: computed as far as they go, the two types differ only where one has `1152921504606846976` (expected) and the other has `8192` (found), in 2 places
+    --> euler1d/solver/proofs/Lib.antt:3127:9
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=40479825920 free_4tb_end=40479870976 free_ssd_start=71870300160 free_ssd_end=71856422912
+E1_SOLVER_STATUS[F1-5]=PASS
+== older milestone F1-6
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.496s, Critical Path: 0.06s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=0s peak_combined_rss_kb=548384
+NEGATIVE_TEST[euler1d_solver.bad_balance]=PASS (rc=1, proof step_f64-returns, proofs/Lib.antt:3116-3179)
+error: computed as far as they go, the two types differ only where one has `1152921504606846976` (expected) and the other has `2147483648` (found)
+    --> euler1d/solver/proofs/Lib.antt:3127:9
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=40479870976 free_4tb_end=40479825920 free_ssd_start=71856435200 free_ssd_end=71842557952
+E1_SOLVER_STATUS[F1-6]=PASS
+== older milestone F1-7
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (12 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.652s, Critical Path: 0.05s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=1s peak_combined_rss_kb=548556
+NEGATIVE_TEST[euler1d_solver.bad_cfl]=PASS (rc=1, proof step_f64-returns, proofs/Lib.antt:3116-3179)
+error: computed as far as they go, the two types differ only where one has `4` (expected) and the other has `2` (found)
+    --> euler1d/solver/proofs/Lib.antt:3127:9
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=40479825920 free_4tb_end=40479825920 free_ssd_start=71842570240 free_ssd_end=71828692992
+E1_SOLVER_STATUS[F1-7]=PASS
+USB_RESETS=0
+REPLAY_RC=0
