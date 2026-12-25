@@ -1,0 +1,201 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks1d_scheme",
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_scheme.bad_side",
+    proofs = [
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Mesh.antt",
+        "proofs/Methods.antt",
+        "proofs/Minmod.antt",
+        "proofs/Time.antt",
+        "proofs/Traces.antt",
+        "proofs/Widths.antt",
+    ],
+    root = "bad_side/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Blend.antt",
+        "specs/Lemmas/Line.antt",
+        "specs/Lemmas/Lists.antt",
+        "specs/Lemmas/Widths.antt",
+        "specs/Lemmas/Zeros.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_side/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_scheme.bad_outside",
+    proofs = [
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Mesh.antt",
+        "proofs/Methods.antt",
+        "proofs/Minmod.antt",
+        "proofs/Time.antt",
+        "proofs/Traces.antt",
+        "proofs/Widths.antt",
+    ],
+    root = "bad_outside/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Blend.antt",
+        "specs/Lemmas/Line.antt",
+        "specs/Lemmas/Lists.antt",
+        "specs/Lemmas/Widths.antt",
+        "specs/Lemmas/Zeros.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_outside/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_scheme.bad_copy",
+    proofs = [
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Mesh.antt",
+        "proofs/Methods.antt",
+        "proofs/Minmod.antt",
+        "proofs/Time.antt",
+        "proofs/Traces.antt",
+        "proofs/Widths.antt",
+    ],
+    root = "bad_copy/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Blend.antt",
+        "specs/Lemmas/Line.antt",
+        "specs/Lemmas/Lists.antt",
+        "specs/Lemmas/Widths.antt",
+        "specs/Lemmas/Zeros.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_copy/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_scheme.bad_rate",
+    proofs = [
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Mesh.antt",
+        "proofs/Methods.antt",
+        "proofs/Minmod.antt",
+        "proofs/Time.antt",
+        "proofs/Traces.antt",
+        "proofs/Widths.antt",
+    ],
+    root = "bad_rate/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Blend.antt",
+        "specs/Lemmas/Line.antt",
+        "specs/Lemmas/Lists.antt",
+        "specs/Lemmas/Widths.antt",
+        "specs/Lemmas/Zeros.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_rate/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_scheme.bad_closed",
+    proofs = [
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Mesh.antt",
+        "proofs/Methods.antt",
+        "proofs/Minmod.antt",
+        "proofs/Time.antt",
+        "proofs/Traces.antt",
+        "proofs/Widths.antt",
+    ],
+    root = "bad_closed/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Blend.antt",
+        "specs/Lemmas/Line.antt",
+        "specs/Lemmas/Lists.antt",
+        "specs/Lemmas/Widths.antt",
+        "specs/Lemmas/Zeros.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_closed/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_scheme.bad_stage",
+    proofs = [
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Mesh.antt",
+        "proofs/Methods.antt",
+        "proofs/Minmod.antt",
+        "proofs/Time.antt",
+        "proofs/Traces.antt",
+        "proofs/Widths.antt",
+    ],
+    root = "bad_stage/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Blend.antt",
+        "specs/Lemmas/Line.antt",
+        "specs/Lemmas/Lists.antt",
+        "specs/Lemmas/Widths.antt",
+        "specs/Lemmas/Zeros.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_stage/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)

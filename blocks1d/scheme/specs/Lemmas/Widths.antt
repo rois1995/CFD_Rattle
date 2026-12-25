@@ -1,0 +1,98 @@
+-- The f64 factors of a mesh whose cells have their own widths.
+from Prim.Native.Nat use ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.Bounds use true_of_T
+from RattleFloats.Proofs.Compare use lt_iff
+from RattleFloats.Proofs.FloatOps use InRange, add_val, div_val, mul_val
+from RattleFloats.Proofs.Real use rat-mul, rat_reflects
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use HasVal, IsFinite, fl, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Compare as Compare
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use inv, nat, ℚ, ◌//◌
+from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
+from reals.Rational.RatLaws use stable, ℚ_algebra
+from reals.Solver.Order use abs-≤
+from std.Bool use true
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, near_fl, size_of
+from Rattle.blocks1d_scheme.specs.Blocks use Factor, WidthOk, inverse, pair_factor, times, two_f, zero_f
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abbrev pub Wide : Float → Type 0
+Wide w = IsFinite w × Q.◌≤◌ (1 // 1024) (val w) × Q.◌≤◌ (val w) (nat 1024)
+
+pub wide_of : (w : Float) → WidthOk w → Wide w
+wide_of w (w_fin, low, high) = (w_fin, rat_reflects _ _ low, rat_reflects _ _ high)
+
+two_is : HasVal two_f (nat 2)
+unfolding val
+two_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+zero_is : HasVal zero_f (nat 0)
+unfolding val
+zero_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+-- The numerator t = 2 w and the denominator s = a + b in f64, if w is not above a + b
+pub parts : (w a b : Float) → Wide w → Wide a → Wide b → Q.◌≤◌ (val w) (Q.◌+◌ (val a) (val b))
+    → (IsFinite (Ieee.mul binary64 two_f w) × Q.◌≤◌ (1 // 1024) (val (Ieee.mul binary64 two_f w)))
+      × (IsFinite (Ieee.add binary64 a b) × Q.◌≤◌ (1 // 1024) (val (Ieee.add binary64 a b))
+        × Q.◌≤◌ (val (Ieee.add binary64 a b)) (nat 4096))
+      × Q.◌≤◌ (val (Ieee.mul binary64 two_f w)) (Q.◌*◌ (nat 3) (val (Ieee.add binary64 a b)))
+parts w a b (w_fin, w1, w2) (a_fin, a1, a2) (b_fin, b1, b2) most =
+    let x = Q.◌*◌ (val two_f) (val w) in
+    let y = Q.◌+◌ (val a) (val b) in
+    let x_is : x ≡ Q.◌*◌ (nat 2) (val w) = ap (λ z. Q.◌*◌ z (val w)) two_is.1 in
+    let x1 : Q.◌≤◌ (1 // 512) x = lin (x_is & w1) (reify atom) unfold follows in tt in
+    let x2 : Q.◌≤◌ x (nat 2048) = lin (x_is & w2) (reify atom) unfold follows in tt in
+    let xy : Q.◌≤◌ x (Q.◌*◌ (nat 2) y) = lin (x_is & most) (reify atom) unfold follows in tt in
+    let y1 : Q.◌≤◌ (1 // 512) y = lin (a1 & b1) (reify atom) unfold follows in tt in
+    let y2 : Q.◌≤◌ y (nat 2048) = lin (a2 & b2) (reify atom) unfold follows in tt in
+    let (t_fin, t_is) = mul_val binary64 two_f w two_is.0 w_fin
+          (lin (x1 & x2) (reify atom) unfold follows in tt, lin (x1 & x2) (reify atom) unfold follows in tt) in
+    let (s_fin, s_is) = add_val binary64 a b a_fin b_fin
+          (lin (y1 & y2) (reify atom) unfold follows in tt, lin (y1 & y2) (reify atom) unfold follows in tt) in
+    let near_t = near_fl x in
+    let near_s = near_fl y in
+    let abs_x : Q.◌≤◌ (Q.abs x) x = abs-≤ ℚ_algebra x x (lin tt (reify atom) unfold follows in tt) (lin x1 (reify atom) unfold follows in tt) in
+    let abs_y : Q.◌≤◌ (Q.abs y) y = abs-≤ ℚ_algebra y y (lin tt (reify atom) unfold follows in tt) (lin y1 (reify atom) unfold follows in tt) in
+    ( (t_fin, lin (t_is & near_t.1 & abs_x & x1 & x2) (reify atom) unfold follows in tt),
+      ( s_fin, lin (s_is & near_s.1 & abs_y & y1 & y2) (reify atom) unfold follows in tt,
+        lin (s_is & near_s.0 & abs_y & y1 & y2) (reify atom) unfold follows in tt ),
+      lin (t_is & s_is & near_t.0 & near_s.1 & abs_x & abs_y & xy & y1 & y2) (reify atom) unfold follows in tt )
+
+-- 0 < 2 w / (a + b) ≤ 1024 in f64
+pub factor_ok : (w a b : Float) → Wide w → Wide a → Wide b → Q.◌≤◌ (val w) (Q.◌+◌ (val a) (val b))
+    → Factor (pair_factor w a b)
+factor_ok w a b w_in a_in b_in most =
+    let ((t_fin, t1), (s_fin, s1, s2), ts) = parts w a b w_in a_in b_in most in
+    let t = val (Ieee.mul binary64 two_f w) in
+    let s = val (Ieee.add binary64 a b) in
+    let q = Q.◌*◌ t (inv s) in
+    let s_pos : Q.◌<◌ Q.𝟘 s = lin s1 (reify atom) unfold follows in tt in
+    let i_pos = inv-pos s s_pos in
+    let one = mul-inv_of_pos s s_pos in
+    let high : Q.◌≤◌ q (nat 3) = lin (one & ts ✕ i_pos) (reify atom) unfold follows in tt in
+    let i_low : Q.◌≤◌ (1 // 4096) (inv s) = lin (one & s2 ✕ i_pos) (reify atom) unfold follows in tt in
+    let low : Q.◌≤◌ (1 // (2 ^ 22)) q = lin (t1 ✕ i_pos & i_low) (reify atom) unfold follows in tt in
+    let (q_fin, q_is) = div_val binary64 _ _ t_fin s_fin (λ z. lin (z & s_pos) (reify atom) unfold follows in tt)
+          (lin (low & high) (reify atom) unfold follows in tt, lin (low & high) (reify atom) unfold follows in tt) in
+    let near = near_fl q in
+    let abs_q : Q.◌≤◌ (Q.abs q) q = abs-≤ ℚ_algebra q q (lin tt (reify atom) unfold follows in tt) (lin low (reify atom) unfold follows in tt) in
+    let above : Q.◌<◌ Q.𝟘 (val (pair_factor w a b)) = lin (q_is & near.1 & abs_q & low & high) (reify atom) unfold follows in tt in
+    ( size_of 1024 _
+        ( q_fin, lin above (reify atom) unfold follows in tt,
+          lin (q_is & near.0 & abs_q & low & high) (reify atom) unfold follows in tt ),
+      true_of_T _ ((lt_iff zero_f (pair_factor w a b) zero_is.0 q_fin).1
+        (lin (zero_is.1 & above) (reify atom) unfold follows in tt)) )
+
+pub inverse_cancels : (w : Float) → Wide w → Real.◌*◌ (real w) (inverse w) ≡ Real.whole {R = ℝ} 1
+inverse_cancels w (_, low, _) =
+    sym (rat-mul (val w) (inv (val w))) ∙ ap (Real.rat {R = ℝ}) (mul-inv_of_pos (val w) (lin low (reify atom) unfold follows in tt))

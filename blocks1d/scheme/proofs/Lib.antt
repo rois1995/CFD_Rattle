@@ -1,0 +1,18 @@
+-- Phase 1E: proofs for blocks1d/scheme.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+pub mod Mesh
+pub mod Faces
+pub mod Methods
+pub mod Minmod
+pub mod Time
+pub mod Traces
+pub mod Widths
+pub from Mesh use *
+pub from Faces use *
+pub from Methods use *
+pub from Minmod use *
+pub from Time use *
+pub from Traces use *
+pub from Widths use *
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic

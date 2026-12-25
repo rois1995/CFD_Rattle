@@ -1,0 +1,218 @@
+-- Stages of a method and the time loop, for every space operator.
+from RattleGenerated.Prelude use ThisTarget
+mod Time {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌%◌, ◌-◌, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use val
+use RattleIeee.Arithmetic as Ieee
+from RattleLanguage.Target use address_space
+from native.List use get_elem?, length, set
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from std.Bool use Bool, false, true, true≢false
+from std.List use List
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read, read_row, write, write_row
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, Sized, add_sized, mul_sized, not_nan_T, size_of, sized_of, wider
+from Rattle.blocks1d_scheme.crate.needs {𝓁} use
+    mix_cell-loop-c-preserved-goal, mix_cell-not_nan_add-out-goal, mix_cell-not_nan_mul-out-2-goal,
+    mix_cell-not_nan_mul-out-goal, mix-loop-i-preserved-goal, mix-mix_cell-w-requires-goal,
+    run-loop-i-init-goal, run-loop-i-preserved-goal, stages-loop-s-init-goal, stages-loop-s-preserved-goal,
+    step-stages-requires-goal
+from Rattle.blocks1d_scheme.specs use EachIs, EachSize, Size, at, mix_ieee, row
+from Rattle.blocks1d_scheme.specs.Blocks use EulerOf, MixOf, Runs, Stages, State
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- ---- a u + b e
+
+got : (n c k : ℕ) (xs : List Float) {x : Float}
+    → get_elem? xs k ≡ some x → k <ℕ c → length xs ≡ c → EachSize n c xs → Size n x
+got n c k xs is inside long all = subst (Size n) (read xs k c is inside long) (all k inside)
+
+old_part : (a u : Float) → Size 1 a → Size 1024 u → Sized (Ieee.mul binary64 a u) (nat (2 ^ 12))
+old_part a u a_in u_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized a u _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1 a a_in) (sized_of 1024 u u_in))
+
+new_part : (b e : Float) → Size 1 b → Size (2 ^ 100) e → Sized (Ieee.mul binary64 b e) (nat (2 ^ 102))
+new_part b e b_in e_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized b e _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1 b b_in) (sized_of (2 ^ 100) e e_in))
+
+mixed : (a b u e : Float) → Size 1 a → Size 1 b → Size 1024 u → Size (2 ^ 100) e → Sized (mix_ieee a b u e) (nat (2 ^ 104))
+mixed a b u e a_in b_in u_in e_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (add_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (old_part a u a_in u_in) (new_part b e b_in e_in))
+
+-- The same state under other names
+renamed : (S : Float → ℕ → Bool → State → Type 0) {t t' : Float} {m m' : ℕ} {b b' : Bool} {u u' : State}
+    → t' ≡ t → m' ≡ m → b' ≡ b → u' ≡ u → S t m b u → S t' m' b' u'
+renamed S {t = t} {t' = t'} {m = m} {m' = m'} {b = b} {b' = b'} {u = u} p q r s here =
+    subst (S t' m' b') (sym s)
+      (subst (λ z. S t' m' z u) (sym r) (subst (λ z. S t' z b u) (sym q) (subst (λ z. S z m b u) (sym p) here)))
+
+pub mix_cell-not_nan_mul-out : mix_cell-not_nan_mul-out-goal
+mix_cell-not_nan_mul-out generics known =
+    let (a, _, u, _) = known.requires in
+    not_nan_T _ (old_part _ _ a (got 1024 _ _ _ known.element-u.is known.loop-c-test.is known.ranges.u-length u)).0
+
+pub mix_cell-not_nan_mul-out-2 : mix_cell-not_nan_mul-out-2-goal
+mix_cell-not_nan_mul-out-2 generics known =
+    let (_, b, _, e) = known.requires in
+    not_nan_T _ (new_part _ _ b (got (2 ^ 100) _ _ _ known.element-e.is known.loop-c-test.is known.ranges.e-length e)).0
+
+pub mix_cell-not_nan_add-out : mix_cell-not_nan_add-out-goal
+mix_cell-not_nan_add-out generics known =
+    let (a, b, u, e) = known.requires in
+    not_nan_T _
+      (mixed _ _ _ _ a b (got 1024 _ _ _ known.element-u.is known.loop-c-test.is known.ranges.u-length u)
+        (got (2 ^ 100) _ _ _ known.element-e.is known.loop-c-test.is known.ranges.e-length e)).0
+
+pub mix_cell-loop-c-preserved : mix_cell-loop-c-preserved-goal
+mix_cell-loop-c-preserved generics known =
+    let i = known.loop-c.c in
+    let inside = known.loop-c-test.is in
+    let u_is = sym (read _ _ _ known.element-u.is inside known.ranges.u-length) in
+    let e_is = sym (read _ _ _ known.element-e.is inside known.ranges.e-length) in
+    let next_i = count_up i _ (address_space known.target) inside known.ranges.generics-C in
+    ( omega (next_i, inside),
+      λ k lt.
+        write (λ k x. x ≡ mix_ieee known.args.a known.args.b (at known.args.u.now k) (at known.args.e.now k)) known.loop-c.out i _
+          (omega (inside, known.ranges-loop-c.out-length)) (ap₂ (mix_ieee known.args.a known.args.b) u_is e_is)
+          known.loop-c.invariant.1 k (omega (lt, next_i)) )
+
+pub mix-mix_cell-w-requires : mix-mix_cell-w-requires-goal
+mix-mix_cell-w-requires generics known =
+    let inside : known.loop-i.i <ℕ length known.args.u.now = omega (known.loop-i-test.is, known.len-n.ensures.value) in
+    let (a, b, e_long, _, u, e) = known.requires in
+    ( a, b,
+      subst (EachSize 1024 generics.C) (read_row _ _ _ known.element-u.is inside refl) (u _ inside),
+      subst (EachSize (2 ^ 100) generics.C) (read_row _ _ _ known.element-e.is inside e_long) (e _ inside) )
+
+pub mix-loop-i-preserved : mix-loop-i-preserved-goal
+mix-loop-i-preserved generics known =
+    let u = known.args.u.now in
+    let e = known.args.e.now in
+    let i = known.loop-i.i in
+    let inside : i <ℕ length u = omega (known.loop-i-test.is, known.len-n.ensures.value) in
+    let (_, _, e_long, w_long, _, _) = known.requires in
+    let u_is = sym (read_row u i _ known.element-u.is inside refl) in
+    let e_is = sym (read_row e i _ known.element-e.is inside e_long) in
+    let next_i = count_up i (length u) (address_space known.target) inside known.ranges.u-length in
+    ( omega (next_i, inside),
+      λ k lt.
+        write_row
+          (λ k x. (j : ℕ) → j <ℕ generics.C → at x j ≡ mix_ieee known.args.a known.args.b (at (row u k) j) (at (row e k) j))
+          known.loop-i.w i _ (omega (inside, known.loop-i.w-keeps_length, w_long))
+          (λ j j_in.
+            known.mix_cell-w.ensures.value j j_in
+            ∙ ap₂ (λ x y. mix_ieee known.args.a known.args.b (at x j) (at y j)) u_is e_is)
+          known.loop-i.invariant.1 k (omega (lt, next_i)) )
+
+-- ---- The stages
+
+pub stages-loop-s-init : stages-loop-s-init-goal
+unfolding Stages
+stages-loop-s-init generics known = (omega tt, λ _. known.requires.5)
+
+pub stages-loop-s-preserved : stages-loop-s-preserved-goal
+unfolding Stages
+stages-loop-s-preserved generics known =
+    let n = length known.args.u.now in
+    let s = known.loop-s.s in
+    let inside : s <ℕ generics.K-Method.extra known.args.method.now =
+          omega (known.loop-s-test.is, known.extra.ensures.value) in
+    let next_s : (s + 1) % (address_space known.target) ≡ suc s =
+          count_up s known.extra.result (address_space known.target) known.loop-s-test.is known.extra.range in
+    let Path : ℕ → State → Type 0 =
+          λ m w.
+            Stages generics.C n (λ v. generics.S-Space.new_ieee known.args.space.now n known.args.k v)
+              (generics.S-Space.good known.args.space.now n) (generics.K-Method.old known.args.method.now)
+              (generics.K-Method.new known.args.method.now) m known.args.u.now w in
+    ( omega (next_s, inside),
+      λ passed.
+        elim known.if-ok.branch [
+        | inl w ↦
+            let (good, stepped, mixed) = w.stage-ok.ensures.value (sym w.ok-is ∙ passed) in
+            subst (λ m. Path m known.if-ok.w) (sym next_s)
+              (subst (Path (suc s)) (sym w.w-is)
+                (known.loop-s.w, w.borrow-stage.new, known.loop-s.invariant.1 w.if-ok.is, good, stepped, mixed))
+        | inr w ↦ absurd (true≢false (sym passed ∙ w.ok-is ∙ w.if-ok.is))
+        ] )
+
+-- ---- One step
+
+pub step-stages-requires : step-stages-requires-goal
+step-stages-requires generics known =
+    let (w_long, f_long, e_long, time_in, good) = known.requires in
+    let (_, k_in, _, _) = known.plan-p.ensures.value known.if-not-ok-2.is in
+    ( known.borrow-advance.length ∙ w_long, known.borrow-faces.length ∙ f_long, e_long, k_in,
+      λ i inside. generics.S-Space.small known.args.space.now _ _ good i inside,
+      λ i inside j j_in. (known.advance.ensures.value i inside j j_in).1 )
+
+-- ---- The time loop
+
+pub run-loop-i-init : run-loop-i-init-goal
+unfolding Runs
+run-loop-i-init generics known =
+    (known.requires.3, omega tt, λ passed. ((refl, refl), known.check-ok.ensures.value passed))
+
+pub run-loop-i-preserved : run-loop-i-preserved-goal
+unfolding Runs
+run-loop-i-preserved generics known =
+    let n = length known.args.u.old in
+    let i = known.loop-i.i in
+    let u = known.loop-i.u in
+    let good = generics.S-Space.good known.args.space.now n in
+    let wave = generics.S-Space.wave_ieee known.args.space.now n in
+    let before_end = generics.R-TimeRule.before_end known.args.rule.now in
+    let lam = generics.R-TimeRule.lam_ieee known.args.rule.now in
+    let time = generics.R-TimeRule.time_ieee known.args.rule.now in
+    let Step : ℕ → Float → State → State → Type 0 =
+          λ n k v v'.
+            Stages generics.C n (λ v. generics.S-Space.new_ieee known.args.space.now n k v)
+              (generics.S-Space.good known.args.space.now n) (generics.K-Method.old known.args.method.now)
+              (generics.K-Method.new known.args.method.now) (generics.K-Method.extra known.args.method.now) v v' in
+    let S : Float → ℕ → Bool → State → Type 0 =
+          λ t m b v.
+            generics.R-TimeRule.good_time known.args.rule.now t × (m ≤ℕ (i + 1) % (2 ^ 32))
+              × (b ≡ true → Runs good (Step n) wave before_end lam time m known.args.t0 known.args.u.old t v × good v) in
+    let next_i : (i + 1) % (2 ^ 32) ≡ suc i = count_up i known.args.most (2 ^ 32) known.loop-i-test.is known.ranges.most in
+    let (time_in, count, path) = known.loop-i.invariant in
+    let more : known.loop-i.steps ≤ℕ (i + 1) % (2 ^ 32) = omega (count, next_i) in
+    let stop : S known.loop-i.t known.loop-i.steps false u =
+          (time_in, more, λ never. absurd (true≢false (sym never))) in
+    elim known.after-if-ok.branch [
+    | inl w ↦
+        elim w.if-ok-then-running.branch [
+        | inl p ↦
+            let (old, old_good) = path w.if-ok.is in
+            let new = w.borrow-step-then-running.new in
+            let p_is = w.step-p.result in
+            let All : ℕ → Type 0 =
+                  λ n.
+                    generics.R-TimeRule.good_time known.args.rule.now p_is.t
+                      × (p_is.k ≡ lam known.loop-i.t (generics.S-Space.wave_ieee known.args.space.now n u))
+                      × (p_is.t ≡ time known.loop-i.t (generics.S-Space.wave_ieee known.args.space.now n u))
+                      × Step n p_is.k u new × generics.S-Space.good known.args.space.now n new in
+            let (t_in, k_is, t_is, stepped, new_good) =
+                  subst All known.loop-i.u-keeps_length (w.step-p.ensures.value p.if-ok-then-running.is) in
+            let made : S p_is.t (suc known.loop-i.steps) true new =
+                  ( t_in, omega (count, next_i),
+                    λ _.
+                      ( (known.loop-i.t, u, old, old_good, sym w.running.ensures.value ∙ w.if-running.is, t_is,
+                          subst (λ z. Step n z u new) k_is stepped),
+                        new_good ) ) in
+            renamed S (w.t-is ∙ p.t-is) (w.steps-is ∙ p.steps-is ∙ omega p.steps.is) (w.ok-is ∙ p.ok-is ∙ w.if-ok.is)
+              (w.u-is ∙ p.u-is ∙ p.copy_from_slice.ensures.value) made
+        | inr p ↦ renamed S (w.t-is ∙ p.t-is) (w.steps-is ∙ p.steps-is) (w.ok-is ∙ p.ok-is) (w.u-is ∙ p.u-is) stop
+        ]
+    | inr w ↦ renamed S w.t-is w.steps-is w.ok-is w.u-is (time_in, more, path)
+    ]

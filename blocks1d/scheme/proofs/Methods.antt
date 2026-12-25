@@ -1,0 +1,71 @@
+-- The weights of the methods.
+from RattleGenerated.Prelude use ThisTarget
+mod Methods {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ◌-◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use val
+use RattleIeee.Bits as Bits
+from reals.Field.RatField use ℚ_field
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use half_sized, size_of
+from Rattle.blocks1d_scheme.crate.needs {𝓁} use
+    impl-Method-for-SspRk2-weights-returns-goal, impl-Method-for-SspRk3-weights-returns-goal
+from Rattle.blocks1d_scheme.specs use Size, half_f, ℕ
+from Rattle.blocks1d_scheme.specs.Blocks use rk3_new, rk3_old
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+half_size : Size 1 half_f
+half_size = size_of 1 half_f half_sized
+
+pub impl-Method-for-SspRk2-weights-returns : impl-Method-for-SspRk2-weights-returns-goal
+impl-Method-for-SspRk2-weights-returns known = ((half_size, refl), (half_size, refl))
+
+three_quarters : Size 1 (Bits.of_bits binary64 4604930618986332160)
+unfolding val
+three_quarters =
+    size_of 1 (Bits.of_bits binary64 4604930618986332160)
+      (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+quarter : Size 1 (Bits.of_bits binary64 4598175219545276416)
+unfolding val
+quarter =
+    size_of 1 (Bits.of_bits binary64 4598175219545276416)
+      (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+third : Size 1 (Bits.of_bits binary64 4599676419421066581)
+unfolding val
+third =
+    size_of 1 (Bits.of_bits binary64 4599676419421066581)
+      (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+two_thirds : Size 1 (Bits.of_bits binary64 4604180019048437077)
+unfolding val
+two_thirds =
+    size_of 1 (Bits.of_bits binary64 4604180019048437077)
+      (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+abbrev Weights : ℕ → Float × Float → Type 0
+Weights s v = (Size 1 v.0 × (v.0 ≡ rk3_old s)) × (Size 1 v.1 × (v.1 ≡ rk3_new s))
+
+first : Weights 0 (Bits.of_bits binary64 4604930618986332160, Bits.of_bits binary64 4598175219545276416)
+unfolding rk3_old rk3_new
+first = ((three_quarters, refl), (quarter, refl))
+
+second : (s : ℕ) → Weights (suc s) (Bits.of_bits binary64 4599676419421066581, Bits.of_bits binary64 4604180019048437077)
+unfolding rk3_old rk3_new
+second s = ((third, refl), (two_thirds, refl))
+
+pub impl-Method-for-SspRk3-weights-returns : impl-Method-for-SspRk3-weights-returns-goal
+impl-Method-for-SspRk3-weights-returns known =
+    let s = known.args.s in
+    elim known.if-s-eq0.branch [
+    | inl w ↦
+        subst (Weights s) (sym w.value-is)
+          (subst (λ z. Weights z (Bits.of_bits binary64 4604930618986332160, Bits.of_bits binary64 4598175219545276416)) (sym w.if-s-eq0.is) first)
+    | inr w ↦
+        let next : suc (s - 1) ≡ s = omega w.if-s-eq0.is in
+        subst (Weights s) (sym w.value-is)
+          (subst (λ z. Weights z (Bits.of_bits binary64 4599676419421066581, Bits.of_bits binary64 4604180019048437077)) next (second (s - 1)))
+    ]

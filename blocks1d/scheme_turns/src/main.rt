@@ -1,0 +1,49 @@
+//! For the time only: the work of blocks1d/euler_turns with a number of cells that is chosen when the program runs.
+
+#![targets("x86_64-linux")]
+
+use std::hint::black_box;
+
+use blocks1d_scheme::{Constant, ForwardEuler, Periodic, Scheme, Uniform, run};
+use blocks1d_core::Rusanov;
+use blocks1d_euler::{Cfl, Euler, initial_e, initial_m, initial_r};
+
+/// `count` runs. No line here tells the compiler that n is 80. The start of each run is turned by a number that depends on the result of the run before.
+#[total]
+fn turns(count: u32, u: &mut [[f64; 3]], w: &mut [[f64; 3]], f: &mut [[f64; 3]], e: &mut [[f64; 3]]) -> u64 {
+    let n = u.len();
+    if n > 1000 || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return 0;
+    }
+    let r0 = initial_r();
+    let m0 = initial_m();
+    let e0 = initial_e();
+    let space = Scheme { flux: Rusanov { model: Euler {} }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} };
+    let mut hash = 1_u64;
+    for t in 0..count {
+        let k = (hash % 80) as usize;
+        for i in 0..n {
+            let j = (i % 80 + k) % 80;
+            u[i] = [r0[j], m0[j], e0[j]];
+        }
+        let end = run::<3, Scheme<Rusanov<Euler>, Constant, Periodic, Uniform>, ForwardEuler, Cfl>(
+            &space, &ForwardEuler {}, &Cfl {}, 0.0, u, w, f, e, 200,
+        );
+        let j = (t % 80) as usize;
+        if !end.ok || j >= n {
+            return 0;
+        }
+        hash = hash.rotate_left(5) ^ u[j][0].to_bits();
+        hash = hash.rotate_left(5) ^ u[j][1].to_bits();
+        hash = hash.rotate_left(5) ^ u[j][2].to_bits();
+    }
+    hash
+}
+
+/// The expected number is that of blocks1d/euler_turns. `black_box` hides the size from the compiler.
+#[total]
+fn main() -> u8 {
+    let n = black_box(80);
+    let hash = turns(2000, &mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n + 1], &mut vec![[0.0; 3]; n]);
+    if hash == 8462208594186992699 { 0 } else { 1 }
+}

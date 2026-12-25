@@ -1,0 +1,77 @@
+-- The f64 difference of a number and itself is +0, and a factor larger than 0 keeps it.
+from Prim.Native.Nat use compare, suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌%◌, ◌/◌, ◌<◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64, fin, inf, nan
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use IsFinite, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Compare as Compare
+from RattleIeee.Float use down, up
+from RattleIeee.Round use nearest, round, size, units
+use native.Nat as Nat
+from RattleSep.Proofs.Ieee.Fits use down_pos
+from native.Bool use ltb
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from std.Bool use Bool, cond, false, not, true, true≢false, ◌&&◌
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of
+from Rattle.blocks1d_scheme.specs.Blocks use Factor, Size, half_slope, minmod_ieee, half_f, one_f, zero_f
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+down_to : (a b : ℕ) → a < b → nearest 0 (compare a b) ≡ 0
+down_to _ _ less = grind_qf less
+
+-- 0 / u, rounded, for a u that is not 0
+none_unit : (u : ℕ) → 0 < u → units binary64 false (nearest (0 / u) (compare (0 % u * 2) u)) 0 ≡ zero_f
+none_unit zero positive = absurd (omega positive)
+none_unit (suc u) positive =
+    ap₂ (λ q r. units binary64 false (nearest q (compare (r * 2) (suc u))) 0) (Nat.zero-div (suc u)) (Nat.zero-mod (suc u))
+    ∙ ap (λ q. units binary64 false q 0) (down_to 0 (suc u) positive)
+
+none_rounded : (c : ℕ) → 0 < c → round binary64 false 0 c ≡ zero_f
+none_rounded c positive =
+    ap (λ q.
+        let k = size q - 53 in
+        let u = c * 2 ^ k in units binary64 false (nearest (0 / u) (compare (0 % u * 2) u)) k) (Nat.zero-div c)
+    ∙ none_unit (c * 1) (omega positive)
+
+pub one_size : Size 1024 one_f
+unfolding val
+one_size =
+    size_of 1024 one_f (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+not_less : (a : ℕ) → ltb a a ≡ false
+not_less a = grind_qf
+
+-- a / c - a / c, rounded
+sum_none : (s : Bool) (a c : ℕ) → 0 < c → Ieee.sum binary64 s a (not s) a c ≡ zero_f
+sum_none false a c positive =
+    ap₂ (λ b d. cond b (round binary64 true (a - a) c) (round binary64 false d c)) (not_less a) (Nat.sub_self a)
+    ∙ none_rounded c positive
+sum_none true a c positive =
+    ap₂ (λ b d. cond b (round binary64 false (a - a) c) (round binary64 (true && b) d c)) (not_less a) (Nat.sub_self a)
+    ∙ none_rounded c positive
+
+pub self_less : (x : Float) → IsFinite x → Ieee.sub binary64 x x ≡ zero_f
+self_less (fin false m e) _ = sum_none false (m * up e * down e) (down e * down e) (Nat.mul-pos (down_pos e) (down_pos e))
+self_less (fin true m e) _ = sum_none true (m * up e * down e) (down e * down e) (Nat.mul-pos (down_pos e) (down_pos e))
+self_less _ never = absurd never
+
+pub factor_none : (b : Float) → Factor b → Ieee.mul binary64 b zero_f ≡ zero_f
+factor_none (fin false m e) _ =
+    ap (λ z. round binary64 false z (down e * 1)) (Nat.mul-zero (m * up e))
+    ∙ none_rounded (down e * 1) (Nat.mul-pos (down_pos e) omega)
+factor_none (fin true m e) (_, never) = absurd (true≢false (sym never))
+factor_none (inf _) ((never, _, _), _) = absurd never
+factor_none (nan _ _ _) ((never, _, _), _) = absurd never
+
+one_factor : Factor one_f
+one_factor = (one_size, refl)
+
+pub slope_still : (back fwd x : Float) → Factor back → Factor fwd → IsFinite x
+    → half_slope back fwd x x x ≡ half_slope one_f one_f x x x
+slope_still back fwd x b f x_in =
+    let none : (a : Float) → Factor a → Ieee.mul binary64 a (Ieee.sub binary64 x x) ≡ zero_f =
+          λ a a_in. ap (Ieee.mul binary64 a) (self_less x x_in) ∙ factor_none a a_in in
+    ap₂ (λ p q. Ieee.mul binary64 (minmod_ieee p q) half_f)
+      (none back b ∙ sym (none one_f one_factor)) (none fwd f ∙ sym (none one_f one_factor))

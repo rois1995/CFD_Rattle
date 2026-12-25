@@ -1,0 +1,21 @@
+-- Weighted sums of two lists of numbers.
+from Prim.Native.Nat use suc, zero, ℕ
+use RattleFloats.Solve.Real as RS
+use reals.Field.CompleteField as Real
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from std.Path use ap, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Blocks use total
+from Rattle.blocks1d_scheme.specs.Blocks use blend, times
+
+pub total_blend : (n : ℕ) (a b : ℝ) (width p q : ℕ → ℝ)
+    → total n (λ i. times (width i) (blend a b (p i) (q i)))
+      ≡ blend a b (total n (λ i. times (width i) (p i))) (total n (λ i. times (width i) (q i)))
+unfolding total
+total_blend zero a b width p q = RS.ring (reify RS.atom) unfold RS.alike in tt
+total_blend (suc n) a b width p q =
+    ap (λ z. Real.◌+◌ z (times (width n) (blend a b (p n) (q n)))) (total_blend n a b width p q)
+    ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+pub blend_same : (a b x : ℝ) → blend a b x x ≡ times (Real.◌+◌ a b) x
+blend_same a b x = RS.ring (reify RS.atom) unfold RS.alike in tt

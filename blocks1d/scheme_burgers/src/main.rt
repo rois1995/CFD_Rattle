@@ -1,0 +1,42 @@
+//! For the time only: the work of blocks1d/burgers_turns on the skeleton of blocks.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_core::{Burgers, Rusanov};
+use blocks1d_scheme::{Constant, Periodic, Scheme, Space, Uniform};
+
+type Line = Scheme<Rusanov<Burgers>, Constant, Periodic, Uniform>;
+
+/// `count` steps. Every 16 steps the run starts again from the jump of B-2.
+#[total]
+fn turns(count: u32) -> u64 {
+    let space: Line = Scheme { flux: Rusanov { model: Burgers {} }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} };
+    let start = [[2.0], [2.0], [2.0], [2.0], [0.0], [0.0], [0.0], [0.0]];
+    let mut u = start;
+    let mut f = [[0.0]; 9];
+    let mut hash = 1_u64;
+    for t in 0..count {
+        if t % 16 == 0 {
+            u = start;
+        }
+        if !space.check(&u) {
+            return 0;
+        }
+        if !space.faces(&u, &mut f).ok {
+            return 0;
+        }
+        let mut new = [[0.0]; 8];
+        space.advance(0.25, &u, &f, &mut new);
+        u = new;
+        let j = (t % 8) as usize;
+        hash = (hash ^ u[j][0].to_bits()).wrapping_mul(0x9E3779B97F4A7C15);
+    }
+    hash
+}
+
+/// The expected number is that of blocks1d/burgers_turns.
+#[total]
+fn main() -> u8 {
+    if turns(2000000) == 4071778398295583969 { 0 } else { 1 }
+}

@@ -1,0 +1,47 @@
+-- Lists made by a loop, and places at the two ends of a line.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+from native.List use length
+from RattleFloats.Ieee use Float
+from std.List use List, [], ◌∷◌
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_scheme.specs.Blocks use at, before, tab, until
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub tab_at : (n : ℕ) (f : ℕ → Float) (k : ℕ) → k <ℕ n → at (tab n f) k ≡ f k
+unfolding tab
+tab_at zero f k lt = absurd (omega lt)
+tab_at (suc n) f zero lt = refl
+tab_at (suc n) f (suc k) lt = tab_at n (λ i. f (suc i)) k (omega lt)
+
+pub tab_ext : (n : ℕ) (f : ℕ → Float) (xs : List Float)
+    → length xs ≡ n → ((k : ℕ) → k <ℕ n → at xs k ≡ f k) → xs ≡ tab n f
+unfolding tab
+tab_ext zero f [] len same = refl
+tab_ext zero f (x ∷ xs) len same = absurd (omega len)
+tab_ext (suc n) f [] len same = absurd (omega len)
+tab_ext (suc n) f (x ∷ xs) len same =
+    ap₂ (λ a b. a ∷ b) (same 0 omega) (tab_ext n (λ i. f (suc i)) xs (omega len) (λ k lt. same (suc k) (omega lt)))
+
+pub before_first : {A : Type 0} (x : A) (f : ℕ → A) → before x f 0 ≡ x
+unfolding before
+before_first x f = refl
+
+pub before_next : {A : Type 0} (x : A) (f : ℕ → A) (i : ℕ) → before x f (suc i) ≡ f i
+unfolding before
+before_next x f i = refl
+
+pub until_inside : {A : Type 0} (x : A) (f : ℕ → A) (n i : ℕ) → i <ℕ n → until x f n i ≡ f i
+unfolding until
+until_inside x f zero i lt = absurd (omega lt)
+until_inside x f (suc n) zero lt = refl
+until_inside x f (suc n) (suc i) lt = until_inside x (λ j. f (suc j)) n i (omega lt)
+
+pub until_end : {A : Type 0} (x : A) (f : ℕ → A) (n : ℕ) → until x f n n ≡ x
+unfolding until
+until_end x f zero = refl
+until_end x f (suc n) = until_end x (λ j. f (suc j)) n
+
+pub tab_same : (n : ℕ) (f g : ℕ → Float) → ((k : ℕ) → k <ℕ n → f k ≡ g k) → tab n f ≡ tab n g
+unfolding tab
+tab_same zero f g same = refl
+tab_same (suc n) f g same = ap₂ (λ a b. a ∷ b) (same 0 omega) (tab_same n (λ i. f (suc i)) (λ i. g (suc i)) λ k lt. same (suc k) (omega lt))

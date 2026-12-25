@@ -1,0 +1,119 @@
+-- The two values of a cell, with its neighbours inside or outside.
+from RattleGenerated.Prelude use ThisTarget
+mod Traces {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌ as ◌<ℕ◌
+from RattleFloats.Ieee use Float
+use native.Nat as Nat
+from native.List use get_elem?, length
+from std.Option use some
+from std.Bool use false, true, true≢false
+from std.List use List
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use read_row
+from Rattle.blocks1d_scheme.crate.needs {𝓁} use
+    traces_of-returns-goal, traces_of-traces-requires-goal
+from Rattle.blocks1d_scheme.specs use EachSize, before, row, trace, until
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use before_first, before_next, until_end, until_inside
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub five : (h : Float → Float → List Float → List Float → List Float → List Float) {p p' q q' : Float} {a a' b b' c c' : List Float}
+    → p ≡ p' → q ≡ q' → a ≡ a' → b ≡ b' → c ≡ c' → h p q a b c ≡ h p' q' a' b' c'
+five h {p = p} {p' = p'} {q = q} {q' = q'} {a = a} {a' = a'} {b = b} {b' = b'} {c = c} {c' = c'} e1 e2 e3 e4 e5 =
+    ap (λ z. h z q a b c) e1 ∙ ap (λ z. h p' z a b c) e2 ∙ ap (λ z. h p' q' z b c) e3 ∙ ap (λ z. h p' q' a' z c) e4
+    ∙ ap (λ z. h p' q' a' b' z) e5
+
+-- The left neighbour of cell i
+at_left : (left : (near far : List Float) → List Float) (u : List (List Float)) (i : ℕ) (x : List Float)
+    → i <ℕ length u
+    → (i ≡ 0 → x ≡ left (row u 0) (row u (length u - 1)))
+    → ((j : ℕ) → suc j ≡ i → x ≡ row u j)
+    → x ≡ before (left (row u 0) (row u (length u - 1))) (row u) i
+at_left left u zero x inside first other = first refl ∙ sym (before_first _ (row u))
+at_left left u (suc j) x inside first other = other j refl ∙ sym (before_next _ (row u) j)
+
+-- The right neighbour of cell i
+at_right : (right : (near far : List Float) → List Float) (u : List (List Float)) (i : ℕ) (x : List Float)
+    → i <ℕ length u
+    → (suc i ≡ length u → x ≡ right (row u (length u - 1)) (row u 0))
+    → (suc i <ℕ length u → x ≡ row u (suc i))
+    → x ≡ until (right (row u (length u - 1)) (row u 0)) (row u) (length u) (suc i)
+at_right right u i x inside last other =
+    elim (Nat.eq-or-lt_of_le {n = suc i} {m = length u} (omega inside)) [
+    | inl same ↦
+        last same
+          ∙ sym (subst (λ z. until (right (row u (length u - 1)) (row u 0)) (row u) (length u) z ≡ right (row u (length u - 1)) (row u 0)) (sym same)
+              (until_end _ (row u) (length u)))
+    | inr less ↦ other less ∙ sym (until_inside _ (row u) (length u) (suc i) less)
+    ]
+
+pub traces_of-traces-requires : traces_of-traces-requires-goal
+traces_of-traces-requires generics known =
+    let u = known.args.u.now in
+    let n_is : known.len-n.result ≡ length u = known.len-n.ensures.value in
+    let (_, inside, small) = known.requires in
+    let ends = known.args.ends.now in
+    let S = EachSize 1024 generics.C in
+    let at_place : (j : ℕ) (x : List Float) → get_elem? u j ≡ some x → j <ℕ length u → S x =
+          λ j x is lt. subst S (read_row u j (length u) is lt refl) (small j lt) in
+    let first : 0 <ℕ length u = omega inside in
+    let last : known.len-n.result - 1 <ℕ length u = omega (n_is, inside) in
+    let ((back, _), (fwd, _)) = known.factors-back.ensures.value in
+    ( back, fwd,
+      elim known.if-i-eq0.branch [
+      | inl w ↦
+          subst S (sym (w.a-is ∙ w.outside-a.ensures.value))
+            (generics.E-Ends.small ends _ _ (at_place _ _ w.element-u.is first) (at_place _ _ w.element-u-2.is last))
+      | inr w ↦ subst S (sym w.a-is) (at_place _ _ w.element-u.is (omega inside))
+      ],
+      at_place _ _ known.element-u.is inside,
+      elim known.if-i-n.branch [
+      | inl w ↦
+          subst S (sym (w.c-is ∙ w.outside-c.ensures.value))
+            (generics.E-Ends.small ends _ _ (at_place _ _ w.element-u.is last) (at_place _ _ w.element-u-2.is first))
+      | inr w ↦ subst S (sym w.c-is) (at_place _ _ w.element-u.is (omega (w.if-i-n.is, inside, n_is)))
+      ] )
+
+pub traces_of-returns : traces_of-returns-goal
+traces_of-returns generics known =
+    let u = known.args.u.now in
+    let i = known.args.i in
+    let n_is : known.len-n.result ≡ length u = known.len-n.ensures.value in
+    let inside = known.requires.1 in
+    let left = generics.E-Ends.outside known.args.ends.now in
+    let first : 0 <ℕ length u = omega inside in
+    let last : known.len-n.result - 1 <ℕ length u = omega (n_is, inside) in
+    let last_is : row u (known.len-n.result - 1) ≡ row u (length u - 1) = ap (λ z. row u (z - 1)) n_is in
+    let a_is : known.if-i-eq0.a ≡ before (left (row u 0) (row u (length u - 1))) (row u) i =
+          elim known.if-i-eq0.branch [
+          | inl w ↦
+              at_left left u i _ inside
+                (λ _. w.a-is ∙ w.outside-a.ensures.value
+                  ∙ ap₂ left (sym (read_row u 0 _ w.element-u.is first refl))
+                      (sym (read_row u _ _ w.element-u-2.is last refl) ∙ last_is))
+                (λ j is. absurd (omega (is, w.if-i-eq0.is)))
+          | inr w ↦
+              at_left left u i _ inside
+                (λ is. absurd (w.if-i-eq0.is is))
+                (λ j is. w.a-is ∙ sym (read_row u _ _ w.element-u.is (omega inside) refl) ∙ ap (row u) (omega is))
+          ] in
+    let c_is : known.if-i-n.c ≡ until (left (row u (length u - 1)) (row u 0)) (row u) (length u) (suc i) =
+          elim known.if-i-n.branch [
+          | inl w ↦
+              at_right left u i _ inside
+                (λ _. w.c-is ∙ w.outside-c.ensures.value
+                  ∙ ap₂ left (sym (read_row u _ _ w.element-u.is last refl) ∙ last_is)
+                      (sym (read_row u 0 _ w.element-u-2.is first refl)))
+                (λ less. absurd (omega (less, w.if-i-n.is, n_is)))
+          | inr w ↦
+              at_right left u i _ inside
+                (λ is. absurd (w.if-i-n.is (omega (is, n_is))))
+                (λ less. w.c-is ∙ sym (read_row u _ _ w.element-u.is (omega less) refl) ∙ ap (row u) (omega tt))
+          ] in
+    let b_is = sym (read_row u i _ known.element-u.is inside refl) in
+    let ((_, back_is), (_, fwd_is)) = known.factors-back.ensures.value in
+    let back = back_is ∙ ap (λ z. generics.M-Mesh.back known.args.mesh.now z i) n_is in
+    let fwd = fwd_is ∙ ap (λ z. generics.M-Mesh.fwd known.args.mesh.now z i) n_is in
+    let (minus, plus) = known.traces.ensures.value in
+    ( minus ∙ five (generics.R-Reconstruction.minus_ieee known.args.rec.now) back fwd a_is b_is c_is,
+      plus ∙ five (generics.R-Reconstruction.plus_ieee known.args.rec.now) back fwd a_is b_is c_is )

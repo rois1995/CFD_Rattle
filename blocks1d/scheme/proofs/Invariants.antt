@@ -1,0 +1,115 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌, ◌^◌
+use Rattle.blocks1d_scheme.crate.given {𝓁} as given
+from Rattle.blocks1d_scheme.specs use AllGood, EachIs, MixOf, Runs, Stages, at, mix_ieee, muscl_minus, muscl_plus, new_side, row, line_left, line_right, top_side, FacesAre, Size, State, WidthOk
+from native.List use length
+from Rattle.blocks1d_scheme.specs use Float
+from std.Bool use true
+from std.Path use ◌≡◌
+
+abbrev pub impl-Reconstruction-C-for-Minmod-traces : (generics : _) → given.impl-Reconstruction-C-for-Minmod-traces-given generics
+impl-Reconstruction-C-for-Minmod-traces generics = record {
+  loop-k = λ now.
+      (now.k ≤ generics.C)
+        × ((j : ℕ) → j < now.k → at now.minus j ≡ muscl_minus now.back now.fwd (at now.a.now j) (at now.b.now j) (at now.c.now j))
+        × ((j : ℕ) → j < now.k → at now.plus j ≡ muscl_plus now.back now.fwd (at now.a.now j) (at now.b.now j) (at now.c.now j));
+}
+
+abbrev pub advance_cell : (generics : _) → given.advance_cell-given generics
+advance_cell generics = record {
+  loop-c = λ now.
+      (now.c ≤ generics.C)
+        × EachIs (2 ^ 100) now.c
+            (λ c. generics.M-Mesh.new_ieee now.mesh.now now.i now.k (at now.u.now c) (at now.right.now c) (at now.left.now c))
+            now.out;
+}
+
+abbrev pub impl-Space-C-for-Scheme-F-R-E-M-check : (generics : _) → given.impl-Space-C-for-Scheme-F-R-E-M-check-given generics
+impl-Space-C-for-Scheme-F-R-E-M-check generics = record {
+  loop-i = λ now.
+      (now.i ≤ length now.u.now)
+        × (now.ok ≡ true
+          → generics.M-Mesh.good now.self.now.mesh (length now.u.now)
+            × AllGood now.i (generics.F-FluxBlock.good now.self.now.flux) now.u.now);
+}
+
+abbrev pub impl-Space-C-for-Scheme-F-R-E-M-faces : (generics : _) → given.impl-Space-C-for-Scheme-F-R-E-M-faces-given generics
+impl-Space-C-for-Scheme-F-R-E-M-faces generics = record {
+  loop-i = λ now.
+      let good = generics.F-FluxBlock.good now.self.now.flux in
+      let l = line_left (generics.R-Reconstruction.minus_ieee now.self.now.rec) (generics.R-Reconstruction.plus_ieee now.self.now.rec)
+                (generics.E-Ends.outside now.self.now.ends)
+                (generics.M-Mesh.back now.self.now.mesh (length now.u.now)) (generics.M-Mesh.fwd now.self.now.mesh (length now.u.now))
+                (length now.u.now) now.u.now in
+      let r = line_right (generics.R-Reconstruction.minus_ieee now.self.now.rec) (generics.R-Reconstruction.plus_ieee now.self.now.rec)
+                (generics.E-Ends.outside now.self.now.ends)
+                (generics.M-Mesh.back now.self.now.mesh (length now.u.now)) (generics.M-Mesh.fwd now.self.now.mesh (length now.u.now))
+                (length now.u.now) now.u.now in
+      (now.i ≤ length now.u.now)
+        × (now.ok ≡ true
+          → good now.left × (now.left ≡ l now.i)
+            × FacesAre generics.C (generics.F-FluxBlock.face_ieee now.self.now.flux) l r now.i now.f.old
+            × Size (2 ^ 42) now.wave × (now.wave ≡ top_side (generics.F-FluxBlock.speed_ieee now.self.now.flux) l r now.i));
+}
+
+abbrev pub impl-Space-C-for-Scheme-F-R-E-M-advance : (generics : _) → given.impl-Space-C-for-Scheme-F-R-E-M-advance-given generics
+impl-Space-C-for-Scheme-F-R-E-M-advance generics = record {
+  loop-i = λ now.
+      let l = line_left (generics.R-Reconstruction.minus_ieee now.self.now.rec) (generics.R-Reconstruction.plus_ieee now.self.now.rec)
+                (generics.E-Ends.outside now.self.now.ends)
+                (generics.M-Mesh.back now.self.now.mesh (length now.u.now)) (generics.M-Mesh.fwd now.self.now.mesh (length now.u.now))
+                (length now.u.now) now.u.now in
+      let r = line_right (generics.R-Reconstruction.minus_ieee now.self.now.rec) (generics.R-Reconstruction.plus_ieee now.self.now.rec)
+                (generics.E-Ends.outside now.self.now.ends)
+                (generics.M-Mesh.back now.self.now.mesh (length now.u.now)) (generics.M-Mesh.fwd now.self.now.mesh (length now.u.now))
+                (length now.u.now) now.u.now in
+      (now.i ≤ length now.u.now)
+        × ((i : ℕ) → i < now.i
+          → EachIs (2 ^ 100) generics.C
+              (new_side (generics.M-Mesh.new_ieee now.self.now.mesh i now.k) (generics.F-FluxBlock.face_ieee now.self.now.flux) l r now.u.now i)
+              (row now.out.old i));
+}
+
+abbrev pub mix_cell : (generics : _) → given.mix_cell-given generics
+mix_cell generics = record {
+  loop-c = λ now.
+      (now.c ≤ generics.C)
+        × ((j : ℕ) → j < now.c → at now.out j ≡ mix_ieee now.a now.b (at now.u.now j) (at now.e.now j));
+}
+
+abbrev pub mix : (generics : _) → given.mix-given generics
+mix generics = record {
+  loop-i = λ now. (now.i ≤ length now.u.now) × MixOf generics.C now.i now.a now.b now.u.now now.e.now now.w.old;
+}
+
+abbrev pub stages : (generics : _) → given.stages-given generics
+stages generics = record {
+  loop-s = λ now.
+      (now.s ≤ generics.K-Method.extra now.method.now)
+        × (now.ok ≡ true
+          → Stages generics.C (length now.u.now) (λ v. generics.S-Space.new_ieee now.space.now (length now.u.now) now.k v) (generics.S-Space.good now.space.now (length now.u.now))
+              (generics.K-Method.old now.method.now) (generics.K-Method.new now.method.now) now.s now.u.now now.w.old);
+}
+
+abbrev pub run : (generics : _) → given.run-given generics
+run generics = record {
+  loop-i = λ now.
+      let n = length now.args.u.old in
+      generics.R-TimeRule.good_time now.rule.now now.t
+        × (now.steps ≤ now.i)
+        × (now.ok ≡ true
+          → Runs (generics.S-Space.good now.space.now n)
+              (λ k v v'. Stages generics.C n (λ v. generics.S-Space.new_ieee now.space.now n k v) (generics.S-Space.good now.space.now n)
+              (generics.K-Method.old now.method.now) (generics.K-Method.new now.method.now)
+                (generics.K-Method.extra now.method.now) v v')
+              (generics.S-Space.wave_ieee now.space.now n) (generics.R-TimeRule.before_end now.rule.now)
+              (generics.R-TimeRule.lam_ieee now.rule.now) (generics.R-TimeRule.time_ieee now.rule.now)
+              now.steps now.t0 now.args.u.old now.t now.u.old
+            × generics.S-Space.good now.space.now n now.u.old);
+}
+
+abbrev pub impl-Mesh-for-Widths-a-check : given.impl-Mesh-for-Widths-a-check-given
+impl-Mesh-for-Widths-a-check = record {
+  loop-i = λ now. (now.i ≤ now.n) × ((j : ℕ) → j < now.i → WidthOk (at now.self.now.w.now j));
+}

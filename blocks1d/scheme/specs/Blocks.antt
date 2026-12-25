@@ -1,0 +1,208 @@
+from Prim.Native.Nat use suc, zero, ◌-◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use binary64
+from RattleFloats.Value use IsFinite, val
+from reals.Rational.Rat use inv, ◌//◌
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+use RattleIeee.Float as FloatBits
+use reals.Field.CompleteField as Real
+from reals.Dedekind.Real use ℝ_field
+from std.Bool use Bool, cond, true
+from std.List use ◌∷◌
+from std.Path use ◌≡◌
+pub from Rattle.blocks1d_core.specs use AllGood, EachIs, EachSize, Float, List, Size, [], at, half_f, larger_ieee, next, prev, real, row, total, update_ieee, zero_f, ℕ, ℝ
+
+-- f 0, …, f (n - 1)
+unfoldable pub tab : ℕ → (ℕ → Float) → List Float
+tab zero f = []
+tab (suc n) f = f 0 ∷ tab n (λ i. f (suc i))
+
+abbrev pub neg_ieee : Float → Float
+neg_ieee x = FloatBits.neg x
+
+-- max, min and minmod as in CFD_Lean
+abbrev pub max_ieee : (a b : Float) → Float
+max_ieee a b = cond (Compare.le a b) b a
+
+abbrev pub min_ieee : (a b : Float) → Float
+min_ieee a b = neg_ieee (max_ieee (neg_ieee a) (neg_ieee b))
+
+abbrev pub minmod_ieee : (a b : Float) → Float
+minmod_ieee a b = Ieee.add binary64 (max_ieee zero_f (min_ieee a b)) (min_ieee zero_f (max_ieee a b))
+
+-- Half of the limited slope of a cell with value b between the values a and c
+abbrev pub half_slope : (back fwd a b c : Float) → Float
+half_slope back fwd a b c =
+    Ieee.mul binary64
+      (minmod_ieee (Ieee.mul binary64 back (Ieee.sub binary64 b a)) (Ieee.mul binary64 fwd (Ieee.sub binary64 c b))) half_f
+
+abbrev pub muscl_minus : (back fwd a b c : Float) → Float
+muscl_minus back fwd a b c = Ieee.sub binary64 b (half_slope back fwd a b c)
+
+abbrev pub muscl_plus : (back fwd a b c : Float) → Float
+muscl_plus back fwd a b c = Ieee.add binary64 b (half_slope back fwd a b c)
+
+abbrev pub one_f : Float
+one_f = Bits.of_bits binary64 4607182418800017408
+
+-- A factor of a mesh: finite, small and larger than 0
+abbrev pub Factor : Float → Type 0
+Factor x = Size 1024 x × (Compare.lt zero_f x ≡ true)
+
+-- ---- Cells with their own widths
+
+-- A width: between 2^-10 and 2^10
+abbrev pub WidthOk : Float → Type 0
+WidthOk w = IsFinite w × Real.◌≤◌ (Real.rat (1 // 1024)) (real w) × Real.◌≤◌ (real w) (Real.whole 1024)
+
+abbrev pub div_ieee : Float → Float → Float
+div_ieee a b = Ieee.div binary64 a b
+
+-- The update of CFD_Lean for equal cells: u + dt * (-(right - left) / dx)
+abbrev pub spaced_ieee : (dx k u right left : Float) → Float
+spaced_ieee dx k u right left =
+    Ieee.add binary64 u (Ieee.mul binary64 k (div_ieee (FloatBits.neg (Ieee.sub binary64 right left)) dx))
+
+abbrev pub two_f : Float
+two_f = Bits.of_bits binary64 4611686018427387904
+
+-- What scales a difference between two cells with widths a and b to the width w: 2 w / (a + b)
+abbrev pub pair_factor : (w a b : Float) → Float
+pair_factor w a b = div_ieee (Ieee.mul binary64 two_f w) (Ieee.add binary64 a b)
+
+-- 1 / x in real numbers
+abbrev pub inverse : Float → ℝ
+inverse x = Real.rat (inv (val x))
+
+-- ---- n things in a line, and what is outside its two ends
+
+-- What is at the left of place i: `outside` at place 0
+unfoldable pub before : {A : Type 0} → (outside : A) → (inside : ℕ → A) → ℕ → A
+before outside inside zero = outside
+before outside inside (suc i) = inside i
+
+-- What is at place i of n: `outside` after the last one
+unfoldable pub until : {A : Type 0} → (outside : A) → (inside : ℕ → A) → (n i : ℕ) → A
+until outside inside zero i = outside
+until outside inside (suc n) zero = inside zero
+until outside inside (suc n) (suc i) = until outside (λ j. inside (suc j)) n i
+
+-- The value of a reconstruction in cell i of n. `outside near far` is the neighbour outside an end.
+abbrev pub trace : (rec : (back fwd : Float) → (a b c : List Float) → List Float)
+    → (outside : (near far : List Float) → List Float) → (back fwd : ℕ → Float) → (n : ℕ) → (u : List (List Float))
+    → ℕ → List Float
+trace rec outside back fwd n u i =
+    rec (back i) (fwd i) (before (outside (row u 0) (row u (n - 1))) (row u) i) (row u i)
+      (until (outside (row u (n - 1)) (row u 0)) (row u) n (suc i))
+
+-- The same value in a cell that is equal to its two neighbours
+abbrev pub still : (rec : (back fwd : Float) → (a b c : List Float) → List Float) → List Float → List Float
+still rec v = rec one_f one_f v v v
+
+-- ---- The n + 1 faces of n cells. Face i is at the left of cell i; the last face is at the right of the last cell.
+
+-- The state at the left side and at the right side of each face. Outside, a cell equal to the cell at this end is
+-- `near`, and the cell at the other end is `far`.
+abbrev pub line_left : (minus plus : (back fwd : Float) → (a b c : List Float) → List Float)
+    → (outside : (near far : List Float) → List Float) → (back fwd : ℕ → Float) → (n : ℕ) → (u : List (List Float))
+    → ℕ → List Float
+line_left minus plus outside back fwd n u =
+    before (outside (still plus (row u 0)) (trace plus outside back fwd n u (n - 1))) (trace plus outside back fwd n u)
+
+abbrev pub line_right : (minus plus : (back fwd : Float) → (a b c : List Float) → List Float)
+    → (outside : (near far : List Float) → List Float) → (back fwd : ℕ → Float) → (n : ℕ) → (u : List (List Float))
+    → ℕ → List Float
+line_right minus plus outside back fwd n u =
+    until (outside (still minus (row u (n - 1))) (trace minus outside back fwd n u 0)) (trace minus outside back fwd n u) n
+
+-- The first m rows of f are the faces between the states l and r
+abbrev pub FacesAre : (c : ℕ) → (face : List Float → List Float → ℕ → Float) → (l r : ℕ → List Float) → (m : ℕ)
+    → (f : List (List Float)) → Type 0
+FacesAre c face l r m f = (i : ℕ) → i <ℕ m → EachIs (2 ^ 60) c (face (l i) (r i)) (row f i)
+
+-- The largest of 0 and the speeds of the first m faces, compared one after the other
+unfoldable pub top_side : (speed : List Float → List Float → Float) → (l r : ℕ → List Float) → (m : ℕ) → Float
+top_side speed l r zero = zero_f
+top_side speed l r (suc m) = larger_ieee (top_side speed l r m) (speed (l m) (r m))
+
+-- Component c of the new cell i, from the cell and its two faces
+abbrev pub new_side : (new : (u right left : Float) → Float) → (face : List Float → List Float → ℕ → Float)
+    → (l r : ℕ → List Float) → (u : List (List Float)) → (i c : ℕ) → Float
+new_side new face l r u i c = new (at (row u i) c) (face (l (suc i)) (r (suc i)) c) (face (l i) (r i) c)
+
+-- ---- Time
+
+abbrev pub State : Type 0
+State = List (List Float)
+
+abbrev pub mix_ieee : (a b u e : Float) → Float
+mix_ieee a b u e = Ieee.add binary64 (Ieee.mul binary64 a u) (Ieee.mul binary64 b e)
+
+-- e is one forward-Euler step from u, for n cells with c components
+abbrev pub EulerOf : (c n : ℕ) → (new : State → ℕ → ℕ → Float) → (u e : State) → Type 0
+EulerOf c n new u e = (i : ℕ) → i <ℕ n → (j : ℕ) → j <ℕ c → at (row e i) j ≡ new u i j
+
+-- w = a u + b e in f64
+abbrev pub MixOf : (c n : ℕ) → (a b : Float) → (u e w : State) → Type 0
+MixOf c n a b u e w = (i : ℕ) → i <ℕ n → (j : ℕ) → j <ℕ c → at (row w i) j ≡ mix_ieee a b (at (row u i) j) (at (row e i) j)
+
+-- w comes from u by one Euler step E and m more stages: w_0 = E(u), w_(s+1) = a_s u + b_s E(w_s). Each w_s before the last is good.
+unfoldable pub Stages : (c n : ℕ) → (new : State → ℕ → ℕ → Float) → (good : State → Type 0) → (a b : ℕ → Float)
+    → (m : ℕ) → (u w : State) → Type 0
+Stages c n new good a b zero u w = EulerOf c n new u w
+Stages c n new good a b (suc m) u w =
+    (v : State) × (e : State) ×
+      Stages c n new good a b m u v × good v × EulerOf c n new v e × MixOf c n (a m) (b m) u e w
+
+-- (t, u) comes from (t0, u0) in `steps` steps. Every state before it is good and before the end time.
+-- lam and time are the rule: the step size and the new time, from the time and the largest speed.
+unfoldable pub Runs : (good : State → Type 0) → (step : Float → State → State → Type 0) → (wave : State → Float)
+    → (before_end : Float → Bool) → (lam time : Float → Float → Float)
+    → (steps : ℕ) → (t0 : Float) (u0 : State) (t : Float) (u : State) → Type 0
+Runs good step wave before_end lam time zero t0 u0 t u = (t ≡ t0) × (u ≡ u0)
+Runs good step wave before_end lam time (suc m) t0 u0 t u =
+    (t' : Float) × (u' : State) ×
+      Runs good step wave before_end lam time m t0 u0 t' u'
+        × good u' × (before_end t' ≡ true) × (t ≡ time t' (wave u')) × step (lam t' (wave u')) u' u
+
+-- ---- One Euler step in real numbers
+
+abbrev pub one_r : ℝ
+one_r = Real.whole 1
+
+abbrev pub zero_r : ℝ
+zero_r = Real.𝟘
+
+abbrev pub times : ℝ → ℝ → ℝ
+times a b = Real.◌*◌ a b
+
+abbrev pub less : ℝ → ℝ → ℝ
+less a b = Real.◌-◌ a b
+
+-- Component c of the new cell i, from the f64 cells u and the f64 states l and r at the faces
+abbrev pub exact_line : (rate : ℕ → ℝ) → (face : List Float → List Float → ℕ → ℝ) → (l r : ℕ → List Float)
+    → (u : List (List Float)) → (c i : ℕ) → ℝ
+exact_line rate face l r u c i =
+    less (real (at (row u i) c)) (times (rate i) (less (face (l (suc i)) (r (suc i)) c) (face (l i) (r i) c)))
+
+abbrev pub net_line : (face : List Float → List Float → ℕ → ℝ) → (l r : ℕ → List Float) → (n c : ℕ) → ℝ
+net_line face l r n c = less (face (l n) (r n) c) (face (l 0) (r 0) c)
+
+abbrev pub plus : ℝ → ℝ → ℝ
+plus a b = Real.◌+◌ a b
+
+abbrev pub blend : (a b x y : ℝ) → ℝ
+blend a b x y = plus (times a x) (times b y)
+
+abbrev pub not_less : ℝ → ℝ → Type 0
+not_less a b = Real.◌≤◌ b a
+
+-- 3/4 and 1/4, then the f64 numbers nearest to 1/3 and 2/3
+unfoldable pub rk3_old : ℕ → Float
+rk3_old zero = Bits.of_bits binary64 4604930618986332160
+rk3_old (suc s) = Bits.of_bits binary64 4599676419421066581
+
+unfoldable pub rk3_new : ℕ → Float
+rk3_new zero = Bits.of_bits binary64 4598175219545276416
+rk3_new (suc s) = Bits.of_bits binary64 4604180019048437077

@@ -1,0 +1,266 @@
+-- The n + 1 faces and the update, for all blocks at once.
+from RattleGenerated.Prelude use ThisTarget
+mod Faces {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use val
+from RattleLanguage.Target use address_space
+from native.List use get_elem?, length, set
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from std.Bool use false, true, true≢false
+from std.List use List
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read_row, upto, write_row
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of
+from Rattle.blocks1d_scheme.crate.needs {𝓁} use
+    impl-Space-C-for-Scheme-F-R-E-M-advance-advance_cell-out-requires-goal,
+    impl-Space-C-for-Scheme-F-R-E-M-advance-loop-i-preserved-goal,
+    impl-Space-C-for-Scheme-F-R-E-M-faces-loop-i-init-goal,
+    impl-Space-C-for-Scheme-F-R-E-M-faces-loop-i-preserved-goal,
+    impl-Space-C-for-Scheme-F-R-E-M-faces-returns-goal,
+    impl-Space-C-for-Scheme-F-R-E-M-faces-traces-still_first-requires-goal,
+    impl-Space-C-for-Scheme-F-R-E-M-faces-traces-still_last-requires-goal,
+    impl-Space-C-for-Scheme-F-R-E-M-faces-traces_of-first-requires-goal,
+    impl-Space-C-for-Scheme-F-R-E-M-faces-traces_of-last-requires-goal,
+    impl-Space-C-for-Scheme-F-R-E-M-check-loop-i-preserved-goal,
+    sides_of-traces_of-t-requires-goal
+from Rattle.blocks1d_scheme.specs use
+    EachIs, EachSize, FacesAre, Size, at, before, larger_ieee, line_left, line_right, new_side, row, still, trace, until, zero_f
+from Rattle.blocks1d_scheme.specs.Blocks use top_side
+from Rattle.blocks1d_scheme.specs.Lemmas.Zeros use one_size
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use before_first, before_next, until_end, until_inside
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+zero_small : Size (2 ^ 42) zero_f
+unfolding val
+zero_small =
+    size_of (2 ^ 42) zero_f (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+-- One more face
+next_face : (c : ℕ) (face : List Float → List Float → ℕ → Float) (speed : List Float → List Float → Float)
+    (l r : ℕ → List Float) (f : List (List Float)) (i : ℕ) (a b g : List Float) (gw w w' : Float)
+    → a ≡ l i → b ≡ r i → i <ℕ length f
+    → EachIs (2 ^ 60) c (face a b) g → gw ≡ speed a b
+    → FacesAre c face l r i f → w ≡ top_side speed l r i → w' ≡ larger_ieee w gw
+    → FacesAre c face l r (suc i) (set f i g) × (w' ≡ top_side speed l r (suc i))
+unfolding top_side
+next_face c face speed l r f i a b g gw w w' a_is b_is inside made gw_is old top new =
+    ( λ k lt.
+        write_row (λ k x. EachIs (2 ^ 60) c (face (l k) (r k)) x) f i g inside
+          (subst (λ z. EachIs (2 ^ 60) c (face (l i) z) g) b_is (subst (λ z. EachIs (2 ^ 60) c (face z b) g) a_is made))
+          old k lt,
+      new ∙ ap₂ larger_ieee top (gw_is ∙ ap₂ speed a_is b_is) )
+
+pub sides_of-traces_of-t-requires : sides_of-traces_of-t-requires-goal
+sides_of-traces_of-t-requires generics known =
+    let (mesh, all, inside) = known.requires in
+    (mesh, inside, λ j lt. generics.F-FluxBlock.small known.args.it.now.flux _ (all j lt))
+
+pub impl-Space-C-for-Scheme-F-R-E-M-check-loop-i-preserved : impl-Space-C-for-Scheme-F-R-E-M-check-loop-i-preserved-goal
+impl-Space-C-for-Scheme-F-R-E-M-check-loop-i-preserved generics known =
+    let i = known.loop-i.i in
+    let u = known.args.u.now in
+    let inside : i <ℕ length u = omega (known.loop-i-test.is, known.len-2.ensures.value) in
+    let good = generics.F-FluxBlock.good known.args.self.now.flux in
+    let next_i = count_up i (length u) (address_space known.target) inside known.ranges.u-length in
+    ( omega (next_i, inside),
+      λ passed.
+        elim known.if-not-check.branch [
+        | inl w ↦ absurd (true≢false (sym passed ∙ w.ok-is))
+        | inr w ↦
+            let (mesh, old) = known.loop-i.invariant.1 (sym w.ok-is ∙ passed) in
+            ( mesh,
+              λ k lt.
+                upto (λ k. good (row u k)) i
+                  (subst good (sym (read_row u i (length u) known.element-u.is inside refl))
+                    (known.check.ensures.value w.if-not-check.is))
+                  old k (omega (lt, next_i)) )
+        ] )
+
+-- ---- All faces
+
+pub impl-Space-C-for-Scheme-F-R-E-M-faces-traces_of-first-requires : impl-Space-C-for-Scheme-F-R-E-M-faces-traces_of-first-requires-goal
+impl-Space-C-for-Scheme-F-R-E-M-faces-traces_of-first-requires generics known =
+    let (good, _) = known.requires in
+    ( good.0, omega (known.if-n-eq0.is, known.len-n.ensures.value),
+      λ j lt. generics.F-FluxBlock.small known.args.self.now.flux _ (good.1 j lt) )
+
+pub impl-Space-C-for-Scheme-F-R-E-M-faces-traces_of-last-requires : impl-Space-C-for-Scheme-F-R-E-M-faces-traces_of-last-requires-goal
+impl-Space-C-for-Scheme-F-R-E-M-faces-traces_of-last-requires generics known =
+    let (good, _) = known.requires in
+    ( good.0, omega (known.if-n-eq0.is, known.len-n.ensures.value),
+      λ j lt. generics.F-FluxBlock.small known.args.self.now.flux _ (good.1 j lt) )
+
+pub impl-Space-C-for-Scheme-F-R-E-M-faces-traces-still_first-requires : impl-Space-C-for-Scheme-F-R-E-M-faces-traces-still_first-requires-goal
+impl-Space-C-for-Scheme-F-R-E-M-faces-traces-still_first-requires generics known =
+    let inside : 0 <ℕ length known.args.u.now = omega (known.if-n-eq0.is, known.len-n.ensures.value) in
+    let small : EachSize 1024 generics.C known.element-u.value =
+          generics.F-FluxBlock.small known.args.self.now.flux _
+            (subst (generics.F-FluxBlock.good known.args.self.now.flux) (read_row _ _ _ known.element-u.is inside refl)
+              (known.requires.0.1 _ inside)) in
+    (one_size, one_size, small, small, small)
+
+pub impl-Space-C-for-Scheme-F-R-E-M-faces-traces-still_last-requires : impl-Space-C-for-Scheme-F-R-E-M-faces-traces-still_last-requires-goal
+impl-Space-C-for-Scheme-F-R-E-M-faces-traces-still_last-requires generics known =
+    let inside : known.len-n.result - 1 <ℕ length known.args.u.now = omega (known.if-n-eq0.is, known.len-n.ensures.value) in
+    let small : EachSize 1024 generics.C known.element-u-2.value =
+          generics.F-FluxBlock.small known.args.self.now.flux _
+            (subst (generics.F-FluxBlock.good known.args.self.now.flux) (read_row _ _ _ known.element-u-2.is inside refl)
+              (known.requires.0.1 _ inside)) in
+    (one_size, one_size, small, small, small)
+
+pub impl-Space-C-for-Scheme-F-R-E-M-faces-loop-i-init : impl-Space-C-for-Scheme-F-R-E-M-faces-loop-i-init-goal
+unfolding top_side
+impl-Space-C-for-Scheme-F-R-E-M-faces-loop-i-init generics known =
+    let u = known.args.u.now in
+    let n_is : known.len-n.result ≡ length u = known.len-n.ensures.value in
+    let any : 0 <ℕ length u = omega (known.if-n-eq0.is, n_is) in
+    let plus = generics.R-Reconstruction.plus_ieee known.args.self.now.rec in
+    let first_is = sym (read_row u 0 _ known.element-u.is any refl) in
+    let near : known.traces-still_first.result.plus ≡ still plus (row u 0) =
+          known.traces-still_first.ensures.value.1 ∙ ap (still plus) first_is in
+    let far = known.traces_of-last.ensures.value.1 in
+    ( omega tt,
+      λ _.
+        ( known.check.ensures.value known.if-not-check.is,
+          known.outside-left.ensures.value
+            ∙ ap₂ (generics.E-Ends.outside known.args.self.now.ends) near
+                (subst (λ z. known.traces_of-last.result.plus
+                    ≡ trace plus (generics.E-Ends.outside known.args.self.now.ends)
+                        (generics.M-Mesh.back known.args.self.now.mesh (length u)) (generics.M-Mesh.fwd known.args.self.now.mesh (length u))
+                        (length u) u (z - 1)) n_is far)
+            ∙ sym (before_first _ _),
+          λ k lt. absurd (omega lt),
+          zero_small, refl ) )
+
+pub impl-Space-C-for-Scheme-F-R-E-M-faces-loop-i-preserved : impl-Space-C-for-Scheme-F-R-E-M-faces-loop-i-preserved-goal
+impl-Space-C-for-Scheme-F-R-E-M-faces-loop-i-preserved generics known =
+    let u = known.args.u.now in
+    let n = length u in
+    let i = known.loop-i.i in
+    let inside : i <ℕ n = omega (known.loop-i-test.is, known.len-n.ensures.value) in
+    let next_i = count_up i n (address_space known.target) inside known.ranges.u-length in
+    let l = line_left (generics.R-Reconstruction.minus_ieee known.args.self.now.rec)
+          (generics.R-Reconstruction.plus_ieee known.args.self.now.rec) (generics.E-Ends.outside known.args.self.now.ends)
+          (generics.M-Mesh.back known.args.self.now.mesh (length known.args.u.now))
+          (generics.M-Mesh.fwd known.args.self.now.mesh (length known.args.u.now)) (length known.args.u.now) known.args.u.now in
+    let r = line_right (generics.R-Reconstruction.minus_ieee known.args.self.now.rec)
+          (generics.R-Reconstruction.plus_ieee known.args.self.now.rec) (generics.E-Ends.outside known.args.self.now.ends)
+          (generics.M-Mesh.back known.args.self.now.mesh (length known.args.u.now))
+          (generics.M-Mesh.fwd known.args.self.now.mesh (length known.args.u.now)) (length known.args.u.now) known.args.u.now in
+    let face = generics.F-FluxBlock.face_ieee known.args.self.now.flux in
+    let speed = generics.F-FluxBlock.speed_ieee known.args.self.now.flux in
+    ( omega (next_i, inside),
+      λ passed.
+        elim known.after-if-ok.branch [
+        | inl w ↦
+            let (left_good, left_is, old, wave_in, wave_is) = known.loop-i.invariant.1 w.if-ok.is in
+            let (minus_is, plus_is, both) = known.sides_of-t.ensures.value in
+            let (made, (_, speed_is)) = w.face-g.ensures.value in
+            let (top_in, top_is) = w.larger-wave.ensures.value in
+            let in_f : i <ℕ length known.loop-i.f =
+                  omega (inside, known.loop-i.f-keeps_length, known.requires.1) in
+            let right_is : known.sides_of-t.result.minus ≡ r i = minus_is ∙ sym (until_inside _ _ n i inside) in
+            let (more, top) =
+                  next_face generics.C face speed l r known.loop-i.f i _ _ _ _ _ _ left_is right_is in_f made speed_is old wave_is
+                    (w.wave-is ∙ top_is) in
+            ( subst (generics.F-FluxBlock.good known.args.self.now.flux) (sym w.left-is) (both w.if-ok-then-ok.is).1,
+              w.left-is ∙ plus_is ∙ sym (before_next _ _ i) ∙ ap l (sym next_i),
+              λ k lt. subst (λ z. EachIs (2 ^ 60) generics.C (face (l k) (r k)) (row z k)) (sym w.f-is) (more k (omega (lt, next_i))),
+              subst (Size (2 ^ 42)) (sym w.wave-is) top_in,
+              top ∙ ap (top_side speed l r) (sym next_i) )
+        | inr w ↦ absurd (true≢false (sym passed ∙ w.ok-is))
+        ] )
+
+pub impl-Space-C-for-Scheme-F-R-E-M-faces-returns : impl-Space-C-for-Scheme-F-R-E-M-faces-returns-goal
+impl-Space-C-for-Scheme-F-R-E-M-faces-returns generics known _ =
+    let u = known.args.u.now in
+    let n = length u in
+    let n_is : known.len-n.result ≡ n = known.len-n.ensures.value in
+    let any : 0 <ℕ n = omega (known.if-n-eq0.is, n_is) in
+    let minus = generics.R-Reconstruction.minus_ieee known.args.self.now.rec in
+    let l = line_left (generics.R-Reconstruction.minus_ieee known.args.self.now.rec)
+          (generics.R-Reconstruction.plus_ieee known.args.self.now.rec) (generics.E-Ends.outside known.args.self.now.ends)
+          (generics.M-Mesh.back known.args.self.now.mesh (length known.args.u.now))
+          (generics.M-Mesh.fwd known.args.self.now.mesh (length known.args.u.now)) (length known.args.u.now) known.args.u.now in
+    let r = line_right (generics.R-Reconstruction.minus_ieee known.args.self.now.rec)
+          (generics.R-Reconstruction.plus_ieee known.args.self.now.rec) (generics.E-Ends.outside known.args.self.now.ends)
+          (generics.M-Mesh.back known.args.self.now.mesh (length known.args.u.now))
+          (generics.M-Mesh.fwd known.args.self.now.mesh (length known.args.u.now)) (length known.args.u.now) known.args.u.now in
+    let face = generics.F-FluxBlock.face_ieee known.args.self.now.flux in
+    let speed = generics.F-FluxBlock.speed_ieee known.args.self.now.flux in
+    let end_i : known.loop-i.i ≡ n = omega (known.loop-i.invariant.0, known.loop-i-test.is, n_is) in
+    let (_, left_is, old, wave_in, wave_is) = known.loop-i.invariant.1 known.if-not-ok.is in
+    let (made, (_, speed_is)) = known.face-g-2.ensures.value in
+    let (top_in, top_is) = known.larger.ensures.value in
+    let last_is : known.element-u-2.value ≡ row u (n - 1) =
+          sym (read_row u _ n known.element-u-2.is (omega (any, n_is)) refl) ∙ ap (λ z. row u (z - 1)) n_is in
+    let right_is : known.outside-end.result ≡ r n =
+          known.outside-end.ensures.value
+            ∙ ap₂ (generics.E-Ends.outside known.args.self.now.ends)
+                (known.traces-still_last.ensures.value.0 ∙ ap (still minus) last_is) known.traces_of-first.ensures.value.0
+            ∙ sym (until_end _ _ n) in
+    let (more, top) =
+          next_face generics.C face speed l r known.loop-i.f n _ _ _ _ _ _ (left_is ∙ ap l end_i) right_is
+            (omega (known.loop-i.f-keeps_length, known.requires.1)) made speed_is
+            (subst (λ z. FacesAre generics.C face l r z known.loop-i.f) end_i old) (wave_is ∙ ap (top_side speed l r) end_i) top_is in
+    let end_f : known.args.f.new ≡ set known.loop-i.f n known.face-g-2.result.flux =
+          known.end-f ∙ ap (λ z. set known.loop-i.f z known.face-g-2.result.flux) n_is in
+    (subst (FacesAre generics.C face l r (suc n)) (sym end_f) more, top_in, top)
+
+-- ---- The update of all cells
+
+pub impl-Space-C-for-Scheme-F-R-E-M-advance-advance_cell-out-requires : impl-Space-C-for-Scheme-F-R-E-M-advance-advance_cell-out-requires-goal
+impl-Space-C-for-Scheme-F-R-E-M-advance-advance_cell-out-requires generics known =
+    let n_is = known.len-n.ensures.value in
+    let inside : known.loop-i.i <ℕ length known.args.u.now = omega (known.loop-i-test.is, n_is) in
+    let (good, held, f_long, _, k_in) = known.requires in
+    let face_in : (i : ℕ) (x : List Float) → get_elem? known.args.f.now i ≡ some x → i <ℕ suc (length known.args.u.now)
+              → EachSize (2 ^ 60) generics.C x =
+          λ i x is lt. subst (EachSize (2 ^ 60) generics.C) (read_row _ i _ is lt f_long) (λ c c_in. (held i lt c c_in).0) in
+    ( subst (generics.M-Mesh.good known.args.self.now.mesh) (sym n_is) good.0, known.loop-i-test.is, k_in,
+      subst (EachSize 1024 generics.C) (read_row _ _ _ known.element-u.is inside refl)
+        (generics.F-FluxBlock.small known.args.self.now.flux _ (good.1 _ inside)),
+      face_in _ _ known.element-f.is (omega inside),
+      face_in _ _ known.element-f-2.is (omega inside) )
+
+pub impl-Space-C-for-Scheme-F-R-E-M-advance-loop-i-preserved : impl-Space-C-for-Scheme-F-R-E-M-advance-loop-i-preserved-goal
+impl-Space-C-for-Scheme-F-R-E-M-advance-loop-i-preserved generics known =
+    let u = known.args.u.now in
+    let n = length u in
+    let i = known.loop-i.i in
+    let inside : i <ℕ n = omega (known.loop-i-test.is, known.len-n.ensures.value) in
+    let next_i = count_up i n (address_space known.target) inside known.ranges.u-length in
+    let l = line_left (generics.R-Reconstruction.minus_ieee known.args.self.now.rec)
+          (generics.R-Reconstruction.plus_ieee known.args.self.now.rec) (generics.E-Ends.outside known.args.self.now.ends)
+          (generics.M-Mesh.back known.args.self.now.mesh (length known.args.u.now))
+          (generics.M-Mesh.fwd known.args.self.now.mesh (length known.args.u.now)) (length known.args.u.now) known.args.u.now in
+    let r = line_right (generics.R-Reconstruction.minus_ieee known.args.self.now.rec)
+          (generics.R-Reconstruction.plus_ieee known.args.self.now.rec) (generics.E-Ends.outside known.args.self.now.ends)
+          (generics.M-Mesh.back known.args.self.now.mesh (length known.args.u.now))
+          (generics.M-Mesh.fwd known.args.self.now.mesh (length known.args.u.now)) (length known.args.u.now) known.args.u.now in
+    let face = generics.F-FluxBlock.face_ieee known.args.self.now.flux in
+    let new : ℕ → Float → Float → Float → Float = λ i. generics.M-Mesh.new_ieee known.args.self.now.mesh i known.args.k in
+    let (_, held, f_long, out_long, _) = known.requires in
+    let u_is = sym (read_row u i n known.element-u.is inside refl) in
+    let right_is : known.element-f.value ≡ row known.args.f.now (suc i) =
+          sym (read_row _ _ (suc n) known.element-f.is (omega inside) f_long) ∙ ap (row known.args.f.now) (omega tt) in
+    let left_is = sym (read_row known.args.f.now i (suc n) known.element-f-2.is (omega inside) f_long) in
+    let made : EachIs (2 ^ 100) generics.C (new_side (new i) face l r u i) known.advance_cell-out.result =
+          λ c c_in.
+            let (small, is) = known.advance_cell-out.ensures.value c c_in in
+            ( small,
+              is
+              ∙ ap (λ z. new i (at z c) (at known.element-f.value c) (at known.element-f-2.value c)) u_is
+              ∙ ap₂ (new i (at (row u i) c))
+                  (ap (λ z. at z c) right_is ∙ (held (suc i) (omega inside) c c_in).1)
+                  (ap (λ z. at z c) left_is ∙ (held i (omega inside) c c_in).1) ) in
+    ( omega (next_i, inside),
+      λ k lt.
+        write_row (λ k x. EachIs (2 ^ 100) generics.C (new_side (new k) face l r u k) x) known.loop-i.out i _
+          (omega (inside, known.loop-i.out-keeps_length, out_long)) made known.loop-i.invariant.1 k (omega (lt, next_i)) )

@@ -1,0 +1,184 @@
+from RattleGenerated.Prelude use ThisTarget, ⊤
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use val
+from RattleFloats.Proofs.Real use rat_mono
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use ◌//◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use RattleIeee.Arithmetic as Ieee
+from std.List use List
+from std.Path use ap, ap₂, refl, subst, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.crate.declarations {𝓁} use FluxBlock-Members
+from Rattle.blocks1d_scheme.crate.declarations {𝓁} use Ends-Members, Mesh-Members, Method-Members, Reconstruction-Members, Space-Members
+from Rattle.blocks1d_scheme.specs use
+    AllGood, EachSize, Factor, State, WidthOk, at, blend, half_f, inverse, next, not_less, pair_factor, plus, prev, exact_line, less, line_left, line_right, muscl_minus, muscl_plus, net_line, one_f, one_r, row, tab, times, total, zero_f, zero_r
+from Rattle.blocks1d_scheme.specs.Lemmas.Blend use blend_same, total_blend
+from Rattle.blocks1d_scheme.specs.Lemmas.Line use line_balance, line_closed, line_steady
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use tab_same
+from Rattle.blocks1d_scheme.specs.Lemmas.Widths use factor_ok, inverse_cancels, wide_of
+from Rattle.blocks1d_core.specs.Lemmas.Ring use prev_inside
+from native.List use length
+from Rattle.blocks1d_scheme.specs.Lemmas.Zeros use one_size, slope_still
+from Rattle.blocks1d_scheme.types use Constant, ForwardEuler, Minmod, Outflow, Periodic, Scheme, Spaced, SspRk2, Uniform, Widths
+
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+mod _ (C : ℕ) where
+  pub impl-Reconstruction-C-for-Constant-still : (it : Constant) (back fwd : Float) (v : List Float)
+      → Factor back → Factor fwd → EachSize 1024 C v → (v ≡ v) × (v ≡ v)
+  impl-Reconstruction-C-for-Constant-still _ _ _ _ _ _ _ = (refl, refl)
+
+  pub impl-Reconstruction-C-for-Minmod-still : (it : Minmod) (back fwd : Float) (v : List Float)
+      → Factor back → Factor fwd → EachSize 1024 C v
+      → (tab C (λ k. muscl_minus back fwd (at v k) (at v k) (at v k)) ≡ tab C (λ k. muscl_minus one_f one_f (at v k) (at v k) (at v k)))
+        × (tab C (λ k. muscl_plus back fwd (at v k) (at v k) (at v k)) ≡ tab C (λ k. muscl_plus one_f one_f (at v k) (at v k) (at v k)))
+  impl-Reconstruction-C-for-Minmod-still _ back fwd v b f small =
+      ( tab_same C _ _ λ k lt. ap (λ z. Ieee.sub binary64 (at v k) z) (slope_still back fwd (at v k) b f (small k lt).0),
+        tab_same C _ _ λ k lt. ap (λ z. Ieee.add binary64 (at v k) z) (slope_still back fwd (at v k) b f (small k lt).0) )
+
+  pub impl-Ends-C-for-Periodic-joined : (it : Periodic) → ⊤ → (near far : List Float) → far ≡ far
+  impl-Ends-C-for-Periodic-joined _ _ _ _ = refl
+
+  pub impl-Ends-C-for-Periodic-flat : (it : Periodic) (v : List Float) → v ≡ v
+  impl-Ends-C-for-Periodic-flat _ _ = refl
+
+  pub impl-Ends-C-for-Periodic-small : (it : Periodic) (near far : List Float)
+      → EachSize 1024 C near → EachSize 1024 C far → EachSize 1024 C far
+  impl-Ends-C-for-Periodic-small _ _ _ _ f = f
+
+  pub impl-Ends-C-for-Outflow-joined : (it : Outflow) → ⊥ → (near far : List Float) → near ≡ far
+  impl-Ends-C-for-Outflow-joined _ never _ _ = absurd never
+
+  pub impl-Ends-C-for-Outflow-flat : (it : Outflow) (v : List Float) → v ≡ v
+  impl-Ends-C-for-Outflow-flat _ _ = refl
+
+  pub impl-Ends-C-for-Outflow-small : (it : Outflow) (near far : List Float)
+      → EachSize 1024 C near → EachSize 1024 C far → EachSize 1024 C near
+  impl-Ends-C-for-Outflow-small _ _ _ n _ = n
+
+pub impl-Mesh-for-Uniform-positive : (it : Uniform) (n i : ℕ) → ⊤ → i < n → Factor one_f × Factor one_f
+impl-Mesh-for-Uniform-positive _ _ _ _ _ = ((one_size, refl), (one_size, refl))
+
+pub impl-Mesh-for-Uniform-fits : (it : Uniform) (n : ℕ) (k : ℝ) (i : ℕ) → ⊤ → i < n → times one_r k ≡ k
+impl-Mesh-for-Uniform-fits _ _ k _ _ _ = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+rate_fits : (w : Float) (k : ℝ) → WidthOk w → times (real w) (times k (inverse w)) ≡ k
+rate_fits w k good =
+    let one = inverse_cancels w (wide_of _ good) in
+    (RS.ring (reify RS.atom) unfold RS.alike in tt) ∙ ap (times k) one ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+pub impl-Mesh-for-Spaced-positive : (it : Spaced) (n i : ℕ) → WidthOk it.dx → i < n → Factor one_f × Factor one_f
+impl-Mesh-for-Spaced-positive _ _ _ _ _ = ((one_size, refl), (one_size, refl))
+
+pub impl-Mesh-for-Spaced-fits : (it : Spaced) (n : ℕ) (k : ℝ) (i : ℕ) → WidthOk it.dx → i < n
+    → times (real it.dx) (times k (inverse it.dx)) ≡ k
+impl-Mesh-for-Spaced-fits it n k i good lt = rate_fits it.dx k good
+
+abbrev WidthsGood : (it : Widths) (n : ℕ) → Type 0
+WidthsGood it n = (length it.w.now ≡ n) × ((i : ℕ) → i < n → WidthOk (at it.w.now i))
+
+pub impl-Mesh-for-Widths-a-fits : (it : Widths) (n : ℕ) (k : ℝ) (i : ℕ) → WidthsGood it n → i < n
+    → times (real (at it.w.now i)) (times k (inverse (at it.w.now i))) ≡ k
+impl-Mesh-for-Widths-a-fits it n k i good lt = rate_fits (at it.w.now i) k (good.1 i lt)
+
+pub impl-Mesh-for-Widths-a-positive : (it : Widths) (n i : ℕ) → WidthsGood it n → i < n
+    → Factor (pair_factor (at it.w.now i) (at it.w.now (prev n i)) (at it.w.now i))
+      × Factor (pair_factor (at it.w.now i) (at it.w.now i) (at it.w.now (next n i)))
+impl-Mesh-for-Widths-a-positive it n i good lt =
+    let here = wide_of _ (good.1 i lt) in
+    let left = wide_of _ (good.1 (prev n i) (prev_inside n i lt)) in
+    let right = wide_of _ (good.1 (next n i) (omega lt)) in
+    ( factor_ok _ _ _ here left here (lin left.1 (reify atom) unfold follows in tt),
+      factor_ok _ _ _ here here right (lin right.1 (reify atom) unfold follows in tt) )
+
+mod _ (C : ℕ) (F R E M : Type 0) (F-FluxBlock : FluxBlock-Members F C) (R-Reconstruction : Reconstruction-Members R C)
+    (E-Ends : Ends-Members E C) (M-Mesh : Mesh-Members M) where
+  abbrev l : (it : Scheme F R E M) (n : ℕ) (u : List (List Float)) → ℕ → List Float
+  l it n u =
+      line_left (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+        (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u
+
+  abbrev r : (it : Scheme F R E M) (n : ℕ) (u : List (List Float)) → ℕ → List Float
+  r it n u =
+      line_right (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+        (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u
+
+  abbrev Good : (it : Scheme F R E M) (n : ℕ) (u : List (List Float)) → Type 0
+  Good it n u = M-Mesh.good it.mesh n × AllGood n (F-FluxBlock.good it.flux) u
+
+  pub impl-Space-C-for-Scheme-F-R-E-M-small : (it : Scheme F R E M) (n : ℕ) (u : List (List Float))
+      → Good it n u → (i : ℕ) → i < n → EachSize 1024 C (row u i)
+  impl-Space-C-for-Scheme-F-R-E-M-small it n u (_, all) i lt = F-FluxBlock.small it.flux _ (all i lt)
+
+  pub impl-Space-C-for-Scheme-F-R-E-M-balance : (it : Scheme F R E M) (n : ℕ) (k : ℝ) (u : List (List Float)) (c : ℕ)
+      → Good it n u
+      → total n (λ i. times (M-Mesh.width it.mesh i) (exact_line (M-Mesh.rate it.mesh k) (F-FluxBlock.face_real it.flux) (l it n u) (r it n u) u c i))
+        ≡ less (total n (λ i. times (M-Mesh.width it.mesh i) (real (at (row u i) c))))
+            (times k (net_line (F-FluxBlock.face_real it.flux) (l it n u) (r it n u) n c))
+  impl-Space-C-for-Scheme-F-R-E-M-balance it n k u c (good, _) =
+      line_balance n k (M-Mesh.width it.mesh) (M-Mesh.rate it.mesh k) (λ i. real (at (row u i) c))
+        (λ i. F-FluxBlock.face_real it.flux (l it n u i) (r it n u i) c) (λ i lt. M-Mesh.fits it.mesh n k i good lt)
+
+  pub impl-Space-C-for-Scheme-F-R-E-M-kept : (it : Scheme F R E M) (n : ℕ) (u : List (List Float)) (c : ℕ)
+      → E-Ends.closed it.ends → net_line (F-FluxBlock.face_real it.flux) (l it n u) (r it n u) n c ≡ zero_r
+  impl-Space-C-for-Scheme-F-R-E-M-kept it n u c shut =
+      line_closed (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends) (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) u n (F-FluxBlock.face_real it.flux) c (E-Ends.joined it.ends shut)
+
+  pub impl-Space-C-for-Scheme-F-R-E-M-steady : (it : Scheme F R E M) (n : ℕ) (k : ℝ) (u : List (List Float)) (v : List Float) (c i : ℕ)
+      → Good it n u → ((j : ℕ) → j < n → row u j ≡ v) → i < n
+      → exact_line (M-Mesh.rate it.mesh k) (F-FluxBlock.face_real it.flux) (l it n u) (r it n u) u c i ≡ real (at v c)
+  impl-Space-C-for-Scheme-F-R-E-M-steady it n k u v c i (good, all) same lt =
+      let v_in : EachSize 1024 C v =
+            subst (EachSize 1024 C) (same i lt) (F-FluxBlock.small it.flux _ (all i lt)) in
+      line_steady (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends) (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) u n v same (E-Ends.flat it.ends)
+        (λ j j_in.
+          let (b, f) = M-Mesh.positive it.mesh n j good j_in in
+          R-Reconstruction.still it.rec _ _ v b f v_in)
+        (M-Mesh.rate it.mesh k) (F-FluxBlock.face_real it.flux) c i lt
+
+mod _ (C : ℕ) (S K : Type 0) (S-Space : Space-Members S C) (K-Method : Method-Members K) where
+  pub impl-ExactStage-C-S-for-K-balance : (it : K) (space : S) (n s : ℕ) (k : ℝ) (u w : State) (c : ℕ) → S-Space.good space n w
+      → total n (λ i. times (S-Space.width space i)
+            (blend (real (K-Method.old it s)) (real (K-Method.new it s)) (real (at (row u i) c)) (S-Space.exact space n k w c i)))
+        ≡ blend (real (K-Method.old it s)) (real (K-Method.new it s))
+            (total n (λ i. times (S-Space.width space i) (real (at (row u i) c))))
+            (less (total n (λ i. times (S-Space.width space i) (real (at (row w i) c)))) (times k (S-Space.net space n w c)))
+  impl-ExactStage-C-S-for-K-balance it space n s k u w c good =
+      total_blend n (real (K-Method.old it s)) (real (K-Method.new it s)) (S-Space.width space) (λ i. real (at (row u i) c))
+        (S-Space.exact space n k w c)
+      ∙ ap (blend (real (K-Method.old it s)) (real (K-Method.new it s)) (total n (λ i. times (S-Space.width space i) (real (at (row u i) c)))))
+          (S-Space.balance space n k w c good)
+
+  pub impl-ExactStage-C-S-for-K-steady : (it : K) (space : S) (n s : ℕ) (k : ℝ) (u w : State) (v : List Float) (c i : ℕ)
+      → S-Space.good space n w → ((j : ℕ) → j < n → (row u j ≡ v) × (row w j ≡ v)) → i < n
+      → blend (real (K-Method.old it s)) (real (K-Method.new it s)) (real (at (row u i) c)) (S-Space.exact space n k w c i)
+        ≡ times (plus (real (K-Method.old it s)) (real (K-Method.new it s))) (real (at v c))
+  impl-ExactStage-C-S-for-K-steady it space n s k u w v c i good same lt =
+      ap₂ (blend (real (K-Method.old it s)) (real (K-Method.new it s))) (ap (λ z. real (at z c)) (same i lt).0)
+        (S-Space.steady space n k w v c i good (λ j j_in. (same j j_in).1) lt)
+      ∙ blend_same (real (K-Method.old it s)) (real (K-Method.new it s)) (real (at v c))
+
+pub impl-Convex-for-ForwardEuler-convex : (it : ForwardEuler) (s : ℕ) → s < 0
+    → not_less (real zero_f) zero_r × not_less (real zero_f) zero_r × (plus (real zero_f) (real zero_f) ≡ one_r)
+impl-Convex-for-ForwardEuler-convex _ _ never = absurd (omega never)
+
+half_low : Real.◌≤◌ {R = ℝ} (Real.rat (1 // 2)) (real half_f)
+unfolding val
+half_low = rat_mono _ _ (lin tt (reify atom) unfold follows in tt)
+
+half_high : Real.◌≤◌ {R = ℝ} (real half_f) (Real.rat (1 // 2))
+unfolding val
+half_high = rat_mono _ _ (lin tt (reify atom) unfold follows in tt)
+
+pub impl-Convex-for-SspRk2-convex : (it : SspRk2) (s : ℕ) → s < 1
+    → not_less (real half_f) zero_r × not_less (real half_f) zero_r × (plus (real half_f) (real half_f) ≡ one_r)
+impl-Convex-for-SspRk2-convex _ _ _ =
+    ( RS.lin (half_low RS.& half_high) (reify RS.atom) unfold RS.follows in tt, RS.lin (half_low RS.& half_high) (reify RS.atom) unfold RS.follows in tt,
+      RS.to_≡ (RS.lin (half_low RS.& half_high) (reify RS.atom) unfold RS.follows in tt) )

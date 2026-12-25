@@ -1,0 +1,864 @@
+//! Phase 1E: a solver made of blocks. In space: flux, reconstruction, ends (boundary), mesh. In time: a step-size rule and a method.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_core::{FluxBlock, Plan, TimeRule};
+
+ghost { from std.Bool use true, false };
+ghost { from Prim.Native.Nat use suc };
+
+/// The two values of one cell at its left (`minus`) and right (`plus`) face.
+#[derive(Clone, Copy)]
+pub struct Traces<const C: usize> {
+    pub minus: [f64; C],
+    pub plus: [f64; C],
+}
+
+/// Values at the faces of cell b, from its left neighbour a and its right neighbour c. `back` and `fwd` scale the two
+/// differences b - a and c - b to the width of cell b (1 on a mesh with equal cells).
+pub trait Reconstruction<const C: usize> {
+    ghost minus_ieee: { Self → (back fwd : specs.Float) → (a b c : specs.List specs.Float) → specs.List specs.Float };
+    ghost plus_ieee: { Self → (back fwd : specs.Float) → (a b c : specs.List specs.Float) → specs.List specs.Float };
+
+    /// If the three cells are equal, the factors do not matter.
+    ghost still: {
+        (self : Self) (back fwd : specs.Float) (v : specs.List specs.Float)
+          → specs.Factor back → specs.Factor fwd → specs.EachSize 1024 C v
+          → (minus_ieee self back fwd v v v ≡ minus_ieee self specs.one_f specs.one_f v v v)
+            × (plus_ieee self back fwd v v v ≡ plus_ieee self specs.one_f specs.one_f v v v)
+    };
+
+    /// `true` only if both values are always the value of the cell, so no test of them is needed.
+    fn is_cell(&self) -> bool
+        ensures {
+            result ≡ true
+              → (back fwd : specs.Float) (a b c : specs.List specs.Float)
+              → (minus_ieee self.now back fwd a b c ≡ b) × (plus_ieee self.now back fwd a b c ≡ b)
+        };
+
+    fn traces(&self, back: f64, fwd: f64, a: &[f64; C], b: &[f64; C], c: &[f64; C]) -> Traces<C>
+        requires {
+            specs.Size 1024 back × specs.Size 1024 fwd
+              × specs.EachSize 1024 C a.now × specs.EachSize 1024 C b.now × specs.EachSize 1024 C c.now
+        }
+        ensures {
+            (result.minus ≡ minus_ieee self.now back fwd a.now b.now c.now)
+              × (result.plus ≡ plus_ieee self.now back fwd a.now b.now c.now)
+        };
+}
+
+/// First order: the value of the cell.
+#[derive(Clone, Copy)]
+pub struct Constant {}
+
+impl<const C: usize> Reconstruction<C> for Constant {
+    ghost minus_ieee = { λ _ _ _ _ b _. b };
+    ghost plus_ieee = { λ _ _ _ _ b _. b };
+
+    #[total]
+    fn is_cell(&self) -> bool {
+        true
+    }
+
+    #[total]
+    fn traces(&self, back: f64, fwd: f64, a: &[f64; C], b: &[f64; C], c: &[f64; C]) -> Traces<C> {
+        Traces { minus: *b, plus: *b }
+    }
+}
+
+/// The larger number, as `Scalar.max` of CFD_Lean.
+#[total]
+pub fn max_f64(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 24) a × specs.Size (2 ^ 24) b }
+    ensures { specs.Size (2 ^ 24) result × (result ≡ specs.max_ieee a b) }
+{
+    if a <= b { b } else { a }
+}
+
+#[total]
+pub fn min_f64(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 24) a × specs.Size (2 ^ 24) b }
+    ensures { specs.Size (2 ^ 24) result × (result ≡ specs.min_ieee a b) }
+{
+    -max_f64(-a, -b)
+}
+
+/// The slope: 0 if the signs differ, else the difference that is nearer to 0.
+#[total]
+pub fn minmod_f64(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 24) a × specs.Size (2 ^ 24) b }
+    ensures { specs.Size (2 ^ 26) result × (result ≡ specs.minmod_ieee a b) }
+{
+    max_f64(0.0, min_f64(a, b)) + min_f64(0.0, max_f64(a, b))
+}
+
+/// The two values of one component.
+#[total]
+pub fn muscl_f64(back: f64, fwd: f64, a: f64, b: f64, c: f64) -> (f64, f64)
+    requires {
+        specs.Size 1024 back × specs.Size 1024 fwd × specs.Size 1024 a × specs.Size 1024 b × specs.Size 1024 c
+    }
+    ensures { (result.0 ≡ specs.muscl_minus back fwd a b c) × (result.1 ≡ specs.muscl_plus back fwd a b c) }
+{
+    let half = minmod_f64(back * (b - a), fwd * (c - b)) * 0.5;
+    (b - half, b + half)
+}
+
+/// MUSCL with the minmod limiter.
+#[derive(Clone, Copy)]
+pub struct Minmod {}
+
+impl<const C: usize> Reconstruction<C> for Minmod {
+    ghost minus_ieee = { λ _ back fwd a b c. specs.tab C (λ k. specs.muscl_minus back fwd (specs.at a k) (specs.at b k) (specs.at c k)) };
+    ghost plus_ieee = { λ _ back fwd a b c. specs.tab C (λ k. specs.muscl_plus back fwd (specs.at a k) (specs.at b k) (specs.at c k)) };
+
+    #[total]
+    fn is_cell(&self) -> bool {
+        false
+    }
+
+    #[total]
+    fn traces(&self, back: f64, fwd: f64, a: &[f64; C], b: &[f64; C], c: &[f64; C]) -> Traces<C> {
+        let mut minus = [0.0; C];
+        let mut plus = [0.0; C];
+        for k in 0..C {
+            let (m, p) = muscl_f64(back, fwd, a[k], b[k], c[k]);
+            minus[k] = m;
+            plus[k] = p;
+        }
+        Traces { minus, plus }
+    }
+}
+
+/// What is outside an end. `near` is the state at this end, `far` the state at the other end.
+pub trait Ends<const C: usize> {
+    ghost outside: { Self → (near far : specs.List specs.Float) → specs.List specs.Float };
+
+    /// The two ends are joined, so nothing enters or leaves.
+    ghost closed: { Self → Type 0 };
+    ghost joined: { (self : Self) → closed self → (near far : specs.List specs.Float) → outside self near far ≡ far };
+    ghost flat: { (self : Self) (v : specs.List specs.Float) → outside self v v ≡ v };
+    ghost small: {
+        (self : Self) (near far : specs.List specs.Float)
+          → specs.EachSize 1024 C near → specs.EachSize 1024 C far → specs.EachSize 1024 C (outside self near far)
+    };
+
+    fn outside(&self, near: &[f64; C], far: &[f64; C]) -> [f64; C]
+        ensures { result ≡ outside self.now near.now far.now };
+}
+
+/// The two ends are joined: a ring.
+#[derive(Clone, Copy)]
+pub struct Periodic {}
+
+impl<const C: usize> Ends<C> for Periodic {
+    ghost outside = { λ _ near far. far };
+    ghost closed = { λ _. ⊤ };
+
+    #[total]
+    fn outside(&self, near: &[f64; C], far: &[f64; C]) -> [f64; C] {
+        *far
+    }
+}
+
+/// Free outflow: outside is as the nearest state inside.
+#[derive(Clone, Copy)]
+pub struct Outflow {}
+
+impl<const C: usize> Ends<C> for Outflow {
+    ghost outside = { λ _ near far. near };
+    ghost closed = { λ _. ⊥ };
+
+    #[total]
+    fn outside(&self, near: &[f64; C], far: &[f64; C]) -> [f64; C] {
+        *near
+    }
+}
+
+/// The cells of a mesh. `k` is what the time rule gives (dt, or dt / dx).
+pub trait Mesh {
+    ghost good: { Self → specs.ℕ → Type 0 };
+    ghost back: { Self → specs.ℕ → specs.ℕ → specs.Float };
+    ghost fwd: { Self → specs.ℕ → specs.ℕ → specs.Float };
+    ghost new_ieee: { Self → specs.ℕ → (k u right left : specs.Float) → specs.Float };
+
+    /// The width of cell i, and what multiplies the difference of its two faces, in real numbers.
+    ghost width: { Self → specs.ℕ → specs.ℝ };
+    ghost rate: { Self → specs.ℝ → specs.ℕ → specs.ℝ };
+    ghost fits: {
+        (self : Self) (n : specs.ℕ) (k : specs.ℝ) (i : specs.ℕ)
+          → good self n → i < n → specs.times (width self i) (rate self k i) ≡ k
+    };
+    ghost positive: {
+        (self : Self) (n i : specs.ℕ) → good self n → i < n → specs.Factor (back self n i) × specs.Factor (fwd self n i)
+    };
+
+    /// `true` only if the mesh fits n cells.
+    fn check(&self, n: usize) -> bool
+        ensures { result ≡ true → good self.now n };
+
+    /// The factors of the two differences of cell i of n cells.
+    fn factors(&self, n: usize, i: usize) -> (f64, f64)
+        requires { good self.now n × (i < n) }
+        ensures {
+            (specs.Size 1024 result.0 × (result.0 ≡ back self.now n i))
+              × (specs.Size 1024 result.1 × (result.1 ≡ fwd self.now n i))
+        };
+
+    /// The new value of cell i from its old value and its two faces.
+    fn advance(&self, n: usize, i: usize, k: f64, u: f64, right: f64, left: f64) -> f64
+        requires {
+            good self.now n × (i < n) × specs.Size 1024 k × specs.Size 1024 u
+              × specs.Size (2 ^ 60) right × specs.Size (2 ^ 60) left
+        }
+        ensures { specs.Size (2 ^ 100) result × (result ≡ new_ieee self.now i k u right left) };
+}
+
+/// Equal cells; `k` is dt / dx.
+#[derive(Clone, Copy)]
+pub struct Uniform {}
+
+impl Mesh for Uniform {
+    ghost good = { λ _ _. ⊤ };
+    ghost back = { λ _ _ _. specs.one_f };
+    ghost fwd = { λ _ _ _. specs.one_f };
+    ghost new_ieee = { λ _ _ k u right left. specs.update_ieee k u right left };
+    ghost width = { λ _ _. specs.one_r };
+    ghost rate = { λ _ k _. k };
+
+    #[total]
+    fn check(&self, n: usize) -> bool {
+        true
+    }
+
+    #[total]
+    fn factors(&self, n: usize, i: usize) -> (f64, f64) {
+        (1.0, 1.0)
+    }
+
+    #[total]
+    fn advance(&self, n: usize, i: usize, k: f64, u: f64, right: f64, left: f64) -> f64 {
+        u - k * (right - left)
+    }
+}
+
+/// Equal cells of width dx; `k` is dt. The update is that of CFD_Lean: u + dt * (-(right - left) / dx).
+#[derive(Clone, Copy)]
+pub struct Spaced {
+    pub dx: f64,
+}
+
+impl Mesh for Spaced {
+    ghost good = { λ it _. specs.WidthOk it.dx };
+    ghost back = { λ _ _ _. specs.one_f };
+    ghost fwd = { λ _ _ _. specs.one_f };
+    ghost new_ieee = { λ it _ k u right left. specs.spaced_ieee it.dx k u right left };
+    ghost width = { λ it _. specs.real it.dx };
+    ghost rate = { λ it k _. specs.times k (specs.inverse it.dx) };
+
+    #[total]
+    fn check(&self, n: usize) -> bool {
+        0.0009765625 <= self.dx && self.dx <= 1024.0
+    }
+
+    #[total]
+    fn factors(&self, n: usize, i: usize) -> (f64, f64) {
+        (1.0, 1.0)
+    }
+
+    #[total]
+    fn advance(&self, n: usize, i: usize, k: f64, u: f64, right: f64, left: f64) -> f64 {
+        u + k * (-(right - left) / self.dx)
+    }
+}
+
+/// Cells with their own widths, for a ring; `k` is dt. Outside the ends of a line the widths are those at the other end.
+#[derive(Clone, Copy)]
+pub struct Widths<'a> {
+    pub w: &'a [f64],
+}
+
+impl<'a> Mesh for Widths<'a> {
+    ghost good = { λ it n. (length it.w.now ≡ n) × ((i : specs.ℕ) → i < n → specs.WidthOk (specs.at it.w.now i)) };
+    ghost back = { λ it n i. specs.pair_factor (specs.at it.w.now i) (specs.at it.w.now (specs.prev n i)) (specs.at it.w.now i) };
+    ghost fwd = { λ it n i. specs.pair_factor (specs.at it.w.now i) (specs.at it.w.now i) (specs.at it.w.now (specs.next n i)) };
+    ghost new_ieee = { λ it i k u right left. specs.update_ieee (specs.div_ieee k (specs.at it.w.now i)) u right left };
+    ghost width = { λ it i. specs.real (specs.at it.w.now i) };
+    ghost rate = { λ it k i. k };
+
+    #[total]
+    fn check(&self, n: usize) -> bool {
+        if self.w.len() != n {
+            return false;
+        }
+        for i in 0..n {
+            if !(0.0009765625 <= self.w[i] && self.w[i] <= 1024.0) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[total]
+    fn factors(&self, n: usize, i: usize) -> (f64, f64) {
+        let p = if i == 0 { n - 1 } else { i - 1 };
+        let q = if i + 1 == n { 0 } else { i + 1 };
+        (pair_f64(self.w[i], self.w[p], self.w[i]), pair_f64(self.w[i], self.w[i], self.w[q]))
+    }
+
+    #[total]
+    fn advance(&self, n: usize, i: usize, k: f64, u: f64, right: f64, left: f64) -> f64 {
+        u - k / self.w[i] * (right - left)
+    }
+}
+
+/// 2 w / (a + b), where w is a or b.
+#[total]
+pub fn pair_f64(w: f64, a: f64, b: f64) -> f64
+    requires { specs.WidthOk w × specs.WidthOk a × specs.WidthOk b × specs.not_less (specs.plus (specs.real a) (specs.real b)) (specs.real w) }
+    ensures { specs.Factor result × (result ≡ specs.pair_factor w a b) }
+{
+    2.0 * w / (a + b)
+}
+
+/// `ok`: all values at the faces were in the domain. `wave`: the largest of 0 and the speeds; only valid if `ok`.
+#[derive(Clone, Copy)]
+pub struct Speeds {
+    pub ok: bool,
+    pub wave: f64,
+}
+
+/// Everything in space: from the cells to the faces, and from the faces to the new cells. The time loop knows only this.
+pub trait Space<const C: usize> {
+    ghost good: { Self → specs.ℕ → specs.List (specs.List specs.Float) → Type 0 };
+    ghost held: { Self → specs.ℕ → (u f : specs.List (specs.List specs.Float)) → Type 0 };
+    ghost wave_ieee: { Self → specs.ℕ → specs.List (specs.List specs.Float) → specs.Float };
+    ghost new_ieee: { Self → specs.ℕ → specs.Float → specs.List (specs.List specs.Float) → (i c : specs.ℕ) → specs.Float };
+    ghost small: {
+        (self : Self) (n : specs.ℕ) (u : specs.List (specs.List specs.Float))
+          → good self n u → (i : specs.ℕ) → i < n → specs.EachSize 1024 C (specs.row u i)
+    };
+
+    // One Euler step in real numbers from the f64 cells and the f64 states at the faces, and its three laws.
+    ghost width: { Self → specs.ℕ → specs.ℝ };
+    ghost exact: { Self → specs.ℕ → (k : specs.ℝ) → specs.List (specs.List specs.Float) → (c i : specs.ℕ) → specs.ℝ };
+    /// What leaves at the last face less what enters at the first face.
+    ghost net: { Self → specs.ℕ → specs.List (specs.List specs.Float) → (c : specs.ℕ) → specs.ℝ };
+    ghost closed: { Self → Type 0 };
+    /// The total changes only by the two end faces.
+    ghost balance: {
+        (self : Self) (n : specs.ℕ) (k : specs.ℝ) (u : specs.List (specs.List specs.Float)) (c : specs.ℕ) → good self n u
+          → specs.total n (λ i. specs.times (width self i) (exact self n k u c i))
+            ≡ specs.less (specs.total n (λ i. specs.times (width self i) (specs.real (specs.at (specs.row u i) c))))
+                (specs.times k (net self n u c))
+    };
+    /// If the ends are joined, nothing enters or leaves.
+    ghost kept: {
+        (self : Self) (n : specs.ℕ) (u : specs.List (specs.List specs.Float)) (c : specs.ℕ)
+          → closed self → net self n u c ≡ specs.zero_r
+    };
+    /// If all cells are equal, nothing changes.
+    ghost steady: {
+        (self : Self) (n : specs.ℕ) (k : specs.ℝ) (u : specs.List (specs.List specs.Float)) (v : specs.List specs.Float) (c i : specs.ℕ)
+          → good self n u → ((j : specs.ℕ) → j < n → specs.row u j ≡ v) → i < n
+          → exact self n k u c i ≡ specs.real (specs.at v c)
+    };
+
+    fn check(&self, u: &[[f64; C]]) -> bool
+        ensures { result ≡ true → good self.now (length u.now) u.now };
+
+    fn faces(&self, u: &[[f64; C]], f: &mut [[f64; C]]) -> Speeds
+        requires { good self.now (length u.now) u.now × (length f.old ≡ suc (length u.now)) }
+        ensures {
+            result.ok ≡ true
+              → held self.now (length u.now) u.now f.new
+                × specs.Size (2 ^ 42) result.wave × (result.wave ≡ wave_ieee self.now (length u.now) u.now)
+        };
+
+    fn advance(&self, k: f64, u: &[[f64; C]], f: &[[f64; C]], out: &mut [[f64; C]])
+        requires {
+            good self.now (length u.now) u.now × held self.now (length u.now) u.now f.now
+              × (length f.now ≡ suc (length u.now)) × (length out.old ≡ length u.now) × specs.Size 1024 k
+        }
+        ensures {
+            (i : specs.ℕ) → i < length u.now
+              → specs.EachIs (2 ^ 100) C (new_ieee self.now (length u.now) k u.now i) (specs.row out.new i)
+        };
+}
+
+/// The blocks in space.
+#[derive(Clone, Copy)]
+pub struct Scheme<F, R, E, M> {
+    pub flux: F,
+    pub rec: R,
+    pub ends: E,
+    pub mesh: M,
+}
+
+/// The values at the two faces of cell i, with the neighbours outside given by the ends.
+#[total]
+pub fn traces_of<const C: usize, R: Reconstruction<C>, E: Ends<C>, M: Mesh>(
+    rec: &R, ends: &E, mesh: &M, u: &[[f64; C]], i: usize,
+) -> Traces<C>
+    requires {
+        M-Mesh.good mesh.now (length u.now) × (i < length u.now)
+          × ((j : specs.ℕ) → j < length u.now → specs.EachSize 1024 C (specs.row u.now j))
+    }
+    ensures {
+        (result.minus ≡ specs.trace (R-Reconstruction.minus_ieee rec.now) (E-Ends.outside ends.now)
+            (M-Mesh.back mesh.now (length u.now)) (M-Mesh.fwd mesh.now (length u.now)) (length u.now) u.now i)
+          × (result.plus ≡ specs.trace (R-Reconstruction.plus_ieee rec.now) (E-Ends.outside ends.now)
+              (M-Mesh.back mesh.now (length u.now)) (M-Mesh.fwd mesh.now (length u.now)) (length u.now) u.now i)
+    }
+{
+    let n = u.len();
+    let (back, fwd) = mesh.factors(n, i);
+    let a = if i == 0 { ends.outside(&u[0], &u[n - 1]) } else { u[i - 1] };
+    let c = if i + 1 == n { ends.outside(&u[n - 1], &u[0]) } else { u[i + 1] };
+    rec.traces(back, fwd, &a, &u[i], &c)
+}
+
+/// The two values of a cell, and whether both are in the domain of the flux. Values that are always the cell are not tested.
+#[derive(Clone, Copy)]
+pub struct Sides<const C: usize> {
+    pub ok: bool,
+    pub minus: [f64; C],
+    pub plus: [f64; C],
+}
+
+#[total]
+pub fn sides_of<const C: usize, F: FluxBlock<C>, R: Reconstruction<C>, E: Ends<C>, M: Mesh>(
+    it: &Scheme<F, R, E, M>, u: &[[f64; C]], i: usize,
+) -> Sides<C>
+    requires {
+        M-Mesh.good it.now.mesh (length u.now) × specs.AllGood (length u.now) (F-FluxBlock.good it.now.flux) u.now
+          × (i < length u.now)
+    }
+    ensures {
+        (result.minus ≡ specs.trace (R-Reconstruction.minus_ieee it.now.rec) (E-Ends.outside it.now.ends)
+            (M-Mesh.back it.now.mesh (length u.now)) (M-Mesh.fwd it.now.mesh (length u.now)) (length u.now) u.now i)
+          × (result.plus ≡ specs.trace (R-Reconstruction.plus_ieee it.now.rec) (E-Ends.outside it.now.ends)
+              (M-Mesh.back it.now.mesh (length u.now)) (M-Mesh.fwd it.now.mesh (length u.now)) (length u.now) u.now i)
+          × (result.ok ≡ true → F-FluxBlock.good it.now.flux result.minus × F-FluxBlock.good it.now.flux result.plus)
+    }
+{
+    let t = traces_of::<C, R, E, M>(&it.rec, &it.ends, &it.mesh, u, i);
+    let ok = it.rec.is_cell() || (it.flux.check(&t.minus) && it.flux.check(&t.plus));
+    Sides { ok, minus: t.minus, plus: t.plus }
+}
+
+/// The larger of two speeds.
+#[total]
+pub fn larger(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 42) a × specs.Size (2 ^ 42) b }
+    ensures { specs.Size (2 ^ 42) result × (result ≡ specs.larger_ieee a b) }
+{
+    if a < b { b } else { a }
+}
+
+/// The new values of one cell from its two faces.
+#[total]
+pub fn advance_cell<const C: usize, M: Mesh>(
+    mesh: &M, n: usize, i: usize, k: f64, u: &[f64; C], right: &[f64; C], left: &[f64; C],
+) -> [f64; C]
+    requires {
+        M-Mesh.good mesh.now n × (i < n) × specs.Size 1024 k × specs.EachSize 1024 C u.now
+          × specs.EachSize (2 ^ 60) C right.now × specs.EachSize (2 ^ 60) C left.now
+    }
+    ensures {
+        specs.EachIs (2 ^ 100) C
+          (λ c. M-Mesh.new_ieee mesh.now i k (specs.at u.now c) (specs.at right.now c) (specs.at left.now c)) result
+    }
+{
+    let mut out = [0.0; C];
+    for c in 0..C {
+        out[c] = mesh.advance(n, i, k, u[c], right[c], left[c]);
+    }
+    out
+}
+
+impl<const C: usize, F: FluxBlock<C>, R: Reconstruction<C>, E: Ends<C>, M: Mesh> Space<C> for Scheme<F, R, E, M> {
+    ghost good = { λ it n u. M-Mesh.good it.mesh n × specs.AllGood n (F-FluxBlock.good it.flux) u };
+    ghost held = {
+        λ it n u f. specs.FacesAre C (F-FluxBlock.face_ieee it.flux)
+        (specs.line_left (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u)
+        (specs.line_right (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u) (suc n) f
+    };
+    ghost wave_ieee = {
+        λ it n u. specs.top_side (F-FluxBlock.speed_ieee it.flux)
+        (specs.line_left (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u)
+        (specs.line_right (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u) (suc n)
+    };
+    ghost new_ieee = {
+        λ it n k u i c. specs.new_side (M-Mesh.new_ieee it.mesh i k) (F-FluxBlock.face_ieee it.flux)
+        (specs.line_left (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u)
+        (specs.line_right (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u) u i c
+    };
+
+    ghost width = { λ it i. M-Mesh.width it.mesh i };
+    ghost exact = {
+        λ it n k u c i. specs.exact_line (M-Mesh.rate it.mesh k) (F-FluxBlock.face_real it.flux)
+        (specs.line_left (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u)
+        (specs.line_right (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u) u c i
+    };
+    ghost net = {
+        λ it n u c. specs.net_line (F-FluxBlock.face_real it.flux)
+        (specs.line_left (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u)
+        (specs.line_right (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u) n c
+    };
+    ghost closed = { λ it. E-Ends.closed it.ends };
+
+    #[total]
+    fn check(&self, u: &[[f64; C]]) -> bool {
+        let mut ok = self.mesh.check(u.len());
+        for i in 0..u.len() {
+            if !self.flux.check(&u[i]) {
+                ok = false;
+            }
+        }
+        ok
+    }
+
+    #[total]
+    fn faces(&self, u: &[[f64; C]], f: &mut [[f64; C]]) -> Speeds {
+        let n = u.len();
+        if n == 0 {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let first = traces_of::<C, R, E, M>(&self.rec, &self.ends, &self.mesh, u, 0);
+        let last = traces_of::<C, R, E, M>(&self.rec, &self.ends, &self.mesh, u, n - 1);
+        // The values of a cell outside that is equal to the nearest cell inside
+        let still_first = self.rec.traces(1.0, 1.0, &u[0], &u[0], &u[0]);
+        let still_last = self.rec.traces(1.0, 1.0, &u[n - 1], &u[n - 1], &u[n - 1]);
+        let mut left = self.ends.outside(&still_first.plus, &last.plus);
+        let end = self.ends.outside(&still_last.minus, &first.minus);
+        if !self.flux.check(&left) || !self.flux.check(&end) {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let mut ok = true;
+        let mut wave = 0.0;
+        for i in 0..n {
+            let t = sides_of::<C, F, R, E, M>(self, u, i);
+            if ok && t.ok {
+                let g = self.flux.face(&left, &t.minus);
+                f[i] = g.flux;
+                wave = larger(wave, g.wave);
+                left = t.plus;
+            } else {
+                ok = false;
+            }
+        }
+        if !ok {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let g = self.flux.face(&left, &end);
+        f[n] = g.flux;
+        Speeds { ok: true, wave: larger(wave, g.wave) }
+    }
+
+    #[total]
+    fn advance(&self, k: f64, u: &[[f64; C]], f: &[[f64; C]], out: &mut [[f64; C]]) {
+        let n = u.len();
+        for i in 0..n {
+            out[i] = advance_cell::<C, M>(&self.mesh, n, i, k, &u[i], &f[i + 1], &f[i]);
+        }
+    }
+}
+
+// ---- Time
+
+/// A method made of forward-Euler steps E, all with one step size: w_0 = E(u), w_(s+1) = old_s u + new_s E(w_s).
+pub trait Method {
+    ghost extra: { Self → specs.ℕ };
+    ghost old: { Self → specs.ℕ → specs.Float };
+    ghost new: { Self → specs.ℕ → specs.Float };
+
+    /// How many stages come after the first Euler step.
+    fn extra(&self) -> usize
+        ensures { result ≡ extra self.now };
+
+    fn weights(&self, s: usize) -> (f64, f64)
+        requires { s < extra self.now }
+        ensures {
+            (specs.Size 1 result.0 × (result.0 ≡ old self.now s)) × (specs.Size 1 result.1 × (result.1 ≡ new self.now s))
+        };
+}
+
+/// One Euler step and nothing more.
+#[derive(Clone, Copy)]
+pub struct ForwardEuler {}
+
+impl Method for ForwardEuler {
+    ghost extra = { λ _. 0 };
+    ghost old = { λ _ _. specs.zero_f };
+    ghost new = { λ _ _. specs.zero_f };
+
+    #[total]
+    fn extra(&self) -> usize {
+        0
+    }
+
+    #[total]
+    fn weights(&self, s: usize) -> (f64, f64) {
+        (0.0, 0.0)
+    }
+}
+
+#[total]
+pub fn mix_cell<const C: usize>(a: f64, b: f64, u: &[f64; C], e: &[f64; C]) -> [f64; C]
+    requires { specs.Size 1 a × specs.Size 1 b × specs.EachSize 1024 C u.now × specs.EachSize (2 ^ 100) C e.now }
+    ensures { (j : specs.ℕ) → j < C → specs.at result j ≡ specs.mix_ieee a b (specs.at u.now j) (specs.at e.now j) }
+{
+    let mut out = [0.0; C];
+    for c in 0..C {
+        out[c] = a * u[c] + b * e[c];
+    }
+    out
+}
+
+/// w = a u + b e, cell by cell.
+#[total]
+pub fn mix<const C: usize>(a: f64, b: f64, u: &[[f64; C]], e: &[[f64; C]], w: &mut [[f64; C]])
+    requires {
+        specs.Size 1 a × specs.Size 1 b × (length e.now ≡ length u.now) × (length w.old ≡ length u.now)
+          × ((i : specs.ℕ) → i < length u.now → specs.EachSize 1024 C (specs.row u.now i))
+          × ((i : specs.ℕ) → i < length u.now → specs.EachSize (2 ^ 100) C (specs.row e.now i))
+    }
+    ensures { specs.MixOf C (length u.now) a b u.now e.now w.new }
+{
+    let n = u.len();
+    for i in 0..n {
+        w[i] = mix_cell::<C>(a, b, &u[i], &e[i]);
+    }
+}
+
+/// Stage s: w = old_s u + new_s E(w). `true` only if `w` was in the domain. `f` and `e` are memory for the faces and E(w).
+#[total]
+pub fn stage<const C: usize, S: Space<C>, K: Method>(
+    space: &S, method: &K, k: f64, s: usize, u: &[[f64; C]], w: &mut [[f64; C]], f: &mut [[f64; C]], e: &mut [[f64; C]],
+) -> bool
+    requires {
+        (length w.old ≡ length u.now) × (length f.old ≡ suc (length u.now)) × (length e.old ≡ length u.now)
+          × specs.Size 1024 k × (s < K-Method.extra method.now)
+          × ((i : specs.ℕ) → i < length u.now → specs.EachSize 1024 C (specs.row u.now i))
+    }
+    ensures {
+        result ≡ true
+          → S-Space.good space.now (length u.now) w.old
+            × specs.EulerOf C (length u.now) (λ v. S-Space.new_ieee space.now (length u.now) k v) w.old e.new
+            × specs.MixOf C (length u.now) (K-Method.old method.now s) (K-Method.new method.now s) u.now e.new w.new
+    }
+{
+    if !space.check(w) {
+        return false;
+    }
+    if !space.faces(w, f).ok {
+        return false;
+    }
+    space.advance(k, w, f, e);
+    let (a, b) = method.weights(s);
+    mix::<C>(a, b, u, e, w);
+    true
+}
+
+/// The stages after the first Euler step. `w` holds this step at the start, and the last stage at the end.
+/// `true` only if every stage before the last was in the domain. `f` and `e` are memory for the faces and an Euler step.
+#[total]
+pub fn stages<const C: usize, S: Space<C>, K: Method>(
+    space: &S, method: &K, k: f64, u: &[[f64; C]], w: &mut [[f64; C]], f: &mut [[f64; C]], e: &mut [[f64; C]],
+) -> bool
+    requires {
+        (length w.old ≡ length u.now) × (length f.old ≡ suc (length u.now)) × (length e.old ≡ length u.now)
+          × specs.Size 1024 k
+          × ((i : specs.ℕ) → i < length u.now → specs.EachSize 1024 C (specs.row u.now i))
+          × specs.EulerOf C (length u.now) (λ v. S-Space.new_ieee space.now (length u.now) k v) u.now w.old
+    }
+    ensures {
+        result ≡ true
+          → specs.Stages C (length u.now) (λ v. S-Space.new_ieee space.now (length u.now) k v) (S-Space.good space.now (length u.now))
+              (K-Method.old method.now) (K-Method.new method.now) (K-Method.extra method.now) u.now w.new
+    }
+{
+    let mut ok = true;
+    for s in 0..method.extra() {
+        if ok {
+            ok = stage::<C, S, K>(space, method, k, s, u, w, f, e);
+        }
+    }
+    ok
+}
+
+/// One step of the method. If `ok`, `w` holds the new cells, in the domain. `Plan.k` and `Plan.t` are those of the rule.
+#[total]
+pub fn step<const C: usize, S: Space<C>, K: Method, R: TimeRule>(
+    space: &S, method: &K, rule: &R, t: f64, u: &[[f64; C]], w: &mut [[f64; C]], f: &mut [[f64; C]], e: &mut [[f64; C]],
+) -> Plan
+    requires {
+        (length w.old ≡ length u.now) × (length f.old ≡ suc (length u.now)) × (length e.old ≡ length u.now)
+          × R-TimeRule.good_time rule.now t × S-Space.good space.now (length u.now) u.now
+    }
+    ensures {
+        result.ok ≡ true
+          → R-TimeRule.good_time rule.now result.t
+            × (result.k ≡ R-TimeRule.lam_ieee rule.now t (S-Space.wave_ieee space.now (length u.now) u.now))
+            × (result.t ≡ R-TimeRule.time_ieee rule.now t (S-Space.wave_ieee space.now (length u.now) u.now))
+            × specs.Stages C (length u.now) (λ v. S-Space.new_ieee space.now (length u.now) result.k v) (S-Space.good space.now (length u.now))
+              (K-Method.old method.now) (K-Method.new method.now) (K-Method.extra method.now) u.now w.new
+            × S-Space.good space.now (length u.now) w.new
+    }
+{
+    let speeds = space.faces(u, f);
+    if !speeds.ok {
+        return Plan { ok: false, k: 0.0, t };
+    }
+    let p = rule.plan(t, speeds.wave);
+    if !p.ok {
+        return Plan { ok: false, k: 0.0, t };
+    }
+    space.advance(p.k, u, f, w);
+    let ok = stages::<C, S, K>(space, method, p.k, u, w, f, e) && space.check(w);
+    Plan { ok, k: p.k, t: p.t }
+}
+
+/// The end of a run.
+#[derive(Clone, Copy)]
+pub struct End {
+    pub ok: bool,
+    pub steps: u32,
+    pub t: f64,
+}
+
+/// At most `most` steps, until the rule says that the end is reached. If `ok`, the end is reached and every state was good.
+#[total]
+pub fn run<const C: usize, S: Space<C>, K: Method, R: TimeRule>(
+    space: &S, method: &K, rule: &R, t0: f64, u: &mut [[f64; C]], w: &mut [[f64; C]], f: &mut [[f64; C]], e: &mut [[f64; C]],
+    most: u32,
+) -> End
+    requires {
+        (length w.old ≡ length u.old) × (length f.old ≡ suc (length u.old)) × (length e.old ≡ length u.old)
+          × R-TimeRule.good_time rule.now t0
+    }
+    ensures {
+        result.ok ≡ true
+          → specs.Runs (S-Space.good space.now (length u.old))
+              (λ k v v'. specs.Stages C (length u.old) (λ v. S-Space.new_ieee space.now (length u.old) k v) (S-Space.good space.now (length u.old))
+              (K-Method.old method.now) (K-Method.new method.now)
+                (K-Method.extra method.now) v v')
+              (S-Space.wave_ieee space.now (length u.old)) (R-TimeRule.before_end rule.now) (R-TimeRule.lam_ieee rule.now)
+              (R-TimeRule.time_ieee rule.now) result.steps t0 u.old result.t u.new
+            × S-Space.good space.now (length u.old) u.new
+            × (R-TimeRule.before_end rule.now result.t ≡ false)
+    }
+{
+    let mut t = t0;
+    let mut steps = 0;
+    let mut ok = space.check(u);
+    for i in 0..most {
+        if ok && rule.running(t) {
+            let p = step::<C, S, K, R>(space, method, rule, t, u, w, f, e);
+            if p.ok {
+                u.copy_from_slice(w);
+                t = p.t;
+                steps = steps + 1;
+            } else {
+                ok = false;
+            }
+        }
+    }
+    End { ok: ok && !rule.running(t), steps, t }
+}
+
+// ---- methods
+
+/// One stage in real numbers from f64 cells: x = old_s u + new_s E(w), where E is the Euler step in real numbers of the space.
+/// The two laws are proved once for every method and every space.
+pub trait ExactStage<const C: usize, S: Space<C>> {
+    ghost old_real: { Self → specs.ℕ → specs.ℝ };
+    ghost new_real: { Self → specs.ℕ → specs.ℝ };
+
+    /// The new total is the same mix of the two totals, less what leaves at the ends.
+    ghost balance: {
+        (self : Self) (it : S) (n s : specs.ℕ) (k : specs.ℝ) (u w : specs.State) (c : specs.ℕ) → S-Space.good it n w
+          → specs.total n (λ i. specs.times (S-Space.width it i) (specs.blend (old_real self s) (new_real self s) (specs.real (specs.at (specs.row u i) c)) (S-Space.exact it n k w c i)))
+            ≡ specs.blend (old_real self s) (new_real self s)
+                (specs.total n (λ i. specs.times (S-Space.width it i) (specs.real (specs.at (specs.row u i) c))))
+                (specs.less (specs.total n (λ i. specs.times (S-Space.width it i) (specs.real (specs.at (specs.row w i) c))))
+                  (specs.times k (S-Space.net it n w c)))
+    };
+    /// If all cells of u and w are equal to v, the stage gives v times the sum of the weights.
+    ghost steady: {
+        (self : Self) (it : S) (n s : specs.ℕ) (k : specs.ℝ) (u w : specs.State) (v : specs.List specs.Float) (c i : specs.ℕ)
+          → S-Space.good it n w → ((j : specs.ℕ) → j < n → (specs.row u j ≡ v) × (specs.row w j ≡ v)) → i < n
+          → specs.blend (old_real self s) (new_real self s) (specs.real (specs.at (specs.row u i) c)) (S-Space.exact it n k w c i)
+            ≡ specs.times (specs.plus (old_real self s) (new_real self s)) (specs.real (specs.at v c))
+    };
+}
+
+impl<const C: usize, S: Space<C>, K: Method> ExactStage<C, S> for K {
+    ghost old_real = { λ it s. specs.real (K-Method.old it s) };
+    ghost new_real = { λ it s. specs.real (K-Method.new it s) };
+}
+
+/// The two weights of each stage are not negative and add up to 1, in real numbers.
+pub trait Convex: Method {
+    ghost convex: {
+        (self : Self) (s : specs.ℕ) → s < Self-Method.extra self
+          → specs.not_less (specs.real (Self-Method.old self s)) specs.zero_r × specs.not_less (specs.real (Self-Method.new self s)) specs.zero_r
+            × (specs.plus (specs.real (Self-Method.old self s)) (specs.real (Self-Method.new self s)) ≡ specs.one_r)
+    };
+}
+
+impl Convex for ForwardEuler {}
+
+/// Two stages: w = u/2 + E(E(u))/2.
+#[derive(Clone, Copy)]
+pub struct SspRk2 {}
+
+impl Method for SspRk2 {
+    ghost extra = { λ _. 1 };
+    ghost old = { λ _ _. specs.half_f };
+    ghost new = { λ _ _. specs.half_f };
+
+    #[total]
+    fn extra(&self) -> usize {
+        1
+    }
+
+    #[total]
+    fn weights(&self, s: usize) -> (f64, f64) {
+        (0.5, 0.5)
+    }
+}
+
+impl Convex for SspRk2 {}
+
+/// Three stages: v = 3/4 u + 1/4 E(E(u)), w = third u + two_thirds E(v).
+#[derive(Clone, Copy)]
+pub struct SspRk3 {}
+
+impl Method for SspRk3 {
+    ghost extra = { λ _. 2 };
+    ghost old = { λ _ s. specs.rk3_old s };
+    ghost new = { λ _ s. specs.rk3_new s };
+
+    #[total]
+    fn extra(&self) -> usize {
+        2
+    }
+
+    #[total]
+    fn weights(&self, s: usize) -> (f64, f64) {
+        if s == 0 { (0.75, 0.25) } else { (0.3333333333333333, 0.6666666666666666) }
+    }
+}

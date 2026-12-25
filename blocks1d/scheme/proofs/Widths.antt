@@ -1,0 +1,254 @@
+-- The mesh whose cells have their own widths.
+from RattleGenerated.Prelude use ThisTarget
+mod Widths {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ℕ, ◌-◌, ◌<◌ as ◌<ℕ◌, ◌^◌, ◌%◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+from RattleFloats.Value use HasVal, val
+use RattleFloats.Solve.Real as RS
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use inv, nat, ◌//◌
+from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
+from native.List use length
+from RattleLanguage.Target use address_space
+from std.Bool use true≢false
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, next_inner, next_last, read, upto
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, Sized, add_sized, between, mul_sized, not_nan_T, product_within, rounded, size_of, sized_of, sub_sized, wider, near_fl
+from Rattle.blocks1d_core.specs.Lemmas.Ring use prev_first, prev_inside, prev_next
+from Rattle.blocks1d_core.specs.Blocks use prev, next
+from RattleFloats.Proofs.FloatOps use div_val, neg_val
+from RattleFloats.Proofs.Real use rat-add, rat_reflects
+from reals.Rational.RatLaws use stable
+use reals.Field.CompleteField as Real
+from reals.Dedekind use ℝ
+from Rattle.blocks1d_scheme.crate.needs {𝓁} use
+    impl-Mesh-for-Widths-a-advance-not_nan_div-result-goal, impl-Mesh-for-Widths-a-advance-not_nan_mul-result-goal, impl-Mesh-for-Widths-a-advance-not_nan_sub-result-2-goal,
+    impl-Mesh-for-Widths-a-advance-returns-goal,
+    impl-Mesh-for-Widths-a-check-loop-i-preserved-goal, impl-Mesh-for-Widths-a-check-returns-goal,
+    impl-Mesh-for-Widths-a-factors-pair_f64-2-requires-goal, impl-Mesh-for-Widths-a-factors-pair_f64-requires-goal,
+    impl-Mesh-for-Widths-a-factors-returns-goal,
+    impl-Mesh-for-Spaced-advance-not_nan_add-result-goal, impl-Mesh-for-Spaced-advance-not_nan_div-result-goal,
+    impl-Mesh-for-Spaced-advance-not_nan_mul-result-goal, impl-Mesh-for-Spaced-advance-returns-goal,
+    impl-Mesh-for-Spaced-check-returns-goal, impl-Mesh-for-Spaced-factors-returns-goal,
+    pair_f64-not_nan_div-result-goal, pair_f64-returns-goal
+from Rattle.blocks1d_scheme.specs use Size, WidthOk, at, div_ieee, neg_ieee, one_f, pair_factor, spaced_ieee, update_ieee
+from Rattle.blocks1d_scheme.specs.Lemmas.Widths use Wide, factor_ok, wide_of
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+below_sum : (w a b : Float) → Real.◌≤◌ (real w) (Real.◌+◌ (real a) (real b)) → Q.◌≤◌ (val w) (Q.◌+◌ (val a) (val b))
+below_sum w a b h = rat_reflects _ _ (subst (λ z. Real.◌≤◌ (real w) z) (sym (rat-add (val a) (val b))) h)
+
+pub pair_f64-not_nan_div-result : pair_f64-not_nan_div-result-goal
+pair_f64-not_nan_div-result known =
+    let (w, a, b, most) = known.requires in
+    not_nan_T _ (factor_ok _ _ _ (wide_of _ w) (wide_of _ a) (wide_of _ b) (below_sum _ _ _ most)).0.0
+
+pub pair_f64-returns : pair_f64-returns-goal
+pair_f64-returns known =
+    let (w, a, b, most) = known.requires in
+    (factor_ok _ _ _ (wide_of _ w) (wide_of _ a) (wide_of _ b) (below_sum _ _ _ most), refl)
+
+low_is : HasVal (Bits.of_bits binary64 4562146422526312448) (1 // 1024)
+unfolding val
+low_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+high_is : HasVal (Bits.of_bits binary64 4652218415073722368) (nat 1024)
+unfolding val
+high_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+pub impl-Mesh-for-Widths-a-check-loop-i-preserved : impl-Mesh-for-Widths-a-check-loop-i-preserved-goal
+impl-Mesh-for-Widths-a-check-loop-i-preserved known =
+    let i = known.loop-i.i in
+    let inside = known.loop-i-test.is in
+    let next_i = count_up i _ (address_space known.target) inside known.ranges.n in
+    let long = sym known.len.ensures.value ∙ known.if-len-n.is in
+    let here : WidthOk (at known.args.self.now.w.now i) =
+          subst WidthOk (sym (read _ _ _ known.element-self-w.is inside long))
+            (between _ _ _ _ _ low_is high_is known.if-w.is known.if-w-le.is) in
+    ( omega (next_i, inside),
+      λ j lt. upto (λ j. WidthOk (at known.args.self.now.w.now j)) i here known.loop-i.invariant.1 j (omega (lt, next_i)) )
+
+pub impl-Mesh-for-Widths-a-check-returns : impl-Mesh-for-Widths-a-check-returns-goal
+impl-Mesh-for-Widths-a-check-returns known _ =
+    (sym known.len.ensures.value ∙ known.if-len-n.is, λ j lt. known.loop-i.invariant.1 j (omega (lt, known.loop-i-test.is, known.loop-i.is-between)))
+
+widths_add : (a b : Float) → WidthOk a → WidthOk b → Real.◌≤◌ (real a) (Real.◌+◌ (real a) (real b))
+widths_add a b (_, a1, _) (_, b1, _) = RS.lin b1 (reify RS.atom) unfold RS.follows in tt
+
+widths_add' : (a b : Float) → WidthOk a → WidthOk b → Real.◌≤◌ (real b) (Real.◌+◌ (real a) (real b))
+widths_add' a b (_, a1, _) (_, b1, _) = RS.lin a1 (reify RS.atom) unfold RS.follows in tt
+
+pub impl-Mesh-for-Widths-a-factors-pair_f64-requires : impl-Mesh-for-Widths-a-factors-pair_f64-requires-goal
+impl-Mesh-for-Widths-a-factors-pair_f64-requires known =
+    let ((long, all), lt) = known.requires in
+    let here = subst WidthOk (read _ _ _ known.element-self-w.is lt long) (all _ lt) in
+    let p_in : known.if-i-eq0.p <ℕ known.args.n =
+          elim known.if-i-eq0.branch [ | inl w ↦ omega (lt, w.p-is, w.p.is) | inr w ↦ omega (lt, w.p-is, w.p.is) ] in
+    let left = subst WidthOk (read _ _ _ known.element-self-w-2.is p_in long) (all _ p_in) in
+    (here, left, here, widths_add' _ _ left here)
+
+pub impl-Mesh-for-Widths-a-factors-pair_f64-2-requires : impl-Mesh-for-Widths-a-factors-pair_f64-2-requires-goal
+impl-Mesh-for-Widths-a-factors-pair_f64-2-requires known =
+    let ((long, all), lt) = known.requires in
+    let here = subst WidthOk (read _ _ _ known.element-self-w.is lt long) (all _ lt) in
+    let q_in : known.if-i-n.q <ℕ known.args.n =
+          elim known.if-i-n.branch [ | inl w ↦ omega (lt, w.q-is) | inr w ↦ omega (lt, w.if-i-n.is, w.q-is, w.q.is) ] in
+    let right = subst WidthOk (read _ _ _ known.element-self-w-3.is q_in long) (all _ q_in) in
+    (here, here, right, widths_add _ _ here right)
+
+pub impl-Mesh-for-Widths-a-factors-returns : impl-Mesh-for-Widths-a-factors-returns-goal
+impl-Mesh-for-Widths-a-factors-returns known =
+    let ((long, all), lt) = known.requires in
+    let n = known.args.n in
+    let i = known.args.i in
+    let w = known.args.self.now.w.now in
+    let p_is : known.if-i-eq0.p ≡ prev n i =
+          elim known.if-i-eq0.branch [
+          | inl b ↦ b.p-is ∙ b.p.is ∙ sym (prev_first n (omega lt)) ∙ ap (prev n) (sym b.if-i-eq0.is)
+          | inr b ↦ b.p-is ∙ b.p.is ∙ sym (prev_next n (i - 1)) ∙ ap (prev n) (omega b.if-i-eq0.is)
+          ] in
+    let q_is : known.if-i-n.q ≡ next n i =
+          elim known.if-i-n.branch [
+          | inl b ↦ b.q-is ∙ sym (next_last i n (omega b.if-i-n.is))
+          | inr b ↦ b.q-is ∙ b.q.is ∙ omega tt ∙ sym (next_inner i n (omega (lt, b.if-i-n.is)))
+          ] in
+    let p_in : known.if-i-eq0.p <ℕ n = subst (λ z. z <ℕ n) (sym p_is) (prev_inside n i lt) in
+    let q_in : known.if-i-n.q <ℕ n =
+          elim known.if-i-n.branch [ | inl b ↦ omega (lt, b.q-is) | inr b ↦ omega (lt, b.if-i-n.is, b.q-is, b.q.is) ] in
+    let here = sym (read _ _ _ known.element-self-w.is lt long) in
+    let left = sym (read _ _ _ known.element-self-w-2.is p_in long) ∙ ap (at w) p_is in
+    let right = sym (read _ _ _ known.element-self-w-3.is q_in long) ∙ ap (at w) q_is in
+    let (a, a_is) = known.pair_f64.ensures.value in
+    let (b, b_is) = known.pair_f64-2.ensures.value in
+    ( (a.0, a_is ∙ ap₂ (λ x y. pair_factor x y x) here left),
+      (b.0, b_is ∙ ap₂ (λ x y. pair_factor x x y) here right) )
+
+inverse_high : (w : Float) → Wide w → Q.◌≤◌ (inv (val w)) (nat 1024) × Q.◌≤◌ Q.𝟘 (inv (val w))
+inverse_high w (_, low, _) =
+    let pos : Q.◌<◌ Q.𝟘 (val w) = lin low (reify atom) unfold follows in tt in
+    let i_pos = inv-pos (val w) pos in
+    let one = mul-inv_of_pos (val w) pos in
+    (lin (one & low ✕ i_pos) (reify atom) unfold follows in tt, lin i_pos (reify atom) unfold follows in tt)
+
+quotient : (k w : Float) → Size 1024 k → WidthOk w → Sized (div_ieee k w) (nat (2 ^ 21))
+quotient k w k_in w_in =
+    let (k_fin, k1, k2) = sized_of 1024 k k_in in
+    let (w_fin, w1, w2) = wide_of w w_in in
+    let (high, low) = inverse_high w (w_fin, w1, w2) in
+    let bound : Bound (Q.◌*◌ (nat 1024) (nat 1024)) = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let inside = product_within (val k) (inv (val w)) (nat 1024) (nat 1024) (k1, k2) (lin low (reify atom) unfold follows in tt, high) in
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (rounded _ _ _ bound inside
+        (div_val binary64 k w k_fin w_fin (λ z. lin (z & w1) (reify atom) unfold follows in tt)
+          ( lin (inside.0 & inside.1) (reify atom) unfold follows in tt, lin (inside.0 & inside.1) (reify atom) unfold follows in tt )))
+
+moved : (k w x y : Float) → Size 1024 k → WidthOk w → Size (2 ^ 60) x → Size (2 ^ 60) y
+    → Sized (Ieee.mul binary64 (div_ieee k w) (Ieee.sub binary64 x y)) (nat (2 ^ 85))
+moved k w x y k_in w_in x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (quotient k w k_in w_in)
+        (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (sized_of (2 ^ 60) x x_in) (sized_of (2 ^ 60) y y_in)))
+
+updated : (k w u x y : Float) → Size 1024 k → WidthOk w → Size 1024 u → Size (2 ^ 60) x → Size (2 ^ 60) y
+    → Sized (update_ieee (div_ieee k w) u x y) (nat (2 ^ 100))
+updated k w u x y k_in w_in u_in x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized u _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 u u_in) (moved k w x y k_in w_in x_in y_in))
+
+pub impl-Mesh-for-Widths-a-advance-not_nan_div-result : impl-Mesh-for-Widths-a-advance-not_nan_div-result-goal
+impl-Mesh-for-Widths-a-advance-not_nan_div-result known =
+    let ((long, all), lt, k, _, _, _) = known.requires in
+    not_nan_T _ (quotient _ _ k (subst WidthOk (read _ _ _ known.element-self-w.is lt long) (all _ lt))).0
+
+pub impl-Mesh-for-Widths-a-advance-not_nan_mul-result : impl-Mesh-for-Widths-a-advance-not_nan_mul-result-goal
+impl-Mesh-for-Widths-a-advance-not_nan_mul-result known =
+    let ((long, all), lt, k, _, x, y) = known.requires in
+    not_nan_T _ (moved _ _ _ _ k (subst WidthOk (read _ _ _ known.element-self-w.is lt long) (all _ lt)) x y).0
+
+pub impl-Mesh-for-Widths-a-advance-not_nan_sub-result-2 : impl-Mesh-for-Widths-a-advance-not_nan_sub-result-2-goal
+impl-Mesh-for-Widths-a-advance-not_nan_sub-result-2 known =
+    let ((long, all), lt, k, u, x, y) = known.requires in
+    not_nan_T _ (updated _ _ _ _ _ k (subst WidthOk (read _ _ _ known.element-self-w.is lt long) (all _ lt)) u x y).0
+
+pub impl-Mesh-for-Widths-a-advance-returns : impl-Mesh-for-Widths-a-advance-returns-goal
+impl-Mesh-for-Widths-a-advance-returns known =
+    let ((long, all), lt, k, u, x, y) = known.requires in
+    let is = read _ _ _ known.element-self-w.is lt long in
+    ( size_of (2 ^ 100) _ (updated _ _ _ _ _ k (subst WidthOk is (all _ lt)) u x y),
+      ap (λ z. update_ieee (div_ieee known.args.k z) known.args.u known.args.right known.args.left) (sym is) )
+
+-- ---- Equal cells of width dx
+
+one_size : Size 1024 one_f
+unfolding val
+one_size =
+    size_of 1024 one_f (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+pub impl-Mesh-for-Spaced-factors-returns : impl-Mesh-for-Spaced-factors-returns-goal
+impl-Mesh-for-Spaced-factors-returns known = ((one_size, refl), (one_size, refl))
+
+pub impl-Mesh-for-Spaced-check-returns : impl-Mesh-for-Spaced-check-returns-goal
+impl-Mesh-for-Spaced-check-returns known passed = elim known.after-if-dx.branch [
+  | inl w ↦ between _ _ _ _ _ low_is high_is w.if-dx.is w.if-dx-le.is
+  | inr w ↦ absurd (true≢false (sym passed ∙ w.value-is))
+]
+
+fall : (x y : Float) → Size (2 ^ 60) x → Size (2 ^ 60) y → Sized (neg_ieee (Ieee.sub binary64 x y)) (nat (2 ^ 62))
+fall x y x_in y_in =
+    let (d_fin, d1, d2) = sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (sized_of (2 ^ 60) x x_in) (sized_of (2 ^ 60) y y_in) in
+    let (n_fin, n_is) = neg_val _ d_fin in
+    (n_fin, lin (n_is & d2) (reify atom) unfold follows in tt, lin (n_is & d1) (reify atom) unfold follows in tt)
+
+slope : (w x y : Float) → WidthOk w → Size (2 ^ 60) x → Size (2 ^ 60) y
+    → Sized (div_ieee (neg_ieee (Ieee.sub binary64 x y)) w) (nat (2 ^ 73))
+slope w x y w_in x_in y_in =
+    let (t_fin, t1, t2) = fall x y x_in y_in in
+    let (w_fin, w1, w2) = wide_of w w_in in
+    let (high, low) = inverse_high w (w_fin, w1, w2) in
+    let bound : Bound (Q.◌*◌ (nat (2 ^ 62)) (nat 1024)) = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let inside = product_within _ (inv (val w)) (nat (2 ^ 62)) (nat 1024) (t1, t2) (lin low (reify atom) unfold follows in tt, high) in
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (rounded _ _ _ bound inside
+        (div_val binary64 _ w t_fin w_fin (λ z. lin (z & w1) (reify atom) unfold follows in tt)
+          ( lin (inside.0 & inside.1) (reify atom) unfold follows in tt, lin (inside.0 & inside.1) (reify atom) unfold follows in tt )))
+
+climb : (w k x y : Float) → WidthOk w → Size 1024 k → Size (2 ^ 60) x → Size (2 ^ 60) y
+    → Sized (Ieee.mul binary64 k (div_ieee (neg_ieee (Ieee.sub binary64 x y)) w)) (nat (2 ^ 84))
+climb w k x y w_in k_in x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 k k_in) (slope w x y w_in x_in y_in))
+
+arrive : (w k u x y : Float) → WidthOk w → Size 1024 k → Size 1024 u → Size (2 ^ 60) x → Size (2 ^ 60) y
+    → Sized (spaced_ieee w k u x y) (nat (2 ^ 100))
+arrive w k u x y w_in k_in u_in x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (add_sized u _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 u u_in) (climb w k x y w_in k_in x_in y_in))
+
+pub impl-Mesh-for-Spaced-advance-not_nan_div-result : impl-Mesh-for-Spaced-advance-not_nan_div-result-goal
+impl-Mesh-for-Spaced-advance-not_nan_div-result known =
+    let (w, _, _, _, x, y) = known.requires in not_nan_T _ (slope _ _ _ w x y).0
+
+pub impl-Mesh-for-Spaced-advance-not_nan_mul-result : impl-Mesh-for-Spaced-advance-not_nan_mul-result-goal
+impl-Mesh-for-Spaced-advance-not_nan_mul-result known =
+    let (w, _, k, _, x, y) = known.requires in not_nan_T _ (climb _ _ _ _ w k x y).0
+
+pub impl-Mesh-for-Spaced-advance-not_nan_add-result : impl-Mesh-for-Spaced-advance-not_nan_add-result-goal
+impl-Mesh-for-Spaced-advance-not_nan_add-result known =
+    let (w, _, k, u, x, y) = known.requires in not_nan_T _ (arrive _ _ _ _ _ w k u x y).0
+
+pub impl-Mesh-for-Spaced-advance-returns : impl-Mesh-for-Spaced-advance-returns-goal
+impl-Mesh-for-Spaced-advance-returns known =
+    let (w, _, k, u, x, y) = known.requires in (size_of (2 ^ 100) _ (arrive _ _ _ _ _ w k u x y), refl)

@@ -1,0 +1,1583 @@
+# P1-1: texts, programs and negative tests. Read by scripts/s1_check.sh.
+
+@@ scheme/specs/Blocks.antt | tab
+unfoldable pub tab : ℕ → (ℕ → Float) → List Float
+tab zero f = []
+tab (suc n) f = f 0 ∷ tab n (λ i. f (suc i))
+
+@@ scheme/specs/Blocks.antt | neg_ieee
+abbrev pub neg_ieee : Float → Float
+neg_ieee x = FloatBits.neg x
+
+@@ scheme/specs/Blocks.antt | max_ieee
+abbrev pub max_ieee : (a b : Float) → Float
+max_ieee a b = cond (Compare.le a b) b a
+
+@@ scheme/specs/Blocks.antt | min_ieee
+abbrev pub min_ieee : (a b : Float) → Float
+min_ieee a b = neg_ieee (max_ieee (neg_ieee a) (neg_ieee b))
+
+@@ scheme/specs/Blocks.antt | minmod_ieee
+abbrev pub minmod_ieee : (a b : Float) → Float
+minmod_ieee a b = Ieee.add binary64 (max_ieee zero_f (min_ieee a b)) (min_ieee zero_f (max_ieee a b))
+
+@@ scheme/specs/Blocks.antt | half_slope
+abbrev pub half_slope : (back fwd a b c : Float) → Float
+half_slope back fwd a b c =
+    Ieee.mul binary64
+      (minmod_ieee (Ieee.mul binary64 back (Ieee.sub binary64 b a)) (Ieee.mul binary64 fwd (Ieee.sub binary64 c b))) half_f
+
+@@ scheme/specs/Blocks.antt | muscl_minus
+abbrev pub muscl_minus : (back fwd a b c : Float) → Float
+muscl_minus back fwd a b c = Ieee.sub binary64 b (half_slope back fwd a b c)
+
+@@ scheme/specs/Blocks.antt | muscl_plus
+abbrev pub muscl_plus : (back fwd a b c : Float) → Float
+muscl_plus back fwd a b c = Ieee.add binary64 b (half_slope back fwd a b c)
+
+@@ scheme/specs/Blocks.antt | one_f
+abbrev pub one_f : Float
+one_f = Bits.of_bits binary64 4607182418800017408
+
+@@ scheme/specs/Blocks.antt | Factor
+abbrev pub Factor : Float → Type 0
+Factor x = Size 1024 x × (Compare.lt zero_f x ≡ true)
+
+@@ scheme/specs/Blocks.antt | WidthOk
+abbrev pub WidthOk : Float → Type 0
+WidthOk w = IsFinite w × Real.◌≤◌ (Real.rat (1 // 1024)) (real w) × Real.◌≤◌ (real w) (Real.whole 1024)
+
+@@ scheme/specs/Blocks.antt | div_ieee
+abbrev pub div_ieee : Float → Float → Float
+div_ieee a b = Ieee.div binary64 a b
+
+@@ scheme/specs/Blocks.antt | spaced_ieee
+abbrev pub spaced_ieee : (dx k u right left : Float) → Float
+spaced_ieee dx k u right left =
+    Ieee.add binary64 u (Ieee.mul binary64 k (div_ieee (FloatBits.neg (Ieee.sub binary64 right left)) dx))
+
+@@ scheme/specs/Blocks.antt | two_f
+abbrev pub two_f : Float
+two_f = Bits.of_bits binary64 4611686018427387904
+
+@@ scheme/specs/Blocks.antt | pair_factor
+abbrev pub pair_factor : (w a b : Float) → Float
+pair_factor w a b = div_ieee (Ieee.mul binary64 two_f w) (Ieee.add binary64 a b)
+
+@@ scheme/specs/Blocks.antt | inverse
+abbrev pub inverse : Float → ℝ
+inverse x = Real.rat (inv (val x))
+
+@@ scheme/specs/Blocks.antt | before
+unfoldable pub before : {A : Type 0} → (outside : A) → (inside : ℕ → A) → ℕ → A
+before outside inside zero = outside
+before outside inside (suc i) = inside i
+
+@@ scheme/specs/Blocks.antt | until
+unfoldable pub until : {A : Type 0} → (outside : A) → (inside : ℕ → A) → (n i : ℕ) → A
+until outside inside zero i = outside
+until outside inside (suc n) zero = inside zero
+until outside inside (suc n) (suc i) = until outside (λ j. inside (suc j)) n i
+
+@@ scheme/specs/Blocks.antt | trace
+abbrev pub trace : (rec : (back fwd : Float) → (a b c : List Float) → List Float)
+    → (outside : (near far : List Float) → List Float) → (back fwd : ℕ → Float) → (n : ℕ) → (u : List (List Float))
+    → ℕ → List Float
+trace rec outside back fwd n u i =
+    rec (back i) (fwd i) (before (outside (row u 0) (row u (n - 1))) (row u) i) (row u i)
+      (until (outside (row u (n - 1)) (row u 0)) (row u) n (suc i))
+
+@@ scheme/specs/Blocks.antt | still
+abbrev pub still : (rec : (back fwd : Float) → (a b c : List Float) → List Float) → List Float → List Float
+still rec v = rec one_f one_f v v v
+
+@@ scheme/specs/Blocks.antt | line_left
+abbrev pub line_left : (minus plus : (back fwd : Float) → (a b c : List Float) → List Float)
+    → (outside : (near far : List Float) → List Float) → (back fwd : ℕ → Float) → (n : ℕ) → (u : List (List Float))
+    → ℕ → List Float
+line_left minus plus outside back fwd n u =
+    before (outside (still plus (row u 0)) (trace plus outside back fwd n u (n - 1))) (trace plus outside back fwd n u)
+
+@@ scheme/specs/Blocks.antt | line_right
+abbrev pub line_right : (minus plus : (back fwd : Float) → (a b c : List Float) → List Float)
+    → (outside : (near far : List Float) → List Float) → (back fwd : ℕ → Float) → (n : ℕ) → (u : List (List Float))
+    → ℕ → List Float
+line_right minus plus outside back fwd n u =
+    until (outside (still minus (row u (n - 1))) (trace minus outside back fwd n u 0)) (trace minus outside back fwd n u) n
+
+@@ scheme/specs/Blocks.antt | FacesAre
+abbrev pub FacesAre : (c : ℕ) → (face : List Float → List Float → ℕ → Float) → (l r : ℕ → List Float) → (m : ℕ)
+    → (f : List (List Float)) → Type 0
+FacesAre c face l r m f = (i : ℕ) → i <ℕ m → EachIs (2 ^ 60) c (face (l i) (r i)) (row f i)
+
+@@ scheme/specs/Blocks.antt | top_side
+unfoldable pub top_side : (speed : List Float → List Float → Float) → (l r : ℕ → List Float) → (m : ℕ) → Float
+top_side speed l r zero = zero_f
+top_side speed l r (suc m) = larger_ieee (top_side speed l r m) (speed (l m) (r m))
+
+@@ scheme/specs/Blocks.antt | new_side
+abbrev pub new_side : (new : (u right left : Float) → Float) → (face : List Float → List Float → ℕ → Float)
+    → (l r : ℕ → List Float) → (u : List (List Float)) → (i c : ℕ) → Float
+new_side new face l r u i c = new (at (row u i) c) (face (l (suc i)) (r (suc i)) c) (face (l i) (r i) c)
+
+@@ scheme/specs/Blocks.antt | State
+abbrev pub State : Type 0
+State = List (List Float)
+
+@@ scheme/specs/Blocks.antt | mix_ieee
+abbrev pub mix_ieee : (a b u e : Float) → Float
+mix_ieee a b u e = Ieee.add binary64 (Ieee.mul binary64 a u) (Ieee.mul binary64 b e)
+
+@@ scheme/specs/Blocks.antt | EulerOf
+abbrev pub EulerOf : (c n : ℕ) → (new : State → ℕ → ℕ → Float) → (u e : State) → Type 0
+EulerOf c n new u e = (i : ℕ) → i <ℕ n → (j : ℕ) → j <ℕ c → at (row e i) j ≡ new u i j
+
+@@ scheme/specs/Blocks.antt | MixOf
+abbrev pub MixOf : (c n : ℕ) → (a b : Float) → (u e w : State) → Type 0
+MixOf c n a b u e w = (i : ℕ) → i <ℕ n → (j : ℕ) → j <ℕ c → at (row w i) j ≡ mix_ieee a b (at (row u i) j) (at (row e i) j)
+
+@@ scheme/specs/Blocks.antt | Stages
+unfoldable pub Stages : (c n : ℕ) → (new : State → ℕ → ℕ → Float) → (good : State → Type 0) → (a b : ℕ → Float)
+    → (m : ℕ) → (u w : State) → Type 0
+Stages c n new good a b zero u w = EulerOf c n new u w
+Stages c n new good a b (suc m) u w =
+    (v : State) × (e : State) ×
+      Stages c n new good a b m u v × good v × EulerOf c n new v e × MixOf c n (a m) (b m) u e w
+
+@@ scheme/specs/Blocks.antt | Runs
+unfoldable pub Runs : (good : State → Type 0) → (step : Float → State → State → Type 0) → (wave : State → Float)
+    → (before_end : Float → Bool) → (lam time : Float → Float → Float)
+    → (steps : ℕ) → (t0 : Float) (u0 : State) (t : Float) (u : State) → Type 0
+Runs good step wave before_end lam time zero t0 u0 t u = (t ≡ t0) × (u ≡ u0)
+Runs good step wave before_end lam time (suc m) t0 u0 t u =
+    (t' : Float) × (u' : State) ×
+      Runs good step wave before_end lam time m t0 u0 t' u'
+        × good u' × (before_end t' ≡ true) × (t ≡ time t' (wave u')) × step (lam t' (wave u')) u' u
+
+@@ scheme/specs/Blocks.antt | one_r
+abbrev pub one_r : ℝ
+one_r = Real.whole 1
+
+@@ scheme/specs/Blocks.antt | zero_r
+abbrev pub zero_r : ℝ
+zero_r = Real.𝟘
+
+@@ scheme/specs/Blocks.antt | times
+abbrev pub times : ℝ → ℝ → ℝ
+times a b = Real.◌*◌ a b
+
+@@ scheme/specs/Blocks.antt | less
+abbrev pub less : ℝ → ℝ → ℝ
+less a b = Real.◌-◌ a b
+
+@@ scheme/specs/Blocks.antt | exact_line
+abbrev pub exact_line : (rate : ℕ → ℝ) → (face : List Float → List Float → ℕ → ℝ) → (l r : ℕ → List Float)
+    → (u : List (List Float)) → (c i : ℕ) → ℝ
+exact_line rate face l r u c i =
+    less (real (at (row u i) c)) (times (rate i) (less (face (l (suc i)) (r (suc i)) c) (face (l i) (r i) c)))
+
+@@ scheme/specs/Blocks.antt | net_line
+abbrev pub net_line : (face : List Float → List Float → ℕ → ℝ) → (l r : ℕ → List Float) → (n c : ℕ) → ℝ
+net_line face l r n c = less (face (l n) (r n) c) (face (l 0) (r 0) c)
+
+@@ scheme/specs/Blocks.antt | plus
+abbrev pub plus : ℝ → ℝ → ℝ
+plus a b = Real.◌+◌ a b
+
+@@ scheme/specs/Blocks.antt | blend
+abbrev pub blend : (a b x y : ℝ) → ℝ
+blend a b x y = plus (times a x) (times b y)
+
+@@ scheme/specs/Blocks.antt | not_less
+abbrev pub not_less : ℝ → ℝ → Type 0
+not_less a b = Real.◌≤◌ b a
+
+@@ scheme/specs/Blocks.antt | rk3_old
+unfoldable pub rk3_old : ℕ → Float
+rk3_old zero = Bits.of_bits binary64 4604930618986332160
+rk3_old (suc s) = Bits.of_bits binary64 4599676419421066581
+
+@@ scheme/specs/Blocks.antt | rk3_new
+unfoldable pub rk3_new : ℕ → Float
+rk3_new zero = Bits.of_bits binary64 4598175219545276416
+rk3_new (suc s) = Bits.of_bits binary64 4604180019048437077
+
+@@ scheme/src/lib.rt | Traces
+#[derive(Clone, Copy)]
+pub struct Traces<const C: usize> {
+    pub minus: [f64; C],
+    pub plus: [f64; C],
+}
+
+@@ scheme/src/lib.rt | Reconstruction
+pub trait Reconstruction<const C: usize> {
+    ghost minus_ieee: { Self → (back fwd : specs.Float) → (a b c : specs.List specs.Float) → specs.List specs.Float };
+    ghost plus_ieee: { Self → (back fwd : specs.Float) → (a b c : specs.List specs.Float) → specs.List specs.Float };
+
+    ghost still: {
+        (self : Self) (back fwd : specs.Float) (v : specs.List specs.Float)
+          → specs.Factor back → specs.Factor fwd → specs.EachSize 1024 C v
+          → (minus_ieee self back fwd v v v ≡ minus_ieee self specs.one_f specs.one_f v v v)
+            × (plus_ieee self back fwd v v v ≡ plus_ieee self specs.one_f specs.one_f v v v)
+    };
+
+    fn is_cell(&self) -> bool
+        ensures {
+            result ≡ true
+              → (back fwd : specs.Float) (a b c : specs.List specs.Float)
+              → (minus_ieee self.now back fwd a b c ≡ b) × (plus_ieee self.now back fwd a b c ≡ b)
+        };
+
+    fn traces(&self, back: f64, fwd: f64, a: &[f64; C], b: &[f64; C], c: &[f64; C]) -> Traces<C>
+        requires {
+            specs.Size 1024 back × specs.Size 1024 fwd
+              × specs.EachSize 1024 C a.now × specs.EachSize 1024 C b.now × specs.EachSize 1024 C c.now
+        }
+        ensures {
+            (result.minus ≡ minus_ieee self.now back fwd a.now b.now c.now)
+              × (result.plus ≡ plus_ieee self.now back fwd a.now b.now c.now)
+        };
+}
+
+@@ scheme/src/lib.rt | Constant
+#[derive(Clone, Copy)]
+pub struct Constant {}
+
+impl<const C: usize> Reconstruction<C> for Constant {
+    ghost minus_ieee = { λ _ _ _ _ b _. b };
+    ghost plus_ieee = { λ _ _ _ _ b _. b };
+
+    #[total]
+    fn is_cell(&self) -> bool {
+        true
+    }
+
+    #[total]
+    fn traces(&self, back: f64, fwd: f64, a: &[f64; C], b: &[f64; C], c: &[f64; C]) -> Traces<C> {
+        Traces { minus: *b, plus: *b }
+    }
+}
+
+@@ scheme/src/lib.rt | max_f64
+#[total]
+pub fn max_f64(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 24) a × specs.Size (2 ^ 24) b }
+    ensures { specs.Size (2 ^ 24) result × (result ≡ specs.max_ieee a b) }
+{
+    if a <= b { b } else { a }
+}
+
+@@ scheme/src/lib.rt | min_f64
+#[total]
+pub fn min_f64(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 24) a × specs.Size (2 ^ 24) b }
+    ensures { specs.Size (2 ^ 24) result × (result ≡ specs.min_ieee a b) }
+{
+    -max_f64(-a, -b)
+}
+
+@@ scheme/src/lib.rt | minmod_f64
+#[total]
+pub fn minmod_f64(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 24) a × specs.Size (2 ^ 24) b }
+    ensures { specs.Size (2 ^ 26) result × (result ≡ specs.minmod_ieee a b) }
+{
+    max_f64(0.0, min_f64(a, b)) + min_f64(0.0, max_f64(a, b))
+}
+
+@@ scheme/src/lib.rt | muscl_f64
+#[total]
+pub fn muscl_f64(back: f64, fwd: f64, a: f64, b: f64, c: f64) -> (f64, f64)
+    requires {
+        specs.Size 1024 back × specs.Size 1024 fwd × specs.Size 1024 a × specs.Size 1024 b × specs.Size 1024 c
+    }
+    ensures { (result.0 ≡ specs.muscl_minus back fwd a b c) × (result.1 ≡ specs.muscl_plus back fwd a b c) }
+{
+    let half = minmod_f64(back * (b - a), fwd * (c - b)) * 0.5;
+    (b - half, b + half)
+}
+
+@@ scheme/src/lib.rt | Minmod
+#[derive(Clone, Copy)]
+pub struct Minmod {}
+
+impl<const C: usize> Reconstruction<C> for Minmod {
+    ghost minus_ieee = { λ _ back fwd a b c. specs.tab C (λ k. specs.muscl_minus back fwd (specs.at a k) (specs.at b k) (specs.at c k)) };
+    ghost plus_ieee = { λ _ back fwd a b c. specs.tab C (λ k. specs.muscl_plus back fwd (specs.at a k) (specs.at b k) (specs.at c k)) };
+
+    #[total]
+    fn is_cell(&self) -> bool {
+        false
+    }
+
+    #[total]
+    fn traces(&self, back: f64, fwd: f64, a: &[f64; C], b: &[f64; C], c: &[f64; C]) -> Traces<C> {
+        let mut minus = [0.0; C];
+        let mut plus = [0.0; C];
+        for k in 0..C {
+            let (m, p) = muscl_f64(back, fwd, a[k], b[k], c[k]);
+            minus[k] = m;
+            plus[k] = p;
+        }
+        Traces { minus, plus }
+    }
+}
+
+@@ scheme/src/lib.rt | Ends
+pub trait Ends<const C: usize> {
+    ghost outside: { Self → (near far : specs.List specs.Float) → specs.List specs.Float };
+
+    ghost closed: { Self → Type 0 };
+    ghost joined: { (self : Self) → closed self → (near far : specs.List specs.Float) → outside self near far ≡ far };
+    ghost flat: { (self : Self) (v : specs.List specs.Float) → outside self v v ≡ v };
+    ghost small: {
+        (self : Self) (near far : specs.List specs.Float)
+          → specs.EachSize 1024 C near → specs.EachSize 1024 C far → specs.EachSize 1024 C (outside self near far)
+    };
+
+    fn outside(&self, near: &[f64; C], far: &[f64; C]) -> [f64; C]
+        ensures { result ≡ outside self.now near.now far.now };
+}
+
+@@ scheme/src/lib.rt | Periodic
+#[derive(Clone, Copy)]
+pub struct Periodic {}
+
+impl<const C: usize> Ends<C> for Periodic {
+    ghost outside = { λ _ near far. far };
+    ghost closed = { λ _. ⊤ };
+
+    #[total]
+    fn outside(&self, near: &[f64; C], far: &[f64; C]) -> [f64; C] {
+        *far
+    }
+}
+
+@@ scheme/src/lib.rt | Outflow
+#[derive(Clone, Copy)]
+pub struct Outflow {}
+
+impl<const C: usize> Ends<C> for Outflow {
+    ghost outside = { λ _ near far. near };
+    ghost closed = { λ _. ⊥ };
+
+    #[total]
+    fn outside(&self, near: &[f64; C], far: &[f64; C]) -> [f64; C] {
+        *near
+    }
+}
+
+@@ scheme/src/lib.rt | Mesh
+pub trait Mesh {
+    ghost good: { Self → specs.ℕ → Type 0 };
+    ghost back: { Self → specs.ℕ → specs.ℕ → specs.Float };
+    ghost fwd: { Self → specs.ℕ → specs.ℕ → specs.Float };
+    ghost new_ieee: { Self → specs.ℕ → (k u right left : specs.Float) → specs.Float };
+
+    ghost width: { Self → specs.ℕ → specs.ℝ };
+    ghost rate: { Self → specs.ℝ → specs.ℕ → specs.ℝ };
+    ghost fits: {
+        (self : Self) (n : specs.ℕ) (k : specs.ℝ) (i : specs.ℕ)
+          → good self n → i < n → specs.times (width self i) (rate self k i) ≡ k
+    };
+    ghost positive: {
+        (self : Self) (n i : specs.ℕ) → good self n → i < n → specs.Factor (back self n i) × specs.Factor (fwd self n i)
+    };
+
+    fn check(&self, n: usize) -> bool
+        ensures { result ≡ true → good self.now n };
+
+    fn factors(&self, n: usize, i: usize) -> (f64, f64)
+        requires { good self.now n × (i < n) }
+        ensures {
+            (specs.Size 1024 result.0 × (result.0 ≡ back self.now n i))
+              × (specs.Size 1024 result.1 × (result.1 ≡ fwd self.now n i))
+        };
+
+    fn advance(&self, n: usize, i: usize, k: f64, u: f64, right: f64, left: f64) -> f64
+        requires {
+            good self.now n × (i < n) × specs.Size 1024 k × specs.Size 1024 u
+              × specs.Size (2 ^ 60) right × specs.Size (2 ^ 60) left
+        }
+        ensures { specs.Size (2 ^ 100) result × (result ≡ new_ieee self.now i k u right left) };
+}
+
+@@ scheme/src/lib.rt | Uniform
+#[derive(Clone, Copy)]
+pub struct Uniform {}
+
+impl Mesh for Uniform {
+    ghost good = { λ _ _. ⊤ };
+    ghost back = { λ _ _ _. specs.one_f };
+    ghost fwd = { λ _ _ _. specs.one_f };
+    ghost new_ieee = { λ _ _ k u right left. specs.update_ieee k u right left };
+    ghost width = { λ _ _. specs.one_r };
+    ghost rate = { λ _ k _. k };
+
+    #[total]
+    fn check(&self, n: usize) -> bool {
+        true
+    }
+
+    #[total]
+    fn factors(&self, n: usize, i: usize) -> (f64, f64) {
+        (1.0, 1.0)
+    }
+
+    #[total]
+    fn advance(&self, n: usize, i: usize, k: f64, u: f64, right: f64, left: f64) -> f64 {
+        u - k * (right - left)
+    }
+}
+
+@@ scheme/src/lib.rt | Spaced
+#[derive(Clone, Copy)]
+pub struct Spaced {
+    pub dx: f64,
+}
+
+@@ scheme/src/lib.rt | impl Mesh for Spaced
+impl Mesh for Spaced {
+    ghost good = { λ it _. specs.WidthOk it.dx };
+    ghost back = { λ _ _ _. specs.one_f };
+    ghost fwd = { λ _ _ _. specs.one_f };
+    ghost new_ieee = { λ it _ k u right left. specs.spaced_ieee it.dx k u right left };
+    ghost width = { λ it _. specs.real it.dx };
+    ghost rate = { λ it k _. specs.times k (specs.inverse it.dx) };
+
+    #[total]
+    fn check(&self, n: usize) -> bool {
+        0.0009765625 <= self.dx && self.dx <= 1024.0
+    }
+
+    #[total]
+    fn factors(&self, n: usize, i: usize) -> (f64, f64) {
+        (1.0, 1.0)
+    }
+
+    #[total]
+    fn advance(&self, n: usize, i: usize, k: f64, u: f64, right: f64, left: f64) -> f64 {
+        u + k * (-(right - left) / self.dx)
+    }
+}
+
+@@ scheme/src/lib.rt | Widths
+#[derive(Clone, Copy)]
+pub struct Widths<'a> {
+    pub w: &'a [f64],
+}
+
+@@ scheme/src/lib.rt | impl<'a> Mesh for Widths<'a>
+impl<'a> Mesh for Widths<'a> {
+    ghost good = { λ it n. (length it.w.now ≡ n) × ((i : specs.ℕ) → i < n → specs.WidthOk (specs.at it.w.now i)) };
+    ghost back = { λ it n i. specs.pair_factor (specs.at it.w.now i) (specs.at it.w.now (specs.prev n i)) (specs.at it.w.now i) };
+    ghost fwd = { λ it n i. specs.pair_factor (specs.at it.w.now i) (specs.at it.w.now i) (specs.at it.w.now (specs.next n i)) };
+    ghost new_ieee = { λ it i k u right left. specs.update_ieee (specs.div_ieee k (specs.at it.w.now i)) u right left };
+    ghost width = { λ it i. specs.real (specs.at it.w.now i) };
+    ghost rate = { λ it k i. specs.times k (specs.inverse (specs.at it.w.now i)) };
+
+    #[total]
+    fn check(&self, n: usize) -> bool {
+        if self.w.len() != n {
+            return false;
+        }
+        for i in 0..n {
+            if !(0.0009765625 <= self.w[i] && self.w[i] <= 1024.0) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[total]
+    fn factors(&self, n: usize, i: usize) -> (f64, f64) {
+        let p = if i == 0 { n - 1 } else { i - 1 };
+        let q = if i + 1 == n { 0 } else { i + 1 };
+        (pair_f64(self.w[i], self.w[p], self.w[i]), pair_f64(self.w[i], self.w[i], self.w[q]))
+    }
+
+    #[total]
+    fn advance(&self, n: usize, i: usize, k: f64, u: f64, right: f64, left: f64) -> f64 {
+        u - k / self.w[i] * (right - left)
+    }
+}
+
+@@ scheme/src/lib.rt | pair_f64
+#[total]
+pub fn pair_f64(w: f64, a: f64, b: f64) -> f64
+    requires { specs.WidthOk w × specs.WidthOk a × specs.WidthOk b × specs.not_less (specs.plus (specs.real a) (specs.real b)) (specs.real w) }
+    ensures { specs.Factor result × (result ≡ specs.pair_factor w a b) }
+{
+    2.0 * w / (a + b)
+}
+
+@@ scheme/src/lib.rt | Speeds
+#[derive(Clone, Copy)]
+pub struct Speeds {
+    pub ok: bool,
+    pub wave: f64,
+}
+
+@@ scheme/src/lib.rt | Space
+pub trait Space<const C: usize> {
+    ghost good: { Self → specs.ℕ → specs.List (specs.List specs.Float) → Type 0 };
+    ghost held: { Self → specs.ℕ → (u f : specs.List (specs.List specs.Float)) → Type 0 };
+    ghost wave_ieee: { Self → specs.ℕ → specs.List (specs.List specs.Float) → specs.Float };
+    ghost new_ieee: { Self → specs.ℕ → specs.Float → specs.List (specs.List specs.Float) → (i c : specs.ℕ) → specs.Float };
+    ghost small: {
+        (self : Self) (n : specs.ℕ) (u : specs.List (specs.List specs.Float))
+          → good self n u → (i : specs.ℕ) → i < n → specs.EachSize 1024 C (specs.row u i)
+    };
+
+    ghost width: { Self → specs.ℕ → specs.ℝ };
+    ghost exact: { Self → specs.ℕ → (k : specs.ℝ) → specs.List (specs.List specs.Float) → (c i : specs.ℕ) → specs.ℝ };
+    ghost net: { Self → specs.ℕ → specs.List (specs.List specs.Float) → (c : specs.ℕ) → specs.ℝ };
+    ghost closed: { Self → Type 0 };
+    ghost balance: {
+        (self : Self) (n : specs.ℕ) (k : specs.ℝ) (u : specs.List (specs.List specs.Float)) (c : specs.ℕ) → good self n u
+          → specs.total n (λ i. specs.times (width self i) (exact self n k u c i))
+            ≡ specs.less (specs.total n (λ i. specs.times (width self i) (specs.real (specs.at (specs.row u i) c))))
+                (specs.times k (net self n u c))
+    };
+    ghost kept: {
+        (self : Self) (n : specs.ℕ) (u : specs.List (specs.List specs.Float)) (c : specs.ℕ)
+          → closed self → net self n u c ≡ specs.zero_r
+    };
+    ghost steady: {
+        (self : Self) (n : specs.ℕ) (k : specs.ℝ) (u : specs.List (specs.List specs.Float)) (v : specs.List specs.Float) (c i : specs.ℕ)
+          → good self n u → ((j : specs.ℕ) → j < n → specs.row u j ≡ v) → i < n
+          → exact self n k u c i ≡ specs.real (specs.at v c)
+    };
+
+    fn check(&self, u: &[[f64; C]]) -> bool
+        ensures { result ≡ true → good self.now (length u.now) u.now };
+
+    fn faces(&self, u: &[[f64; C]], f: &mut [[f64; C]]) -> Speeds
+        requires { good self.now (length u.now) u.now × (length f.old ≡ suc (length u.now)) }
+        ensures {
+            result.ok ≡ true
+              → held self.now (length u.now) u.now f.new
+                × specs.Size (2 ^ 42) result.wave × (result.wave ≡ wave_ieee self.now (length u.now) u.now)
+        };
+
+    fn advance(&self, k: f64, u: &[[f64; C]], f: &[[f64; C]], out: &mut [[f64; C]])
+        requires {
+            good self.now (length u.now) u.now × held self.now (length u.now) u.now f.now
+              × (length f.now ≡ suc (length u.now)) × (length out.old ≡ length u.now) × specs.Size 1024 k
+        }
+        ensures {
+            (i : specs.ℕ) → i < length u.now
+              → specs.EachIs (2 ^ 100) C (new_ieee self.now (length u.now) k u.now i) (specs.row out.new i)
+        };
+}
+
+@@ scheme/src/lib.rt | Scheme
+#[derive(Clone, Copy)]
+pub struct Scheme<F, R, E, M> {
+    pub flux: F,
+    pub rec: R,
+    pub ends: E,
+    pub mesh: M,
+}
+
+@@ scheme/src/lib.rt | traces_of
+#[total]
+pub fn traces_of<const C: usize, R: Reconstruction<C>, E: Ends<C>, M: Mesh>(
+    rec: &R, ends: &E, mesh: &M, u: &[[f64; C]], i: usize,
+) -> Traces<C>
+    requires {
+        M-Mesh.good mesh.now (length u.now) × (i < length u.now)
+          × ((j : specs.ℕ) → j < length u.now → specs.EachSize 1024 C (specs.row u.now j))
+    }
+    ensures {
+        (result.minus ≡ specs.trace (R-Reconstruction.minus_ieee rec.now) (E-Ends.outside ends.now)
+            (M-Mesh.back mesh.now (length u.now)) (M-Mesh.fwd mesh.now (length u.now)) (length u.now) u.now i)
+          × (result.plus ≡ specs.trace (R-Reconstruction.plus_ieee rec.now) (E-Ends.outside ends.now)
+              (M-Mesh.back mesh.now (length u.now)) (M-Mesh.fwd mesh.now (length u.now)) (length u.now) u.now i)
+    }
+{
+    let n = u.len();
+    let (back, fwd) = mesh.factors(n, i);
+    let a = if i == 0 { ends.outside(&u[0], &u[n - 1]) } else { u[i - 1] };
+    let c = if i + 1 == n { ends.outside(&u[n - 1], &u[0]) } else { u[i + 1] };
+    rec.traces(back, fwd, &a, &u[i], &c)
+}
+
+@@ scheme/src/lib.rt | Sides
+#[derive(Clone, Copy)]
+pub struct Sides<const C: usize> {
+    pub ok: bool,
+    pub minus: [f64; C],
+    pub plus: [f64; C],
+}
+
+@@ scheme/src/lib.rt | sides_of
+#[total]
+pub fn sides_of<const C: usize, F: FluxBlock<C>, R: Reconstruction<C>, E: Ends<C>, M: Mesh>(
+    it: &Scheme<F, R, E, M>, u: &[[f64; C]], i: usize,
+) -> Sides<C>
+    requires {
+        M-Mesh.good it.now.mesh (length u.now) × specs.AllGood (length u.now) (F-FluxBlock.good it.now.flux) u.now
+          × (i < length u.now)
+    }
+    ensures {
+        (result.minus ≡ specs.trace (R-Reconstruction.minus_ieee it.now.rec) (E-Ends.outside it.now.ends)
+            (M-Mesh.back it.now.mesh (length u.now)) (M-Mesh.fwd it.now.mesh (length u.now)) (length u.now) u.now i)
+          × (result.plus ≡ specs.trace (R-Reconstruction.plus_ieee it.now.rec) (E-Ends.outside it.now.ends)
+              (M-Mesh.back it.now.mesh (length u.now)) (M-Mesh.fwd it.now.mesh (length u.now)) (length u.now) u.now i)
+          × (result.ok ≡ true → F-FluxBlock.good it.now.flux result.minus × F-FluxBlock.good it.now.flux result.plus)
+    }
+{
+    let t = traces_of::<C, R, E, M>(&it.rec, &it.ends, &it.mesh, u, i);
+    let ok = it.rec.is_cell() || (it.flux.check(&t.minus) && it.flux.check(&t.plus));
+    Sides { ok, minus: t.minus, plus: t.plus }
+}
+
+@@ scheme/src/lib.rt | larger
+#[total]
+pub fn larger(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 42) a × specs.Size (2 ^ 42) b }
+    ensures { specs.Size (2 ^ 42) result × (result ≡ specs.larger_ieee a b) }
+{
+    if a < b { b } else { a }
+}
+
+@@ scheme/src/lib.rt | advance_cell
+#[total]
+pub fn advance_cell<const C: usize, M: Mesh>(
+    mesh: &M, n: usize, i: usize, k: f64, u: &[f64; C], right: &[f64; C], left: &[f64; C],
+) -> [f64; C]
+    requires {
+        M-Mesh.good mesh.now n × (i < n) × specs.Size 1024 k × specs.EachSize 1024 C u.now
+          × specs.EachSize (2 ^ 60) C right.now × specs.EachSize (2 ^ 60) C left.now
+    }
+    ensures {
+        specs.EachIs (2 ^ 100) C
+          (λ c. M-Mesh.new_ieee mesh.now i k (specs.at u.now c) (specs.at right.now c) (specs.at left.now c)) result
+    }
+{
+    let mut out = [0.0; C];
+    for c in 0..C {
+        out[c] = mesh.advance(n, i, k, u[c], right[c], left[c]);
+    }
+    out
+}
+
+@@ scheme/src/lib.rt | impl<const C: usize, F: FluxBlock<C>, R: Reconstruction<C>, E: Ends<C>, M: Mesh> Space<C> for Scheme<F, R, E, M>
+impl<const C: usize, F: FluxBlock<C>, R: Reconstruction<C>, E: Ends<C>, M: Mesh> Space<C> for Scheme<F, R, E, M> {
+    ghost good = { λ it n u. M-Mesh.good it.mesh n × specs.AllGood n (F-FluxBlock.good it.flux) u };
+    ghost held = {
+        λ it n u f. specs.FacesAre C (F-FluxBlock.face_ieee it.flux)
+        (specs.line_left (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u)
+        (specs.line_right (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u) (suc n) f
+    };
+    ghost wave_ieee = {
+        λ it n u. specs.top_side (F-FluxBlock.speed_ieee it.flux)
+        (specs.line_left (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u)
+        (specs.line_right (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u) (suc n)
+    };
+    ghost new_ieee = {
+        λ it n k u i c. specs.new_side (M-Mesh.new_ieee it.mesh i k) (F-FluxBlock.face_ieee it.flux)
+        (specs.line_left (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u)
+        (specs.line_right (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u) u i c
+    };
+
+    ghost width = { λ it i. M-Mesh.width it.mesh i };
+    ghost exact = {
+        λ it n k u c i. specs.exact_line (M-Mesh.rate it.mesh k) (F-FluxBlock.face_real it.flux)
+        (specs.line_left (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u)
+        (specs.line_right (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u) u c i
+    };
+    ghost net = {
+        λ it n u c. specs.net_line (F-FluxBlock.face_real it.flux)
+        (specs.line_left (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u)
+        (specs.line_right (R-Reconstruction.minus_ieee it.rec) (R-Reconstruction.plus_ieee it.rec) (E-Ends.outside it.ends)
+          (M-Mesh.back it.mesh n) (M-Mesh.fwd it.mesh n) n u) n c
+    };
+    ghost closed = { λ it. E-Ends.closed it.ends };
+
+    #[total]
+    fn check(&self, u: &[[f64; C]]) -> bool {
+        let mut ok = self.mesh.check(u.len());
+        for i in 0..u.len() {
+            if !self.flux.check(&u[i]) {
+                ok = false;
+            }
+        }
+        ok
+    }
+
+    #[total]
+    fn faces(&self, u: &[[f64; C]], f: &mut [[f64; C]]) -> Speeds {
+        let n = u.len();
+        if n == 0 {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let first = traces_of::<C, R, E, M>(&self.rec, &self.ends, &self.mesh, u, 0);
+        let last = traces_of::<C, R, E, M>(&self.rec, &self.ends, &self.mesh, u, n - 1);
+        let still_first = self.rec.traces(1.0, 1.0, &u[0], &u[0], &u[0]);
+        let still_last = self.rec.traces(1.0, 1.0, &u[n - 1], &u[n - 1], &u[n - 1]);
+        let mut left = self.ends.outside(&still_first.plus, &last.plus);
+        let end = self.ends.outside(&still_last.minus, &first.minus);
+        if !self.flux.check(&left) || !self.flux.check(&end) {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let mut ok = true;
+        let mut wave = 0.0;
+        for i in 0..n {
+            let t = sides_of::<C, F, R, E, M>(self, u, i);
+            if ok && t.ok {
+                let g = self.flux.face(&left, &t.minus);
+                f[i] = g.flux;
+                wave = larger(wave, g.wave);
+                left = t.plus;
+            } else {
+                ok = false;
+            }
+        }
+        if !ok {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let g = self.flux.face(&left, &end);
+        f[n] = g.flux;
+        Speeds { ok: true, wave: larger(wave, g.wave) }
+    }
+
+    #[total]
+    fn advance(&self, k: f64, u: &[[f64; C]], f: &[[f64; C]], out: &mut [[f64; C]]) {
+        let n = u.len();
+        for i in 0..n {
+            out[i] = advance_cell::<C, M>(&self.mesh, n, i, k, &u[i], &f[i + 1], &f[i]);
+        }
+    }
+}
+
+@@ scheme/src/lib.rt | Method
+pub trait Method {
+    ghost extra: { Self → specs.ℕ };
+    ghost old: { Self → specs.ℕ → specs.Float };
+    ghost new: { Self → specs.ℕ → specs.Float };
+
+    fn extra(&self) -> usize
+        ensures { result ≡ extra self.now };
+
+    fn weights(&self, s: usize) -> (f64, f64)
+        requires { s < extra self.now }
+        ensures {
+            (specs.Size 1 result.0 × (result.0 ≡ old self.now s)) × (specs.Size 1 result.1 × (result.1 ≡ new self.now s))
+        };
+}
+
+@@ scheme/src/lib.rt | ForwardEuler
+#[derive(Clone, Copy)]
+pub struct ForwardEuler {}
+
+impl Method for ForwardEuler {
+    ghost extra = { λ _. 0 };
+    ghost old = { λ _ _. specs.zero_f };
+    ghost new = { λ _ _. specs.zero_f };
+
+    #[total]
+    fn extra(&self) -> usize {
+        0
+    }
+
+    #[total]
+    fn weights(&self, s: usize) -> (f64, f64) {
+        (0.0, 0.0)
+    }
+}
+
+@@ scheme/src/lib.rt | mix_cell
+#[total]
+pub fn mix_cell<const C: usize>(a: f64, b: f64, u: &[f64; C], e: &[f64; C]) -> [f64; C]
+    requires { specs.Size 1 a × specs.Size 1 b × specs.EachSize 1024 C u.now × specs.EachSize (2 ^ 100) C e.now }
+    ensures { (j : specs.ℕ) → j < C → specs.at result j ≡ specs.mix_ieee a b (specs.at u.now j) (specs.at e.now j) }
+{
+    let mut out = [0.0; C];
+    for c in 0..C {
+        out[c] = a * u[c] + b * e[c];
+    }
+    out
+}
+
+@@ scheme/src/lib.rt | mix
+#[total]
+pub fn mix<const C: usize>(a: f64, b: f64, u: &[[f64; C]], e: &[[f64; C]], w: &mut [[f64; C]])
+    requires {
+        specs.Size 1 a × specs.Size 1 b × (length e.now ≡ length u.now) × (length w.old ≡ length u.now)
+          × ((i : specs.ℕ) → i < length u.now → specs.EachSize 1024 C (specs.row u.now i))
+          × ((i : specs.ℕ) → i < length u.now → specs.EachSize (2 ^ 100) C (specs.row e.now i))
+    }
+    ensures { specs.MixOf C (length u.now) a b u.now e.now w.new }
+{
+    let n = u.len();
+    for i in 0..n {
+        w[i] = mix_cell::<C>(a, b, &u[i], &e[i]);
+    }
+}
+
+@@ scheme/src/lib.rt | stage
+#[total]
+pub fn stage<const C: usize, S: Space<C>, K: Method>(
+    space: &S, method: &K, k: f64, s: usize, u: &[[f64; C]], w: &mut [[f64; C]], f: &mut [[f64; C]], e: &mut [[f64; C]],
+) -> bool
+    requires {
+        (length w.old ≡ length u.now) × (length f.old ≡ suc (length u.now)) × (length e.old ≡ length u.now)
+          × specs.Size 1024 k × (s < K-Method.extra method.now)
+          × ((i : specs.ℕ) → i < length u.now → specs.EachSize 1024 C (specs.row u.now i))
+    }
+    ensures {
+        result ≡ true
+          → S-Space.good space.now (length u.now) w.old
+            × specs.EulerOf C (length u.now) (λ v. S-Space.new_ieee space.now (length u.now) k v) w.old e.new
+            × specs.MixOf C (length u.now) (K-Method.old method.now s) (K-Method.new method.now s) u.now e.new w.new
+    }
+{
+    if !space.check(w) {
+        return false;
+    }
+    if !space.faces(w, f).ok {
+        return false;
+    }
+    space.advance(k, w, f, e);
+    let (a, b) = method.weights(s);
+    mix::<C>(a, b, u, e, w);
+    true
+}
+
+@@ scheme/src/lib.rt | stages
+#[total]
+pub fn stages<const C: usize, S: Space<C>, K: Method>(
+    space: &S, method: &K, k: f64, u: &[[f64; C]], w: &mut [[f64; C]], f: &mut [[f64; C]], e: &mut [[f64; C]],
+) -> bool
+    requires {
+        (length w.old ≡ length u.now) × (length f.old ≡ suc (length u.now)) × (length e.old ≡ length u.now)
+          × specs.Size 1024 k
+          × ((i : specs.ℕ) → i < length u.now → specs.EachSize 1024 C (specs.row u.now i))
+          × specs.EulerOf C (length u.now) (λ v. S-Space.new_ieee space.now (length u.now) k v) u.now w.old
+    }
+    ensures {
+        result ≡ true
+          → specs.Stages C (length u.now) (λ v. S-Space.new_ieee space.now (length u.now) k v) (S-Space.good space.now (length u.now))
+              (K-Method.old method.now) (K-Method.new method.now) (K-Method.extra method.now) u.now w.new
+    }
+{
+    let mut ok = true;
+    for s in 0..method.extra() {
+        if ok {
+            ok = stage::<C, S, K>(space, method, k, s, u, w, f, e);
+        }
+    }
+    ok
+}
+
+@@ scheme/src/lib.rt | step
+#[total]
+pub fn step<const C: usize, S: Space<C>, K: Method, R: TimeRule>(
+    space: &S, method: &K, rule: &R, t: f64, u: &[[f64; C]], w: &mut [[f64; C]], f: &mut [[f64; C]], e: &mut [[f64; C]],
+) -> Plan
+    requires {
+        (length w.old ≡ length u.now) × (length f.old ≡ suc (length u.now)) × (length e.old ≡ length u.now)
+          × R-TimeRule.good_time rule.now t × S-Space.good space.now (length u.now) u.now
+    }
+    ensures {
+        result.ok ≡ true
+          → R-TimeRule.good_time rule.now result.t
+            × (result.k ≡ R-TimeRule.lam_ieee rule.now t (S-Space.wave_ieee space.now (length u.now) u.now))
+            × (result.t ≡ R-TimeRule.time_ieee rule.now t (S-Space.wave_ieee space.now (length u.now) u.now))
+            × specs.Stages C (length u.now) (λ v. S-Space.new_ieee space.now (length u.now) result.k v) (S-Space.good space.now (length u.now))
+              (K-Method.old method.now) (K-Method.new method.now) (K-Method.extra method.now) u.now w.new
+            × S-Space.good space.now (length u.now) w.new
+    }
+{
+    let speeds = space.faces(u, f);
+    if !speeds.ok {
+        return Plan { ok: false, k: 0.0, t };
+    }
+    let p = rule.plan(t, speeds.wave);
+    if !p.ok {
+        return Plan { ok: false, k: 0.0, t };
+    }
+    space.advance(p.k, u, f, w);
+    let ok = stages::<C, S, K>(space, method, p.k, u, w, f, e) && space.check(w);
+    Plan { ok, k: p.k, t: p.t }
+}
+
+@@ scheme/src/lib.rt | End
+#[derive(Clone, Copy)]
+pub struct End {
+    pub ok: bool,
+    pub steps: u32,
+    pub t: f64,
+}
+
+@@ scheme/src/lib.rt | run
+#[total]
+pub fn run<const C: usize, S: Space<C>, K: Method, R: TimeRule>(
+    space: &S, method: &K, rule: &R, t0: f64, u: &mut [[f64; C]], w: &mut [[f64; C]], f: &mut [[f64; C]], e: &mut [[f64; C]],
+    most: u32,
+) -> End
+    requires {
+        (length w.old ≡ length u.old) × (length f.old ≡ suc (length u.old)) × (length e.old ≡ length u.old)
+          × R-TimeRule.good_time rule.now t0
+    }
+    ensures {
+        result.ok ≡ true
+          → specs.Runs (S-Space.good space.now (length u.old))
+              (λ k v v'. specs.Stages C (length u.old) (λ v. S-Space.new_ieee space.now (length u.old) k v) (S-Space.good space.now (length u.old))
+              (K-Method.old method.now) (K-Method.new method.now)
+                (K-Method.extra method.now) v v')
+              (S-Space.wave_ieee space.now (length u.old)) (R-TimeRule.before_end rule.now) (R-TimeRule.lam_ieee rule.now)
+              (R-TimeRule.time_ieee rule.now) result.steps t0 u.old result.t u.new
+            × S-Space.good space.now (length u.old) u.new
+            × (R-TimeRule.before_end rule.now result.t ≡ false)
+    }
+{
+    let mut t = t0;
+    let mut steps = 0;
+    let mut ok = space.check(u);
+    for i in 0..most {
+        if ok && rule.running(t) {
+            let p = step::<C, S, K, R>(space, method, rule, t, u, w, f, e);
+            if p.ok {
+                u.copy_from_slice(w);
+                t = p.t;
+                steps = steps + 1;
+            } else {
+                ok = false;
+            }
+        }
+    }
+    End { ok: ok && !rule.running(t), steps, t }
+}
+
+@@ scheme/src/lib.rt | ExactStage
+pub trait ExactStage<const C: usize, S: Space<C>> {
+    ghost old_real: { Self → specs.ℕ → specs.ℝ };
+    ghost new_real: { Self → specs.ℕ → specs.ℝ };
+
+    ghost balance: {
+        (self : Self) (it : S) (n s : specs.ℕ) (k : specs.ℝ) (u w : specs.State) (c : specs.ℕ) → S-Space.good it n w
+          → specs.total n (λ i. specs.times (S-Space.width it i) (specs.blend (old_real self s) (new_real self s) (specs.real (specs.at (specs.row u i) c)) (S-Space.exact it n k w c i)))
+            ≡ specs.blend (old_real self s) (new_real self s)
+                (specs.total n (λ i. specs.times (S-Space.width it i) (specs.real (specs.at (specs.row u i) c))))
+                (specs.less (specs.total n (λ i. specs.times (S-Space.width it i) (specs.real (specs.at (specs.row w i) c))))
+                  (specs.times k (S-Space.net it n w c)))
+    };
+    ghost steady: {
+        (self : Self) (it : S) (n s : specs.ℕ) (k : specs.ℝ) (u w : specs.State) (v : specs.List specs.Float) (c i : specs.ℕ)
+          → S-Space.good it n w → ((j : specs.ℕ) → j < n → (specs.row u j ≡ v) × (specs.row w j ≡ v)) → i < n
+          → specs.blend (old_real self s) (new_real self s) (specs.real (specs.at (specs.row u i) c)) (S-Space.exact it n k w c i)
+            ≡ specs.times (specs.plus (old_real self s) (new_real self s)) (specs.real (specs.at v c))
+    };
+}
+
+@@ scheme/src/lib.rt | impl<const C: usize, S: Space<C>, K: Method> ExactStage<C, S> for K
+impl<const C: usize, S: Space<C>, K: Method> ExactStage<C, S> for K {
+    ghost old_real = { λ it s. specs.real (K-Method.old it s) };
+    ghost new_real = { λ it s. specs.real (K-Method.new it s) };
+}
+
+@@ scheme/src/lib.rt | Convex
+pub trait Convex: Method {
+    ghost convex: {
+        (self : Self) (s : specs.ℕ) → s < Self-Method.extra self
+          → specs.not_less (specs.real (Self-Method.old self s)) specs.zero_r × specs.not_less (specs.real (Self-Method.new self s)) specs.zero_r
+            × (specs.plus (specs.real (Self-Method.old self s)) (specs.real (Self-Method.new self s)) ≡ specs.one_r)
+    };
+}
+
+@@ scheme/src/lib.rt | impl Convex for ForwardEuler {}
+impl Convex for ForwardEuler {}
+
+#[derive(Clone, Copy)]
+pub struct SspRk2 {}
+
+impl Method for SspRk2 {
+    ghost extra = { λ _. 1 };
+    ghost old = { λ _ _. specs.half_f };
+    ghost new = { λ _ _. specs.half_f };
+
+    #[total]
+    fn extra(&self) -> usize {
+        1
+    }
+
+    #[total]
+    fn weights(&self, s: usize) -> (f64, f64) {
+        (0.5, 0.5)
+    }
+}
+
+@@ scheme/src/lib.rt | impl Convex for SspRk2 {}
+impl Convex for SspRk2 {}
+
+#[derive(Clone, Copy)]
+pub struct SspRk3 {}
+
+impl Method for SspRk3 {
+    ghost extra = { λ _. 2 };
+    ghost old = { λ _ s. specs.rk3_old s };
+    ghost new = { λ _ s. specs.rk3_new s };
+
+    #[total]
+    fn extra(&self) -> usize {
+        2
+    }
+
+    #[total]
+    fn weights(&self, s: usize) -> (f64, f64) {
+        if s == 0 { (0.75, 0.25) } else { (0.3333333333333333, 0.6666666666666666) }
+    }
+}
+
+@@ scheme_run/src/main.rt | number
+#[total]
+pub fn number<R: Reconstruction<1> + Copy, E: Ends<1> + Copy, M: Mesh + Copy, K: Method + Copy>(
+    rec: R, ends: E, mesh: M, method: K, k: f64, u: &mut [[f64; 1]], w: &mut [[f64; 1]], f: &mut [[f64; 1]], e: &mut [[f64; 1]],
+) -> u64 {
+    let n = u.len();
+    if n > 1000 || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return 0;
+    }
+    for i in 0..n {
+        u[i] = [sample(i, 0)];
+    }
+    let space = Scheme { flux: Rusanov { model: Burgers {} }, rec, ends, mesh };
+    let rule = FixedStep { lam: k, dt: 0.05, end: 1.0 };
+    let end = run::<1, Scheme<Rusanov<Burgers>, R, E, M>, K, FixedStep>(&space, &method, &rule, 0.0, u, w, f, e, 100);
+    let mut hash = 1_u64;
+    for i in 0..n {
+        hash = hash.rotate_left(5) ^ u[i][0].to_bits();
+    }
+    if end.ok {
+        (hash.rotate_left(5) ^ end.t.to_bits()).rotate_left(5) ^ (end.steps as u64)
+    } else {
+        0
+    }
+}
+
+@@ scheme_run/src/main.rt | fill_widths
+#[total]
+pub fn fill_widths(w: &mut [f64]) {
+    for i in 0..w.len() {
+        w[i] = if i % 3 == 0 { 0.4 } else if i % 3 == 1 { 0.5 } else { 0.8 };
+    }
+}
+
+@@ scheme_run/src/main.rt | initial_27
+pub fn initial_27() -> [f64; 27] {
+    [
+        0.6160929141252303, 0.8420201433256687, 1.049508978070806, 1.2273736415730485, 1.3660254037844386,
+        1.457989512315489, 1.4983081582712683, 1.4848077530122081, 1.418216106880274, 1.3021231927550438,
+        1.1427876096865395, 0.9487991802004623, 0.7306158707424407, 0.5000000000000001, 0.2693841292575604,
+        0.05120081979953789, -0.14278760968653892, -0.30212319275504373, -0.41821610688027366, -0.484807753012208,
+        -0.4983081582712683, -0.4579895123154889, -0.36602540378443904, -0.22737364157304918, -0.049508978070806675,
+        0.15797985667433057, 0.38390708587476907,
+    ]
+}
+
+@@ scheme_run/src/main.rt | end_minmod_27
+pub fn end_minmod_27() -> [f64; 27] {
+    [
+        0.4955934248686704, 0.6834849620818076, 0.8656635536143829, 1.0367274239135778, 1.191151372305806,
+        1.3208646540988032, 1.428634261134235, 1.4761000359663417, 1.4764553951955728, 1.4447353003567156,
+        1.3540340526583408, 1.1895509757074798, 0.9541875081997534, 0.6665662424278087, 0.3560614730957334,
+        0.06562489854051679, -0.17831856823528486, -0.35177173209119794, -0.4524735435709654, -0.4884386527338439,
+        -0.48548384077928797, -0.4251493447822851, -0.3256656476449497, -0.19563444948731074, -0.04170063906086453,
+        0.12939513384432952, 0.30980575037610614,
+    ]
+}
+
+@@ scheme_run/src/main.rt | end_first_27
+pub fn end_first_27() -> [f64; 27] {
+    [
+        0.5162769290427791, 0.6996984878655236, 0.8755934382047206, 1.0387116862453702, 1.1836138474481226,
+        1.3045503704833734, 1.3953711314998793, 1.449326133208935, 1.4586510882797, 1.4163831875788855,
+        1.3174497160419087, 1.1592943948200363, 0.9443311410609676, 0.6827245920964218, 0.39379673139160953,
+        0.09696056605719364, -0.17634402500625518, -0.34108151672194476, -0.4419759705469618, -0.48460382606148134,
+        -0.47420877896314617, -0.4185052473552229, -0.3256621918947946, -0.2019357606073542, -0.046225217704787006,
+        0.14729909786558304, 0.3305099956709277,
+    ]
+}
+
+@@ scheme_run/src/main.rt | initial_200
+pub fn initial_200() -> [f64; 200] {
+    [
+        0.5157073173118206, 0.5471064507096427, 0.5784590957278449, 0.6097343110910453, 0.6409012319375826,
+        0.6719291002794096, 0.7027872953565125, 0.7334453638559054, 0.763873049965373, 0.794040325232304,
+        0.8239174181981495, 0.8534748437792572, 0.8826834323650898, 0.9115143586051089, 0.9399391698559151,
+        0.9679298142605735, 0.9954586684324076, 1.0224985647159488, 1.0490228179981318, 1.0750052520432787,
+        1.100420225325884, 1.125242656335705, 1.1494480483301837, 1.1730125135097733, 1.1959127965923142,
+        1.2181262977631888, 1.2396310949786096, 1.260405965600031, 1.2804304073383297, 1.2996846584870905,
+        1.3181497174250234, 1.3358073613682702, 1.3526401643540922, 1.3686315144381913, 1.3837656300886936,
+        1.3980275757606155, 1.4114032766354452, 1.4238795325112867, 1.4354440308298675, 1.4460853588275453,
+        1.45579301479833, 1.464557418457798, 1.4723699203976766, 1.4792228106217657, 1.4851093261547739,
+        1.4900236577165575, 1.4939609554551798, 1.496917333733128, 1.4988898749619701, 1.4998766324816606,
+        1.4998766324816606, 1.4988898749619701, 1.496917333733128, 1.4939609554551798, 1.4900236577165575,
+        1.4851093261547739, 1.4792228106217657, 1.4723699203976766, 1.4645574184577983, 1.4557930147983302,
+        1.4460853588275455, 1.4354440308298675, 1.4238795325112867, 1.4114032766354452, 1.3980275757606155,
+        1.3837656300886936, 1.3686315144381913, 1.3526401643540922, 1.3358073613682702, 1.3181497174250234,
+        1.2996846584870907, 1.28043040733833, 1.260405965600031, 1.23963109497861, 1.2181262977631888,
+        1.1959127965923144, 1.1730125135097733, 1.1494480483301839, 1.125242656335705, 1.100420225325884,
+        1.0750052520432782, 1.0490228179981318, 1.0224985647159488, 0.9954586684324078, 0.9679298142605735,
+        0.9399391698559153, 0.9115143586051087, 0.8826834323650898, 0.8534748437792574, 0.8239174181981495,
+        0.7940403252323042, 0.7638730499653728, 0.7334453638559055, 0.7027872953565123, 0.6719291002794096,
+        0.6409012319375824, 0.6097343110910456, 0.578459095727845, 0.5471064507096429, 0.5157073173118207,
+        0.4842926826881791, 0.4528935492903573, 0.4215409042721556, 0.390265688908955, 0.3590987680624178,
+        0.32807089972059067, 0.2972127046434879, 0.2665546361440947, 0.23612695003462741, 0.2059596747676961,
+        0.17608258180185082, 0.14652515622074286, 0.11731656763491033, 0.08848564139489151, 0.06006083014408492,
+        0.032070185739426826, 0.004541331567592455, -0.022498564715948688, -0.049022817998131796,
+        -0.07500525204327857, -0.10042022532588424, -0.1252426563357052, -0.14944804833018388, -0.17301251350977342,
+        -0.19591279659231464, -0.21812629776318893, -0.23963109497860968, -0.26040596560003115, -0.28043040733832925,
+        -0.29968465848709047, -0.3181497174250233, -0.33580736136827005, -0.35264016435409196, -0.3686315144381913,
+        -0.38376563008869335, -0.39802757576061554, -0.41140327663544507, -0.4238795325112865, -0.4354440308298674,
+        -0.4460853588275453, -0.45579301479833, -0.46455741845779797, -0.47236992039767667, -0.47922281062176575,
+        -0.48510932615477387, -0.49002365771655754, -0.4939609554551797, -0.49691733373312796, -0.49888987496197,
+        -0.4998766324816606, -0.4998766324816606, -0.4988898749619699, -0.49691733373312796, -0.4939609554551797,
+        -0.49002365771655754, -0.485109326154774, -0.47922281062176586, -0.4723699203976768, -0.4645574184577981,
+        -0.4557930147983301, -0.4460853588275454, -0.4354440308298675, -0.4238795325112866, -0.4114032766354452,
+        -0.39802757576061565, -0.3837656300886936, -0.36863151443819153, -0.35264016435409207, -0.3358073613682703,
+        -0.3181497174250235, -0.2996846584870907, -0.28043040733832947, -0.2604059656000308, -0.23963109497860968,
+        -0.21812629776318893, -0.19591279659231386, -0.1730125135097731, -0.14944804833018344, -0.12524265633570508,
+        -0.10042022532588413, -0.07500525204327879, -0.04902281799813213, -0.022498564715949465, 0.00454133156759251,
+        0.03207018573942649, 0.06006083014408459, 0.08848564139489079, 0.11731656763490961, 0.1465251562207429,
+        0.17608258180185044, 0.20595967476769572, 0.23612695003462664, 0.2665546361440948, 0.29721270464348754,
+        0.32807089972059034, 0.35909876806241703, 0.3902656889089551, 0.42154090427215524, 0.45289354929035736,
+        0.48429268268817915,
+    ]
+}
+
+@@ scheme_run/src/main.rt | end_first_200
+pub fn end_first_200() -> [f64; 200] {
+    [
+        0.2003343903841106, 0.2118913273894268, 0.22346281350130143, 0.2350481152293264, 0.24664650984260494,
+        0.258257285019989, 0.2698797383690088, 0.28151317688351485, 0.2931569163768227, 0.304810280909546,
+        0.3164726022219113, 0.32814321917529804, 0.3398214772050422, 0.35150672778507386, 0.36319832790418327,
+        0.37489563955329575, 0.3865980292229252, 0.3983048674098766, 0.4100155281322224, 0.42172938845156793,
+        0.43344582800162523, 0.4451642285221223, 0.4568839733970919, 0.4686044471965937, 0.4803250352209362,
+        0.4920451230464738, 0.5037640960720556, 0.5154813390652113, 0.5271962357071538, 0.5389081681356709,
+        0.5506165164849798, 0.562320658421594, 0.574019968675244, 0.5857138185638721, 0.5974015755116951,
+        0.609082602559306, 0.620756257864745, 0.6324218941944428, 0.6440788584028909, 0.6557264908998461,
+        0.6673641251038307, 0.6789910868806209, 0.6906066939653628, 0.7022102553668734, 0.7138010707526135,
+        0.7253784298127282, 0.7369416116014549, 0.7484898838540995, 0.7600225022776608, 0.7715387098130605,
+        0.7830377358667997, 0.7945187955097103, 0.8059810886403036, 0.8174237991100392, 0.8288460938076386,
+        0.8402471216993475, 0.851626012821812, 0.8629818772239769, 0.8743138038541126, 0.8856208593877721,
+        0.8969020869921194, 0.9081565050216915, 0.9193831056402224, 0.9305808533626914, 0.9417486835112356,
+        0.9528855005779892, 0.9639901764872658, 0.9750615487488031, 0.9860984184929806, 0.9970995483780538,
+        1.0080636603584598, 1.018989433302154, 1.0298755004437063, 1.040720446658515, 1.051522805541944,
+        1.0622810562754588, 1.0729936202598667, 1.0836588574935715, 1.09427506267123, 1.1048404609753821,
+        1.1153532035303788, 1.1258113624842896, 1.136212925680244, 1.1465557908739017, 1.1568377594482133,
+        1.1670565295703226, 1.177209688728142, 1.1872947055756988, 1.1973089210065226, 1.2072495383629431,
+        1.2171136126758162, 1.226898038813549, 1.2365995384009085, 1.2462146453463259, 1.2557396897906432,
+        1.2651707802595031, 1.2745037837648303, 1.2837343035566493, 1.2928576541730854, 1.3018688333715365,
+        1.3107624904448096, 1.3195328903287276, 1.3281738727874628, 1.3366788058132528, 1.3450405321896566,
+        1.3532513079307948, 1.3613027310076053, 1.3691856583849389, 1.3768901088910313, 1.3844051487822284,
+        1.3917187559919508, 1.3988176578780551, 1.4056871356800968, 1.4123107866750633, 1.418670231877663,
+        1.424744752588524, 1.430510832343386, 1.4359415703706047, 1.4410059146764203, 1.4456676134703799,
+        1.449883399985761, 1.4535945219611255, 1.4566196863395413, 1.457006232256306, 1.4336414856674375,
+        1.2713554917069758, 0.7323262444093063, -0.21905420408834148, -0.4768687355143413, -0.47838851749831235,
+        -0.47469992712603615, -0.47053949992351973, -0.4659515712057899, -0.4609732359563343, -0.4556366617582722,
+        -0.4499699685222364, -0.4439979138440436, -0.4377424345445698, -0.43122307980677826, -0.42445736149133323,
+        -0.4174610403879243, -0.4102483623357578, -0.40283225468511114, -0.39522449105687585, -0.38743583051088515,
+        -0.3794761358661279, -0.37135447489344386, -0.36307920732941407, -0.35465806007127565, -0.34609819245837525,
+        -0.3374062531912283, -0.3285884301597646, -0.3196504942298878, -0.31059783785891865, -0.30143550926616464,
+        -0.29216824276744535, -0.28280048578633, -0.2733364229758067, -0.26377999781871675, -0.25413493202087756,
+        -0.24440474296522277, -0.23459275945668134, -0.2247021359542523, -0.21473586545710965, -0.20469679118344486,
+        -0.1945876171508979, -0.1844109177301103, -0.17416914618718762, -0.16386464213453272, -0.1534996376265089,
+        -0.14307626126833795, -0.13259653893846363, -0.12206238807334596, -0.11147559881068457, -0.10083778694448065,
+        -0.09015028386136525, -0.07941387949365124, -0.06862820499935185, -0.05779017491540242, -0.046889756848537995,
+        -0.03589716897461012, -0.024716829969221907, -0.012957925612876583, 0.0034831211020984114,
+        0.017099281317802112, 0.02889973181069909, 0.040350238847848774, 0.05170451781947602, 0.06303723981725375,
+        0.0743749791054806, 0.0857279902696837, 0.09710023536563532, 0.10849304816281737, 0.1199066053968359,
+        0.13134055744697554, 0.14279431189402347, 0.1542671656183431, 0.1657583679604027, 0.17726715144332753,
+        0.18879274682040842,
+    ]
+}
+
+@@ scheme_run/src/main.rt | end_minmod_200
+pub fn end_minmod_200() -> [f64; 200] {
+    [
+        0.31732476981547225, 0.3364354661679934, 0.3555841359960362, 0.37476622223784806, 0.39397722285923775,
+        0.41321271975086443, 0.4324684435597392, 0.45174038960424384, 0.47102499162909306, 0.4903193428449909,
+        0.5096214311388312, 0.5289257918639791, 0.5482181466578218, 0.567495884822718, 0.5867563689017841,
+        0.6059960844415584, 0.6252110211953084, 0.6443969143279547, 0.6635492999929552, 0.6826637860739664,
+        0.7017354086292062, 0.7207605869328303, 0.7397318925683639, 0.7586509932653807, 0.77749931238813,
+        0.7962984834677114, 0.8149980609855769, 0.83366092129652, 0.852196650966973, 0.8706834931117682,
+        0.8890661267590216, 0.907326679392219, 0.9255343790633639, 0.9435925305954023, 0.9615308961362123,
+        0.9793992839464336, 0.9970952440684291, 1.014645178901761, 1.0321156039622823, 1.049411402818754,
+        1.0665078345866248, 1.0834995914352707, 1.1003497442773895, 1.1169566916758624, 1.1333733409185442,
+        1.1496743209748004, 1.1657759737136617, 1.1815904994436166, 1.1971874408686318, 1.2126442253862786,
+        1.227881499991463, 1.2427863159510524, 1.2573916022504292, 1.2718085187774322, 1.2860288863792024,
+        1.2999157892350288, 1.3133871595074542, 1.3265210657134223, 1.3394338897890172, 1.3521081142497693,
+        1.3643906465236246, 1.3761544896735387, 1.3874307990767067, 1.398364319981659, 1.4090472201981927,
+        1.4194041454867143, 1.429236039505184, 1.4383698101850066, 1.446788987340555, 1.4546397471348693,
+        1.462117979385452, 1.4693223200147232, 1.476166524043504, 1.4823903440165487, 1.487659731485249,
+        1.4916989363826003, 1.4943985992386521, 1.4958654542203562, 1.496403427958612, 1.4964482659164122,
+        1.4962538386328719, 1.4955937184901245, 1.494196313609891, 1.4917912981603991, 1.4881260706451318,
+        1.4829836394883311, 1.4761973105772914, 1.4676570825090263, 1.457302923042245, 1.4451035287892153,
+        1.431024829802348, 1.4149976834139437, 1.3968959434696422, 1.3765324812487285, 1.3536727901613046,
+        1.3280575555565708, 1.299421831492244, 1.2675017558779658, 1.2320283211962, 1.1927163095450442,
+        1.1492596540836297, 1.1013407038031238, 1.0486539910029777, 0.9909411484885939, 0.9280352747962342,
+        0.8599168478593143, 0.7867824230281117, 0.7091166055219791, 0.6277331735913598, 0.5437049507113185,
+        0.4582232644158406, 0.37411406420325494, 0.29288497369180666, 0.2152638968536643, 0.14201915895034112,
+        0.07373348303176139, 0.010151042187137863, -0.048443151934872995, -0.10129786837517474, -0.1493351746986235,
+        -0.19286737076539784, -0.23221998290725432, -0.267714298792762, -0.29965677231631693, -0.3283340945645575,
+        -0.3540110911495909, -0.3769286005051511, -0.39730160049160224, -0.41532194054777904, -0.43116834904958296,
+        -0.44501724719756985, -0.4570409920670413, -0.46738720757275964, -0.476151725263915, -0.4833707028745828,
+        -0.48904902196003985, -0.4932164729580909, -0.49598211117713065, -0.49755804543465054, -0.4982462690787939,
+        -0.4984049443366575, -0.4982086875059457, -0.49716460669453477, -0.49483657911098433, -0.4911836789395575,
+        -0.48654616714026094, -0.48136142604653154, -0.475785611137554, -0.4696031815853299, -0.4625886175317175,
+        -0.45487746124899886, -0.4467533711082332, -0.4381722001816664, -0.42894058595262197, -0.41920589487609183,
+        -0.4091204049716999, -0.39851256982211536, -0.3874588574572732, -0.37607040141317943, -0.3642162310787439,
+        -0.35203854718312944, -0.3394759557107929, -0.3265815460014539, -0.31335402060242423, -0.29981253921018086,
+        -0.2859684462221773, -0.27183463224783866, -0.25742287967642485, -0.24274458827967443, -0.2278106519052629,
+        -0.21263152137808528, -0.1972172274357909, -0.181577408298641, -0.165721334248758, -0.14965793062020863,
+        -0.13339579917585143, -0.11694323802658282, -0.10030826019423966, -0.08349861080325088, -0.06652178213837581,
+        -0.04938502024002924, -0.03209526757939996, -0.014658386295372175, 0.002944875429464474, 0.020664098880130148,
+        0.0384994147179467, 0.05645152414222447, 0.07451746706923462, 0.09269237179387665, 0.11097067222020435,
+        0.12934670223924777, 0.14781491445248107, 0.16636992176153942, 0.1850064775849835, 0.2037194474213455,
+        0.2225037882836153, 0.24135453672054186, 0.2602668018307186, 0.27923576013102647, 0.29825665065647555,
+    ]
+}
+
+@@ scheme_run/src/main.rt | end_characteristics
+pub fn end_characteristics() -> [f64; 200] {
+    [
+        0.4151084696344673, 0.4401432885341161, 0.4652036023644519, 0.49027673335133715, 0.5153500208857524,
+        0.5404108134690805, 0.565446460681704, 0.5904443051697268, 0.6153916746446995, 0.6402758738913784,
+        0.6650841767786877, 0.6898038182692957, 0.7144219864234653, 0.7389258143931512, 0.7633023724026807,
+        0.7875386597127888, 0.8116215965652421, 0.8355380161058676, 0.8592746562844082, 0.8828181517303503,
+        0.9061550256046711, 0.9292716814283584, 0.9521543948895658, 0.9747893056324227, 0.9971624090317801,
+        1.019259547959622, 1.0410664045504583, 1.0625684919748382, 1.083751146232078, 1.1045995179755779,
+        1.1250985643865703, 1.1452330411149176, 1.1649874943086935, 1.1843462527576982, 1.203293420179905,
+        1.2218128676840925, 1.2398882264466298, 1.2575028806456379, 1.2746399607015573, 1.291282336879583,
+        1.3074126133165573, 1.3230131225427657, 1.3380659205777703, 1.3525527826889863, 1.36645519991223,
+        1.3797543764450528, 1.39243122803637, 1.4044663815097986, 1.4158401755733223, 1.4265326630844388,
+        1.4365236149567426, 1.4457925258995374, 1.4543186221310034, 1.4620808710017, 1.4690579920143418,
+        1.4752284680748002, 1.4805705552672148, 1.4850622895070873, 1.4886814894530858, 1.4914057569302919,
+        1.4932124781545357, 1.4940788304511206, 1.4939819936963865, 1.4928998520563443, 1.4908105697118526,
+        1.4876923994783198, 1.48352377114621, 1.4782833927108605, 1.4719503610360616, 1.4645042807705375,
+        1.4559253912945553, 1.446194702225576, 1.4352941384513278, 1.4232066957889435, 1.4099166082726904,
+        1.3954095278429501, 1.3796727169142544, 1.3626952539780446, 1.344468252058471, 1.3249850894839024,
+        1.3042416520535558, 1.2822365852582578, 1.2589715547503157, 1.2344515127473288, 1.2086849675008275,
+        1.1816842523697666, 1.1534657904230792, 1.1240503498716081, 1.0934632850201378, 1.0617347568625648,
+        1.0288999269501315, 0.9949991177812471, 0.960077932731823, 0.924187328508794, 0.8873836333067043,
+        0.8497285043137642, 0.811288818977463, 0.7721364955166837, 0.7323482395577383, 0.6920052154574228,
+        0.6511926428175225, 0.6099993208306282, 0.5685170853441872, 0.5268402057881545, 0.4850647312687216,
+        0.4432877970685969, 0.4016069043989869, 0.36011918741852744, 0.3189206821906888, 0.2781056123439246,
+        0.23776570571223485, 0.19798955513897515, 0.15886203241745098, 0.12046364805677649, 0.08286575481985126,
+        0.04601091570775618, 0.007524170846641233, -0.03203635802792017, -0.06530875643999849, -0.097183519692084,
+        -0.12789395954474614, -0.15741926550979612, -0.1857346883767969, -0.212819905336675, -0.2386589831538964,
+        -0.26324011563675276, -0.2865553487273661, -0.308600302095162, -0.3293738914051464, -0.34887805471693434,
+        -0.3671174858522727, -0.3840993769966579, -0.39983317228144194, -0.41433033363051786, -0.4276041197511362,
+        -0.43966937879939294, -0.4505423549505326, -0.46024050883452816, -0.4687823515119975, -0.4761872912501049,
+        -0.4824754915658469, -0.4876677374047682, -0.49178530342369126, -0.49484981419456264, -0.49688308266424613,
+        -0.49790691602494297, -0.4979429003957013, -0.49701312394830593, -0.4951413436543147, -0.49235098217978407,
+        -0.48866485374294105, -0.48410540105206307, -0.47869484614501945, -0.4724552280750876, -0.4654083854135496,
+        -0.457575934671487, -0.44897925220909374, -0.43963945933307524, -0.42957741025363294, -0.4188136826004748,
+        -0.40736857022379336, -0.3952620780308941, -0.38251391863215156, -0.36914351059127193, -0.3551699780944958,
+        -0.34061215187145777, -0.3254885712170119, -0.3098174869785366, -0.29361686538709114, -0.27690439262347133,
+        -0.25969748002170756, -0.2420132698230184, -0.22386864140269427, -0.2052802179007987, -0.18626437319400072,
+        -0.1668372391430573, -0.14701471298422328, -0.126812464186764, -0.10624593573214847, -0.08533029795749046,
+        -0.06407997217039574, -0.042503636464427355, -0.020535446093762046, 0.004504047782429086, 0.02846147311445662,
+        0.0514041743684251, 0.0745071939238296, 0.09782585915490807, 0.12135299964057589, 0.1450756249799729,
+        0.16898018623711805, 0.19305317068979203, 0.21728117053274665, 0.2416508848693612, 0.2661491126336928,
+        0.2907627442651917, 0.3154787532550243, 0.34028418772809965, 0.3651661620827642, 0.3901118486880291,
+    ]
+}
+
+@@ scheme_run/src/main.rt | initial_4
+pub fn initial_4() -> [f64; 4] {
+    [
+        1.2071067811865475, 1.2071067811865475, -0.20710678118654746, -0.20710678118654768,
+    ]
+}
+
+@@ scheme_run/src/main.rt | end_e1
+pub fn end_e1() -> [f64; 4] {
+    [
+        1.0090347279576926, 1.1151535333798186, 0.0026281989028784647, -0.12681646024039012,
+    ]
+}
+
+@@ scheme_run/src/main.rt | end_e1s
+pub fn end_e1s() -> [f64; 4] {
+    [
+        0.9114864620043492, 1.0621018089740373, 0.11434879073042425, -0.0879370617088111,
+    ]
+}
+
+@@ scheme_run/src/main.rt | initial_1
+pub fn initial_1() -> [f64; 1] {
+    [
+        0.5000000000000001,
+    ]
+}
+
+@@ scheme_run/src/main.rt | same_as
+#[total]
+pub fn same_as<const N: usize, R: Reconstruction<1> + Copy>(
+    rec: R, dx: f64, dt: f64, end: f64, steps: u32, start: &[f64; N], want: &[f64; N],
+    u: &mut [[f64; 1]], w: &mut [[f64; 1]], f: &mut [[f64; 1]], e: &mut [[f64; 1]],
+) -> bool {
+    let n = u.len();
+    if n != N || n > 1000 || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return false;
+    }
+    for i in 0..n {
+        u[i] = [start[i]];
+    }
+    let space = Scheme { flux: Rusanov { model: Burgers {} }, rec, ends: Periodic {}, mesh: Spaced { dx } };
+    let rule = FixedStep { lam: dt, dt, end };
+    let end = run::<1, Scheme<Rusanov<Burgers>, R, Periodic, Spaced>, SspRk3, FixedStep>(
+        &space, &SspRk3 {}, &rule, 0.0, u, w, f, e, 1000,
+    );
+    let mut same = end.ok && end.steps == steps;
+    for i in 0..n {
+        if u[i][0].to_bits() != want[i].to_bits() {
+            same = false;
+        }
+    }
+    same
+}
+
+@@ scheme_run/src/main.rt | euler_ok
+#[total]
+pub fn euler_ok(u: &mut [[f64; 3]], w: &mut [[f64; 3]], f: &mut [[f64; 3]], e: &mut [[f64; 3]]) -> bool {
+    let n = u.len();
+    if n != 80 || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return false;
+    }
+    let r0 = initial_r();
+    let m0 = initial_m();
+    let e0 = initial_e();
+    for i in 0..n {
+        u[i] = [r0[i], m0[i], e0[i]];
+    }
+    let space = Scheme { flux: Rusanov { model: Euler {} }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} };
+    let end = run::<3, Scheme<Rusanov<Euler>, Constant, Periodic, Uniform>, ForwardEuler, Cfl>(
+        &space, &ForwardEuler {}, &Cfl {}, 0.0, u, w, f, e, 200,
+    );
+    let r1 = reference_r();
+    let m1 = reference_m();
+    let e1 = reference_e();
+    let mut same = end.ok && end.steps == 95;
+    for i in 0..n {
+        if u[i][0] != r1[i] || u[i][1] != m1[i] || u[i][2] != e1[i] {
+            same = false;
+        }
+    }
+    same
+}
+
+@@ scheme_run/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    let sizes: [usize; 5] = black_box([0, 1, 2, 7, 80]);
+    let first = [0, 3026418949593006284, 5490474806169284389, 11153047752843799824, 12467625040256821618];
+    let muscl = [0, 3026418949593006284, 16101617757423349543, 14362271196689720301, 17578682880033534382];
+    let rk2 = [0, 3026418949593006284, 426636081361615655, 6284923981559092743, 9314531801660626421];
+    let outflow = [0, 3026418949593006284, 5219805846427125561, 1808708793909898400, 1622153608958106190];
+    let widths = [0, 3026418949593006284, 3757862346723506980, 4928178155571778569, 18113383150286789290];
+    let all = [0, 3026418949593006284, 12225782244717237048, 5895320421352861584, 4227598094009165605];
+    let n = sizes[4];
+    let mut ok = euler_ok(&mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n + 1], &mut vec![[0.0; 3]; n]);
+    let n = black_box(27_usize);
+    if !same_as::<27, Minmod>(Minmod {}, 0.037037037037037035, 0.0029663086461281744, 0.037078858076602175, 13, &initial_27(), &end_minmod_27(),
+        &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n],
+    ) {
+        ok = false;
+    }
+    let n = black_box(27_usize);
+    if !same_as::<27, Constant>(Constant {}, 0.037037037037037035, 0.0029663086461281744, 0.037078858076602175, 13, &initial_27(), &end_first_27(),
+        &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n],
+    ) {
+        ok = false;
+    }
+    let n = black_box(200_usize);
+    if !same_as::<200, Constant>(Constant {}, 0.005, 0.0013334430023693663, 0.2660218789726894, 200, &initial_200(), &end_first_200(),
+        &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n],
+    ) {
+        ok = false;
+    }
+    let n = black_box(200_usize);
+    if !same_as::<200, Minmod>(Minmod {}, 0.005, 0.0005000411258885124, 0.09975820461475848, 200, &initial_200(), &end_minmod_200(),
+        &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n],
+    ) {
+        ok = false;
+    }
+    let n = black_box(200_usize);
+    if !same_as::<200, Constant>(Constant {}, 0.005, 0.0004, 0.03979999999999998, 100, &initial_200(), &end_characteristics(),
+        &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n],
+    ) {
+        ok = false;
+    }
+    let n = black_box(4_usize);
+    if !same_as::<4, Constant>(Constant {}, 0.25, 0.024852813742385703, 0.03727922061357855, 2, &initial_4(), &end_e1(),
+        &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n],
+    ) {
+        ok = false;
+    }
+    let n = black_box(4_usize);
+    if !same_as::<4, Constant>(Constant {}, 0.25, 0.04142135623730951, 0.06213203435596427, 2, &initial_4(), &end_e1s(),
+        &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n],
+    ) {
+        ok = false;
+    }
+    let n = black_box(1_usize);
+    if !same_as::<1, Constant>(Constant {}, 1.0, 0.0, 0.0, 0, &initial_1(), &initial_1(),
+        &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n],
+    ) {
+        ok = false;
+    }
+    for i in 0..5 {
+        let n = sizes[i];
+        let mut w = vec![0.0; n];
+        fill_widths(&mut w);
+        if number::<Constant, Periodic, Uniform, ForwardEuler>(
+            Constant {}, Periodic {}, Uniform {}, ForwardEuler {}, 0.25,
+            &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n],
+        ) != first[i] {
+            ok = false;
+        }
+        if number::<Minmod, Periodic, Uniform, ForwardEuler>(
+            Minmod {}, Periodic {}, Uniform {}, ForwardEuler {}, 0.125,
+            &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n],
+        ) != muscl[i] {
+            ok = false;
+        }
+        if number::<Minmod, Periodic, Uniform, SspRk2>(
+            Minmod {}, Periodic {}, Uniform {}, SspRk2 {}, 0.125,
+            &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n],
+        ) != rk2[i] {
+            ok = false;
+        }
+        if number::<Minmod, Outflow, Uniform, ForwardEuler>(
+            Minmod {}, Outflow {}, Uniform {}, ForwardEuler {}, 0.125,
+            &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n],
+        ) != outflow[i] {
+            ok = false;
+        }
+        if number::<Minmod, Periodic, Widths, ForwardEuler>(
+            Minmod {}, Periodic {}, Widths { w: &w }, ForwardEuler {}, 0.05,
+            &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n],
+        ) != widths[i] {
+            ok = false;
+        }
+        if number::<Minmod, Outflow, Widths, SspRk2>(
+            Minmod {}, Outflow {}, Widths { w: &w }, SspRk2 {}, 0.05,
+            &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n],
+        ) != all[i] {
+            ok = false;
+        }
+    }
+    if ok { 0 } else { 1 }
+}
+
+@@ scheme_turns/src/main.rt | turns
+#[total]
+fn turns(count: u32, u: &mut [[f64; 3]], w: &mut [[f64; 3]], f: &mut [[f64; 3]], e: &mut [[f64; 3]]) -> u64 {
+    let n = u.len();
+    if n > 1000 || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return 0;
+    }
+    let r0 = initial_r();
+    let m0 = initial_m();
+    let e0 = initial_e();
+    let space = Scheme { flux: Rusanov { model: Euler {} }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} };
+    let mut hash = 1_u64;
+    for t in 0..count {
+        let k = (hash % 80) as usize;
+        for i in 0..n {
+            let j = (i % 80 + k) % 80;
+            u[i] = [r0[j], m0[j], e0[j]];
+        }
+        let end = run::<3, Scheme<Rusanov<Euler>, Constant, Periodic, Uniform>, ForwardEuler, Cfl>(
+            &space, &ForwardEuler {}, &Cfl {}, 0.0, u, w, f, e, 200,
+        );
+        let j = (t % 80) as usize;
+        if !end.ok || j >= n {
+            return 0;
+        }
+        hash = hash.rotate_left(5) ^ u[j][0].to_bits();
+        hash = hash.rotate_left(5) ^ u[j][1].to_bits();
+        hash = hash.rotate_left(5) ^ u[j][2].to_bits();
+    }
+    hash
+}
+
+@@ scheme_turns/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    let n = black_box(80);
+    let hash = turns(2000, &mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n + 1], &mut vec![[0.0; 3]; n]);
+    if hash == 8462208594186992699 { 0 } else { 1 }
+}
+
+@@ scheme_burgers/src/main.rt | turns
+#[total]
+fn turns(count: u32) -> u64 {
+    let space: Line = Scheme { flux: Rusanov { model: Burgers {} }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} };
+    let start = [[2.0], [2.0], [2.0], [2.0], [0.0], [0.0], [0.0], [0.0]];
+    let mut u = start;
+    let mut f = [[0.0]; 9];
+    let mut hash = 1_u64;
+    for t in 0..count {
+        if t % 16 == 0 {
+            u = start;
+        }
+        if !space.check(&u) {
+            return 0;
+        }
+        if !space.faces(&u, &mut f).ok {
+            return 0;
+        }
+        let mut new = [[0.0]; 8];
+        space.advance(0.25, &u, &f, &mut new);
+        u = new;
+        let j = (t % 8) as usize;
+        hash = (hash ^ u[j][0].to_bits()).wrapping_mul(0x9E3779B97F4A7C15);
+    }
+    hash
+}
+
+@@ scheme_burgers/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    if turns(2000000) == 4071778398295583969 { 0 } else { 1 }
+}
+
+@@ scheme_burgers/src/main.rt | Line
+type Line = Scheme<Rusanov<Burgers>, Constant, Periodic, Uniform>;
+
+@@bin scheme_run:blocks1d_scheme_run
+@@bin scheme_turns:blocks1d_scheme_turns
+@@bin euler_turns:blocks1d_euler_turns
+@@bin scheme_burgers:blocks1d_scheme_burgers
+@@bin burgers_turns:blocks1d_burgers_turns
+
+@@time scheme_turns:blocks1d_scheme_turns | euler_turns:blocks1d_euler_turns | 1.10 | 21
+@@time scheme_burgers:blocks1d_scheme_burgers | burgers_turns:blocks1d_burgers_turns | 1.10 | 21
+
+@@neg scheme:blocks1d_scheme.bad_side | scheme/bad_side/lib.rt | scheme/src/lib.rt | plus[k] = p; | plus[k] = m; | scheme/proofs/Minmod.antt | impl-Reconstruction-C-for-Minmod-traces-loop-k-preserved
+
+@@neg scheme:blocks1d_scheme.bad_outside | scheme/bad_outside/lib.rt | scheme/src/lib.rt | self.ends.outside(&still_first.plus, &last.plus); | self.ends.outside(&still_first.plus, &last.minus); | scheme/proofs/Faces.antt | impl-Space-C-for-Scheme-F-R-E-M-faces-loop-i-init
+
+@@neg scheme:blocks1d_scheme.bad_copy | scheme/bad_copy/lib.rt | scheme/src/lib.rt | u.copy_from_slice(w); | u.copy_from_slice(e); | scheme/proofs/Time.antt | run-loop-i-preserved
+
+@@neg scheme:blocks1d_scheme.bad_rate | scheme/bad_rate/lib.rt | scheme/src/lib.rt | ghost rate = { λ it k i. specs.times k (specs.inverse (specs.at it.w.now i)) }; | ghost rate = { λ it k i. k }; | scheme/bad_rate/lib.rt | impl<'a> Mesh for Widths<'a> {
+
+@@neg scheme:blocks1d_scheme.bad_closed | scheme/bad_closed/lib.rt | scheme/src/lib.rt | ghost closed = { λ _. ⊥ }; | ghost closed = { λ _. ⊤ }; | scheme/bad_closed/lib.rt | impl<const C: usize> Ends<C> for Outflow {
+
+@@neg scheme:blocks1d_scheme.bad_stage | scheme/bad_stage/lib.rt | scheme/src/lib.rt | ok = stage::<C, S, K>(space, method, k, s, u, w, f, e); | ok = stage::<C, S, K>(space, method, k, 0, u, w, f, e); | scheme/proofs/Time.antt | stages-loop-s-preserved

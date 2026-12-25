@@ -1,0 +1,16 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box
+from Rattle.blocks1d_scheme_burgers.crate.needs {𝓁} use turns-advance-requires-goal
+use native.List
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub turns-advance-requires : turns-advance-requires-goal
+unfolding native.List.replicate
+turns-advance-requires known =
+    ( known.check.ensures.value known.if-not-check.is,
+      (known.faces.ensures.value known.if-not-ok.is).0,
+      omega (known.ranges-if-t-eq0.u-length, known.ranges-returned-f.f-length),
+      sym known.ranges-if-t-eq0.u-length,
+      in_box _ refl refl )

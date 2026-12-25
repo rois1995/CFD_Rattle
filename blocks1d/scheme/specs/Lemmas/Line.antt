@@ -1,0 +1,116 @@
+-- One Euler step in real numbers on n cells in a line, for every flux, reconstruction, boundary and mesh.
+from Prim.Native.Nat use suc, zero, ℕ, ◌-◌ as ◌-ℕ◌, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Rounds use real
+use RattleFloats.Solve.Real as RS
+use reals.Field.CompleteField as Real
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from std.List use List
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+use native.Nat as Nat
+from std.Logic use inl, inr
+from Rattle.blocks1d_core.specs.Blocks use total
+from Rattle.blocks1d_scheme.specs.Blocks use
+    at, before, exact_line, less, line_left, line_right, net_line, one_f, row, still, times, trace, until, zero_r
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use before_first, before_next, until_end, until_inside
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- The total of the new cells, each with its width, changes only by the two end faces.
+pub line_balance : (n : ℕ) (k : ℝ) (width rate q F : ℕ → ℝ)
+    → ((i : ℕ) → i <ℕ n → times (width i) (rate i) ≡ k)
+    → total n (λ i. times (width i) (less (q i) (times (rate i) (less (F (suc i)) (F i)))))
+      ≡ less (total n (λ i. times (width i) (q i))) (times k (less (F n) (F 0)))
+unfolding total
+line_balance zero k width rate q F fits = RS.ring (reify RS.atom) unfold RS.alike in tt
+line_balance (suc n) k width rate q F fits =
+    let turned : times (width n) (less (q n) (times (rate n) (less (F (suc n)) (F n))))
+              ≡ less (times (width n) (q n)) (times (times (width n) (rate n)) (less (F (suc n)) (F n))) =
+          RS.ring (reify RS.atom) unfold RS.alike in tt in
+    ap₂ Real.◌+◌ (line_balance n k width rate q F λ i h. fits i omega)
+      (turned ∙ ap (λ z. less (times (width n) (q n)) (times z (less (F (suc n)) (F n)))) (fits n omega))
+    ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+mod _ (minus plus : (back fwd : Float) → (a b c : List Float) → List Float) (outside : (near far : List Float) → List Float)
+    (back fwd : ℕ → Float) (u : List (List Float)) where
+
+  -- If `outside` gives the state at the other end, the last face is the first face.
+  pub line_closed : (n : ℕ) (face : List Float → List Float → ℕ → ℝ) (c : ℕ)
+      → ((near far : List Float) → outside near far ≡ far)
+      → net_line face (line_left minus plus outside back fwd n u) (line_right minus plus outside back fwd n u) n c ≡ zero_r
+  line_closed zero face c ring = RS.ring (reify RS.atom) unfold RS.alike in tt
+  line_closed (suc m) face c ring =
+      let n : ℕ = suc m in
+      let l = line_left minus plus outside back fwd n u in
+      let r = line_right minus plus outside back fwd n u in
+      let last : m ≡ n -ℕ 1 = omega tt in
+      let left_same : l n ≡ l 0 =
+            before_next _ (trace plus outside back fwd n u) m ∙ ap (trace plus outside back fwd n u) last ∙ sym (ring _ _) ∙ sym (before_first _ (trace plus outside back fwd n u)) in
+      let right_same : r n ≡ r 0 =
+            until_end _ (trace minus outside back fwd n u) n ∙ ring _ _
+            ∙ sym (until_inside _ (trace minus outside back fwd n u) n 0 omega) in
+      ap₂ (λ x y. less (face x y c) (face (l 0) (r 0) c)) left_same right_same
+      ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+  -- If all cells are equal, the states at all faces are equal.
+  mod _ (n : ℕ) (v : List Float) (same : (j : ℕ) → j <ℕ n → row u j ≡ v)
+      (flat : (w : List Float) → outside w w ≡ w)
+      (even : (i : ℕ) → i <ℕ n
+        → (minus (back i) (fwd i) v v v ≡ still minus v) × (plus (back i) (fwd i) v v v ≡ still plus v)) where
+
+    end_flat : (i j : ℕ) → i <ℕ n → j <ℕ n → outside (row u i) (row u j) ≡ v
+    end_flat i j i_in j_in = ap₂ outside (same i i_in) (same j j_in) ∙ flat v
+
+    left_flat : (i : ℕ) → i <ℕ n → before (outside (row u 0) (row u (n -ℕ 1))) (row u) i ≡ v
+    left_flat zero lt = before_first _ (row u) ∙ end_flat 0 (n -ℕ 1) lt (omega lt)
+    left_flat (suc i) lt = before_next _ (row u) i ∙ same i (omega lt)
+
+    right_flat : (i : ℕ) → i <ℕ n → until (outside (row u (n -ℕ 1)) (row u 0)) (row u) n (suc i) ≡ v
+    right_flat i lt =
+        elim (Nat.eq-or-lt_of_le {n = suc i} {m = n} (omega lt)) [
+        | inl is ↦
+            ap (until (outside (row u (n -ℕ 1)) (row u 0)) (row u) n) is ∙ until_end _ (row u) n
+              ∙ end_flat (n -ℕ 1) 0 (omega lt) (omega lt)
+        | inr less ↦ until_inside _ (row u) n (suc i) less ∙ same (suc i) less
+        ]
+
+    trace_flat : (rec : (back fwd : Float) → (a b c : List Float) → List Float) (i : ℕ) → i <ℕ n
+        → rec (back i) (fwd i) v v v ≡ still rec v → trace rec outside back fwd n u i ≡ still rec v
+    trace_flat rec i lt is =
+        ap (λ z. rec (back i) (fwd i) z (row u i) (until (outside (row u (n -ℕ 1)) (row u 0)) (row u) n (suc i))) (left_flat i lt)
+        ∙ ap (λ z. rec (back i) (fwd i) v z (until (outside (row u (n -ℕ 1)) (row u 0)) (row u) n (suc i))) (same i lt)
+        ∙ ap (λ z. rec (back i) (fwd i) v v z) (right_flat i lt) ∙ is
+
+    line_left_flat : (i : ℕ) → i ≤ℕ n → 0 <ℕ n → line_left minus plus outside back fwd n u i ≡ still plus v
+    line_left_flat zero le some =
+        before_first _ (trace plus outside back fwd n u)
+        ∙ ap₂ outside (ap (still plus) (same 0 some))
+            (trace_flat plus (n -ℕ 1) (omega some) (even (n -ℕ 1) (omega some)).1)
+        ∙ flat _
+    line_left_flat (suc i) le some =
+        before_next _ (trace plus outside back fwd n u) i ∙ trace_flat plus i (omega le) (even i (omega le)).1
+
+    line_right_flat : (i : ℕ) → i ≤ℕ n → 0 <ℕ n → line_right minus plus outside back fwd n u i ≡ still minus v
+    line_right_flat i le some =
+        elim (Nat.eq-or-lt_of_le {n = i} {m = n} le) [
+        | inl is ↦
+            ap (line_right minus plus outside back fwd n u) is ∙ until_end _ (trace minus outside back fwd n u) n
+              ∙ ap₂ outside (ap (still minus) (same (n -ℕ 1) (omega some))) (trace_flat minus 0 some (even 0 some).0)
+              ∙ flat _
+        | inr less ↦ until_inside _ (trace minus outside back fwd n u) n i less ∙ trace_flat minus i less (even i less).0
+        ]
+
+    pub line_steady : (rate : ℕ → ℝ) (face : List Float → List Float → ℕ → ℝ) (c i : ℕ) → i <ℕ n
+        → exact_line rate face (line_left minus plus outside back fwd n u) (line_right minus plus outside back fwd n u) u c i
+          ≡ real (at v c)
+    line_steady rate face c i lt =
+        let l = line_left minus plus outside back fwd n u in
+        let r = line_right minus plus outside back fwd n u in
+        let some : 0 <ℕ n = omega lt in
+        let next : face (l (suc i)) (r (suc i)) c ≡ face (still plus v) (still minus v) c =
+              ap₂ (λ x y. face x y c) (line_left_flat (suc i) (omega lt) some) (line_right_flat (suc i) (omega lt) some) in
+        let here : face (l i) (r i) c ≡ face (still plus v) (still minus v) c =
+              ap₂ (λ x y. face x y c) (line_left_flat i (omega lt) some) (line_right_flat i (omega lt) some) in
+        ap (λ z. less (real (at z c)) (times (rate i) (less (face (l (suc i)) (r (suc i)) c) (face (l i) (r i) c)))) (same i lt)
+        ∙ ap₂ (λ x y. less (real (at v c)) (times (rate i) (less x y))) next here
+        ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)

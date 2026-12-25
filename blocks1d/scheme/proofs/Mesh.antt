@@ -1,0 +1,97 @@
+-- The mesh with equal cells.
+from RattleGenerated.Prelude use ThisTarget
+mod Mesh {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use val
+use RattleIeee.Arithmetic as Ieee
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from native.List use get_elem?, length
+from RattleLanguage.Target use address_space
+from std.List use List
+from std.Option use some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read, write
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, mul_sized, not_nan_T, size_of, sized_of, sub_sized, wider
+from Rattle.blocks1d_scheme.crate.needs {𝓁} use
+    advance_cell-advance-out-requires-goal, advance_cell-loop-c-preserved-goal,
+    impl-Mesh-for-Uniform-advance-not_nan_mul-result-goal, impl-Mesh-for-Uniform-advance-not_nan_sub-result-2-goal,
+    impl-Mesh-for-Uniform-advance-returns-goal, impl-Mesh-for-Uniform-factors-returns-goal
+from Rattle.blocks1d_scheme.specs use EachSize, Size, at, one_f, update_ieee
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+one_size : Size 1024 one_f
+unfolding val
+one_size =
+    size_of 1024 one_f (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+pub impl-Mesh-for-Uniform-factors-returns : impl-Mesh-for-Uniform-factors-returns-goal
+impl-Mesh-for-Uniform-factors-returns known = ((one_size, refl), (one_size, refl))
+
+move_sized : (k x y : Float) → Size 1024 k → Size (2 ^ 60) x → Size (2 ^ 60) y
+    → Sized (Ieee.mul binary64 k (Ieee.sub binary64 x y)) (nat (2 ^ 73))
+move_sized k x y k_in x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized k _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 k k_in)
+        (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (sized_of (2 ^ 60) x x_in) (sized_of (2 ^ 60) y y_in)))
+
+update_sized : (k u x y : Float) → Size 1024 k → Size 1024 u → Size (2 ^ 60) x → Size (2 ^ 60) y
+    → Sized (update_ieee k u x y) (nat (2 ^ 100))
+update_sized k u x y k_in u_in x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized u _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 u u_in) (move_sized k x y k_in x_in y_in))
+
+pub impl-Mesh-for-Uniform-advance-not_nan_mul-result : impl-Mesh-for-Uniform-advance-not_nan_mul-result-goal
+impl-Mesh-for-Uniform-advance-not_nan_mul-result known =
+    let (_, _, k, _, x, y) = known.requires in not_nan_T _ (move_sized _ _ _ k x y).0
+
+pub impl-Mesh-for-Uniform-advance-not_nan_sub-result-2 : impl-Mesh-for-Uniform-advance-not_nan_sub-result-2-goal
+impl-Mesh-for-Uniform-advance-not_nan_sub-result-2 known =
+    let (_, _, k, u, x, y) = known.requires in not_nan_T _ (update_sized _ _ _ _ k u x y).0
+
+pub impl-Mesh-for-Uniform-advance-returns : impl-Mesh-for-Uniform-advance-returns-goal
+impl-Mesh-for-Uniform-advance-returns known =
+    let (_, _, k, u, x, y) = known.requires in (size_of (2 ^ 100) _ (update_sized _ _ _ _ k u x y), refl)
+
+-- ---- One cell with all its components, for every mesh
+
+got : (n c k : ℕ) (xs : List Float) {x : Float}
+    → get_elem? xs k ≡ some x → k <ℕ c → length xs ≡ c → EachSize n c xs → Size n x
+got n c k xs is inside long all = subst (Size n) (read xs k c is inside long) (all k inside)
+
+three : (h : Float → Float → Float → Float) {a a' b b' c c' : Float} → a ≡ a' → b ≡ b' → c ≡ c' → h a b c ≡ h a' b' c'
+three h {a = a} {a' = a'} {b = b} {b' = b'} {c = c} {c' = c'} p q r =
+    ap (λ z. h z b c) p ∙ ap (λ z. h a' z c) q ∙ ap (λ z. h a' b' z) r
+
+pub advance_cell-advance-out-requires : advance_cell-advance-out-requires-goal
+advance_cell-advance-out-requires generics known =
+    let inside = known.loop-c-test.is in
+    let (good, i_in, k, u, right, left) = known.requires in
+    ( good, i_in, k,
+      got 1024 _ _ _ known.element-u.is inside known.ranges.u-length u,
+      got (2 ^ 60) _ _ _ known.element-right.is inside known.ranges.right-length right,
+      got (2 ^ 60) _ _ _ known.element-left.is inside known.ranges.left-length left )
+
+pub advance_cell-loop-c-preserved : advance_cell-loop-c-preserved-goal
+advance_cell-loop-c-preserved generics known =
+    let i = known.loop-c.c in
+    let inside = known.loop-c-test.is in
+    let new = generics.M-Mesh.new_ieee known.args.mesh.now known.args.i known.args.k in
+    let (small, is) = known.advance-out.ensures.value in
+    let made =
+          is ∙ three new
+            (sym (read _ _ _ known.element-u.is inside known.ranges.u-length))
+            (sym (read _ _ _ known.element-right.is inside known.ranges.right-length))
+            (sym (read _ _ _ known.element-left.is inside known.ranges.left-length)) in
+    let (_, before) = known.loop-c.invariant in
+    let next_i = count_up i _ (address_space known.target) inside known.ranges.generics-C in
+    ( omega (next_i, inside),
+      λ k lt.
+        write (λ k x. Size (2 ^ 100) x × (x ≡ new (at known.args.u.now k) (at known.args.right.now k) (at known.args.left.now k)))
+          known.loop-c.out i _ (omega (inside, known.ranges-loop-c.out-length)) (small, made) before k (omega (lt, next_i)) )

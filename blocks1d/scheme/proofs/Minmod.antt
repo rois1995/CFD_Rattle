@@ -1,0 +1,180 @@
+-- The values of MUSCL with minmod: finite, and equal to the formula.
+from RattleGenerated.Prelude use ThisTarget
+mod Minmod {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.FloatOps use neg_val
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleFloats.Value use val
+use RattleIeee.Arithmetic as Ieee
+from RattleLanguage.Target use address_space
+from native.List use get_elem?, length
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat
+from std.List use List
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read, write
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use
+    Bound, Sized, add_sized, half_sized, mul_sized, not_nan_T, size_of, sized_of, sub_sized, wider
+from Rattle.blocks1d_scheme.crate.needs {𝓁} use
+    impl-Reconstruction-C-for-Minmod-traces-loop-k-preserved-goal,
+    impl-Reconstruction-C-for-Minmod-traces-muscl_f64-m-requires-goal,
+    impl-Reconstruction-C-for-Minmod-traces-returns-goal,
+    muscl_f64-minmod_f64-requires-goal, muscl_f64-not_nan_add-result-goal, muscl_f64-not_nan_mul-half-2-goal,
+    muscl_f64-not_nan_mul-half-goal, muscl_f64-not_nan_sub-half-2-goal, muscl_f64-not_nan_sub-half-goal,
+    muscl_f64-not_nan_sub-result-goal,
+    min_f64-max_f64-requires-goal, min_f64-returns-goal,
+    minmod_f64-max_f64-requires-goal, minmod_f64-min_f64-2-requires-goal, minmod_f64-returns-goal
+from Rattle.blocks1d_scheme.specs use EachSize, Size, at, half_f, max_ieee, min_ieee, muscl_minus, muscl_plus, neg_ieee, zero_f
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use tab_ext
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+neg_sized : (x : Float) (n : Q.ℚ) → Sized x n → Sized (neg_ieee x) n
+neg_sized x n (x_fin, low, high) =
+    let (is_fin, is) = neg_val x x_fin in
+    ( is_fin,
+      subst (λ z. Q.◌≤◌ (Q.neg n) z) (sym is) (lin high (reify atom) unfold follows in tt),
+      subst (λ z. Q.◌≤◌ z n) (sym is) (lin low (reify atom) unfold follows in tt) )
+
+neg_size : (x : Float) → Size (2 ^ 24) x → Size (2 ^ 24) (neg_ieee x)
+neg_size x x_in = size_of (2 ^ 24) _ (neg_sized x _ (sized_of (2 ^ 24) x x_in))
+
+zero_size : Size (2 ^ 24) zero_f
+unfolding val
+zero_size =
+    size_of (2 ^ 24) zero_f (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+pub min_f64-max_f64-requires : min_f64-max_f64-requires-goal
+min_f64-max_f64-requires known = (neg_size _ known.requires.0, neg_size _ known.requires.1)
+
+pub min_f64-returns : min_f64-returns-goal
+min_f64-returns known =
+    let (small, is) = known.max_f64.ensures.value in
+    (neg_size _ small, ap neg_ieee is)
+
+pub minmod_f64-max_f64-requires : minmod_f64-max_f64-requires-goal
+minmod_f64-max_f64-requires known = (zero_size, known.min_f64.ensures.value.0)
+
+pub minmod_f64-min_f64-2-requires : minmod_f64-min_f64-2-requires-goal
+minmod_f64-min_f64-2-requires known = (zero_size, known.max_f64-2.ensures.value.0)
+
+sum_size : (x y : Float) → Size (2 ^ 24) x → Size (2 ^ 24) y → Size (2 ^ 26) (Ieee.add binary64 x y)
+sum_size x y x_in y_in =
+    size_of (2 ^ 26) _
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (add_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (sized_of (2 ^ 24) x x_in) (sized_of (2 ^ 24) y y_in)))
+
+pub minmod_f64-returns : minmod_f64-returns-goal
+minmod_f64-returns known =
+    let (small, is) = known.max_f64.ensures.value in
+    let (small', is') = known.min_f64-2.ensures.value in
+    ( sum_size _ _ small small',
+      ap₂ (Ieee.add binary64) (is ∙ ap (max_ieee zero_f) known.min_f64.ensures.value.1)
+        (is' ∙ ap (min_ieee zero_f) known.max_f64-2.ensures.value.1) )
+
+gap_sized : (x y : Float) → Size 1024 x → Size 1024 y → Sized (Ieee.sub binary64 x y) (nat (2 ^ 12))
+gap_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 x x_in) (sized_of 1024 y y_in))
+
+scaled : (f x y : Float) → Size 1024 f → Size 1024 x → Size 1024 y
+    → Size (2 ^ 24) (Ieee.mul binary64 f (Ieee.sub binary64 x y))
+scaled f x y f_in x_in y_in =
+    size_of (2 ^ 24) _
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (mul_sized f _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (sized_of 1024 f f_in) (gap_sized x y x_in y_in)))
+
+half_size : (s : Float) → Size (2 ^ 26) s → Sized (Ieee.mul binary64 s half_f) (nat (2 ^ 27))
+half_size s s_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized s half_f _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of (2 ^ 26) s s_in) half_sized)
+
+pub muscl_f64-not_nan_sub-half : muscl_f64-not_nan_sub-half-goal
+muscl_f64-not_nan_sub-half known =
+    let (_, _, a, b, _) = known.requires in not_nan_T _ (gap_sized _ _ b a).0
+
+pub muscl_f64-not_nan_mul-half : muscl_f64-not_nan_mul-half-goal
+muscl_f64-not_nan_mul-half known =
+    let (back, _, a, b, _) = known.requires in not_nan_T _ (scaled _ _ _ back b a).0
+
+pub muscl_f64-not_nan_sub-half-2 : muscl_f64-not_nan_sub-half-2-goal
+muscl_f64-not_nan_sub-half-2 known =
+    let (_, _, _, b, c) = known.requires in not_nan_T _ (gap_sized _ _ c b).0
+
+pub muscl_f64-not_nan_mul-half-2 : muscl_f64-not_nan_mul-half-2-goal
+muscl_f64-not_nan_mul-half-2 known =
+    let (_, fwd, _, b, c) = known.requires in not_nan_T _ (scaled _ _ _ fwd c b).0
+
+pub muscl_f64-minmod_f64-requires : muscl_f64-minmod_f64-requires-goal
+muscl_f64-minmod_f64-requires known =
+    let (back, fwd, a, b, c) = known.requires in (scaled _ _ _ back b a, scaled _ _ _ fwd c b)
+
+wide_bound : Bound (Q.◌+◌ (nat 1024) (nat (2 ^ 27)))
+wide_bound = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+pub muscl_f64-not_nan_sub-result : muscl_f64-not_nan_sub-result-goal
+muscl_f64-not_nan_sub-result known =
+    let h = known.minmod_f64.ensures.value.0 in
+    not_nan_T _
+      (sub_sized _ _ _ _ wide_bound (sized_of 1024 _ known.requires.3)
+        (subst (λ z. Sized z (nat (2 ^ 27))) (sym known.half.is) (half_size _ h))).0
+
+pub muscl_f64-not_nan_add-result : muscl_f64-not_nan_add-result-goal
+muscl_f64-not_nan_add-result known =
+    let h = known.minmod_f64.ensures.value.0 in
+    not_nan_T _
+      (add_sized _ _ _ _ wide_bound (sized_of 1024 _ known.requires.3)
+        (subst (λ z. Sized z (nat (2 ^ 27))) (sym known.half.is) (half_size _ h))).0
+
+-- ---- All components
+
+got : (n c k : ℕ) (xs : List Float) {x : Float}
+    → get_elem? xs k ≡ some x → k <ℕ c → length xs ≡ c → EachSize n c xs → Size n x
+got n c k xs is inside long all = subst (Size n) (read xs k c is inside long) (all k inside)
+
+three : (h : Float → Float → Float → Float) {a a' b b' c c' : Float} → a ≡ a' → b ≡ b' → c ≡ c' → h a b c ≡ h a' b' c'
+three h {a = a} {a' = a'} {b = b} {b' = b'} {c = c} {c' = c'} p q r =
+    ap (λ z. h z b c) p ∙ ap (λ z. h a' z c) q ∙ ap (λ z. h a' b' z) r
+
+pub impl-Reconstruction-C-for-Minmod-traces-muscl_f64-m-requires : impl-Reconstruction-C-for-Minmod-traces-muscl_f64-m-requires-goal
+impl-Reconstruction-C-for-Minmod-traces-muscl_f64-m-requires generics known =
+    let inside = known.loop-k-test.is in
+    let (back, fwd, a, b, c) = known.requires in
+    ( back, fwd,
+      got 1024 _ _ _ known.element-a.is inside known.ranges.a-length a,
+      got 1024 _ _ _ known.element-b.is inside known.ranges.b-length b,
+      got 1024 _ _ _ known.element-c.is inside known.ranges.c-length c )
+
+pub impl-Reconstruction-C-for-Minmod-traces-loop-k-preserved : impl-Reconstruction-C-for-Minmod-traces-loop-k-preserved-goal
+impl-Reconstruction-C-for-Minmod-traces-loop-k-preserved generics known =
+    let i = known.loop-k.k in
+    let inside = known.loop-k-test.is in
+    let a_is = sym (read _ _ _ known.element-a.is inside known.ranges.a-length) in
+    let b_is = sym (read _ _ _ known.element-b.is inside known.ranges.b-length) in
+    let c_is = sym (read _ _ _ known.element-c.is inside known.ranges.c-length) in
+    let (_, minus, plus) = known.loop-k.invariant in
+    let next_i = count_up i _ (address_space known.target) inside known.ranges.generics-C in
+    let back = known.args.back in
+    let fwd = known.args.fwd in
+    ( omega (next_i, inside),
+      λ k lt.
+        write (λ k x. x ≡ muscl_minus back fwd (at known.args.a.now k) (at known.args.b.now k) (at known.args.c.now k))
+          known.loop-k.minus i _ (omega (inside, known.ranges-loop-k.minus-length))
+          (known.muscl_f64-m.ensures.value.0 ∙ three (muscl_minus back fwd) a_is b_is c_is) minus k (omega (lt, next_i)),
+      λ k lt.
+        write (λ k x. x ≡ muscl_plus back fwd (at known.args.a.now k) (at known.args.b.now k) (at known.args.c.now k))
+          known.loop-k.plus i _ (omega (inside, known.ranges-loop-k.plus-length))
+          (known.muscl_f64-m.ensures.value.1 ∙ three (muscl_plus back fwd) a_is b_is c_is) plus k (omega (lt, next_i)) )
+
+pub impl-Reconstruction-C-for-Minmod-traces-returns : impl-Reconstruction-C-for-Minmod-traces-returns-goal
+impl-Reconstruction-C-for-Minmod-traces-returns generics known =
+    let (top, minus, plus) = known.loop-k.invariant in
+    ( tab_ext generics.C _ _ known.ranges-loop-k.minus-length (λ k lt. minus k (omega (lt, top, known.loop-k-test.is))),
+      tab_ext generics.C _ _ known.ranges-loop-k.plus-length (λ k lt. plus k (omega (lt, top, known.loop-k-test.is))) )
