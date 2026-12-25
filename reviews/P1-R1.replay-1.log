@@ -1,0 +1,60 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (19 files)
+CONTRACTS_AND_SPECS_OK=PASS (11 blocks)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/cells_run:blocks1d_cells_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/cells_run:blocks1d_cells_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/cells_run:blocks1d_cells_run (2 packages loaded, 181 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/cells_run:blocks1d_cells_run up-to-date:
+  bazel-bin/blocks1d/cells_run/blocks1d_cells_run
+INFO: Elapsed time: 0.651s, Critical Path: 0.08s
+INFO: 1 process: 81 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[cells_run:blocks1d_cells_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/cells_turns:blocks1d_cells_turns (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/cells_turns:blocks1d_cells_turns (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/cells_turns:blocks1d_cells_turns (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/cells_turns:blocks1d_cells_turns up-to-date:
+  bazel-bin/blocks1d/cells_turns/blocks1d_cells_turns
+INFO: Elapsed time: 0.179s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[cells_turns:blocks1d_cells_turns]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/euler_turns:blocks1d_euler_turns up-to-date:
+  bazel-bin/blocks1d/euler_turns/blocks1d_euler_turns
+INFO: Elapsed time: 0.164s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[euler_turns:blocks1d_euler_turns]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=2s peak_combined_rss_kb=571872
+NEGATIVE_TEST[cells:blocks1d_cells.bad_place]=PASS (rc=1, proof faces-loop-i-preserved, cells/proofs/Lib.antt:65-113)
+error: computed as far as they go, the two types differ only where one has `known.if-i-n.j` (expected) and the other has `known.loop-i.i` (found), in 4 places
+   --> blocks1d/cells/proofs/Lib.antt:109:9
+found 1 error
+NEGATIVE_TEST[cells:blocks1d_cells.bad_copy]=PASS (rc=1, proof run-loop-i-preserved, cells/proofs/Lib.antt:255-314)
+error: as printed, the two types differ only where one has `Trajectory generics.C (length known.args.u.old) (generics.F-FluxBlock.good known.args.flux.now) (generics.F-FluxBlock.face_ieee known.args.flux.now) (generics.F-FluxBlock.speed_ieee known.args.flux.now) (generics.R-TimeRule.before_end known
+   --> blocks1d/cells/proofs/Lib.antt:306:123
+found 1 error
+TIME[euler_turns:blocks1d_euler_turns]: median=0.208081s min=0.205897s max=0.211705s runs=21
+TIME[cells_turns:blocks1d_cells_turns]: median=0.195974s min=0.193911s max=0.200785s runs=21
+RATIO[cells_turns:blocks1d_cells_turns / euler_turns:blocks1d_euler_turns]=0.9418 limit=1.10 PASS
+S1_DISK: free_4tb_start=40240492544 free_4tb_end=40240492544 free_ssd_start=71624491008 free_ssd_end=71624351744
+S1_STATUS[P1-R1]=PASS
