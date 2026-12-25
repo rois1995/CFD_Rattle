@@ -1,0 +1,81 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (8 files)
+CONTRACTS_AND_SPECS_OK=PASS (30 blocks)
+SAME_TEXT[euler/specs/Lib.antt / euler1d/solver/specs/Lib.antt]=PASS (59 definitions)
+SAME_TEXT[euler/src/lib.rt / euler1d/solver/src/main.rt]=PASS (8 definitions)
+SAME_TEXT[euler/src/lib.rt / euler1d/solver/src/main.rt]=PASS (2 functions, code only)
+SAME_TEXT[concrete/src/main.rt / euler1d/solver/src/main.rt]=PASS (21 functions, code only)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/euler_run:blocks1d_euler_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/euler_run:blocks1d_euler_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/euler_run:blocks1d_euler_run (2 packages loaded, 177 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/euler_run:blocks1d_euler_run up-to-date:
+  bazel-bin/blocks1d/euler_run/blocks1d_euler_run
+INFO: Elapsed time: 0.812s, Critical Path: 0.10s
+INFO: 1 process: 69 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[euler_run:blocks1d_euler_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/euler_turns:blocks1d_euler_turns up-to-date:
+  bazel-bin/blocks1d/euler_turns/blocks1d_euler_turns
+INFO: Elapsed time: 0.231s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[euler_turns:blocks1d_euler_turns]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/concrete:blocks1d_concrete (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/concrete:blocks1d_concrete (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/concrete:blocks1d_concrete (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/concrete:blocks1d_concrete up-to-date:
+  bazel-bin/blocks1d/concrete/blocks1d_concrete
+INFO: Elapsed time: 0.228s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[concrete:blocks1d_concrete]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.258s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[//euler1d/solver:euler1d_solver]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=2s peak_combined_rss_kb=561620
+NEGATIVE_TEST[euler:blocks1d_euler.bad_mass]=PASS (rc=1, proof impl-ModelBlock-3-for-Euler-cell-returns, euler/proofs/Lib.antt:794-819)
+error: as printed, the two types first differ where one has `impl-ModelBlock-3-for-Euler-members.flux_ieee known.args.self.now known.args.u.now` (expected), right after `B.EachIs (2 ^ 42) 3 (`
+   --> blocks1d/euler/proofs/Lib.antt:808:6
+found 1 error
+NEGATIVE_TEST[euler:blocks1d_euler.bad_cfl]=PASS (rc=1, proof impl-TimeRule-for-Cfl-plan-returns, euler/proofs/Lib.antt:820-873)
+error: as printed, the two types differ only where one has `dt_ieee known.args.t known.args.wave` (expected), right after `w.if-by_cfl-left.dt ≡`
+   --> blocks1d/euler/proofs/Lib.antt:840:29
+found 1 error
+TIME[concrete:blocks1d_concrete]: median=0.219049s min=0.207800s max=0.228516s runs=21
+TIME[euler_turns:blocks1d_euler_turns]: median=0.218555s min=0.211464s max=0.240333s runs=21
+RATIO[euler_turns:blocks1d_euler_turns / concrete:blocks1d_concrete]=0.9977 limit=1.10 PASS
+TIME[//euler1d/solver:euler1d_solver]: median=0.000523s min=0.000446s max=0.001614s runs=401
+TIME[euler_run:blocks1d_euler_run]: median=0.000535s min=0.000444s max=0.002066s runs=401
+RATIO[euler_run:blocks1d_euler_run / //euler1d/solver:euler1d_solver]=1.0229 limit=1.10 PASS
+S1_DISK: free_4tb_start=40405311488 free_4tb_end=40405254144 free_ssd_start=71659761664 free_ssd_end=71659536384
+S1_STATUS[S1-3]=PASS
