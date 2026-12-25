@@ -1,0 +1,118 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (23 files)
+CONTRACTS_AND_SPECS_OK=PASS (104 blocks)
+NEGATIVE_DIFF_OK=PASS (6 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/scheme_run:blocks1d_scheme_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/scheme_run:blocks1d_scheme_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/scheme_run:blocks1d_scheme_run (2 packages loaded, 181 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/scheme_run:blocks1d_scheme_run up-to-date:
+  bazel-bin/blocks1d/scheme_run/blocks1d_scheme_run
+INFO: Elapsed time: 1.015s, Critical Path: 0.13s
+INFO: 1 process: 81 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[scheme_run:blocks1d_scheme_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/scheme_turns:blocks1d_scheme_turns (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/scheme_turns:blocks1d_scheme_turns (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/scheme_turns:blocks1d_scheme_turns (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/scheme_turns:blocks1d_scheme_turns up-to-date:
+  bazel-bin/blocks1d/scheme_turns/blocks1d_scheme_turns
+INFO: Elapsed time: 0.414s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[scheme_turns:blocks1d_scheme_turns]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/euler_turns:blocks1d_euler_turns up-to-date:
+  bazel-bin/blocks1d/euler_turns/blocks1d_euler_turns
+INFO: Elapsed time: 0.341s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[euler_turns:blocks1d_euler_turns]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/scheme_burgers:blocks1d_scheme_burgers (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/scheme_burgers:blocks1d_scheme_burgers (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/scheme_burgers:blocks1d_scheme_burgers (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/scheme_burgers:blocks1d_scheme_burgers up-to-date:
+  bazel-bin/blocks1d/scheme_burgers/blocks1d_scheme_burgers
+INFO: Elapsed time: 0.209s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[scheme_burgers:blocks1d_scheme_burgers]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/burgers_turns:blocks1d_burgers_turns (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/burgers_turns:blocks1d_burgers_turns (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/burgers_turns:blocks1d_burgers_turns (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/burgers_turns:blocks1d_burgers_turns up-to-date:
+  bazel-bin/blocks1d/burgers_turns/blocks1d_burgers_turns
+INFO: Elapsed time: 0.240s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[burgers_turns:blocks1d_burgers_turns]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=3s peak_combined_rss_kb=586804
+NEGATIVE_TEST[scheme:blocks1d_scheme.bad_side]=PASS (rc=1, proof impl-Reconstruction-C-for-Minmod-traces-loop-k-preserved, scheme/proofs/Minmod.antt:155-175)
+error: as printed, the two types differ only where one has `known.muscl_f64-m.result.0` (expected), right after `at (set known.loop-k.plus known.loop-k.k`, and the other has `known.muscl_f64-m.result.1`
+   --> blocks1d/scheme/proofs/Minmod.antt:172:9
+found 1 error
+NEGATIVE_TEST[scheme:blocks1d_scheme.bad_outside]=PASS (rc=1, proof impl-Space-C-for-Scheme-F-R-E-M-faces-loop-i-init, scheme/proofs/Faces.antt:117-140)
+error: as printed, the two types first differ where one has `known.traces_of-last.result.minus` (expected), right after `… known.args.self.now.ends known.traces-still_first.result.plus`
+   --> blocks1d/scheme/proofs/Faces.antt:132:15
+found 1 error
+NEGATIVE_TEST[scheme:blocks1d_scheme.bad_copy]=PASS (rc=1, proof run-loop-i-preserved, scheme/proofs/Time.antt:167-218)
+error: compared part by part, the two types first differ where one has `w.borrow-step.new` (expected) and the other has `w.borrow-step-then-running.new` (found)
+   --> blocks1d/scheme/proofs/Time.antt:214:67
+found 1 error
+NEGATIVE_TEST[scheme:blocks1d_scheme.bad_rate]=PASS (rc=1, proof impl<'a> Mesh for Widths<'a> {, scheme/bad_rate/lib.rt:282-313)
+error: as printed, the two types first differ where one has `Rattle.blocks1d_scheme.crate.declarations.Widths-Value` (expected), right after `(self :`, and the other has `Rattle.blocks1d_scheme.types.Widths`
+   --> blocks1d/scheme/bad_rate/lib.rt:282:1
+found 1 error
+NEGATIVE_TEST[scheme:blocks1d_scheme.bad_closed]=PASS (rc=1, proof impl<const C: usize> Ends<C> for Outflow {, scheme/bad_closed/lib.rt:169-176)
+error: as printed, the two types first differ where one has `Rattle.blocks1d_scheme.crate.declarations.Outflow-Value` (expected), at the start, and the other has `Rattle.blocks1d_scheme.types.Outflow`
+   --> blocks1d/scheme/bad_closed/lib.rt:169:1
+found 1 error
+NEGATIVE_TEST[scheme:blocks1d_scheme.bad_stage]=PASS (rc=1, proof stages-loop-s-preserved, scheme/proofs/Time.antt:125-149)
+error: computed as far as they go, the two types differ only where one has `known.loop-s.s` (expected) and the other has `0` (found), in 2 places
+   --> blocks1d/scheme/proofs/Time.antt:146:106
+found 1 error
+TIME[euler_turns:blocks1d_euler_turns]: median=0.217464s min=0.212565s max=0.234233s runs=21
+TIME[scheme_turns:blocks1d_scheme_turns]: median=0.206251s min=0.199643s max=0.219561s runs=21
+TIME[burgers_turns:blocks1d_burgers_turns]: median=0.036190s min=0.034548s max=0.038632s runs=21
+TIME[scheme_burgers:blocks1d_scheme_burgers]: median=0.036755s min=0.035168s max=0.040530s runs=21
+RATIO[scheme_turns:blocks1d_scheme_turns / euler_turns:blocks1d_euler_turns]=0.9484 limit=1.10 PASS
+RATIO[scheme_burgers:blocks1d_scheme_burgers / burgers_turns:blocks1d_burgers_turns]=1.0156 limit=1.10 PASS
+S1_DISK: free_4tb_start=39952531456 free_4tb_end=39952527360 free_ssd_start=71200423936 free_ssd_end=71200096256
+S1_STATUS[P1-1]=PASS
+Build completed successfully (11378 jobs).
+burgers Rusanov / first-order / ssprk3  N = 200  steps = 200  time = 2.666886004739e-1
+burgers Rusanov / first-order / ssprk3  N = 200  steps = 100  time = 4.000000000000e-2
+burgers Rusanov / first-order / ssprk3  N = 4  steps = 2  time = 4.970562748477e-2
+burgers Rusanov / first-order / ssprk3  N = 4  steps = 2  time = 8.284271247462e-2
+burgers Rusanov / first-order / ssprk3  N = 27  steps = 13  time = 3.856201239967e-2
+burgers Rusanov / muscl(minmod) / ssprk3  N = 27  steps = 13  time = 3.856201239967e-2
+burgers Rusanov / muscl(minmod) / ssprk3  N = 200  steps = 200  time = 1.000082251777e-1
+burgers Rusanov / first-order / ssprk3  N = 1  steps = 0  time = 0
+TABLES_EQUAL_CFD_LEAN=PASS (15 tables, 1325 values)
+P1_TABLES_STATUS[P1-1]=PASS
