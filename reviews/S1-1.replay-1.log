@@ -1,0 +1,65 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (2 files)
+CONTRACTS_AND_SPECS_OK=PASS (29 blocks)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/cost:cost_concrete (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/cost:cost_concrete (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/cost:cost_concrete (2 packages loaded, 177 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/cost:cost_concrete up-to-date:
+  bazel-bin/blocks1d/cost/cost_concrete
+INFO: Elapsed time: 0.410s, Critical Path: 0.05s
+INFO: 1 process: 69 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[cost:cost_concrete]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/cost:cost_trait (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/cost:cost_trait (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/cost:cost_trait (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/cost:cost_trait up-to-date:
+  bazel-bin/blocks1d/cost/cost_trait
+INFO: Elapsed time: 0.170s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[cost:cost_trait]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/cost:cost_closure (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/cost:cost_closure (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/cost:cost_closure (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/cost:cost_closure up-to-date:
+  bazel-bin/blocks1d/cost/cost_closure
+INFO: Elapsed time: 0.161s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[cost:cost_closure]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=2s peak_combined_rss_kb=553240
+NEGATIVE_TEST[core:blocks1d_core.bad_law]=PASS (rc=1, proof impl<const C: usize, M: ModelBlock<C>> FluxBlock<C> for Rusanov<M>, core/bad_law/lib.rt:65-91)
+error: as printed, the two types first differ where one has `Rusanov-Value` (expected), right after `(self :`, and the other has `Rattle.blocks1d_core.types.Rusanov` (found)
+  --> blocks1d/core/bad_law/lib.rt:65:1
+found 1 error
+NEGATIVE_TEST[core:blocks1d_core.bad_formula]=PASS (rc=1, proof burgers_flux_f64-returns, core/proofs/Lib.antt:109-111)
+error: computed as far as they go, the two types differ only where one has `1` (expected) and the other has `0` (found), in 4 places
+   --> blocks1d/core/proofs/Lib.antt:110:34
+found 1 error
+INLINE[cost:cost_concrete]=PASS (blocks1d_cost::work_concrete: 35 f64 products in it, 3 calls or jumps out of it, all to: blocks1d_cost::samples, _overflow)
+INLINE[cost:cost_trait]=PASS (blocks1d_cost::work_trait: 35 f64 products in it, 3 calls or jumps out of it, all to: blocks1d_cost::samples, _overflow)
+INLINE[cost:cost_closure]=PASS (blocks1d_cost::work_closure: 35 f64 products in it, 3 calls or jumps out of it, all to: blocks1d_cost::samples, _overflow)
+TIME[cost:cost_concrete]: median=0.2056s min=0.2045s max=0.2121s runs=21
+TIME[cost:cost_trait]: median=0.2071s min=0.2057s max=0.2106s runs=21
+TIME[cost:cost_closure]: median=0.2073s min=0.2056s max=0.2130s runs=21
+RATIO[cost:cost_trait / cost:cost_concrete]=1.0070 limit=1.10 PASS
+RATIO[cost:cost_closure / cost:cost_concrete]=1.0081 limit=1.10 PASS
+S1_DISK: free_4tb_start=40479145984 free_4tb_end=40479145984 free_ssd_start=71720644608 free_ssd_end=71732764672
+S1_STATUS[S1-1]=PASS
