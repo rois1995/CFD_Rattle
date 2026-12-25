@@ -12,7 +12,11 @@ pub struct Primitive {
 #[total]
 pub fn pressure_f64(gamma: f64, r: f64, m: f64, e: f64) -> f64
     requires { specs.GammaDomain gamma × specs.StateBox r m e }
-    ensures { IsFinite result × (result ≡ specs.pressure_ieee gamma r m e) }
+    ensures {
+        IsFinite result
+            × (result ≡ specs.pressure_ieee gamma r m e)
+            × specs.PressureNear 28 gamma r m e result
+    }
 {
     (gamma - 1.0) * (e - m * m / (2.0 * r))
 }

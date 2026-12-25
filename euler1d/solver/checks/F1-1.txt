@@ -1,0 +1,52 @@
+# F1-1: texts that must be in euler1d/solver, and the negative tests. Read by scripts/e1_solver_check.sh.
+
+@@ src/main.rt | pressure_f64
+#[total]
+pub fn pressure_f64(gamma: f64, r: f64, m: f64, e: f64) -> f64
+    requires { specs.GammaDomain gamma × specs.StateBox r m e }
+    ensures {
+        IsFinite result
+            × (result ≡ specs.pressure_ieee gamma r m e)
+            × specs.PressureNear 28 gamma r m e result
+    }
+{
+    (gamma - 1.0) * (e - m * m / (2.0 * r))
+}
+
+@@ specs/Lib.antt | pressure_ieee
+abbrev pub pressure_ieee : (gamma r m e : Float) → Float
+pressure_ieee gamma r m e =
+    Ieee.mul binary64 (Ieee.sub binary64 gamma one_f)
+      (Ieee.sub binary64 e
+        (Ieee.div binary64 (Ieee.mul binary64 m m) (Ieee.mul binary64 two_f r)))
+
+@@ specs/Lib.antt | GammaDomain
+abbrev pub GammaDomain : Float → Type 0
+GammaDomain gamma = IsFinite gamma × (whole 1 < real gamma) × (real gamma ≤ whole 16)
+
+@@ specs/Lib.antt | StateBox
+abbrev pub StateBox : (r m e : Float) → Type 0
+StateBox r m e =
+    (IsFinite r × (rat (1 // 16) ≤ real r) × (real r ≤ whole 16))
+      × (IsFinite m × (Real.neg (whole 64) ≤ real m) × (real m ≤ whole 64))
+      × (IsFinite e × (𝟘 ≤ real e) × (real e ≤ whole 1024))
+
+@@ specs/Lib.antt | pressure_real
+abbrev pub pressure_real : (gamma mom en vel : ℝ) → ℝ
+pressure_real gamma mom en vel = (gamma - 𝟙) * (en - mom * vel * rat (1 // 2))
+
+@@ specs/Lib.antt | PressureNear
+abbrev pub PressureNear : ℕ → (gamma r m e p : Float) → Type 0
+PressureNear n gamma r m e p =
+    Real.abs (real p - pressure_real (real gamma) (real m) (real e) (real m * rat (inv (val r))))
+      ≤ rat (1 // (2 ^ n))
+
+@@ proofs/Lib.antt | pressure_fp_error
+pub pressure_fp_error : (gamma r m e : Float) (vel : ℝ)
+    → GammaDomain gamma → StateBox r m e
+    → Real.◌*◌ (real r) vel ≡ real m
+    → Real.◌≤◌
+        (Real.abs (Real.◌-◌ (real (pressure_ieee gamma r m e)) (pressure_real (real gamma) (real m) (real e) vel)))
+        (Real.rat (1 // (2 ^ 28)))
+
+@@neg euler1d_solver.bad_bound | bad_bound/main.rt | specs.PressureNear 28 gamma | specs.PressureNear 60 gamma | pressure_f64-returns

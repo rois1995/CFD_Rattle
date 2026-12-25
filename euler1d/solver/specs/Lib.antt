@@ -3,7 +3,7 @@
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌<◌ as ◌<ℕ◌, ◌^◌
 from RattleFloats.Ieee use Float, binary64, with_sign
 from RattleFloats.Rounds use real
-from RattleFloats.Value use IsFinite
+from RattleFloats.Value use IsFinite, val
 use RattleIeee.Arithmetic as Ieee
 use RattleIeee.Bits as Bits
 use RattleIeee.Compare as Compare
@@ -11,7 +11,7 @@ from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
 from reals.Field.CompleteField use rat, whole, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
-from reals.Rational.Rat use ◌//◌
+from reals.Rational.Rat use inv, ◌//◌
 from native.List use get_or, length
 from std.Bool use Bool, cond, false, true, ◌&&◌
 from std.List use List, [], ◌∷◌
@@ -33,6 +33,10 @@ Primitive gamma rho mom en vel prs snd =
       × (prs ≡ (gamma - 𝟙) * (en - mom * vel * rat (1 // 2)))
       × (𝟘 ≤ snd)
       × (rho * (snd * snd) ≡ gamma * prs)
+
+-- The pressure p = (gamma - 1) (E - m u / 2) of a cell with velocity u
+abbrev pub pressure_real : (gamma mom en vel : ℝ) → ℝ
+pressure_real gamma mom en vel = (gamma - 𝟙) * (en - mom * vel * rat (1 // 2))
 
 -- ---- f64 domains
 
@@ -67,6 +71,12 @@ sound_ieee gamma r p = Ieee.sqrt binary64 (Ieee.div binary64 (Ieee.mul binary64 
 
 abbrev pub StateDomain : (gamma r m e : Float) → Type 0
 StateDomain gamma r m e = StateBox r m e × (rat (1 // 1024) ≤ real (pressure_ieee gamma r m e))
+
+-- The float p is within 2^-n of the exact pressure of the state (r, m, e); m / r is the velocity.
+abbrev pub PressureNear : ℕ → (gamma r m e p : Float) → Type 0
+PressureNear n gamma r m e p =
+    Real.abs (real p - pressure_real (real gamma) (real m) (real e) (real m * rat (inv (val r))))
+      ≤ rat (1 // (2 ^ n))
 
 -- The run-time test of `state_ok`: 1/16 ≤ r ≤ 16, |m| ≤ 64, 0 ≤ e ≤ 1024, 2^-10 ≤ p
 abbrev pub state_test : (gamma r m e : Float) → Bool
