@@ -373,6 +373,50 @@ StepOf t r m e t1 r1 m1 e1 =
         × UpdateResult (Ieee.div binary64 (dt_ieee t wave) dx_f) m mom m1
         × UpdateResult (Ieee.div binary64 (dt_ieee t wave) dx_f) e en e1
 
+-- ==== F1-5: the f64 step against the exact step from the same cells
+
+-- dt / dx of the f64 step
+abbrev pub lam_ieee : (t : Float) (r m e : List Float) → Float
+lam_ieee t r m e = Ieee.div binary64 (dt_ieee t (top_wave 80 two_f r m e)) dx_f
+
+-- Exact values of cell k
+abbrev pub val_at : List Float → ℕ → ℝ
+val_at xs k = real (cell xs k)
+
+abbrev pub vel_at : (r m : List Float) → ℕ → ℝ
+vel_at r m k = cell_vel (cell r k) (cell m k)
+
+abbrev pub snd_at : (r m e : List Float) → ℕ → ℝ
+snd_at r m e k = cell_snd two_f (cell r k) (cell m k) (cell e k)
+
+abbrev pub mom_flux_at : (r m e : List Float) → ℕ → ℝ
+mom_flux_at r m e k = mom_real two_f (cell r k) (cell m k) (cell e k)
+
+abbrev pub en_flux_at : (r m e : List Float) → ℕ → ℝ
+en_flux_at r m e k = en_real two_f (cell r k) (cell m k) (cell e k)
+
+-- The exact step of the three components, with the lam of the f64 step
+abbrev pub exact_r : (t : Float) (r m e : List Float) → ℕ → ℝ
+exact_r t r m e = step 79 (real (lam_ieee t r m e)) (vel_at r m) (snd_at r m e) (val_at m) (val_at r)
+
+abbrev pub exact_m : (t : Float) (r m e : List Float) → ℕ → ℝ
+exact_m t r m e = step 79 (real (lam_ieee t r m e)) (vel_at r m) (snd_at r m e) (mom_flux_at r m e) (val_at m)
+
+abbrev pub exact_e : (t : Float) (r m e : List Float) → ℕ → ℝ
+exact_e t r m e = step 79 (real (lam_ieee t r m e)) (vel_at r m) (snd_at r m e) (en_flux_at r m e) (val_at e)
+
+-- |x - y| ≤ lam 2^-n + 2^-(n + 16)
+abbrev pub StepClose : (n : ℕ) (lam : Float) (x y : ℝ) → Type 0
+StepClose n lam x y = Real.abs (x - y) ≤ real lam * rat (1 // (2 ^ n)) + rat (1 // (2 ^ n)) * rat (1 // 65536)
+
+-- Every new cell is near the exact step from the same old cells.
+abbrev pub StepNear : (i j l : ℕ) (t : Float) (r m e r1 m1 e1 : List Float) → Type 0
+StepNear i j l t r m e r1 m1 e1 =
+    (k : ℕ) → k <ℕ 80
+      → StepClose i (lam_ieee t r m e) (val_at r1 k) (exact_r t r m e k)
+        × StepClose j (lam_ieee t r m e) (val_at m1 k) (exact_m t r m e k)
+        × StepClose l (lam_ieee t r m e) (val_at e1 k) (exact_e t r m e k)
+
 -- (t, r, m, e) comes from (0, r0, m0, e0) in n steps, and every state before it is in
 -- the domain and before the end time.
 unfoldable pub Trajectory : ℕ → (r0 m0 e0 : List Float) (t : Float) (r m e : List Float) → Type 0

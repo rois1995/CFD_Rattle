@@ -1,0 +1,132 @@
+# F1-5: texts that must be in euler1d/solver, and the negative tests. Read by scripts/e1_solver_check.sh.
+
+@@ src/main.rt | step_f64
+#[total]
+pub fn step_f64(t: f64, r: &[f64; 80], m: &[f64; 80], e: &[f64; 80]) -> Next
+    requires { specs.TimeDomain t × specs.AllStates specs.two_f r.now m.now e.now }
+    ensures {
+        result.ok ≡ true
+          → specs.TimeDomain result.t
+            × specs.StepOf t r.now m.now e.now result.t result.r result.m result.e
+            × specs.StepNear 19 16 13 t r.now m.now e.now result.r result.m result.e
+    }
+{
+    let f = faces_f64(2.0, r, m, e);
+    if 0.0 < f.wave {
+        let left = 0.125 - t;
+        let by_cfl = 0.4 * 0.0125 / f.wave;
+        let dt = if by_cfl < left { by_cfl } else { left };
+        if 0.0 <= dt && dt <= 0.125 {
+            let k = dt / 0.0125;
+            let sum = t + dt;
+            let t1 = if dt == left { 0.125 } else if sum < 0.125 { sum } else { 0.125 };
+            let r1 = update_f64(k, r, &f.mass);
+            let m1 = update_f64(k, m, &f.mom);
+            let e1 = update_f64(k, e, &f.en);
+            Next { ok: 0.0 <= t1 && t1 <= 0.125, t: t1, r: r1, m: m1, e: e1 }
+        } else {
+            Next { ok: false, t, r: *r, m: *m, e: *e }
+        }
+    } else {
+        Next { ok: false, t, r: *r, m: *m, e: *e }
+    }
+}
+
+@@ specs/Lib.antt | StepOf
+abbrev pub StepOf : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float) → Type 0
+StepOf t r m e t1 r1 m1 e1 =
+    (mass : List Float) ×
+    (mom : List Float) ×
+    (en : List Float) ×
+    (wave : Float) ×
+      FacesResult two_f r m e mass mom en wave
+        × (t1 ≡ time_ieee t (dt_ieee t wave))
+        × UpdateResult (Ieee.div binary64 (dt_ieee t wave) dx_f) r mass r1
+        × UpdateResult (Ieee.div binary64 (dt_ieee t wave) dx_f) m mom m1
+        × UpdateResult (Ieee.div binary64 (dt_ieee t wave) dx_f) e en e1
+
+@@ specs/Lib.antt | step
+abbrev pub step : ℕ → ℝ → (vel snd f q : ℕ → ℝ) → ℕ → ℝ
+step n lam vel snd f q i =
+    update lam (speed vel snd (left n i) i) (speed vel snd i (right n i))
+      (f (left n i)) (f i) (f (right n i)) (q (left n i)) (q i) (q (right n i))
+
+@@ specs/Lib.antt | top_wave
+unfoldable pub top_wave : (i : ℕ) (gamma : Float) (r m e : List Float) → Float
+top_wave zero _ _ _ _ = zero_f
+top_wave (suc i) gamma r m e = larger_ieee (top_wave i gamma r m e) (wave_at gamma r m e i)
+
+@@ specs/Lib.antt | dt_ieee
+abbrev pub dt_ieee : (t wave : Float) → Float
+dt_ieee t wave =
+    smaller_ieee (Ieee.div binary64 (Ieee.mul binary64 cfl_f dx_f) wave) (Ieee.sub binary64 end_f t)
+
+@@ specs/Lib.antt | cell_vel
+abbrev pub cell_vel : (r m : Float) → ℝ
+cell_vel r m = real m * rat (inv (val r))
+
+@@ specs/Lib.antt | cell_prs
+abbrev pub cell_prs : (gamma r m e : Float) → ℝ
+cell_prs gamma r m e = pressure_real (real gamma) (real m) (real e) (cell_vel r m)
+
+@@ specs/Lib.antt | cell_snd
+abbrev pub cell_snd : (gamma r m e : Float) → ℝ
+cell_snd gamma r m e = sqrt (real gamma * cell_prs gamma r m e * rat (inv (val r)))
+
+@@ specs/Lib.antt | mom_real
+abbrev pub mom_real : (gamma r m e : Float) → ℝ
+mom_real gamma r m e = flux_mom (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)
+
+@@ specs/Lib.antt | en_real
+abbrev pub en_real : (gamma r m e : Float) → ℝ
+en_real gamma r m e = flux_en (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)
+
+@@ specs/Lib.antt | lam_ieee
+abbrev pub lam_ieee : (t : Float) (r m e : List Float) → Float
+lam_ieee t r m e = Ieee.div binary64 (dt_ieee t (top_wave 80 two_f r m e)) dx_f
+
+@@ specs/Lib.antt | val_at
+abbrev pub val_at : List Float → ℕ → ℝ
+val_at xs k = real (cell xs k)
+
+@@ specs/Lib.antt | vel_at
+abbrev pub vel_at : (r m : List Float) → ℕ → ℝ
+vel_at r m k = cell_vel (cell r k) (cell m k)
+
+@@ specs/Lib.antt | snd_at
+abbrev pub snd_at : (r m e : List Float) → ℕ → ℝ
+snd_at r m e k = cell_snd two_f (cell r k) (cell m k) (cell e k)
+
+@@ specs/Lib.antt | mom_flux_at
+abbrev pub mom_flux_at : (r m e : List Float) → ℕ → ℝ
+mom_flux_at r m e k = mom_real two_f (cell r k) (cell m k) (cell e k)
+
+@@ specs/Lib.antt | en_flux_at
+abbrev pub en_flux_at : (r m e : List Float) → ℕ → ℝ
+en_flux_at r m e k = en_real two_f (cell r k) (cell m k) (cell e k)
+
+@@ specs/Lib.antt | exact_r
+abbrev pub exact_r : (t : Float) (r m e : List Float) → ℕ → ℝ
+exact_r t r m e = step 79 (real (lam_ieee t r m e)) (vel_at r m) (snd_at r m e) (val_at m) (val_at r)
+
+@@ specs/Lib.antt | exact_m
+abbrev pub exact_m : (t : Float) (r m e : List Float) → ℕ → ℝ
+exact_m t r m e = step 79 (real (lam_ieee t r m e)) (vel_at r m) (snd_at r m e) (mom_flux_at r m e) (val_at m)
+
+@@ specs/Lib.antt | exact_e
+abbrev pub exact_e : (t : Float) (r m e : List Float) → ℕ → ℝ
+exact_e t r m e = step 79 (real (lam_ieee t r m e)) (vel_at r m) (snd_at r m e) (en_flux_at r m e) (val_at e)
+
+@@ specs/Lib.antt | StepClose
+abbrev pub StepClose : (n : ℕ) (lam : Float) (x y : ℝ) → Type 0
+StepClose n lam x y = Real.abs (x - y) ≤ real lam * rat (1 // (2 ^ n)) + rat (1 // (2 ^ n)) * rat (1 // 65536)
+
+@@ specs/Lib.antt | StepNear
+abbrev pub StepNear : (i j l : ℕ) (t : Float) (r m e r1 m1 e1 : List Float) → Type 0
+StepNear i j l t r m e r1 m1 e1 =
+    (k : ℕ) → k <ℕ 80
+      → StepClose i (lam_ieee t r m e) (val_at r1 k) (exact_r t r m e k)
+        × StepClose j (lam_ieee t r m e) (val_at m1 k) (exact_m t r m e k)
+        × StepClose l (lam_ieee t r m e) (val_at e1 k) (exact_e t r m e k)
+
+@@neg euler1d_solver.bad_step_bound | bad_step_bound/main.rt | specs.StepNear 19 16 13 t | specs.StepNear 19 16 60 t | step_f64-returns

@@ -1,0 +1,544 @@
+//! Phase 1A (E1-1 to E1-4, E1-6): 1D ideal-gas Euler in f64: domain test, primitive values, flux, wave speed,
+//! Rusanov face, periodic step on 80 cells, time loop, reference case.
+
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { from RattleFloats.Value use IsFinite };
+ghost { from std.Bool use true };
+
+/// Velocity, pressure and sound speed of one cell.
+#[derive(Clone, Copy)]
+pub struct Primitive {
+    pub u: f64,
+    pub p: f64,
+    pub c: f64,
+}
+
+#[total]
+pub fn pressure_f64(gamma: f64, r: f64, m: f64, e: f64) -> f64
+    requires { specs.GammaDomain gamma × specs.StateBox r m e }
+    ensures {
+        IsFinite result
+            × (result ≡ specs.pressure_ieee gamma r m e)
+            × specs.PressureNear 28 gamma r m e result
+    }
+{
+    (gamma - 1.0) * (e - m * m / (2.0 * r))
+}
+
+/// Run-time test: `true` only for a state inside the box with a pressure not below 2^-10.
+#[total]
+pub fn state_ok(gamma: f64, r: f64, m: f64, e: f64) -> bool
+    requires { specs.GammaDomain gamma }
+    ensures {
+        (result ≡ specs.state_test gamma r m e)
+            × (result ≡ true → specs.StateDomain gamma r m e)
+    }
+{
+    if 0.0625 <= r && r <= 16.0 && -64.0 <= m && m <= 64.0 && 0.0 <= e && e <= 1024.0 {
+        0.0009765625 <= pressure_f64(gamma, r, m, e)
+    } else {
+        false
+    }
+}
+
+#[total]
+pub fn primitive_f64(gamma: f64, r: f64, m: f64, e: f64) -> Primitive
+    requires { specs.GammaDomain gamma × specs.StateDomain gamma r m e }
+    ensures { specs.PrimitiveResult gamma r m e result.u result.p result.c }
+{
+    let p = pressure_f64(gamma, r, m, e);
+    let u = m / r;
+    let c = (gamma * p / r).sqrt();
+    Primitive { u, p, c }
+}
+
+/// Momentum flux, energy flux and wave speed |u| + c of one cell. The mass flux is the momentum m.
+#[derive(Clone, Copy)]
+pub struct CellFlux {
+    pub mom: f64,
+    pub en: f64,
+    pub wave: f64,
+}
+
+#[total]
+pub fn cell_flux_f64(gamma: f64, r: f64, m: f64, e: f64) -> CellFlux
+    requires { specs.GammaDomain gamma × specs.StateDomain gamma r m e }
+    ensures {
+        specs.CellFluxResult gamma r m e result.mom result.en result.wave
+            × specs.FluxNear 35 26 gamma r m e result.mom result.en
+            × specs.WaveNear 24 gamma r m e result.wave
+    }
+{
+    let w = primitive_f64(gamma, r, m, e);
+    let mom = m * w.u + w.p;
+    let en = (e + w.p) * w.u;
+    let wave = w.u.abs() + w.c;
+    CellFlux { mom, en, wave }
+}
+
+/// One component of the Rusanov face: (f_l + f_r) / 2 - (a / 2) (u_r - u_l).
+#[total]
+pub fn face_f64(a: f64, f_l: f64, f_r: f64, u_l: f64, u_r: f64) -> f64
+    requires {
+        specs.Size (2 ^ 42) a
+            × specs.Size (2 ^ 42) f_l
+            × specs.Size (2 ^ 42) f_r
+            × specs.Size 1024 u_l
+            × specs.Size 1024 u_r
+    }
+    ensures { specs.Size (2 ^ 60) result × (result ≡ specs.face_ieee a f_l f_r u_l u_r) }
+{
+    0.5 * (f_l + f_r) - (a * 0.5) * (u_r - u_l)
+}
+
+/// The three components of a face, and its wave speed.
+#[derive(Clone, Copy)]
+pub struct Face {
+    pub mass: f64,
+    pub mom: f64,
+    pub en: f64,
+    pub wave: f64,
+}
+
+#[total]
+pub fn rusanov_f64(
+    gamma: f64, r_l: f64, m_l: f64, e_l: f64, r_r: f64, m_r: f64, e_r: f64,
+) -> Face
+    requires {
+        specs.GammaDomain gamma
+            × specs.StateDomain gamma r_l m_l e_l
+            × specs.StateDomain gamma r_r m_r e_r
+    }
+    ensures {
+        specs.FaceResult gamma r_l m_l e_l r_r m_r e_r
+          result.mass result.mom result.en result.wave
+            × specs.FaceNear 20 17 14 gamma r_l m_l e_l r_r m_r e_r result.mass result.mom result.en
+    }
+{
+    let l = cell_flux_f64(gamma, r_l, m_l, e_l);
+    let r = cell_flux_f64(gamma, r_r, m_r, e_r);
+    let wave = if l.wave < r.wave { r.wave } else { l.wave };
+    let mass = face_f64(wave, m_l, m_r, r_l, r_r);
+    let mom = face_f64(wave, l.mom, r.mom, m_l, m_r);
+    let en = face_f64(wave, l.en, r.en, e_l, e_r);
+    Face { mass, mom, en, wave }
+}
+
+/// `true` only if all 80 cells pass `state_ok`.
+#[total]
+pub fn all_ok(gamma: f64, r: &[f64; 80], m: &[f64; 80], e: &[f64; 80]) -> bool
+    requires { specs.GammaDomain gamma }
+    ensures {
+        (result ≡ true → specs.AllStates gamma r.now m.now e.now)
+            × (specs.AllTests gamma r.now m.now e.now → result ≡ true)
+    }
+{
+    let mut ok = true;
+    for i in 0..80 {
+        if !state_ok(gamma, r[i], m[i], e[i]) {
+            ok = false;
+        }
+    }
+    ok
+}
+
+/// Entry k is the face between cell k and its right neighbour; `wave` is the largest face speed.
+#[derive(Clone, Copy)]
+pub struct Faces {
+    pub mass: [f64; 80],
+    pub mom: [f64; 80],
+    pub en: [f64; 80],
+    pub wave: f64,
+}
+
+#[total]
+pub fn faces_f64(gamma: f64, r: &[f64; 80], m: &[f64; 80], e: &[f64; 80]) -> Faces
+    requires { specs.GammaDomain gamma × specs.AllStates gamma r.now m.now e.now }
+    ensures {
+        specs.FacesResult gamma r.now m.now e.now result.mass result.mom result.en result.wave
+    }
+{
+    let mut mass = [0.0; 80];
+    let mut mom = [0.0; 80];
+    let mut en = [0.0; 80];
+    let mut wave = 0.0;
+    for i in 0..80 {
+        let j = if i == 79 { 0 } else { i + 1 };
+        let f = rusanov_f64(gamma, r[i], m[i], e[i], r[j], m[j], e[j]);
+        mass[i] = f.mass;
+        mom[i] = f.mom;
+        en[i] = f.en;
+        if wave < f.wave {
+            wave = f.wave;
+        }
+    }
+    Faces { mass, mom, en, wave }
+}
+
+/// One component of the forward-Euler step; `k` is dt / dx.
+#[total]
+pub fn update_f64(k: f64, q: &[f64; 80], f: &[f64; 80]) -> [f64; 80]
+    requires { specs.Size 1024 k × specs.AllSize 1024 q.now × specs.AllSize (2 ^ 60) f.now }
+    ensures { specs.UpdateResult k q.now f.now result }
+{
+    let mut out = [0.0; 80];
+    for i in 0..80 {
+        let j = if i == 0 { 79 } else { i - 1 };
+        out[i] = q[i] - k * (f[i] - f[j]);
+    }
+    out
+}
+
+/// `true` if every cell of `xs` is `x`.
+#[total]
+pub fn all_equal(xs: &[f64; 80], x: f64) -> bool
+    requires { specs.same_f x x ≡ true }
+    ensures { specs.AllEqual xs.now x → result ≡ true }
+{
+    let mut ok = true;
+    for i in 0..80 {
+        if !(xs[i] == x) {
+            ok = false;
+        }
+    }
+    ok
+}
+
+/// One periodic step on a constant state gives the same state back, in all 80 cells.
+#[total]
+pub fn constant_step_ok() -> bool
+    ensures { result ≡ true }
+{
+    let r = [4.0; 80];
+    let m = [4.0; 80];
+    let e = [10.0; 80];
+    if all_ok(2.0, &r, &m, &e) {
+        let f = faces_f64(2.0, &r, &m, &e);
+        let r1 = update_f64(0.125, &r, &f.mass);
+        let m1 = update_f64(0.125, &m, &f.mom);
+        let e1 = update_f64(0.125, &e, &f.en);
+        let r_ok = all_equal(&r1, 4.0);
+        let m_ok = all_equal(&m1, 4.0);
+        let e_ok = all_equal(&e1, 10.0);
+        r_ok && m_ok && e_ok
+    } else {
+        false
+    }
+}
+
+#[total]
+pub fn cell_checks() -> bool
+    ensures { result ≡ true }
+{
+    // rho = 4, u = 1, p = 8, gamma = 2: m = 4, E = 10, c = 2.
+    if state_ok(2.0, 4.0, 4.0, 10.0) {
+        let w = primitive_f64(2.0, 4.0, 4.0, 10.0);
+        let f = cell_flux_f64(2.0, 4.0, 4.0, 10.0);
+        // Two equal states: the face must be the flux (4, 12, 18), with wave speed 3.
+        let g = rusanov_f64(2.0, 4.0, 4.0, 10.0, 4.0, 4.0, 10.0);
+        let cell_ok = w.u == 1.0 && w.p == 8.0 && w.c == 2.0;
+        let flux_ok = f.mom == 12.0 && f.en == 18.0 && f.wave == 3.0;
+        let face_ok = g.mass == 4.0 && g.mom == 12.0 && g.en == 18.0 && g.wave == 3.0;
+        cell_ok && flux_ok && face_ok && constant_step_ok()
+    } else {
+        false
+    }
+}
+
+/// The state after one step at the new time `t`; only valid if `ok`.
+#[derive(Clone, Copy)]
+pub struct Next {
+    pub ok: bool,
+    pub t: f64,
+    pub r: [f64; 80],
+    pub m: [f64; 80],
+    pub e: [f64; 80],
+}
+
+/// One step of the case: gamma = 2, dx = 1/80, CFL 0.4, end time 1/8. The step size is tested.
+#[total]
+pub fn step_f64(t: f64, r: &[f64; 80], m: &[f64; 80], e: &[f64; 80]) -> Next
+    requires { specs.TimeDomain t × specs.AllStates specs.two_f r.now m.now e.now }
+    ensures {
+        result.ok ≡ true
+          → specs.TimeDomain result.t
+            × specs.StepOf t r.now m.now e.now result.t result.r result.m result.e
+            × specs.StepNear 19 16 60 t r.now m.now e.now result.r result.m result.e
+    }
+{
+    let f = faces_f64(2.0, r, m, e);
+    if 0.0 < f.wave {
+        let left = 0.125 - t;
+        let by_cfl = 0.4 * 0.0125 / f.wave;
+        let dt = if by_cfl < left { by_cfl } else { left };
+        if 0.0 <= dt && dt <= 0.125 {
+            let k = dt / 0.0125;
+            let sum = t + dt;
+            let t1 = if dt == left { 0.125 } else if sum < 0.125 { sum } else { 0.125 };
+            let r1 = update_f64(k, r, &f.mass);
+            let m1 = update_f64(k, m, &f.mom);
+            let e1 = update_f64(k, e, &f.en);
+            Next { ok: 0.0 <= t1 && t1 <= 0.125, t: t1, r: r1, m: m1, e: e1 }
+        } else {
+            Next { ok: false, t, r: *r, m: *m, e: *e }
+        }
+    } else {
+        Next { ok: false, t, r: *r, m: *m, e: *e }
+    }
+}
+
+/// The end of a run after `steps` steps; only valid if `ok`.
+#[derive(Clone, Copy)]
+pub struct Run {
+    pub ok: bool,
+    pub steps: u32,
+    pub t: f64,
+    pub r: [f64; 80],
+    pub m: [f64; 80],
+    pub e: [f64; 80],
+}
+
+/// At most 200 steps. `ok` only if every state passed `all_ok` and the end time was reached.
+#[total]
+pub fn run_f64(r0: &[f64; 80], m0: &[f64; 80], e0: &[f64; 80]) -> Run
+    ensures {
+        result.ok ≡ true
+          → specs.Trajectory result.steps r0.now m0.now e0.now result.t result.r result.m result.e
+            × specs.AllStates specs.two_f result.r result.m result.e
+            × (specs.before_end result.t ≡ false)
+    }
+{
+    let mut r = *r0;
+    let mut m = *m0;
+    let mut e = *e0;
+    let mut t = 0.0;
+    let mut steps = 0;
+    let mut ok = all_ok(2.0, r0, m0, e0);
+    for i in 0..200_u32 {
+        if ok && t < 0.125 {
+            let n = step_f64(t, &r, &m, &e);
+            if n.ok && all_ok(2.0, &n.r, &n.m, &n.e) {
+                r = n.r;
+                m = n.m;
+                e = n.e;
+                t = n.t;
+                steps = steps + 1;
+            } else {
+                ok = false;
+            }
+        }
+    }
+    Run { ok: ok && !(t < 0.125), steps, t, r, m, e }
+}
+
+/// `true` only if all 80 pairs are equal.
+#[total]
+pub fn same_cells(a: &[f64; 80], b: &[f64; 80]) -> bool
+    ensures { result ≡ true → specs.SameCells a.now b.now }
+{
+    let mut ok = true;
+    for i in 0..80 {
+        if !(a[i] == b[i]) {
+            ok = false;
+        }
+    }
+    ok
+}
+
+/// Initial density, from CFD_Lean (data).
+#[total]
+pub fn initial_r() -> [f64; 80]
+    ensures { result ≡ specs.initial_r }
+{
+    [
+        1.01541333133436, 1.046144965689951, 1.0765921009873056, 1.1065670205126152,
+        1.135884918919334, 1.1643650416145945, 1.191831799171378, 1.218115849895724,
+        1.2430551438745825, 1.266495922067417, 1.2882936642818195, 1.3083139801885526,
+        1.3264334378826215, 1.3425403248820105, 1.356535336872285, 1.3683321899507117,
+        1.3778581525952098, 1.3850544940783727, 1.3898768465619296, 1.3922954786392248,
+        1.3922954786392248, 1.3898768465619296, 1.3850544940783727, 1.37785815259521,
+        1.3683321899507117, 1.3565353368722852, 1.3425403248820105, 1.3264334378826215,
+        1.3083139801885526, 1.2882936642818192, 1.266495922067417, 1.243055143874582,
+        1.218115849895724, 1.191831799171378, 1.1643650416145945, 1.135884918919334,
+        1.106567020512615, 1.0765921009873056, 1.0461449656899513, 1.01541333133436,
+        0.9845866686656399, 0.9538550343100487, 0.9234078990126944, 0.8934329794873848,
+        0.8641150810806659, 0.8356349583854057, 0.8081682008286217, 0.7818841501042761,
+        0.7569448561254174, 0.7335040779325829, 0.7117063357181805, 0.6916860198114474,
+        0.6735665621173788, 0.6574596751179896, 0.643464663127715, 0.6316678100492883,
+        0.62214184740479, 0.6149455059216273, 0.6101231534380704, 0.6077045213607754,
+        0.6077045213607754, 0.6101231534380703, 0.6149455059216273, 0.6221418474047901,
+        0.6316678100492883, 0.643464663127715, 0.6574596751179896, 0.6735665621173786,
+        0.6916860198114474, 0.7117063357181806, 0.733504077932583, 0.7569448561254176,
+        0.7818841501042759, 0.8081682008286218, 0.8356349583854055, 0.864115081080666,
+        0.893432979487385, 0.9234078990126943, 0.9538550343100488, 0.9845866686656399,
+    ]
+}
+
+/// Initial momentum, from CFD_Lean (data).
+#[total]
+pub fn initial_m() -> [f64; 80]
+    ensures { result ≡ specs.initial_m }
+{
+    [
+        2.03082666266872, 2.092289931379902, 2.1531842019746112, 2.2131340410252305,
+        2.271769837838668, 2.328730083229189, 2.383663598342756, 2.436231699791448,
+        2.486110287749165, 2.532991844134834, 2.576587328563639, 2.616627960377105,
+        2.652866875765243, 2.685080649764021, 2.71307067374457, 2.7366643799014234,
+        2.7557163051904197, 2.7701089881567453, 2.779753693123859, 2.7845909572784495,
+        2.7845909572784495, 2.779753693123859, 2.7701089881567453, 2.75571630519042,
+        2.7366643799014234, 2.7130706737445704, 2.685080649764021, 2.652866875765243,
+        2.616627960377105, 2.5765873285636385, 2.532991844134834, 2.486110287749164,
+        2.436231699791448, 2.383663598342756, 2.328730083229189, 2.271769837838668,
+        2.21313404102523, 2.1531842019746112, 2.0922899313799026, 2.03082666266872,
+        1.9691733373312799, 1.9077100686200974, 1.8468157980253888, 1.7868659589747695,
+        1.7282301621613319, 1.6712699167708114, 1.6163364016572435, 1.5637683002085523,
+        1.5138897122508348, 1.4670081558651658, 1.423412671436361, 1.3833720396228948,
+        1.3471331242347575, 1.3149193502359793, 1.28692932625543, 1.2633356200985766,
+        1.24428369480958, 1.2298910118432547, 1.2202463068761409, 1.2154090427215507,
+        1.2154090427215507, 1.2202463068761407, 1.2298910118432547, 1.2442836948095801,
+        1.2633356200985766, 1.28692932625543, 1.3149193502359793, 1.3471331242347573,
+        1.3833720396228948, 1.4234126714363613, 1.467008155865166, 1.5138897122508352,
+        1.5637683002085518, 1.6163364016572437, 1.671269916770811, 1.728230162161332,
+        1.78686595897477, 1.8468157980253885, 1.9077100686200976, 1.9691733373312799,
+    ]
+}
+
+/// Initial total energy, from CFD_Lean (data).
+#[total]
+pub fn initial_e() -> [f64; 80]
+    ensures { result ≡ specs.initial_e }
+{
+    [
+        3.03082666266872, 3.0922899313799026, 3.1531842019746112, 3.21313404102523,
+        3.271769837838668, 3.328730083229189, 3.383663598342756, 3.4362316997914473,
+        3.486110287749165, 3.5329918441348345, 3.576587328563639, 3.616627960377105,
+        3.6528668757652425, 3.6850806497640205, 3.7130706737445704, 3.736664379901424,
+        3.7557163051904197, 3.7701089881567453, 3.7797536931238596, 3.784590957278449,
+        3.784590957278449, 3.779753693123859, 3.7701089881567458, 3.7557163051904197,
+        3.7366643799014234, 3.71307067374457, 3.685080649764021, 3.6528668757652425,
+        3.6166279603771048, 3.5765873285636385, 3.5329918441348336, 3.486110287749165,
+        3.436231699791448, 3.383663598342756, 3.328730083229189, 3.2717698378386677,
+        3.2131340410252305, 3.1531842019746117, 3.0922899313799026, 3.0308266626687206,
+        2.96917333733128, 2.9077100686200974, 2.8468157980253888, 2.7868659589747695,
+        2.728230162161332, 2.671269916770811, 2.616336401657244, 2.563768300208552,
+        2.513889712250835, 2.4670081558651655, 2.423412671436361, 2.383372039622895,
+        2.347133124234757, 2.3149193502359795, 2.28692932625543, 2.2633356200985766,
+        2.2442836948095803, 2.2298910118432542, 2.220246306876141, 2.2154090427215505,
+        2.2154090427215505, 2.220246306876141, 2.2298910118432547, 2.24428369480958,
+        2.2633356200985766, 2.2869293262554296, 2.3149193502359795, 2.3471331242347575,
+        2.383372039622895, 2.423412671436361, 2.467008155865166, 2.513889712250835,
+        2.563768300208552, 2.616336401657244, 2.671269916770811, 2.7282301621613323,
+        2.7868659589747695, 2.8468157980253883, 2.9077100686200974, 2.96917333733128,
+    ]
+}
+
+/// Final density of CFD_Lean after 95 steps (data).
+#[total]
+pub fn reference_r() -> [f64; 80]
+    ensures { result ≡ specs.reference_r }
+{
+    [
+        0.645713189707866, 0.6478089612526055, 0.652007546019405, 0.6582877647971834,
+        0.6666182516189506, 0.6769572279428335, 0.6892522333200616, 0.7034398539115746,
+        0.7194454933257489, 0.7371832290931611, 0.7565557925608873, 0.7774547015064235,
+        0.7997605643924627, 0.823343564127798, 0.8480641186213304, 0.8737737062541422,
+        0.9003158372849405, 0.9275271474467419, 0.9552385875725432, 0.9832766827384094,
+        1.0114648357024674, 1.039624651842416, 1.0675772658531815, 1.0951446537260452,
+        1.1221509166560302, 1.148423526291469, 1.1737945230290858, 1.198101660838093,
+        1.2211894934021297, 1.2429103972769, 1.263125528377005, 1.2817057085381909,
+        1.298532239254852, 1.3134976400515135, 1.3265063093653853, 1.3374751063100143,
+        1.346333852246645, 1.3530257516665518, 1.3575077312749277, 1.3597507021809336,
+        1.3597398072490816, 1.3574755038079873, 1.3529729977957945, 1.346261656822052,
+        1.337384826509837, 1.3263995721584336, 1.313376338204819, 1.2983985255436774,
+        1.2815619868699462, 1.262974440651273, 1.242754804915792, 1.2210324525666716,
+        1.1979463903962533, 1.1736443643694516, 1.1482818941152249, 1.1220212399751601,
+        1.09503030650068, 1.0674814870674738, 1.0395504553882478, 1.0114149112369668,
+        0.9832532897001831, 0.9552434457415779, 0.9275613287300627, 0.9003796646758281,
+        0.8738666669803461, 0.848184799177972, 0.8234896149969205, 0.7999287016314273,
+        0.7776407509578216, 0.7567547802096808, 0.7373895181951792, 0.7196529655841774,
+        0.7036421284937917, 0.6894429142332908, 0.6771301675611135, 0.6667678162445533,
+        0.6584090871597907, 0.6520967501806785, 0.647863348205092, 0.6457313518167833,
+    ]
+}
+
+/// Final momentum of CFD_Lean after 95 steps (data).
+#[total]
+pub fn reference_m() -> [f64; 80]
+    ensures { result ≡ specs.reference_m }
+{
+    [
+        1.291426379415732, 1.295617922505211, 1.30401509203881, 1.3165755295943666,
+        1.333236503237901, 1.3539144558856668, 1.3785044666401234, 1.4068797078231494,
+        1.4388909866514978, 1.4743664581863225, 1.513111585121775, 1.5549094030128472,
+        1.5995211287849256, 1.6466871282555962, 1.6961282372426612, 1.7475474125082848,
+        1.800631674569881, 1.8550542948934838, 1.9104771751450864, 1.9665533654768188,
+        2.022929671404935, 2.0792493036848323, 2.1351545317063634, 2.190289307452091,
+        2.2443018333120612, 2.296847052582939, 2.3475890460581725, 2.3962033216761873,
+        2.4423789868042607, 2.4858207945538005, 2.52625105675401, 2.563411417076382,
+        2.5970644785097043, 2.626995280103027, 2.65301261873077, 2.6749502126200277,
+        2.6926677044932887, 2.7060515033331027, 2.715015462549855, 2.719501404361867,
+        2.719479614498163, 2.7149510076159737, 2.705945995591588, 2.692523313644103,
+        2.6747696530196734, 2.6527991443168673, 2.626752676409638, 2.596797051087355,
+        2.5631239737398923, 2.525948881302546, 2.4855096098315848, 2.4420649051333436,
+        2.3958927807925066, 2.3472887287389033, 2.2965637882304497, 2.2440424799503202,
+        2.19006061300136, 2.134962974134948, 2.079100910776496, 2.0228298224739345,
+        1.9665065794003667, 1.910486891483157, 1.855122657460126, 1.8007593293516566,
+        1.7477333339606924, 1.696369598355944, 1.646979229993841, 1.5998574032628543,
+        1.5552815019156427, 1.513509560419361, 1.4747790363903581, 1.4393059311683545,
+        1.4072842569875832, 1.3788858284665817, 1.3542603351222269, 1.3335356324891063,
+        1.3168181743195813, 1.3041935003613565, 1.2957266964101837, 1.2914627036335664,
+    ]
+}
+
+/// Final total energy of CFD_Lean after 95 steps (data).
+#[total]
+pub fn reference_e() -> [f64; 80]
+    ensures { result ≡ specs.reference_e }
+{
+    [
+        2.291426379415732, 2.2956179225052114, 2.30401509203881, 2.3165755295943664,
+        2.333236503237901, 2.3539144558856675, 2.378504466640124, 2.4068797078231494,
+        2.438890986651498, 2.4743664581863225, 2.513111585121775, 2.5549094030128474,
+        2.5995211287849256, 2.6466871282555964, 2.696128237242661, 2.7475474125082844,
+        2.8006316745698805, 2.855054294893484, 2.910477175145086, 2.9665533654768192,
+        3.0229296714049356, 3.0792493036848323, 3.1351545317063634, 3.190289307452091,
+        3.2443018333120612, 3.29684705258294, 3.3475890460581734, 3.3962033216761887,
+        3.442378986804261, 3.485820794553801, 3.526251056754011, 3.563411417076383,
+        3.597064478509705, 3.6269952801030265, 3.65301261873077, 3.6749502126200273,
+        3.6926677044932883, 3.706051503333103, 3.7150154625498555, 3.7195014043618673,
+        3.719479614498163, 3.7149510076159737, 3.7059459955915877, 3.692523313644103,
+        3.674769653019673, 3.6527991443168673, 3.6267526764096383, 3.5967970510873553,
+        3.5631239737398923, 3.5259488813025457, 3.4855096098315848, 3.442064905133343,
+        3.3958927807925066, 3.3472887287389033, 3.2965637882304493, 3.2440424799503202,
+        3.1900606130013602, 3.1349629741349485, 3.079100910776496, 3.022829822473935,
+        2.9665065794003667, 2.9104868914831568, 2.8551226574601256, 2.800759329351656,
+        2.747733333960692, 2.6963695983559437, 2.646979229993841, 2.599857403262854,
+        2.5552815019156427, 2.513509560419361, 2.474779036390358, 2.439305931168355,
+        2.4072842569875834, 2.378885828466582, 2.3542603351222273, 2.333535632489107,
+        2.3168181743195815, 2.3041935003613574, 2.2957266964101843, 2.2914627036335666,
+    ]
+}
+
+/// 0: every step stayed in the domain, and after 95 steps the end time was reached and the result is
+/// equal to the reference table.
+/// 1: a state or a step size left the domain, or 200 steps were not enough.
+/// 2: another number of steps, or a result that is not equal to the reference table.
+#[total]
+pub fn main() -> u8
+    ensures { result ≡ 0 → specs.GoodRun }
+{
+    let r0 = initial_r();
+    let m0 = initial_m();
+    let e0 = initial_e();
+    let run = run_f64(&r0, &m0, &e0);
+    if cell_checks() && run.ok {
+        let same_r = same_cells(&run.r, &reference_r());
+        let same_m = same_cells(&run.m, &reference_m());
+        let same_e = same_cells(&run.e, &reference_e());
+        if run.steps == 95 && same_r && same_m && same_e { 0 } else { 2 }
+    } else {
+        1
+    }
+}
