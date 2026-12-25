@@ -1,0 +1,86 @@
+-- Phase 1S: proofs for blocks1d/lax. Same way as Rusanov in blocks1d/core.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌^◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Solve.Rat use atom, follows, lin
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from std.Bool use true≢false
+from std.Logic use inl, inr
+from RattleLanguage.Target use address_space
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_lax.crate.needs {𝓁} use
+    impl-FluxBlock-C-for-LaxFriedrichs-M-check-returns-goal,
+    impl-FluxBlock-C-for-LaxFriedrichs-M-face-returns-goal,
+    impl-FluxBlock-C-for-LaxFriedrichs-M-face-face_f64-flux-requires-goal,
+    impl-FluxBlock-C-for-LaxFriedrichs-M-face-loop-k-preserved-goal
+from Rattle.blocks1d_core.specs use Size, at, rusanov_ieee
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read, write
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box, size_of, sized_of, wider
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+face_same : (a f_l f_l' f_r f_r' u_l u_l' u_r u_r' : Float)
+    → f_l ≡ f_l' → f_r ≡ f_r' → u_l ≡ u_l' → u_r ≡ u_r'
+    → rusanov_ieee a f_l f_r u_l u_r ≡ rusanov_ieee a f_l' f_r' u_l' u_r'
+face_same a f_l f_l' f_r f_r' u_l u_l' u_r u_r' p q r s = grind_qf (p, q, r, s)
+
+speed_wide : (a : Float) → Size 1024 a → Size (2 ^ 42) a
+speed_wide a a_in =
+    size_of (2 ^ 42) a (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (sized_of 1024 a a_in))
+
+pub impl-FluxBlock-C-for-LaxFriedrichs-M-face-face_f64-flux-requires :
+    impl-FluxBlock-C-for-LaxFriedrichs-M-face-face_f64-flux-requires-goal
+impl-FluxBlock-C-for-LaxFriedrichs-M-face-face_f64-flux-requires generics known =
+    let c = generics.C in
+    let k = known.loop-k.k in
+    let inside = known.loop-k-test.is in
+    let small = generics.M-ModelBlock.small known.args.self.now.model in
+    ( speed_wide _ known.requires.0.1,
+      subst (Size (2 ^ 42)) (read _ k c known.element-a-flux.is inside known.cell-a.range-flux-length)
+        (known.cell-a.ensures.value.0 k inside).0,
+      subst (Size (2 ^ 42)) (read _ k c known.element-b-flux.is inside known.cell-b.range-flux-length)
+        (known.cell-b.ensures.value.0 k inside).0,
+      subst (Size 1024) (read _ k c known.element-l.is inside known.ranges.l-length)
+        (small known.args.l.now known.requires.0.0 k inside),
+      subst (Size 1024) (read _ k c known.element-r.is inside known.ranges.r-length)
+        (small known.args.r.now known.requires.1.0 k inside) )
+
+pub impl-FluxBlock-C-for-LaxFriedrichs-M-face-loop-k-preserved :
+    impl-FluxBlock-C-for-LaxFriedrichs-M-face-loop-k-preserved-goal
+impl-FluxBlock-C-for-LaxFriedrichs-M-face-loop-k-preserved generics known =
+    let c = generics.C in
+    let i = known.loop-k.k in
+    let inside = known.loop-k-test.is in
+    let formula : ℕ → Float = λ k. rusanov_ieee known.args.self.now.speed (at known.cell-a.result.flux k)
+          (at known.cell-b.result.flux k) (at known.args.l.now k) (at known.args.r.now k) in
+    let (sized, is) = known.face_f64-flux.ensures.value in
+    let made : known.face_f64-flux.result ≡ formula i =
+          is ∙ sym (face_same known.args.self.now.speed _ _ _ _ _ _ _ _
+            (read _ i c known.element-a-flux.is inside known.cell-a.range-flux-length)
+            (read _ i c known.element-b-flux.is inside known.cell-b.range-flux-length)
+            (read _ i c known.element-l.is inside known.ranges.l-length)
+            (read _ i c known.element-r.is inside known.ranges.r-length)) in
+    let (_, before) = known.loop-k.invariant in
+    let next_i = count_up i c (address_space known.target) inside known.ranges.generics-C in
+    ( omega (next_i, inside),
+      λ k lt.
+        write (λ k x. Size (2 ^ 60) x × (x ≡ formula k)) known.loop-k.flux i known.face_f64-flux.result
+          (omega (inside, known.ranges-loop-k.flux-length)) (sized, made) before k (omega (lt, next_i)) )
+
+pub impl-FluxBlock-C-for-LaxFriedrichs-M-face-returns : impl-FluxBlock-C-for-LaxFriedrichs-M-face-returns-goal
+impl-FluxBlock-C-for-LaxFriedrichs-M-face-returns generics known =
+    ( λ k lt.
+        let (sized, is) = known.loop-k.invariant.1 k (omega (lt, known.loop-k-test.is, known.loop-k.is-between)) in
+        ( sized,
+          is ∙ face_same known.args.self.now.speed _ _ _ _ (at known.args.l.now k) _ (at known.args.r.now k) _
+              (known.cell-a.ensures.value.0 k lt).1 (known.cell-b.ensures.value.0 k lt).1 refl refl ),
+      (speed_wide _ known.requires.0.1, refl) )
+
+pub impl-FluxBlock-C-for-LaxFriedrichs-M-check-returns : impl-FluxBlock-C-for-LaxFriedrichs-M-check-returns-goal
+impl-FluxBlock-C-for-LaxFriedrichs-M-check-returns generics known passed =
+    elim known.after-if-check.branch [
+    | inl w ↦ (known.check.ensures.value w.if-check.is, in_box _ w.if-speed.is w.if-speed-le.is)
+    | inr w ↦ absurd (true≢false (sym passed ∙ w.value-is))
+    ]

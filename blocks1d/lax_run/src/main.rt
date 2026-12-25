@@ -1,0 +1,53 @@
+//! The third flux on the generic solver: a Burgers run and the case of E1-6.
+
+#![targets("x86_64-linux")]
+
+use blocks1d_core::{Burgers, FixedStep, Run, run};
+use blocks1d_cost::sample;
+use blocks1d_euler::{Cfl, Euler, cells, initial_e, initial_m, initial_r};
+use blocks1d_lax::LaxFriedrichs;
+
+/// The bits of all numbers of the last state, its time and its number of steps; 0 if the run is not ok.
+#[total]
+pub fn hash_of<const C: usize>(end: &Run<C, 80>) -> u64 {
+    let mut hash = 1_u64;
+    for i in 0..80 {
+        for c in 0..C {
+            hash = hash.rotate_left(5) ^ end.u[i][c].to_bits();
+        }
+    }
+    if end.ok {
+        (hash.rotate_left(5) ^ end.t.to_bits()).rotate_left(5) ^ (end.steps as u64)
+    } else {
+        0
+    }
+}
+
+/// Burgers, 80 cells, fixed speed 1.5.
+#[total]
+pub fn burgers_run() -> Run<1, 80> {
+    let mut u = [[0.0; 1]; 80];
+    for i in 0..80 {
+        u[i] = [sample(i, 0)];
+    }
+    let flux = LaxFriedrichs { model: Burgers {}, speed: 1.5 };
+    let rule = FixedStep { lam: 0.25, dt: 0.05, end: 1.0 };
+    run::<1, 80, LaxFriedrichs<Burgers>, FixedStep>(&flux, &rule, 0.0, &u, 100)
+}
+
+/// Euler, the start of E1-6, fixed speed 4.
+#[total]
+pub fn euler_run() -> Run<3, 80> {
+    let flux = LaxFriedrichs { model: Euler {}, speed: 4.0 };
+    run::<3, 80, LaxFriedrichs<Euler>, Cfl>(&flux, &Cfl {}, 0.0, &cells(&initial_r(), &initial_m(), &initial_e()), 200)
+}
+
+/// The expected numbers were computed outside Rattle (Python f64).
+#[total]
+fn main() -> u8 {
+    if hash_of::<1>(&burgers_run()) == 14359264735631654401 && hash_of::<3>(&euler_run()) == 14695729113732698574 {
+        0
+    } else {
+        1
+    }
+}

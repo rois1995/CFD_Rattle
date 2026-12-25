@@ -1,0 +1,48 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ◌<◌ as ◌<ℕ◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use HasVal, val
+use RattleIeee.Bits as Bits
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat, ◌//◌
+from RattleLanguage.Target use address_space
+from std.List use [], ◌∷◌
+from Rattle.blocks1d_lax_run.crate.needs {𝓁} use
+    burgers_run-loop-i-preserved-goal, burgers_run-run-requires-goal, euler_run-run-requires-goal
+from Rattle.blocks1d_core.specs use EachSize, Size
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, write_row
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use between, in_box
+from std.Path use refl
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+one_cell : (x : Float) → Size 1024 x → EachSize 1024 1 (x ∷ [])
+one_cell x x_in zero _ = x_in
+one_cell x x_in (suc k) lt = absurd (omega lt)
+
+pub burgers_run-loop-i-preserved : burgers_run-loop-i-preserved-goal
+burgers_run-loop-i-preserved known =
+    let i = known.loop-i.i in
+    let inside = known.loop-i-test.is in
+    let next_i = count_up i 80 (address_space known.target) inside omega in
+    ( omega (next_i, inside),
+      λ k lt.
+        write_row (λ _ u. EachSize 1024 1 u) known.loop-i.u i (known.sample.result ∷ [])
+          (omega (inside, known.ranges-loop-i.u-length)) (one_cell _ known.sample.ensures.value)
+          known.loop-i.invariant.1 k (omega (lt, next_i)) )
+
+pub burgers_run-run-requires : burgers_run-run-requires-goal
+burgers_run-run-requires _ = in_box _ refl refl
+
+zero_is : HasVal (Bits.of_bits binary64 0) (nat 0)
+unfolding val
+zero_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+end_is : HasVal (Bits.of_bits binary64 4593671619917905920) (1 // 8)
+unfolding val
+end_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+pub euler_run-run-requires : euler_run-run-requires-goal
+euler_run-run-requires _ = between _ _ _ (nat 0) (1 // 8) zero_is end_is refl refl

@@ -1,0 +1,26 @@
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ
+from Rattle.blocks1d_core.crate.declarations {𝓁} use ModelBlock-Members
+from Rattle.blocks1d_core.specs use EachSize, Size, at, rusanov_real
+from Rattle.blocks1d_lax.types use LaxFriedrichs
+from RattleFloats.Ieee use Float
+from RattleFloats.Rounds use real
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from std.List use List
+from std.Path use ◌≡◌
+
+same_cells : (a f u : ℝ) → rusanov_real a f f u u ≡ f
+same_cells a f u = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+mod _ (C : ℕ) (M : Type 0) (M-ModelBlock : ModelBlock-Members M C) where
+  pub impl-FluxBlock-C-for-LaxFriedrichs-M-consistent : (it : LaxFriedrichs M) → (u : List Float) → (k : ℕ)
+      → rusanov_real (real it.speed) (M-ModelBlock.flux_real it.model u k) (M-ModelBlock.flux_real it.model u k)
+          (real (at u k)) (real (at u k))
+        ≡ M-ModelBlock.flux_real it.model u k
+  impl-FluxBlock-C-for-LaxFriedrichs-M-consistent it u k = same_cells _ _ _
+
+  pub impl-FluxBlock-C-for-LaxFriedrichs-M-small : (it : LaxFriedrichs M) → (u : List Float)
+      → M-ModelBlock.good it.model u × Size 1024 it.speed → EachSize 1024 C u
+  impl-FluxBlock-C-for-LaxFriedrichs-M-small it u good = M-ModelBlock.small it.model u good.0

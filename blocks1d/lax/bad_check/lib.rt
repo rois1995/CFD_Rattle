@@ -1,0 +1,44 @@
+//! Phase 1S: a third flux, Lax-Friedrichs with a fixed speed, for every model of blocks1d_core.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_core::{Cell, FluxBlock, ModelBlock, face_f64};
+
+/// Face: (f_l + f_r) / 2 - (speed / 2) (u_r - u_l).
+#[derive(Clone, Copy)]
+pub struct LaxFriedrichs<M> {
+    pub model: M,
+    pub speed: f64,
+}
+
+impl<const C: usize, M: ModelBlock<C>> FluxBlock<C> for LaxFriedrichs<M> {
+    ghost good = { λ it u. M-ModelBlock.good it.model u × specs.Size 1024 it.speed };
+    ghost face_ieee = {
+        λ it l r k. specs.rusanov_ieee it.speed
+        (M-ModelBlock.flux_ieee it.model l k) (M-ModelBlock.flux_ieee it.model r k) (specs.at l k) (specs.at r k)
+    };
+    ghost speed_ieee = { λ it l r. it.speed };
+    ghost face_real = {
+        λ it l r k. specs.rusanov_real (specs.real it.speed)
+        (M-ModelBlock.flux_real it.model l k) (M-ModelBlock.flux_real it.model r k)
+        (specs.real (specs.at l k)) (specs.real (specs.at r k))
+    };
+    ghost flux_real = { λ it u k. M-ModelBlock.flux_real it.model u k };
+
+    #[total]
+    fn check(&self, u: &[f64; C]) -> bool {
+        self.model.check(u) && -1024.0 <= self.speed && self.speed <= 2048.0
+    }
+
+    #[total]
+    fn face(&self, l: &[f64; C], r: &[f64; C]) -> Cell<C> {
+        let a = self.model.cell(l);
+        let b = self.model.cell(r);
+        let mut flux = [0.0; C];
+        for k in 0..C {
+            flux[k] = face_f64(self.speed, a.flux[k], b.flux[k], l[k], r[k]);
+        }
+        Cell { flux, wave: self.speed }
+    }
+}

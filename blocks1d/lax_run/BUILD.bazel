@@ -1,0 +1,14 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "blocks1d_lax_run",
+    fallback = False,
+    o3 = True,
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/cost:blocks1d_cost",
+        "//blocks1d/euler:blocks1d_euler",
+        "//blocks1d/lax:blocks1d_lax",
+        "@rattle//library/std",
+    ],
+)

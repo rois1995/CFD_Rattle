@@ -1,0 +1,89 @@
+# S1-6: texts, programs and negative tests. Read by scripts/s1_check.sh.
+
+@@ lax/src/lib.rt | LaxFriedrichs
+#[derive(Clone, Copy)]
+pub struct LaxFriedrichs<M> {
+    pub model: M,
+    pub speed: f64,
+}
+
+@@ lax/src/lib.rt | impl<const C: usize, M: ModelBlock<C>> FluxBlock<C> for LaxFriedrichs<M>
+impl<const C: usize, M: ModelBlock<C>> FluxBlock<C> for LaxFriedrichs<M> {
+    ghost good = { λ it u. M-ModelBlock.good it.model u × specs.Size 1024 it.speed };
+    ghost face_ieee = {
+        λ it l r k. specs.rusanov_ieee it.speed
+        (M-ModelBlock.flux_ieee it.model l k) (M-ModelBlock.flux_ieee it.model r k) (specs.at l k) (specs.at r k)
+    };
+    ghost speed_ieee = { λ it l r. it.speed };
+    ghost face_real = {
+        λ it l r k. specs.rusanov_real (specs.real it.speed)
+        (M-ModelBlock.flux_real it.model l k) (M-ModelBlock.flux_real it.model r k)
+        (specs.real (specs.at l k)) (specs.real (specs.at r k))
+    };
+    ghost flux_real = { λ it u k. M-ModelBlock.flux_real it.model u k };
+
+    #[total]
+    fn check(&self, u: &[f64; C]) -> bool {
+        self.model.check(u) && -1024.0 <= self.speed && self.speed <= 1024.0
+    }
+
+    #[total]
+    fn face(&self, l: &[f64; C], r: &[f64; C]) -> Cell<C> {
+        let a = self.model.cell(l);
+        let b = self.model.cell(r);
+        let mut flux = [0.0; C];
+        for k in 0..C {
+            flux[k] = face_f64(self.speed, a.flux[k], b.flux[k], l[k], r[k]);
+        }
+        Cell { flux, wave: self.speed }
+    }
+}
+
+@@ lax_run/src/main.rt | hash_of
+#[total]
+pub fn hash_of<const C: usize>(end: &Run<C, 80>) -> u64 {
+    let mut hash = 1_u64;
+    for i in 0..80 {
+        for c in 0..C {
+            hash = hash.rotate_left(5) ^ end.u[i][c].to_bits();
+        }
+    }
+    if end.ok {
+        (hash.rotate_left(5) ^ end.t.to_bits()).rotate_left(5) ^ (end.steps as u64)
+    } else {
+        0
+    }
+}
+
+@@ lax_run/src/main.rt | burgers_run
+#[total]
+pub fn burgers_run() -> Run<1, 80> {
+    let mut u = [[0.0; 1]; 80];
+    for i in 0..80 {
+        u[i] = [sample(i, 0)];
+    }
+    let flux = LaxFriedrichs { model: Burgers {}, speed: 1.5 };
+    let rule = FixedStep { lam: 0.25, dt: 0.05, end: 1.0 };
+    run::<1, 80, LaxFriedrichs<Burgers>, FixedStep>(&flux, &rule, 0.0, &u, 100)
+}
+
+@@ lax_run/src/main.rt | euler_run
+#[total]
+pub fn euler_run() -> Run<3, 80> {
+    let flux = LaxFriedrichs { model: Euler {}, speed: 4.0 };
+    run::<3, 80, LaxFriedrichs<Euler>, Cfl>(&flux, &Cfl {}, 0.0, &cells(&initial_r(), &initial_m(), &initial_e()), 200)
+}
+
+@@ lax_run/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    if hash_of::<1>(&burgers_run()) == 14359264735631654401 && hash_of::<3>(&euler_run()) == 14695729113732698574 {
+        0
+    } else {
+        1
+    }
+}
+
+@@bin lax_run:blocks1d_lax_run
+
+@@neg lax:blocks1d_lax.bad_check | lax/bad_check/lib.rt | lax/src/lib.rt | self.speed <= 1024.0 | self.speed <= 2048.0 | lax/proofs/Lib.antt | impl-FluxBlock-C-for-LaxFriedrichs-M-check-returns
