@@ -196,6 +196,29 @@ face_en gamma r_l m_l e_l r_r m_r e_r =
     face_ieee (pair_wave gamma r_l m_l e_l r_r m_r e_r)
       (cell_en_flux gamma r_l m_l e_l) (cell_en_flux gamma r_r m_r e_r) e_l e_r
 
+-- The exact momentum flux, energy flux and |u| + c of the cell (r, m, e)
+abbrev pub mom_real : (gamma r m e : Float) → ℝ
+mom_real gamma r m e = flux_mom (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)
+
+abbrev pub en_real : (gamma r m e : Float) → ℝ
+en_real gamma r m e = flux_en (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)
+
+abbrev pub end_real : (gamma r m e : Float) → ℝ
+end_real gamma r m e = wave_end (cell_vel r m) (cell_snd gamma r m e)
+
+abbrev pub pair_end : (gamma r_l m_l e_l r_r m_r e_r : Float) → ℝ
+pair_end gamma r_l m_l e_l r_r m_r e_r = Real.max (end_real gamma r_l m_l e_l) (end_real gamma r_r m_r e_r)
+
+-- The floats are within 2^-i, 2^-j and 2^-k of the exact Rusanov face of the two cells.
+abbrev pub FaceNear : (i j k : ℕ) (gamma r_l m_l e_l r_r m_r e_r mass mom en : Float) → Type 0
+FaceNear i j k gamma r_l m_l e_l r_r m_r e_r mass mom en =
+    (Real.abs (real mass - rusanov_face (pair_end gamma r_l m_l e_l r_r m_r e_r)
+        (real m_l) (real m_r) (real r_l) (real r_r)) ≤ rat (1 // (2 ^ i)))
+      × (Real.abs (real mom - rusanov_face (pair_end gamma r_l m_l e_l r_r m_r e_r)
+          (mom_real gamma r_l m_l e_l) (mom_real gamma r_r m_r e_r) (real m_l) (real m_r)) ≤ rat (1 // (2 ^ j)))
+      × (Real.abs (real en - rusanov_face (pair_end gamma r_l m_l e_l r_r m_r e_r)
+          (en_real gamma r_l m_l e_l) (en_real gamma r_r m_r e_r) (real e_l) (real e_r)) ≤ rat (1 // (2 ^ k)))
+
 abbrev pub FaceResult : (gamma r_l m_l e_l r_r m_r e_r mass mom en wave : Float) → Type 0
 FaceResult gamma r_l m_l e_l r_r m_r e_r mass mom en wave =
     (Size (2 ^ 60) mass × (mass ≡ face_mass gamma r_l m_l e_l r_r m_r e_r))

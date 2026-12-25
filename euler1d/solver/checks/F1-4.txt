@@ -1,0 +1,84 @@
+# F1-4: texts that must be in euler1d/solver, and the negative tests. Read by scripts/e1_solver_check.sh.
+
+@@ src/main.rt | rusanov_f64
+#[total]
+pub fn rusanov_f64(
+    gamma: f64, r_l: f64, m_l: f64, e_l: f64, r_r: f64, m_r: f64, e_r: f64,
+) -> Face
+    requires {
+        specs.GammaDomain gamma
+            × specs.StateDomain gamma r_l m_l e_l
+            × specs.StateDomain gamma r_r m_r e_r
+    }
+    ensures {
+        specs.FaceResult gamma r_l m_l e_l r_r m_r e_r
+          result.mass result.mom result.en result.wave
+            × specs.FaceNear 20 17 14 gamma r_l m_l e_l r_r m_r e_r result.mass result.mom result.en
+    }
+{
+    let l = cell_flux_f64(gamma, r_l, m_l, e_l);
+    let r = cell_flux_f64(gamma, r_r, m_r, e_r);
+    let wave = if l.wave < r.wave { r.wave } else { l.wave };
+    let mass = face_f64(wave, m_l, m_r, r_l, r_r);
+    let mom = face_f64(wave, l.mom, r.mom, m_l, m_r);
+    let en = face_f64(wave, l.en, r.en, e_l, e_r);
+    Face { mass, mom, en, wave }
+}
+
+@@ specs/Lib.antt | FaceResult
+abbrev pub FaceResult : (gamma r_l m_l e_l r_r m_r e_r mass mom en wave : Float) → Type 0
+FaceResult gamma r_l m_l e_l r_r m_r e_r mass mom en wave =
+    (Size (2 ^ 60) mass × (mass ≡ face_mass gamma r_l m_l e_l r_r m_r e_r))
+      × (Size (2 ^ 60) mom × (mom ≡ face_mom gamma r_l m_l e_l r_r m_r e_r))
+      × (Size (2 ^ 60) en × (en ≡ face_en gamma r_l m_l e_l r_r m_r e_r))
+      × (Size (2 ^ 42) wave × (wave ≡ pair_wave gamma r_l m_l e_l r_r m_r e_r) × (𝟘 ≤ real wave))
+
+@@ specs/Lib.antt | rusanov_face
+abbrev pub rusanov_face : (a f_l f_r u_l u_r : ℝ) → ℝ
+rusanov_face a f_l f_r u_l u_r = (f_l + f_r) * rat (1 // 2) - a * rat (1 // 2) * (u_r - u_l)
+
+@@ specs/Lib.antt | cell_vel
+abbrev pub cell_vel : (r m : Float) → ℝ
+cell_vel r m = real m * rat (inv (val r))
+
+@@ specs/Lib.antt | cell_prs
+abbrev pub cell_prs : (gamma r m e : Float) → ℝ
+cell_prs gamma r m e = pressure_real (real gamma) (real m) (real e) (cell_vel r m)
+
+@@ specs/Lib.antt | cell_snd
+abbrev pub cell_snd : (gamma r m e : Float) → ℝ
+cell_snd gamma r m e = sqrt (real gamma * cell_prs gamma r m e * rat (inv (val r)))
+
+@@ specs/Lib.antt | mom_real
+abbrev pub mom_real : (gamma r m e : Float) → ℝ
+mom_real gamma r m e = flux_mom (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)
+
+@@ specs/Lib.antt | en_real
+abbrev pub en_real : (gamma r m e : Float) → ℝ
+en_real gamma r m e = flux_en (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)
+
+@@ specs/Lib.antt | end_real
+abbrev pub end_real : (gamma r m e : Float) → ℝ
+end_real gamma r m e = wave_end (cell_vel r m) (cell_snd gamma r m e)
+
+@@ specs/Lib.antt | pair_end
+abbrev pub pair_end : (gamma r_l m_l e_l r_r m_r e_r : Float) → ℝ
+pair_end gamma r_l m_l e_l r_r m_r e_r = Real.max (end_real gamma r_l m_l e_l) (end_real gamma r_r m_r e_r)
+
+@@ specs/Lib.antt | FaceNear
+abbrev pub FaceNear : (i j k : ℕ) (gamma r_l m_l e_l r_r m_r e_r mass mom en : Float) → Type 0
+FaceNear i j k gamma r_l m_l e_l r_r m_r e_r mass mom en =
+    (Real.abs (real mass - rusanov_face (pair_end gamma r_l m_l e_l r_r m_r e_r)
+        (real m_l) (real m_r) (real r_l) (real r_r)) ≤ rat (1 // (2 ^ i)))
+      × (Real.abs (real mom - rusanov_face (pair_end gamma r_l m_l e_l r_r m_r e_r)
+          (mom_real gamma r_l m_l e_l) (mom_real gamma r_r m_r e_r) (real m_l) (real m_r)) ≤ rat (1 // (2 ^ j)))
+      × (Real.abs (real en - rusanov_face (pair_end gamma r_l m_l e_l r_r m_r e_r)
+          (en_real gamma r_l m_l e_l) (en_real gamma r_r m_r e_r) (real e_l) (real e_r)) ≤ rat (1 // (2 ^ k)))
+
+@@ proofs/Lib.antt | pair_wave_fp_error
+pub pair_wave_fp_error : (gamma r_l m_l e_l r_r m_r e_r : Float)
+    → GammaDomain gamma → StateDomain gamma r_l m_l e_l → StateDomain gamma r_r m_r e_r
+    → Real.◌≤◌ (Real.abs (Real.◌-◌ (real (pair_wave gamma r_l m_l e_l r_r m_r e_r))
+          (pair_end gamma r_l m_l e_l r_r m_r e_r))) (Real.rat (1 // (2 ^ 24)))
+
+@@neg euler1d_solver.bad_face_bound | bad_face_bound/main.rt | specs.FaceNear 20 17 14 gamma | specs.FaceNear 20 17 60 gamma | rusanov_f64-returns

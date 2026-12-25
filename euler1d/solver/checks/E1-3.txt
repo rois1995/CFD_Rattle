@@ -37,6 +37,7 @@ pub fn rusanov_f64(
     ensures {
         specs.FaceResult gamma r_l m_l e_l r_r m_r e_r
           result.mass result.mom result.en result.wave
+            × specs.FaceNear 20 17 14 gamma r_l m_l e_l r_r m_r e_r result.mass result.mom result.en
     }
 {
     let l = cell_flux_f64(gamma, r_l, m_l, e_l);
