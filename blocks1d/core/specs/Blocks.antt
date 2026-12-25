@@ -1,4 +1,4 @@
-from Prim.Native.Nat use suc, zero, ◌%◌, ◌<◌ as ◌<ℕ◌
+from Prim.Native.Nat use suc, zero, ◌%◌, ◌<◌ as ◌<ℕ◌, ◌^◌
 from native.List use get_or, length
 from RattleFloats.Ieee use binary64, with_sign
 from RattleFloats.Value use IsFinite
@@ -64,3 +64,19 @@ abs_ieee u = with_sign false u
 -- Cell i of an array of cells
 abbrev pub row : List (List Float) → ℕ → List Float
 row u i = get_or u i []
+
+-- ---- A ring of n cells
+
+-- The right neighbour of cell i
+abbrev pub next : ℕ → ℕ → ℕ
+next n i = suc i % n
+
+-- Entry i of `out` is the face between cell i and its right neighbour
+abbrev pub FacesOf : (c n : ℕ) → (List Float → List Float → ℕ → Float) → (u out : List (List Float)) → Type 0
+FacesOf c n face u out =
+    (i : ℕ) → i <ℕ n → EachIs (2 ^ 60) c (face (row u i) (row u (next n i))) (row out i)
+
+-- The largest speed of the first m faces, compared one after the other
+unfoldable pub top_speed : (List Float → List Float → Float) → List (List Float) → (n m : ℕ) → Float
+top_speed speed u n zero = zero_f
+top_speed speed u n (suc m) = larger_ieee (top_speed speed u n m) (speed (row u m) (row u (next n m)))

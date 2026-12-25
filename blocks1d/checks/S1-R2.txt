@@ -1,0 +1,85 @@
+# S1-R2: texts, program and negative test. Read by scripts/s1_check.sh.
+
+@@ core/src/lib.rt | Faces
+pub struct Faces<const C: usize, const N: usize> {
+    pub flux: [[f64; C]; N],
+    pub wave: f64,
+}
+
+@@ core/src/lib.rt | faces
+#[total]
+pub fn faces<const C: usize, const N: usize, F: FluxBlock<C>>(flux: &F, u: &[[f64; C]; N]) -> Faces<C, N>
+    requires { (i : specs.ℕ) → i < N → F-FluxBlock.good flux.now (specs.row u.now i) }
+    ensures {
+        specs.FacesOf C N (F-FluxBlock.face_ieee flux.now) u.now result.flux
+          × (specs.Size (2 ^ 42) result.wave
+            × (result.wave ≡ specs.top_speed (F-FluxBlock.speed_ieee flux.now) u.now N N))
+    }
+{
+    let mut out = [[0.0; C]; N];
+    let mut wave = 0.0;
+    for i in 0..N {
+        let j = if i + 1 == N { 0 } else { i + 1 };
+        let f = flux.face(&u[i], &u[j]);
+        out[i] = f.flux;
+        if wave < f.wave {
+            wave = f.wave;
+        }
+    }
+    Faces { flux: out, wave }
+}
+
+@@ core/specs/Blocks.antt | next
+abbrev pub next : ℕ → ℕ → ℕ
+next n i = suc i % n
+
+@@ core/specs/Blocks.antt | FacesOf
+abbrev pub FacesOf : (c n : ℕ) → (List Float → List Float → ℕ → Float) → (u out : List (List Float)) → Type 0
+FacesOf c n face u out =
+    (i : ℕ) → i <ℕ n → EachIs (2 ^ 60) c (face (row u i) (row u (next n i))) (row out i)
+
+@@ core/specs/Blocks.antt | top_speed
+unfoldable pub top_speed : (List Float → List Float → Float) → List (List Float) → (n m : ℕ) → Float
+top_speed speed u n zero = zero_f
+top_speed speed u n (suc m) = larger_ieee (top_speed speed u n m) (speed (row u m) (row u (next n m)))
+
+@@ ring/src/main.rt | samples
+#[total]
+pub fn samples<const N: usize>() -> [[f64; 1]; N]
+    ensures { (i : specs.ℕ) → i < N → specs.EachSize 1024 1 (specs.row result i) }
+{
+    let mut u = [[0.0; 1]; N];
+    for i in 0..N {
+        u[i] = [sample(i, 0)];
+    }
+    u
+}
+
+@@ ring/src/main.rt | ring_hash
+#[total]
+pub fn ring_hash<const N: usize>() -> u64 {
+    let u = samples::<N>();
+    let flux = Rusanov { model: Burgers {} };
+    let f = faces::<1, N, Rusanov<Burgers>>(&flux, &u);
+    let mut hash = 1_u64;
+    for i in 0..N {
+        hash = hash.rotate_left(5) ^ f.flux[i][0].to_bits();
+    }
+    hash.rotate_left(5) ^ f.wave.to_bits()
+}
+
+@@ ring/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    let ok = ring_hash::<0>() == 32
+        && ring_hash::<1>() == 14017172365213959175
+        && ring_hash::<2>() == 3821732411940989384
+        && ring_hash::<7>() == 3667012898590000202
+        && ring_hash::<80>() == 2365986749015098807
+        && ring_hash::<1000>() == 10891639231035211310;
+    if ok { 0 } else { 1 }
+}
+
+@@bin ring:blocks1d_ring
+
+@@neg core:blocks1d_core.bad_place | core/bad_place/lib.rt | core/src/lib.rt | out[i] = f.flux; | out[j] = f.flux; | core/proofs/Lib.antt | faces-loop-i-preserved

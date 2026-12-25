@@ -1,17 +1,22 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use suc, zero, ℕ, ◌^◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+from Rattle.blocks1d_core.specs.Blocks use top_speed
 from RattleFloats.Ieee use Float
 from RattleFloats.Solve.Rat use atom, follows, lin
 from reals.Dedekind.Real use ℝ_field
 from reals.Field.RatField use ℚ_field
 use reals.Rational.Rat as Q
 from reals.Rational.Rat use nat
+from RattleFloats.Value use val
+use RattleIeee.Compare as Compare
+from std.Bool use cond, false, true
 from std.List use [], ◌∷◌
 from std.Logic use inl, inr
 from RattleLanguage.Target use address_space
-from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
 from Rattle.blocks1d_core.crate.needs {𝓁} use
+    faces-loop-i-init-goal, faces-face-f-requires-goal, faces-loop-i-preserved-goal,
     face_f64-returns-goal,
     face_f64-not_nan_mul-result-3-goal,
     face_f64-not_nan_sub-result-2-goal,
@@ -19,10 +24,10 @@ from Rattle.blocks1d_core.crate.needs {𝓁} use
     impl-FluxBlock-C-for-Rusanov-M-face-loop-k-preserved-goal,
     burgers_flux_f64-returns-goal,
     impl-ModelBlock-1-for-Burgers-cell-returns-goal
-from Rattle.blocks1d_core.specs use EachIs, EachSize, Size, abs_ieee, at, burgers_ieee, half_f, rusanov_ieee
-from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read, upto, write
+from Rattle.blocks1d_core.specs use larger_ieee, next, row, zero_f, EachIs, EachSize, Size, abs_ieee, at, burgers_ieee, half_f, rusanov_ieee
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, next_inner, next_last, read, read_row, upto, write, write_row
 from Rattle.blocks1d_core.specs.Lemmas.Numbers use
-    Bound, Within, abs_small, face_in, half_sized, jump_sized, mul_sized, not_nan_T, size_of, sized_of, wider
+    Bound, Sized, Within, abs_small, face_in, half_sized, jump_sized, mul_sized, not_nan_T, size_of, sized_of, wider
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
 pub face_f64-returns : face_f64-returns-goal
@@ -123,3 +128,81 @@ impl-ModelBlock-1-for-Burgers-cell-returns known =
     one_only : (f : Float) (w : Float) → Size (2 ^ 42) f × (f ≡ w) → EachIs (2 ^ 42) 1 (λ _. w) (f ∷ [])
     one_only f w here zero _ = here
     one_only f w here (suc k) lt = absurd (omega lt)
+
+-- ---- The loop over the faces, once for every flux, every C and every N
+
+zero_sized : Sized zero_f (nat (2 ^ 42))
+unfolding val
+zero_sized = (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+zero_small : Size (2 ^ 42) zero_f
+zero_small = size_of (2 ^ 42) zero_f zero_sized
+
+larger_left : (a b : Float) → Compare.lt a b ≡ false → larger_ieee a b ≡ a
+larger_left a b is = ap (λ z. cond z b a) is
+
+larger_right : (a b : Float) → Compare.lt a b ≡ true → larger_ieee a b ≡ b
+larger_right a b is = ap (λ z. cond z b a) is
+
+pub faces-loop-i-init : faces-loop-i-init-goal
+unfolding top_speed
+faces-loop-i-init generics known = (omega, λ k lt. absurd (omega lt), zero_small, refl)
+
+pub faces-face-f-requires : faces-face-f-requires-goal
+faces-face-f-requires generics known =
+    let n = generics.N in
+    let good = generics.F-FluxBlock.good known.args.flux.now in
+    let inside = known.loop-i-test.is in
+    let j_in : known.if-i.j <ℕ n =
+          elim known.if-i.branch [
+          | inl w ↦ omega (w.j-is, inside)
+          | inr w ↦ omega (w.j-is, w.j.is, w.if-i.is, inside)
+          ] in
+    ( subst good (read_row _ _ n known.element-u.is inside known.ranges.u-length) (known.requires _ inside),
+      subst good (read_row _ _ n known.element-u-2.is j_in known.ranges.u-length) (known.requires _ j_in) )
+
+pub faces-loop-i-preserved : faces-loop-i-preserved-goal
+unfolding top_speed
+faces-loop-i-preserved generics known =
+    let n = generics.N in
+    let i = known.loop-i.i in
+    let u = known.args.u.now in
+    let face = generics.F-FluxBlock.face_ieee known.args.flux.now in
+    let speed = generics.F-FluxBlock.speed_ieee known.args.flux.now in
+    let inside = known.loop-i-test.is in
+    let j_is : known.if-i.j ≡ next n i =
+          elim known.if-i.branch [
+          | inl w ↦ w.j-is ∙ sym (next_last i n (omega w.if-i.is))
+          | inr w ↦ omega (w.j-is, w.j.is) ∙ sym (next_inner i n (omega (w.if-i.is, inside)))
+          ] in
+    let j_in : known.if-i.j <ℕ n =
+          elim known.if-i.branch [
+          | inl w ↦ omega (w.j-is, inside)
+          | inr w ↦ omega (w.j-is, w.j.is, w.if-i.is, inside)
+          ] in
+    let l_is = read_row u i n known.element-u.is inside known.ranges.u-length in
+    let r_is : known.element-u-2.value ≡ row u (next n i) =
+          sym (read_row u _ n known.element-u-2.is j_in known.ranges.u-length) ∙ ap (row u) j_is in
+    let made = known.face-f.ensures.value.0 in
+    let wave_in = known.face-f.ensures.value.1.0 in
+    let wave_is = known.face-f.ensures.value.1.1 in
+    let made_i : EachIs (2 ^ 60) generics.C (face (row u i) (row u (next n i))) known.face-f.result.flux =
+          subst (λ z. EachIs (2 ^ 60) generics.C (face (row u i) z) known.face-f.result.flux) r_is
+            (subst (λ z. EachIs (2 ^ 60) generics.C (face z known.element-u-2.value) known.face-f.result.flux)
+              (sym l_is) made) in
+    let speed_i : known.face-f.result.wave ≡ speed (row u i) (row u (next n i)) =
+          wave_is ∙ ap₂ speed (sym l_is) r_is in
+    let (_, before, top_in, top_is) = known.loop-i.invariant in
+    let next_i = count_up i n (address_space known.target) inside known.ranges.generics-N in
+    let bigger : (Size (2 ^ 42) known.if-wave-wave.wave)
+          × (known.if-wave-wave.wave ≡ larger_ieee known.loop-i.wave known.face-f.result.wave) =
+          elim known.if-wave-wave.branch [
+          | inl w ↦ (subst (Size (2 ^ 42)) (sym w.wave-is) wave_in, w.wave-is ∙ sym (larger_right _ _ w.if-wave-wave.is))
+          | inr w ↦ (subst (Size (2 ^ 42)) (sym w.wave-is) top_in, w.wave-is ∙ sym (larger_left _ _ w.if-wave-wave.is))
+          ] in
+    ( omega (next_i, inside),
+      λ k lt.
+        write_row (λ k x. EachIs (2 ^ 60) generics.C (face (row u k) (row u (next n k))) x) known.loop-i.out i
+          known.face-f.result.flux (omega (inside, known.ranges-loop-i.out-length)) made_i before k (omega (lt, next_i)),
+      bigger.0,
+      bigger.1 ∙ ap₂ larger_ieee top_is speed_i ∙ sym (ap (top_speed speed u n) next_i) )

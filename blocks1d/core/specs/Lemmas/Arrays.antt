@@ -67,3 +67,9 @@ write_row P xs i v inside here before =
 
     there : (k : ℕ) → k <ℕ i → row (set xs i v) k ≡ row xs k
     there k less = grind (less, inside, elements, lengths)
+
+pub next_last : (i n : ℕ) → suc i ≡ n → suc i % n ≡ 0
+next_last i n is = subst (λ z. suc i % z ≡ 0) is (Nat.mod_self (suc i))
+
+pub next_inner : (i n : ℕ) → suc i <ℕ n → suc i % n ≡ suc i
+next_inner i n less = Nat.mod-eq_of_lt less

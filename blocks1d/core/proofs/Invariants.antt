@@ -2,7 +2,8 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌, ◌^◌
 use Rattle.blocks1d_core.crate.given {𝓁} as given
-from Rattle.blocks1d_core.specs use EachIs, at, rusanov_ieee
+from Rattle.blocks1d_core.specs use EachIs, Size, at, next, row, rusanov_ieee, top_speed
+from std.Path use ◌≡◌
 
 abbrev pub impl-FluxBlock-C-for-Rusanov-M-face : (generics : _) → given.impl-FluxBlock-C-for-Rusanov-M-face-given generics
 impl-FluxBlock-C-for-Rusanov-M-face generics = record {
@@ -11,4 +12,16 @@ impl-FluxBlock-C-for-Rusanov-M-face generics = record {
         × EachIs (2 ^ 60) now.k
           (λ k. rusanov_ieee now.wave (at now.a.flux k) (at now.b.flux k) (at now.l.now k) (at now.r.now k))
           now.flux;
+}
+
+abbrev pub faces : (generics : _) → given.faces-given generics
+faces generics = record {
+  loop-i = λ now.
+      (now.i ≤ generics.N)
+        × ((k : ℕ) → k < now.i
+          → EachIs (2 ^ 60) generics.C
+              (generics.F-FluxBlock.face_ieee now.flux.now (row now.u.now k) (row now.u.now (next generics.N k)))
+              (row now.out k))
+        × Size (2 ^ 42) now.wave
+        × (now.wave ≡ top_speed (generics.F-FluxBlock.speed_ieee now.flux.now) now.u.now generics.N now.i);
 }

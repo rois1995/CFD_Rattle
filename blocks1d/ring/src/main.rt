@@ -1,0 +1,43 @@
+//! The loop over the faces of blocks1d_core with six numbers of cells.
+
+#![targets("x86_64-linux")]
+
+use blocks1d_core::{Burgers, Rusanov, faces};
+use blocks1d_cost::sample;
+
+/// Test data for N cells: three small numbers in turn.
+#[total]
+pub fn samples<const N: usize>() -> [[f64; 1]; N]
+    ensures { (i : specs.ℕ) → i < N → specs.EachSize 1024 1 (specs.row result i) }
+{
+    let mut u = [[0.0; 1]; N];
+    for i in 0..N {
+        u[i] = [sample(i, 0)];
+    }
+    u
+}
+
+/// The bits of the N faces and of the largest speed, in one number.
+#[total]
+pub fn ring_hash<const N: usize>() -> u64 {
+    let u = samples::<N>();
+    let flux = Rusanov { model: Burgers {} };
+    let f = faces::<1, N, Rusanov<Burgers>>(&flux, &u);
+    let mut hash = 1_u64;
+    for i in 0..N {
+        hash = hash.rotate_left(5) ^ f.flux[i][0].to_bits();
+    }
+    hash.rotate_left(5) ^ f.wave.to_bits()
+}
+
+/// The expected numbers were computed outside Rattle (Python f64).
+#[total]
+fn main() -> u8 {
+    let ok = ring_hash::<0>() == 32
+        && ring_hash::<1>() == 14017172365213959175
+        && ring_hash::<2>() == 3821732411940989384
+        && ring_hash::<7>() == 3667012898590000202
+        && ring_hash::<80>() == 2365986749015098807
+        && ring_hash::<1000>() == 10891639231035211310;
+    if ok { 0 } else { 1 }
+}

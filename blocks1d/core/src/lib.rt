@@ -114,3 +114,33 @@ pub fn burgers_flux_f64(u: f64) -> f64
 {
     (u * u) * 0.5
 }
+
+/// The faces of a ring of N cells: entry k is between cell k and its right neighbour. `wave` is the largest speed.
+#[derive(Clone, Copy)]
+pub struct Faces<const C: usize, const N: usize> {
+    pub flux: [[f64; C]; N],
+    pub wave: f64,
+}
+
+/// The loop over the faces, once for every flux, every C and every N.
+#[total]
+pub fn faces<const C: usize, const N: usize, F: FluxBlock<C>>(flux: &F, u: &[[f64; C]; N]) -> Faces<C, N>
+    requires { (i : specs.ℕ) → i < N → F-FluxBlock.good flux.now (specs.row u.now i) }
+    ensures {
+        specs.FacesOf C N (F-FluxBlock.face_ieee flux.now) u.now result.flux
+          × (specs.Size (2 ^ 42) result.wave
+            × (result.wave ≡ specs.top_speed (F-FluxBlock.speed_ieee flux.now) u.now N N))
+    }
+{
+    let mut out = [[0.0; C]; N];
+    let mut wave = 0.0;
+    for i in 0..N {
+        let j = if i + 1 == N { 0 } else { i + 1 };
+        let f = flux.face(&u[i], &u[j]);
+        out[i] = f.flux;
+        if wave < f.wave {
+            wave = f.wave;
+        }
+    }
+    Faces { flux: out, wave }
+}
