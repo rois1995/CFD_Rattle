@@ -1,0 +1,29 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (4 files)
+CONTRACTS_AND_SPECS_OK=PASS (23 blocks)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/steps:blocks1d_steps (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/steps:blocks1d_steps (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/steps:blocks1d_steps (2 packages loaded, 177 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/steps:blocks1d_steps up-to-date:
+  bazel-bin/blocks1d/steps/blocks1d_steps
+INFO: Elapsed time: 0.605s, Critical Path: 0.07s
+INFO: 1 process: 69 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[steps:blocks1d_steps]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=1s peak_combined_rss_kb=565916
+NEGATIVE_TEST[core:blocks1d_core.bad_cell]=PASS (rc=1, proof update-loop-i-preserved, core/proofs/Lib.antt:322-361)
+error: as printed, the two types differ only where one has `known.if-i-eq0.j` (expected), right after `… k) (row known.args.f.now (prev generics.N k))) (row (set known.loop-i.out`
+   --> blocks1d/core/proofs/Lib.antt:356:9
+found 1 error
+NEGATIVE_TEST[core:blocks1d_core.bad_check]=PASS (rc=1, proof run-loop-i-preserved, core/proofs/Lib.antt:466-519)
+error: `record {if-ok-then-running : record {is : Equal Bool w.plan-p.result.ok true}; update-next : record {result : ListOf (ListOf Float); ensures : record {value : update-ensures-as-written {𝓁} generics.C generics.N record {} known.this-call w.plan-p.result.k record {now = known.loop-i.u} reco
+   --> blocks1d/core/proofs/Lib.antt:494:19
+found 1 error
+S1_DISK: free_4tb_start=40478232576 free_4tb_end=40478232576 free_ssd_start=71777288192 free_ssd_end=71777193984
+S1_STATUS[S1-2]=PASS
