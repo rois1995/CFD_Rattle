@@ -1,0 +1,125 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌^◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Solve.Rat use atom, follows, lin
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat
+from std.List use [], ◌∷◌
+from std.Logic use inl, inr
+from RattleLanguage.Target use address_space
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.crate.needs {𝓁} use
+    face_f64-returns-goal,
+    face_f64-not_nan_mul-result-3-goal,
+    face_f64-not_nan_sub-result-2-goal,
+    impl-FluxBlock-C-for-Rusanov-M-face-face_f64-flux-requires-goal,
+    impl-FluxBlock-C-for-Rusanov-M-face-loop-k-preserved-goal,
+    burgers_flux_f64-returns-goal,
+    impl-ModelBlock-1-for-Burgers-cell-returns-goal
+from Rattle.blocks1d_core.specs use EachIs, EachSize, Size, abs_ieee, at, burgers_ieee, half_f, rusanov_ieee
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read, upto, write
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use
+    Bound, Within, abs_small, face_in, half_sized, jump_sized, mul_sized, not_nan_T, size_of, sized_of, wider
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub face_f64-returns : face_f64-returns-goal
+face_f64-returns known = (size_of (2 ^ 60) _ (face_in _ _ _ _ _ known.requires), refl)
+
+pub face_f64-not_nan_mul-result-3 : face_f64-not_nan_mul-result-3-goal
+face_f64-not_nan_mul-result-3 known =
+    let (a_in, _, _, ul_in, ur_in) = known.requires in
+    not_nan_T _
+      (jump_sized _ _ _ (sized_of (2 ^ 42) _ a_in) (sized_of 1024 _ ul_in) (sized_of 1024 _ ur_in)).0
+
+pub face_f64-not_nan_sub-result-2 : face_f64-not_nan_sub-result-2-goal
+face_f64-not_nan_sub-result-2 known = not_nan_T _ (face_in _ _ _ _ _ known.requires).0
+
+
+face_same : (a f_l f_l' f_r f_r' u_l u_l' u_r u_r' : Float)
+    → f_l ≡ f_l' → f_r ≡ f_r' → u_l ≡ u_l' → u_r ≡ u_r'
+    → rusanov_ieee a f_l f_r u_l u_r ≡ rusanov_ieee a f_l' f_r' u_l' u_r'
+face_same a f_l f_l' f_r f_r' u_l u_l' u_r u_r' p q r s = grind_qf (p, q, r, s)
+
+
+-- ---- Rusanov, once for every model and every number of components
+
+pub impl-FluxBlock-C-for-Rusanov-M-face-face_f64-flux-requires :
+    impl-FluxBlock-C-for-Rusanov-M-face-face_f64-flux-requires-goal
+impl-FluxBlock-C-for-Rusanov-M-face-face_f64-flux-requires generics known =
+    let c = generics.C in
+    let k = known.loop-k.k in
+    let inside = known.loop-k-test.is in
+    let small = generics.M-ModelBlock.small known.args.self.now.model in
+    let wave_in : Size (2 ^ 42) known.if-wave-wave.wave =
+          elim known.if-wave-wave.branch [
+          | inl w ↦ subst (Size (2 ^ 42)) (sym w.wave-is) known.cell-b.ensures.value.1.0
+          | inr w ↦ subst (Size (2 ^ 42)) (sym w.wave-is) known.cell-a.ensures.value.1.0
+          ] in
+    ( wave_in,
+      subst (Size (2 ^ 42)) (read _ k c known.element-a-flux.is inside known.cell-a.range-flux-length)
+        (known.cell-a.ensures.value.0 k inside).0,
+      subst (Size (2 ^ 42)) (read _ k c known.element-b-flux.is inside known.cell-b.range-flux-length)
+        (known.cell-b.ensures.value.0 k inside).0,
+      subst (Size 1024) (read _ k c known.element-l.is inside known.ranges.l-length)
+        (small known.args.l.now known.requires.0 k inside),
+      subst (Size 1024) (read _ k c known.element-r.is inside known.ranges.r-length)
+        (small known.args.r.now known.requires.1 k inside) )
+
+pub impl-FluxBlock-C-for-Rusanov-M-face-loop-k-preserved :
+    impl-FluxBlock-C-for-Rusanov-M-face-loop-k-preserved-goal
+impl-FluxBlock-C-for-Rusanov-M-face-loop-k-preserved generics known =
+    let c = generics.C in
+    let i = known.loop-k.k in
+    let inside = known.loop-k-test.is in
+    let formula : ℕ → Float = λ k. rusanov_ieee known.if-wave-wave.wave (at known.cell-a.result.flux k)
+          (at known.cell-b.result.flux k) (at known.args.l.now k) (at known.args.r.now k) in
+    let (sized, is) = known.face_f64-flux.ensures.value in
+    let made : known.face_f64-flux.result ≡ formula i =
+          is ∙ sym (face_same known.if-wave-wave.wave _ _ _ _ _ _ _ _
+            (read _ i c known.element-a-flux.is inside known.cell-a.range-flux-length)
+            (read _ i c known.element-b-flux.is inside known.cell-b.range-flux-length)
+            (read _ i c known.element-l.is inside known.ranges.l-length)
+            (read _ i c known.element-r.is inside known.ranges.r-length)) in
+    let (_, before) = known.loop-k.invariant in
+    let next_i = count_up i c (address_space known.target) inside known.ranges.generics-C in
+    ( omega (next_i, inside),
+      λ k lt.
+        write (λ k x. Size (2 ^ 60) x × (x ≡ formula k)) known.loop-k.flux i known.face_f64-flux.result
+          (omega (inside, known.ranges-loop-k.flux-length)) (sized, made) before k (omega (lt, next_i)) )
+
+-- ---- Burgers
+
+square_small : (u : Float) → Size 1024 u → Size (2 ^ 42) (burgers_ieee u)
+square_small u u_in =
+    let su = sized_of 1024 u u_in in
+    let b1 : Bound (Q.◌*◌ (nat 1024) (nat 1024)) =
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let uu = mul_sized u u (nat 1024) (nat 1024) b1 su su in
+    let b2 : Bound (Q.◌*◌ (Q.◌*◌ (nat 2) (Q.◌*◌ (nat 1024) (nat 1024))) (nat 1)) =
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    size_of (2 ^ 42) _
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (mul_sized _ half_f _ (nat 1) b2 uu half_sized))
+
+flux_is : (u r : Float) → Size 1024 u → r ≡ burgers_ieee u → Size (2 ^ 42) r × (r ≡ burgers_ieee u)
+flux_is u r u_in is = (subst (Size (2 ^ 42)) (sym is) (square_small u u_in), is)
+
+pub burgers_flux_f64-returns : burgers_flux_f64-returns-goal
+burgers_flux_f64-returns known = flux_is known.args.u _ known.requires refl
+
+pub impl-ModelBlock-1-for-Burgers-cell-returns : impl-ModelBlock-1-for-Burgers-cell-returns-goal
+impl-ModelBlock-1-for-Burgers-cell-returns known =
+    let u_is : at known.args.u.now 0 ≡ known.element-u.value =
+          read _ 0 1 known.element-u.is omega known.ranges.u-length in
+    let (f_in, f_is) = known.burgers_flux_f64.ensures.value in
+    let u_in : Size 1024 (at known.args.u.now 0) = known.requires 0 omega in
+    let a_is : known.abs.result ≡ abs_ieee (at known.args.u.now 0) =
+          known.abs.ensures.value ∙ ap abs_ieee (sym u_is) in
+    ( one_only _ _ (f_in, f_is ∙ ap burgers_ieee (sym u_is)),
+      (subst (Size (2 ^ 42)) (sym a_is) (abs_small _ u_in), a_is) )
+  where
+    one_only : (f : Float) (w : Float) → Size (2 ^ 42) f × (f ≡ w) → EachIs (2 ^ 42) 1 (λ _. w) (f ∷ [])
+    one_only f w here zero _ = here
+    one_only f w here (suc k) lt = absurd (omega lt)

@@ -1,0 +1,294 @@
+# S1-1: texts, programs, negative tests, machine code and time limits. Read by scripts/s1_check.sh.
+
+@@ core/src/lib.rt | Cell
+pub struct Cell<const C: usize> {
+    pub flux: [f64; C],
+    pub wave: f64,
+}
+
+@@ core/src/lib.rt | ModelBlock
+pub trait ModelBlock<const C: usize> {
+    ghost good: { Self → specs.List specs.Float → Type 0 };
+    ghost flux_ieee: { Self → specs.List specs.Float → specs.ℕ → specs.Float };
+    ghost wave_ieee: { Self → specs.List specs.Float → specs.Float };
+    ghost flux_real: { Self → specs.List specs.Float → specs.ℕ → specs.ℝ };
+    ghost small: { (self : Self) → (u : specs.List specs.Float) → good self u → specs.EachSize 1024 C u };
+
+    fn cell(&self, u: &[f64; C]) -> Cell<C>
+        requires { good self.now u.now }
+        ensures {
+            specs.EachIs (2 ^ 42) C (flux_ieee self.now u.now) result.flux
+              × (specs.Size (2 ^ 42) result.wave × (result.wave ≡ wave_ieee self.now u.now))
+        };
+}
+
+@@ core/src/lib.rt | FluxBlock
+pub trait FluxBlock<const C: usize> {
+    ghost good: { Self → specs.List specs.Float → Type 0 };
+    ghost face_ieee: { Self → specs.List specs.Float → specs.List specs.Float → specs.ℕ → specs.Float };
+    ghost speed_ieee: { Self → specs.List specs.Float → specs.List specs.Float → specs.Float };
+    ghost face_real: { Self → specs.List specs.Float → specs.List specs.Float → specs.ℕ → specs.ℝ };
+    ghost flux_real: { Self → specs.List specs.Float → specs.ℕ → specs.ℝ };
+    ghost consistent: { (self : Self) → (u : specs.List specs.Float) → (k : specs.ℕ) → face_real self u u k ≡ flux_real self u k };
+
+    fn face(&self, l: &[f64; C], r: &[f64; C]) -> Cell<C>
+        requires { good self.now l.now × good self.now r.now }
+        ensures {
+            specs.EachIs (2 ^ 60) C (face_ieee self.now l.now r.now) result.flux
+              × (specs.Size (2 ^ 42) result.wave × (result.wave ≡ speed_ieee self.now l.now r.now))
+        };
+}
+
+@@ core/src/lib.rt | face_f64
+#[total]
+pub fn face_f64(a: f64, f_l: f64, f_r: f64, u_l: f64, u_r: f64) -> f64
+    requires {
+        specs.Size (2 ^ 42) a
+            × specs.Size (2 ^ 42) f_l
+            × specs.Size (2 ^ 42) f_r
+            × specs.Size 1024 u_l
+            × specs.Size 1024 u_r
+    }
+    ensures { specs.Size (2 ^ 60) result × (result ≡ specs.rusanov_ieee a f_l f_r u_l u_r) }
+{
+    0.5 * (f_l + f_r) - (a * 0.5) * (u_r - u_l)
+}
+
+@@ core/src/lib.rt | Rusanov
+pub struct Rusanov<M> {
+    pub model: M,
+}
+
+@@ core/src/lib.rt | impl FluxBlock for Rusanov
+impl<const C: usize, M: ModelBlock<C>> FluxBlock<C> for Rusanov<M> {
+    ghost good = { λ it u. M-ModelBlock.good it.model u };
+    ghost face_ieee = {
+        λ it l r k. specs.rusanov_ieee
+        (specs.larger_ieee (M-ModelBlock.wave_ieee it.model l) (M-ModelBlock.wave_ieee it.model r))
+        (M-ModelBlock.flux_ieee it.model l k) (M-ModelBlock.flux_ieee it.model r k) (specs.at l k) (specs.at r k)
+    };
+    ghost speed_ieee = { λ it l r. specs.larger_ieee (M-ModelBlock.wave_ieee it.model l) (M-ModelBlock.wave_ieee it.model r) };
+    ghost face_real = {
+        λ it l r k. specs.rusanov_real
+        (specs.real (specs.larger_ieee (M-ModelBlock.wave_ieee it.model l) (M-ModelBlock.wave_ieee it.model r)))
+        (M-ModelBlock.flux_real it.model l k) (M-ModelBlock.flux_real it.model r k)
+        (specs.real (specs.at l k)) (specs.real (specs.at r k))
+    };
+    ghost flux_real = { λ it u k. M-ModelBlock.flux_real it.model u k };
+
+    #[total]
+    fn face(&self, l: &[f64; C], r: &[f64; C]) -> Cell<C> {
+        let a = self.model.cell(l);
+        let b = self.model.cell(r);
+        let wave = if a.wave < b.wave { b.wave } else { a.wave };
+        let mut flux = [0.0; C];
+        for k in 0..C {
+            flux[k] = face_f64(wave, a.flux[k], b.flux[k], l[k], r[k]);
+        }
+        Cell { flux, wave }
+    }
+}
+
+@@ core/src/lib.rt | impl ModelBlock for Burgers
+impl ModelBlock<1> for Burgers {
+    ghost good = { λ _ u. specs.EachSize 1024 1 u };
+    ghost flux_ieee = { λ _ u _. specs.burgers_ieee (specs.at u 0) };
+    ghost wave_ieee = { λ _ u. specs.abs_ieee (specs.at u 0) };
+    ghost flux_real = { λ _ u _. specs.burgers_real (specs.real (specs.at u 0)) };
+
+    #[total]
+    fn cell(&self, u: &[f64; 1]) -> Cell<1> {
+        Cell { flux: [burgers_flux_f64(u[0])], wave: u[0].abs() }
+    }
+}
+
+@@ core/src/lib.rt | burgers_flux_f64
+#[total]
+pub fn burgers_flux_f64(u: f64) -> f64
+    requires { specs.Size 1024 u }
+    ensures { specs.Size (2 ^ 42) result × (result ≡ specs.burgers_ieee u) }
+{
+    (u * u) * 0.5
+}
+
+@@ core/specs/Blocks.antt | zero_f
+abbrev pub zero_f : Float
+zero_f = Bits.of_bits binary64 0
+
+@@ core/specs/Blocks.antt | half_f
+abbrev pub half_f : Float
+half_f = Bits.of_bits binary64 4602678819172646912
+
+@@ core/specs/Blocks.antt | at
+abbrev pub at : List Float → ℕ → Float
+at u k = get_or u k zero_f
+
+@@ core/specs/Blocks.antt | Size
+abbrev pub Size : ℕ → Float → Type 0
+Size n x = IsFinite x × (Real.neg (whole n) ≤ real x) × (real x ≤ whole n)
+
+@@ core/specs/Blocks.antt | EachSize
+abbrev pub EachSize : (n c : ℕ) → List Float → Type 0
+EachSize n c u = (k : ℕ) → k <ℕ c → Size n (at u k)
+
+@@ core/specs/Blocks.antt | EachIs
+abbrev pub EachIs : (n c : ℕ) → (ℕ → Float) → List Float → Type 0
+EachIs n c formula u = (k : ℕ) → k <ℕ c → Size n (at u k) × (at u k ≡ formula k)
+
+@@ core/specs/Blocks.antt | larger_ieee
+abbrev pub larger_ieee : (a b : Float) → Float
+larger_ieee a b = cond (Compare.lt a b) b a
+
+@@ core/specs/Blocks.antt | rusanov_ieee
+abbrev pub rusanov_ieee : (a f_l f_r u_l u_r : Float) → Float
+rusanov_ieee a f_l f_r u_l u_r =
+    Ieee.sub binary64 (Ieee.mul binary64 half_f (Ieee.add binary64 f_l f_r))
+      (Ieee.mul binary64 (Ieee.mul binary64 a half_f) (Ieee.sub binary64 u_r u_l))
+
+@@ core/specs/Blocks.antt | rusanov_real
+abbrev pub rusanov_real : (a f_l f_r u_l u_r : ℝ) → ℝ
+rusanov_real a f_l f_r u_l u_r = (f_l + f_r) * rat (1 // 2) - a * rat (1 // 2) * (u_r - u_l)
+
+@@ core/specs/Blocks.antt | burgers_ieee
+abbrev pub burgers_ieee : Float → Float
+burgers_ieee u = Ieee.mul binary64 (Ieee.mul binary64 u u) half_f
+
+@@ core/specs/Blocks.antt | burgers_real
+abbrev pub burgers_real : ℝ → ℝ
+burgers_real u = u * u * rat (1 // 2)
+
+@@ core/specs/Blocks.antt | abs_ieee
+abbrev pub abs_ieee : Float → Float
+abs_ieee u = with_sign false u
+
+@@ core/specs/Blocks.antt | row
+abbrev pub row : List (List Float) → ℕ → List Float
+row u i = get_or u i []
+
+@@ cost/src/lib.rt | burgers_face_f64
+#[total]
+pub fn burgers_face_f64(l: f64, r: f64) -> f64
+    requires { specs.Size 1024 l × specs.Size 1024 r }
+    ensures {
+        specs.Size (2 ^ 60) result
+            × (result ≡ specs.rusanov_ieee (specs.larger_ieee (specs.abs_ieee l) (specs.abs_ieee r))
+                (specs.burgers_ieee l) (specs.burgers_ieee r) l r)
+    }
+{
+    let f_l = burgers_flux_f64(l);
+    let f_r = burgers_flux_f64(r);
+    let a_l = l.abs();
+    let a_r = r.abs();
+    let wave = if a_l < a_r { a_r } else { a_l };
+    face_f64(wave, f_l, f_r, l, r)
+}
+
+@@ cost/src/lib.rt | faces_concrete
+#[total]
+pub fn faces_concrete(u: &[f64; 80]) -> [f64; 80]
+    requires { (i : specs.ℕ) → i < 80 → specs.Size 1024 (specs.at u.now i) }
+{
+    let mut faces = [0.0; 80];
+    for i in 0..80 {
+        let j = if i == 79 { 0 } else { i + 1 };
+        faces[i] = burgers_face_f64(u[i], u[j]);
+    }
+    faces
+}
+
+@@ cost/src/lib.rt | faces_trait
+#[total]
+pub fn faces_trait<const C: usize, F: FluxBlock<C>>(flux: &F, u: &[[f64; C]; 80]) -> [[f64; C]; 80]
+    requires { (i : specs.ℕ) → i < 80 → F-FluxBlock.good flux.now (specs.row u.now i) }
+{
+    let mut faces = [[0.0; C]; 80];
+    for i in 0..80 {
+        let j = if i == 79 { 0 } else { i + 1 };
+        faces[i] = flux.face(&u[i], &u[j]).flux;
+    }
+    faces
+}
+
+@@ cost/src/lib.rt | faces_closure
+#[total]
+pub fn faces_closure<const C: usize, F: Fn(&[f64; C], &[f64; C]) -> Cell<C>>(flux: &F, u: &[[f64; C]; 80]) -> [[f64; C]; 80]
+    requires {
+        (i j : specs.ℕ) → i < 80 → j < 80
+          → F-Fn.pre flux.now (record { now = specs.row u.now i }, record { now = specs.row u.now j })
+    }
+{
+    let mut faces = [[0.0; C]; 80];
+    for i in 0..80 {
+        let j = if i == 79 { 0 } else { i + 1 };
+        faces[i] = flux(&u[i], &u[j]).flux;
+    }
+    faces
+}
+
+@@ cost/src/lib.rt | work_concrete
+#[total]
+pub fn work_concrete(rounds: usize) -> u64 {
+    let a = samples(0);
+    let b = samples(1);
+    let mut hash = 1_u64;
+    for t in 0..rounds {
+        let faces = faces_concrete(if hash & 1 == 0 { &a.flat } else { &b.flat });
+        hash = hash.rotate_left(5) ^ faces[t % 80].to_bits();
+    }
+    hash
+}
+
+@@ cost/src/lib.rt | work_trait
+#[total]
+pub fn work_trait(rounds: usize) -> u64 {
+    let a = samples(0);
+    let b = samples(1);
+    let flux = Rusanov { model: Burgers {} };
+    let mut hash = 1_u64;
+    for t in 0..rounds {
+        let faces = faces_trait::<1, Rusanov<Burgers>>(&flux, if hash & 1 == 0 { &a.cells } else { &b.cells });
+        hash = hash.rotate_left(5) ^ faces[t % 80][0].to_bits();
+    }
+    hash
+}
+
+@@ cost/src/lib.rt | work_closure
+#[total]
+pub fn work_closure(rounds: usize) -> u64 {
+    let a = samples(0);
+    let b = samples(1);
+    let flux = Rusanov { model: Burgers {} };
+    let face = |l: &[f64; 1], r: &[f64; 1]| -> Cell<1>
+        requires { specs.EachSize 1024 1 l.now × specs.EachSize 1024 1 r.now }
+    { flux.face(l, r) };
+    let mut hash = 1_u64;
+    for t in 0..rounds {
+        let faces = faces_closure::<1, _>(&face, if hash & 1 == 0 { &a.cells } else { &b.cells });
+        hash = hash.rotate_left(5) ^ faces[t % 80][0].to_bits();
+    }
+    hash
+}
+
+@@ core/proofs/Impls.antt | the law of consistency, once for every model
+mod _ (C : ℕ) (M : Type 0) (M-ModelBlock : ModelBlock-Members M C) where
+  pub impl-FluxBlock-C-for-Rusanov-M-consistent : (it : Rusanov M) → (u : List Float) → (k : ℕ)
+      → rusanov_real
+          (real (larger_ieee (M-ModelBlock.wave_ieee it.model u) (M-ModelBlock.wave_ieee it.model u)))
+          (M-ModelBlock.flux_real it.model u k) (M-ModelBlock.flux_real it.model u k)
+          (real (at u k)) (real (at u k))
+        ≡ M-ModelBlock.flux_real it.model u k
+
+@@bin cost:cost_concrete
+@@bin cost:cost_trait
+@@bin cost:cost_closure
+
+@@neg core:blocks1d_core.bad_law | core/bad_law/lib.rt | core/src/lib.rt | (M-ModelBlock.flux_real it.model l k) (M-ModelBlock.flux_real it.model r k) | (M-ModelBlock.flux_real it.model l k) (specs.real (specs.at r k)) | core/bad_law/lib.rt | impl<const C: usize, M: ModelBlock<C>> FluxBlock<C> for Rusanov<M>
+
+@@neg core:blocks1d_core.bad_formula | core/bad_formula/lib.rt | core/src/lib.rt | (u * u) * 0.5 | (u * u) * 0.25 | core/proofs/Lib.antt | burgers_flux_f64-returns
+
+@@inline cost:cost_concrete | blocks1d_cost::work_concrete | blocks1d_cost::samples, _overflow
+@@inline cost:cost_trait | blocks1d_cost::work_trait | blocks1d_cost::samples, _overflow
+@@inline cost:cost_closure | blocks1d_cost::work_closure | blocks1d_cost::samples, _overflow
+
+@@time cost:cost_trait | cost:cost_concrete | 1.10 | 21
+@@time cost:cost_closure | cost:cost_concrete | 1.10 | 21

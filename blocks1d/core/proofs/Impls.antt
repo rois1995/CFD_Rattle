@@ -1,0 +1,27 @@
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ
+from Rattle.blocks1d_core.crate.declarations {𝓁} use ModelBlock-Members
+from Rattle.blocks1d_core.specs use EachSize, at, larger_ieee, rusanov_real
+from Rattle.blocks1d_core.types use Burgers, Rusanov
+from RattleFloats.Ieee use Float
+from RattleFloats.Rounds use real
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from std.List use List
+from std.Path use ◌≡◌
+
+same_cells : (a f u : ℝ) → rusanov_real a f f u u ≡ f
+same_cells a f u = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+mod _ (C : ℕ) (M : Type 0) (M-ModelBlock : ModelBlock-Members M C) where
+  pub impl-FluxBlock-C-for-Rusanov-M-consistent : (it : Rusanov M) → (u : List Float) → (k : ℕ)
+      → rusanov_real
+          (real (larger_ieee (M-ModelBlock.wave_ieee it.model u) (M-ModelBlock.wave_ieee it.model u)))
+          (M-ModelBlock.flux_real it.model u k) (M-ModelBlock.flux_real it.model u k)
+          (real (at u k)) (real (at u k))
+        ≡ M-ModelBlock.flux_real it.model u k
+  impl-FluxBlock-C-for-Rusanov-M-consistent it u k = same_cells _ _ _
+
+pub impl-ModelBlock-1-for-Burgers-small : (it : Burgers) → (u : List Float) → EachSize 1024 1 u → EachSize 1024 1 u
+impl-ModelBlock-1-for-Burgers-small _ _ u_in = u_in

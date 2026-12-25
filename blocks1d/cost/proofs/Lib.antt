@@ -1,0 +1,116 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use val
+use RattleIeee.Bits as Bits
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from std.List use [], ◌∷◌
+from std.Logic use inl, inr
+from std.Path use subst, sym, ◌∙◌
+from Rattle.blocks1d_cost.crate.needs {𝓁} use
+    burgers_face_f64-face_f64-requires-goal,
+    faces_trait-face-faces-requires-goal,
+    faces_closure-flux-faces-requires-goal,
+    faces_concrete-burgers_face_f64-faces-requires-goal,
+    sample-returns-goal,
+    samples-loop-i-preserved-goal
+from Rattle.blocks1d_core.specs use EachSize, Size, at, row
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use read, read_row, write, write_row
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, abs_small, size_of
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub burgers_face_f64-face_f64-requires : burgers_face_f64-face_f64-requires-goal
+burgers_face_f64-face_f64-requires known =
+    let (l_in, r_in) = known.requires in
+    ( elim known.if-a_l-a_r.branch [
+      | inl w ↦ subst (Size (2 ^ 42)) (sym (w.wave-is ∙ known.abs-a_r.ensures.value)) (abs_small _ r_in)
+      | inr w ↦ subst (Size (2 ^ 42)) (sym (w.wave-is ∙ known.abs-a_l.ensures.value)) (abs_small _ l_in)
+      ],
+      known.burgers_flux_f64-f_l.ensures.value.0, known.burgers_flux_f64-f_r.ensures.value.0, l_in, r_in )
+
+
+-- ---- The three loops
+
+pub faces_trait-face-faces-requires : faces_trait-face-faces-requires-goal
+faces_trait-face-faces-requires generics known =
+    let good = generics.F-FluxBlock.good known.args.flux.now in
+    let inside = known.loop-i-test.is in
+    let j_in : known.if-i-eq79.j <ℕ 80 =
+          elim known.if-i-eq79.branch [
+          | inl w ↦ omega w.j-is
+          | inr w ↦ omega (w.j-is, w.j.is, w.if-i-eq79.is, inside)
+          ] in
+    ( subst good (read_row _ _ 80 known.element-u.is inside known.ranges.u-length) (known.requires _ inside),
+      subst good (read_row _ _ 80 known.element-u-2.is j_in known.ranges.u-length) (known.requires _ j_in) )
+
+pub faces_closure-flux-faces-requires : faces_closure-flux-faces-requires-goal
+faces_closure-flux-faces-requires generics known =
+    let inside = known.loop-i-test.is in
+    let j_in : known.if-i-eq79.j <ℕ 80 =
+          elim known.if-i-eq79.branch [
+          | inl w ↦ omega w.j-is
+          | inr w ↦ omega (w.j-is, w.j.is, w.if-i-eq79.is, inside)
+          ] in
+    let l_is = read_row _ _ 80 known.element-u.is inside known.ranges.u-length in
+    let r_is = read_row _ _ 80 known.element-u-2.is j_in known.ranges.u-length in
+    subst (λ z. generics.F-Fn.pre known.args.flux.now (record { now = z; }, record { now = known.element-u-2.value; })) l_is
+      (subst (λ z. generics.F-Fn.pre known.args.flux.now (record { now = row known.args.u.now known.loop-i.i; }, record { now = z; })) r_is
+        (known.requires _ _ inside j_in))
+
+pub faces_concrete-burgers_face_f64-faces-requires : faces_concrete-burgers_face_f64-faces-requires-goal
+faces_concrete-burgers_face_f64-faces-requires known =
+    let inside = known.loop-i-test.is in
+    let j_in : known.if-i-eq79.j <ℕ 80 =
+          elim known.if-i-eq79.branch [
+          | inl w ↦ omega w.j-is
+          | inr w ↦ omega (w.j-is, w.j.is, w.if-i-eq79.is, inside)
+          ] in
+    ( subst (Size 1024) (read _ _ 80 known.element-u.is inside known.ranges.u-length) (known.requires _ inside),
+      subst (Size 1024) (read _ _ 80 known.element-u-2.is j_in known.ranges.u-length) (known.requires _ j_in) )
+
+-- ---- Test data
+
+small_a : Sized (Bits.of_bits binary64 4608589793683570688) (nat 1024)
+unfolding val
+small_a = (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+small_b : Sized (Bits.of_bits binary64 13827852295878370918) (nat 1024)
+unfolding val
+small_b = (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+small_c : Sized (Bits.of_bits binary64 4601778099247172813) (nat 1024)
+unfolding val
+small_c = (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+pub sample-returns : sample-returns-goal
+sample-returns known =
+    elim known.if-k-eq0.branch [
+    | inl w ↦ subst (Size 1024) (sym w.value-is) (size_of 1024 _ small_a)
+    | inr w ↦ subst (Size 1024) (sym w.value-is)
+        (elim w.if-k-eq1.branch [
+        | inl v ↦ subst (Size 1024) (sym v.value-is) (size_of 1024 _ small_b)
+        | inr v ↦ subst (Size 1024) (sym v.value-is) (size_of 1024 _ small_c)
+        ])
+    ]
+
+one_cell : (x : Float) → Size 1024 x → EachSize 1024 1 (x ∷ [])
+one_cell x x_in zero _ = x_in
+one_cell x x_in (suc k) lt = absurd (omega lt)
+
+pub samples-loop-i-preserved : samples-loop-i-preserved-goal
+samples-loop-i-preserved known =
+    let i = known.loop-i.i in
+    let inside = known.loop-i-test.is in
+    let x_in = known.sample-x.ensures.value in
+    let (_, before) = known.loop-i.invariant in
+    ( omega inside,
+      λ k lt.
+        ( write (λ _ x. Size 1024 x) known.loop-i.flat i known.sample-x.result
+            (omega (inside, known.ranges-loop-i.flat-length)) x_in (λ j less. (before j less).0) k (omega lt),
+          write_row (λ _ u. EachSize 1024 1 u) known.loop-i.cells i (known.sample-x.result ∷ [])
+            (omega (inside, known.ranges-loop-i.cells-length)) (one_cell _ x_in)
+            (λ j less. (before j less).1) k (omega lt) ) )

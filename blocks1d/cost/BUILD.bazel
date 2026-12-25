@@ -1,0 +1,51 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library")
+
+rattle_library(
+    name = "blocks1d_cost",
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "cost_concrete",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "concrete/main.rt",
+    specs = [],
+    srcs = ["concrete/main.rt"],
+    deps = [
+        ":blocks1d_cost",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "cost_trait",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "trait/main.rt",
+    specs = [],
+    srcs = ["trait/main.rt"],
+    deps = [
+        ":blocks1d_cost",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "cost_closure",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "closure/main.rt",
+    specs = [],
+    srcs = ["closure/main.rt"],
+    deps = [
+        ":blocks1d_cost",
+        "@rattle//library/std",
+    ],
+)

@@ -1,0 +1,116 @@
+#![targets("x86_64-linux")]
+#![total]
+
+/// The flux and the largest wave speed of one cell.
+#[derive(Clone, Copy)]
+pub struct Cell<const C: usize> {
+    pub flux: [f64; C],
+    pub wave: f64,
+}
+
+/// A model with C conserved values in a cell.
+pub trait ModelBlock<const C: usize> {
+    ghost good: { Self → specs.List specs.Float → Type 0 };
+    ghost flux_ieee: { Self → specs.List specs.Float → specs.ℕ → specs.Float };
+    ghost wave_ieee: { Self → specs.List specs.Float → specs.Float };
+    ghost flux_real: { Self → specs.List specs.Float → specs.ℕ → specs.ℝ };
+    ghost small: { (self : Self) → (u : specs.List specs.Float) → good self u → specs.EachSize 1024 C u };
+
+    fn cell(&self, u: &[f64; C]) -> Cell<C>
+        requires { good self.now u.now }
+        ensures {
+            specs.EachIs (2 ^ 42) C (flux_ieee self.now u.now) result.flux
+              × (specs.Size (2 ^ 42) result.wave × (result.wave ≡ wave_ieee self.now u.now))
+        };
+}
+
+/// A two-cell flux.
+pub trait FluxBlock<const C: usize> {
+    ghost good: { Self → specs.List specs.Float → Type 0 };
+    ghost face_ieee: { Self → specs.List specs.Float → specs.List specs.Float → specs.ℕ → specs.Float };
+    ghost speed_ieee: { Self → specs.List specs.Float → specs.List specs.Float → specs.Float };
+    ghost face_real: { Self → specs.List specs.Float → specs.List specs.Float → specs.ℕ → specs.ℝ };
+    ghost flux_real: { Self → specs.List specs.Float → specs.ℕ → specs.ℝ };
+    ghost consistent: { (self : Self) → (u : specs.List specs.Float) → (k : specs.ℕ) → face_real self u u k ≡ flux_real self u k };
+
+    fn face(&self, l: &[f64; C], r: &[f64; C]) -> Cell<C>
+        requires { good self.now l.now × good self.now r.now }
+        ensures {
+            specs.EachIs (2 ^ 60) C (face_ieee self.now l.now r.now) result.flux
+              × (specs.Size (2 ^ 42) result.wave × (result.wave ≡ speed_ieee self.now l.now r.now))
+        };
+}
+
+/// One component of the Rusanov face: (f_l + f_r) / 2 - (a / 2) (u_r - u_l).
+#[total]
+pub fn face_f64(a: f64, f_l: f64, f_r: f64, u_l: f64, u_r: f64) -> f64
+    requires {
+        specs.Size (2 ^ 42) a
+            × specs.Size (2 ^ 42) f_l
+            × specs.Size (2 ^ 42) f_r
+            × specs.Size 1024 u_l
+            × specs.Size 1024 u_r
+    }
+    ensures { specs.Size (2 ^ 60) result × (result ≡ specs.rusanov_ieee a f_l f_r u_l u_r) }
+{
+    0.5 * (f_l + f_r) - (a * 0.5) * (u_r - u_l)
+}
+
+/// Rusanov, once for every model.
+#[derive(Clone, Copy)]
+pub struct Rusanov<M> {
+    pub model: M,
+}
+
+impl<const C: usize, M: ModelBlock<C>> FluxBlock<C> for Rusanov<M> {
+    ghost good = { λ it u. M-ModelBlock.good it.model u };
+    ghost face_ieee = {
+        λ it l r k. specs.rusanov_ieee
+        (specs.larger_ieee (M-ModelBlock.wave_ieee it.model l) (M-ModelBlock.wave_ieee it.model r))
+        (M-ModelBlock.flux_ieee it.model l k) (M-ModelBlock.flux_ieee it.model r k) (specs.at l k) (specs.at r k)
+    };
+    ghost speed_ieee = { λ it l r. specs.larger_ieee (M-ModelBlock.wave_ieee it.model l) (M-ModelBlock.wave_ieee it.model r) };
+    ghost face_real = {
+        λ it l r k. specs.rusanov_real
+        (specs.real (specs.larger_ieee (M-ModelBlock.wave_ieee it.model l) (M-ModelBlock.wave_ieee it.model r)))
+        (M-ModelBlock.flux_real it.model l k) (specs.real (specs.at r k))
+        (specs.real (specs.at l k)) (specs.real (specs.at r k))
+    };
+    ghost flux_real = { λ it u k. M-ModelBlock.flux_real it.model u k };
+
+    #[total]
+    fn face(&self, l: &[f64; C], r: &[f64; C]) -> Cell<C> {
+        let a = self.model.cell(l);
+        let b = self.model.cell(r);
+        let wave = if a.wave < b.wave { b.wave } else { a.wave };
+        let mut flux = [0.0; C];
+        for k in 0..C {
+            flux[k] = face_f64(wave, a.flux[k], b.flux[k], l[k], r[k]);
+        }
+        Cell { flux, wave }
+    }
+}
+
+/// Burgers: one conserved value u, flux u² / 2, wave speed |u|.
+#[derive(Clone, Copy)]
+pub struct Burgers {}
+
+impl ModelBlock<1> for Burgers {
+    ghost good = { λ _ u. specs.EachSize 1024 1 u };
+    ghost flux_ieee = { λ _ u _. specs.burgers_ieee (specs.at u 0) };
+    ghost wave_ieee = { λ _ u. specs.abs_ieee (specs.at u 0) };
+    ghost flux_real = { λ _ u _. specs.burgers_real (specs.real (specs.at u 0)) };
+
+    #[total]
+    fn cell(&self, u: &[f64; 1]) -> Cell<1> {
+        Cell { flux: [burgers_flux_f64(u[0])], wave: u[0].abs() }
+    }
+}
+
+#[total]
+pub fn burgers_flux_f64(u: f64) -> f64
+    requires { specs.Size 1024 u }
+    ensures { specs.Size (2 ^ 42) result × (result ≡ specs.burgers_ieee u) }
+{
+    (u * u) * 0.5
+}

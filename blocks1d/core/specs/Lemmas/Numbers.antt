@@ -1,0 +1,169 @@
+-- Sizes of f64 results. Copied from euler1d/solver/proofs/Lib.antt.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64, fin, is_nan
+from RattleFloats.Proofs.FloatOps use InRange, abs_val, add_val, mul_val, sub_val
+from RattleFloats.Proofs.Real use rat_mono, rat_reflects
+from RattleFloats.Proofs.Rounding use fl_error
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use HasVal, IsFinite, fl, val
+use RattleIeee.Arithmetic as Ieee
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use operations
+use reals.Field.RatField
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ, ◌//◌
+from reals.Rational.RatLaws use ℚ_algebra
+from reals.Solver.Order use abs-≤, abs_nonneg
+from std.Bool use not
+from std.Path use subst, sym, ◌≡◌
+from Rattle.blocks1d_core.specs.Blocks use Size, abs_ieee, half_f, rusanov_ieee
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+
+
+
+abbrev pub Sized : Float → ℚ → Type 0
+Sized x n = IsFinite x × Q.◌≤◌ (Q.neg n) (val x) × Q.◌≤◌ (val x) n
+
+abbrev pub Within : ℚ → ℚ → Type 0
+Within x n = Q.◌≤◌ (Q.neg n) x × Q.◌≤◌ x n
+
+-- Bounds used for the operands: 1 ≤ n ≤ 2^500
+abbrev pub Bound : ℚ → Type 0
+Bound n = Q.◌≤◌ Q.𝟙 n × Q.◌≤◌ n (nat (2 ^ 500))
+
+pub in_range : (x n : ℚ) → Bound n → Within x n → InRange binary64 x
+in_range x n (_, high) (a, b) =
+    (lin (high & a) (reify atom) unfold follows in tt, lin (high & b) (reify atom) unfold follows in tt)
+
+pub near_fl : (x : ℚ)
+    → Q.◌≤◌ (fl binary64 x) (Q.◌+◌ x (Q.◌+◌ (Q.◌*◌ (1 // (2 ^ 53)) (Q.abs x)) (1 // (2 ^ 1075))))
+      × Q.◌≤◌ x (Q.◌+◌ (fl binary64 x) (Q.◌+◌ (Q.◌*◌ (1 // (2 ^ 53)) (Q.abs x)) (1 // (2 ^ 1075))))
+near_fl x = fl_error binary64 x
+
+-- Rounding a number between -n and n at most doubles the bound.
+pub fl_within : (x n : ℚ) → Bound n → Within x n → Within (fl binary64 x) (Q.◌*◌ (nat 2) n)
+fl_within x n (one, _) (a, b) =
+    let size : Q.◌≤◌ (Q.abs x) n = abs-≤ ℚ_algebra x n b (lin a (reify atom) unfold follows in tt) in
+    let near = near_fl x in
+    (lin (near.1 & a & size & one) (reify atom) unfold follows in tt,
+      lin (near.0 & b & size & one) (reify atom) unfold follows in tt)
+
+-- The float r is x rounded, and x is within n.
+pub rounded : (r : Float) (x n : ℚ)
+    → Bound n → Within x n → HasVal r (fl binary64 x) → Sized r (Q.◌*◌ (nat 2) n)
+rounded r x n bound x_in (r_fin, r_val) =
+    let both = subst (λ z. Within z (Q.◌*◌ (nat 2) n)) (sym r_val) (fl_within x n bound x_in) in
+    (r_fin, both.0, both.1)
+
+pub add_sized : (x y : Float) (a b : ℚ)
+    → Bound (Q.◌+◌ a b) → Sized x a → Sized y b
+    → Sized (Ieee.add binary64 x y) (Q.◌*◌ (nat 2) (Q.◌+◌ a b))
+add_sized x y a b bound (x_fin, x1, x2) (y_fin, y1, y2) =
+    let sum_in : Within (Q.◌+◌ (val x) (val y)) (Q.◌+◌ a b) =
+      (lin (x1 & y1) (reify atom) unfold follows in tt, lin (x2 & y2) (reify atom) unfold follows in tt) in
+    rounded _ _ _ bound sum_in (add_val binary64 x y x_fin y_fin (in_range _ _ bound sum_in))
+
+pub sub_sized : (x y : Float) (a b : ℚ)
+    → Bound (Q.◌+◌ a b) → Sized x a → Sized y b
+    → Sized (Ieee.sub binary64 x y) (Q.◌*◌ (nat 2) (Q.◌+◌ a b))
+sub_sized x y a b bound (x_fin, x1, x2) (y_fin, y1, y2) =
+    let sum_in : Within (Q.◌-◌ (val x) (val y)) (Q.◌+◌ a b) =
+      (lin (x1 & y2) (reify atom) unfold follows in tt, lin (x2 & y1) (reify atom) unfold follows in tt) in
+    rounded _ _ _ bound sum_in (sub_val binary64 x y x_fin y_fin (in_range _ _ bound sum_in))
+
+pub product_within : (x y a b : ℚ) → Within x a → Within y b → Within (Q.◌*◌ x y) (Q.◌*◌ a b)
+product_within x y a b (x1, x2) (y1, y2) =
+    -- (a - x)(b + y) + (a + x)(b - y) and (a - x)(b - y) + (a + x)(b + y) are not negative
+    (lin (x1 ✕ y1 & x2 ✕ y2) (reify atom) unfold follows in tt,
+      lin (x2 ✕ y1 & x1 ✕ y2) (reify atom) unfold follows in tt)
+
+pub mul_sized : (x y : Float) (a b : ℚ)
+    → Bound (Q.◌*◌ a b) → Sized x a → Sized y b
+    → Sized (Ieee.mul binary64 x y) (Q.◌*◌ (nat 2) (Q.◌*◌ a b))
+mul_sized x y a b bound (x_fin, x1, x2) (y_fin, y1, y2) =
+    let prod_in = product_within (val x) (val y) a b (x1, x2) (y1, y2) in
+    rounded _ _ _ bound prod_in (mul_val binary64 x y x_fin y_fin (in_range _ _ bound prod_in))
+
+pub wider : (x : Float) (a b : ℚ) → Q.◌≤◌ a b → Sized x a → Sized x b
+wider x a b more (x_fin, x1, x2) =
+    (x_fin, lin (x1 & more) (reify atom) unfold follows in tt,
+      lin (x2 & more) (reify atom) unfold follows in tt)
+
+pub not_nan_T : (x : Float) → IsFinite x → T (not (is_nan x))
+not_nan_T (fin _ _ _) _ = tt
+not_nan_T _ never = absurd never
+
+pub rat-neg : (q : ℚ) → Real.rat {R = ℝ} (Q.neg q) ≡ Real.neg (Real.rat q)
+rat-neg = unfold operations ℚ_field in RatField.rat-neg ℝ
+
+pub size_of : (n : ℕ) (x : Float) → Sized x (nat n) → Size n x
+size_of n x (x_fin, low, high) =
+    (x_fin, subst (λ z. Real.◌≤◌ z (real x)) (rat-neg (nat n)) (rat_mono _ _ low), rat_mono _ _ high)
+
+pub half_sized : Sized half_f (nat 1)
+unfolding val
+half_sized =
+    (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+pub face_sized : (a f_l f_r u_l u_r : Float)
+    → Sized a (nat (2 ^ 42)) → Sized f_l (nat (2 ^ 42)) → Sized f_r (nat (2 ^ 42))
+    → Sized u_l (nat 1024) → Sized u_r (nat 1024)
+    → Sized (rusanov_ieee a f_l f_r u_l u_r) (nat (2 ^ 60))
+face_sized a f_l f_r u_l u_r a_in fl_in fr_in ul_in ur_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized _ _ _ _
+        (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (mul_sized half_f _ _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) half_sized
+          (add_sized f_l f_r _ _
+            (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) fl_in fr_in))
+        (mul_sized _ _ _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (mul_sized a half_f _ _
+            (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) a_in half_sized)
+          (sub_sized u_r u_l _ _
+            (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) ur_in ul_in)))
+
+-- The three facts back from a size in ℝ
+pub sized_of : (n : ℕ) (x : Float) → Size n x → Sized x (nat n)
+sized_of n x (x_fin, low, high) =
+    (x_fin,
+      rat_reflects _ _ (subst (λ z. Real.◌≤◌ z (real x)) (sym (rat-neg (nat n))) low),
+      rat_reflects _ _ high)
+
+pub jump_sized : (a u_l u_r : Float)
+    → Sized a (nat (2 ^ 42)) → Sized u_l (nat 1024) → Sized u_r (nat 1024)
+    → Sized (Ieee.mul binary64 (Ieee.mul binary64 a half_f) (Ieee.sub binary64 u_r u_l)) (nat (2 ^ 60))
+jump_sized a u_l u_r a_in ul_in ur_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized _ _ _ _
+        (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (mul_sized a half_f _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) a_in half_sized)
+        (sub_sized u_r u_l _ _
+          (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) ur_in ul_in))
+
+pub face_in : (a f_l f_r u_l u_r : Float)
+    → (Size (2 ^ 42) a) × (Size (2 ^ 42) f_l) × (Size (2 ^ 42) f_r) × (Size 1024 u_l) × (Size 1024 u_r)
+    → Sized (rusanov_ieee a f_l f_r u_l u_r) (nat (2 ^ 60))
+face_in a f_l f_r u_l u_r (a_in, fl_in, fr_in, ul_in, ur_in) =
+    face_sized a f_l f_r u_l u_r (sized_of (2 ^ 42) _ a_in) (sized_of (2 ^ 42) _ fl_in)
+      (sized_of (2 ^ 42) _ fr_in) (sized_of 1024 _ ul_in) (sized_of 1024 _ ur_in)
+
+pub abs_small : (u : Float) → Size 1024 u → Size (2 ^ 42) (abs_ieee u)
+abs_small u u_in =
+    size_of (2 ^ 42) _
+      (let (u_fin, low, high) = sized_of 1024 u u_in in
+       let (a_fin, a_val) = abs_val u u_fin in
+       let size = abs-≤ ℚ_algebra (val u) (nat 1024) high (lin low (reify atom) unfold follows in tt) in
+       let nonneg = abs_nonneg ℚ_algebra (val u) in
+       let both : Within (val (abs_ieee u)) (nat (2 ^ 42)) =
+             subst (λ z. Within z (nat (2 ^ 42))) (sym a_val)
+               (lin (nonneg & size) (reify atom) unfold follows in tt, lin size (reify atom) unfold follows in tt) in
+       (a_fin, both.0, both.1))

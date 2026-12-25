@@ -1,0 +1,142 @@
+use blocks1d_core::{Burgers, Cell, FluxBlock, Rusanov, face_f64, burgers_flux_f64};
+
+/// The concrete Rusanov face of Burgers: no trait, no array of components.
+#[total]
+pub fn burgers_face_f64(l: f64, r: f64) -> f64
+    requires { specs.Size 1024 l × specs.Size 1024 r }
+    ensures {
+        specs.Size (2 ^ 60) result
+            × (result ≡ specs.rusanov_ieee (specs.larger_ieee (specs.abs_ieee l) (specs.abs_ieee r))
+                (specs.burgers_ieee l) (specs.burgers_ieee r) l r)
+    }
+{
+    let f_l = burgers_flux_f64(l);
+    let f_r = burgers_flux_f64(r);
+    let a_l = l.abs();
+    let a_r = r.abs();
+    let wave = if a_l < a_r { a_r } else { a_l };
+    face_f64(wave, f_l, f_r, l, r)
+}
+
+/// The 80 faces of a ring, written out for Burgers and Rusanov.
+#[total]
+pub fn faces_concrete(u: &[f64; 80]) -> [f64; 80]
+    requires { (i : specs.ℕ) → i < 80 → specs.Size 1024 (specs.at u.now i) }
+{
+    let mut faces = [0.0; 80];
+    for i in 0..80 {
+        let j = if i == 79 { 0 } else { i + 1 };
+        faces[i] = burgers_face_f64(u[i], u[j]);
+    }
+    faces
+}
+
+/// The same loop for every flux block (trait with contract).
+#[total]
+pub fn faces_trait<const C: usize, F: FluxBlock<C>>(flux: &F, u: &[[f64; C]; 80]) -> [[f64; C]; 80]
+    requires { (i : specs.ℕ) → i < 80 → F-FluxBlock.good flux.now (specs.row u.now i) }
+{
+    let mut faces = [[0.0; C]; 80];
+    for i in 0..80 {
+        let j = if i == 79 { 0 } else { i + 1 };
+        faces[i] = flux.face(&u[i], &u[j]).flux;
+    }
+    faces
+}
+
+/// The same loop with the flux as a function argument.
+#[total]
+pub fn faces_closure<const C: usize, F: Fn(&[f64; C], &[f64; C]) -> Cell<C>>(flux: &F, u: &[[f64; C]; 80]) -> [[f64; C]; 80]
+    requires {
+        (i j : specs.ℕ) → i < 80 → j < 80
+          → F-Fn.pre flux.now (record { now = specs.row u.now i }, record { now = specs.row u.now j })
+    }
+{
+    let mut faces = [[0.0; C]; 80];
+    for i in 0..80 {
+        let j = if i == 79 { 0 } else { i + 1 };
+        faces[i] = flux(&u[i], &u[j]).flux;
+    }
+    faces
+}
+
+/// Test data: a small number that changes with the cell and with `turn`.
+#[total]
+pub fn sample(i: usize, turn: usize) -> f64
+    ensures { specs.Size 1024 result }
+{
+    let k = (i % 3 + turn % 3) % 3;
+    if k == 0 {
+        1.3125
+    } else if k == 1 {
+        -0.7
+    } else {
+        0.45
+    }
+}
+
+/// The same 80 cells, flat and as arrays of components.
+#[derive(Clone, Copy)]
+pub struct Samples {
+    pub flat: [f64; 80],
+    pub cells: [[f64; 1]; 80],
+}
+
+#[total]
+pub fn samples(turn: usize) -> Samples
+    ensures {
+        ((i : specs.ℕ) → i < 80 → specs.Size 1024 (specs.at result.flat i))
+            × ((i : specs.ℕ) → i < 80 → specs.EachSize 1024 1 (specs.row result.cells i))
+    }
+{
+    let mut flat = [0.0; 80];
+    let mut cells = [[0.0; 1]; 80];
+    for i in 0..80 {
+        let x = sample(i, turn);
+        flat[i] = x;
+        cells[i] = [x];
+    }
+    Samples { flat, cells }
+}
+
+/// Each round computes 80 faces. The next input depends on one of them, so no round can be left out.
+#[total]
+pub fn work_concrete(rounds: usize) -> u64 {
+    let a = samples(0);
+    let b = samples(1);
+    let mut hash = 1_u64;
+    for t in 0..rounds {
+        let faces = faces_concrete(if hash & 1 == 0 { &a.flat } else { &b.flat });
+        hash = hash.rotate_left(5) ^ faces[t % 80].to_bits();
+    }
+    hash
+}
+
+#[total]
+pub fn work_trait(rounds: usize) -> u64 {
+    let a = samples(0);
+    let b = samples(1);
+    let flux = Rusanov { model: Burgers {} };
+    let mut hash = 1_u64;
+    for t in 0..rounds {
+        let faces = faces_trait::<1, Rusanov<Burgers>>(&flux, if hash & 1 == 0 { &a.cells } else { &b.cells });
+        hash = hash.rotate_left(5) ^ faces[t % 80][0].to_bits();
+    }
+    hash
+}
+
+#[total]
+pub fn work_closure(rounds: usize) -> u64 {
+    let a = samples(0);
+    let b = samples(1);
+    let flux = Rusanov { model: Burgers {} };
+    let face = |l: &[f64; 1], r: &[f64; 1]| -> Cell<1>
+        requires { specs.EachSize 1024 1 l.now × specs.EachSize 1024 1 r.now }
+    { flux.face(l, r) };
+    let mut hash = 1_u64;
+    for t in 0..rounds {
+        let faces = faces_closure::<1, _>(&face, if hash & 1 == 0 { &a.cells } else { &b.cells });
+        hash = hash.rotate_left(5) ^ faces[t % 80][0].to_bits();
+    }
+    hash
+}

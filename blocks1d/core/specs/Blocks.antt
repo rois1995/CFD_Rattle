@@ -1,0 +1,66 @@
+from Prim.Native.Nat use suc, zero, ◌%◌, ◌<◌ as ◌<ℕ◌
+from native.List use get_or, length
+from RattleFloats.Ieee use binary64, with_sign
+from RattleFloats.Value use IsFinite
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+use reals.Field.CompleteField as Real
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use rat, whole, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Rational.Rat use ◌//◌
+from std.Bool use cond, false
+from std.Path use ◌≡◌
+pub from RattleFloats.Ieee use Float
+pub from RattleFloats.Rounds use real
+pub from reals.Dedekind use ℝ
+pub from std.List use List, []
+pub from Prim.Native.Nat use ℕ
+
+abbrev pub zero_f : Float
+zero_f = Bits.of_bits binary64 0
+
+abbrev pub half_f : Float
+half_f = Bits.of_bits binary64 4602678819172646912
+
+-- Component k of a cell
+abbrev pub at : List Float → ℕ → Float
+at u k = get_or u k zero_f
+
+-- A finite number between -n and n
+abbrev pub Size : ℕ → Float → Type 0
+Size n x = IsFinite x × (Real.neg (whole n) ≤ real x) × (real x ≤ whole n)
+
+-- The first c components are small
+abbrev pub EachSize : (n c : ℕ) → List Float → Type 0
+EachSize n c u = (k : ℕ) → k <ℕ c → Size n (at u k)
+
+-- The first c components are small and follow a formula
+abbrev pub EachIs : (n c : ℕ) → (ℕ → Float) → List Float → Type 0
+EachIs n c formula u = (k : ℕ) → k <ℕ c → Size n (at u k) × (at u k ≡ formula k)
+
+abbrev pub larger_ieee : (a b : Float) → Float
+larger_ieee a b = cond (Compare.lt a b) b a
+
+-- One component of the Rusanov face, in f64 and in real numbers
+abbrev pub rusanov_ieee : (a f_l f_r u_l u_r : Float) → Float
+rusanov_ieee a f_l f_r u_l u_r =
+    Ieee.sub binary64 (Ieee.mul binary64 half_f (Ieee.add binary64 f_l f_r))
+      (Ieee.mul binary64 (Ieee.mul binary64 a half_f) (Ieee.sub binary64 u_r u_l))
+
+abbrev pub rusanov_real : (a f_l f_r u_l u_r : ℝ) → ℝ
+rusanov_real a f_l f_r u_l u_r = (f_l + f_r) * rat (1 // 2) - a * rat (1 // 2) * (u_r - u_l)
+
+-- Burgers: the flux u² / 2 and the wave speed |u|
+abbrev pub burgers_ieee : Float → Float
+burgers_ieee u = Ieee.mul binary64 (Ieee.mul binary64 u u) half_f
+
+abbrev pub burgers_real : ℝ → ℝ
+burgers_real u = u * u * rat (1 // 2)
+
+abbrev pub abs_ieee : Float → Float
+abs_ieee u = with_sign false u
+
+-- Cell i of an array of cells
+abbrev pub row : List (List Float) → ℕ → List Float
+row u i = get_or u i []

@@ -1,0 +1,69 @@
+-- Reading and writing arrays in a loop.
+from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌+◌, ◌<◌ as ◌<ℕ◌
+from RattleFloats.Ieee use Float
+from reals.Dedekind.Real use ℝ_field
+from native.List use elements, get_elem?, get_elem?-eq-get_or, length, lengths, set
+use native.Nat as Nat
+from reals.Field.RatField use ℚ_field
+from std.List use List, []
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use subst, sym, ◌≡◌
+from Rattle.blocks1d_core.specs.Blocks use at, row, zero_f
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub read : (xs : List Float) (i n : ℕ) {x : Float}
+    → get_elem? xs i ≡ some x → i <ℕ n → length xs ≡ n → at xs i ≡ x
+read xs i n is inside len =
+    let in_xs : i <ℕ length xs = omega (inside, len) in
+    cc (get_elem?-eq-get_or xs zero_f in_xs)
+
+pub upto : (P : ℕ → Type 0) (i : ℕ) → P i → ((k : ℕ) → k <ℕ i → P k) → (k : ℕ) → k <ℕ suc i → P k
+upto P i here before k lt =
+    elim (Nat.eq-or-lt_of_le {n = k} {m = i} (omega lt)) [
+    | inl same ↦ subst P (sym same) here
+    | inr less ↦ before k less
+    ]
+
+pub write : (P : ℕ → Float → Type 0) (xs : List Float) (i : ℕ) (v : Float)
+    → i <ℕ length xs
+    → P i v
+    → ((k : ℕ) → k <ℕ i → P k (at xs k))
+    → (k : ℕ) → k <ℕ suc i → P k (at (set xs i v) k)
+write P xs i v inside here before =
+    upto (λ k. P k (at (set xs i v) k)) i
+      (subst (P i) (sym here_is) here)
+      (λ k less. subst (P k) (sym (there k less)) (before k less))
+  where
+    here_is : at (set xs i v) i ≡ v
+    here_is = grind (inside, elements, lengths)
+
+    there : (k : ℕ) → k <ℕ i → at (set xs i v) k ≡ at xs k
+    there k less = grind (less, inside, elements, lengths)
+
+pub count_up : (i c space : ℕ) → i <ℕ c → c <ℕ space → (i + 1) % space ≡ suc i
+count_up i c space inside fits =
+    let small : i + 1 <ℕ space = omega (inside, fits) in
+    omega (Nat.mod-eq_of_lt small)
+
+pub read_row : (u : List (List Float)) (i n : ℕ) {x : List Float}
+    → get_elem? u i ≡ some x → i <ℕ n → length u ≡ n → row u i ≡ x
+read_row u i n is inside len =
+    let in_u : i <ℕ length u = omega (inside, len) in
+    cc (get_elem?-eq-get_or u [] in_u)
+
+pub write_row : (P : ℕ → List Float → Type 0) (xs : List (List Float)) (i : ℕ) (v : List Float)
+    → i <ℕ length xs
+    → P i v
+    → ((k : ℕ) → k <ℕ i → P k (row xs k))
+    → (k : ℕ) → k <ℕ suc i → P k (row (set xs i v) k)
+write_row P xs i v inside here before =
+    upto (λ k. P k (row (set xs i v) k)) i
+      (subst (P i) (sym here_is) here)
+      (λ k less. subst (P k) (sym (there k less)) (before k less))
+  where
+    here_is : row (set xs i v) i ≡ v
+    here_is = grind (inside, elements, lengths)
+
+    there : (k : ℕ) → k <ℕ i → row (set xs i v) k ≡ row xs k
+    there k less = grind (less, inside, elements, lengths)
