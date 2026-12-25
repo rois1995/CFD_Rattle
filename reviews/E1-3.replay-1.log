@@ -1,0 +1,29 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (15 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (1 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (3 packages loaded, 176 targets configured).
+[54 / 58] Checking the theorem of //euler1d/solver:euler1d_solver; 1s linux-sandbox
+[55 / 58] [Prepa] Checking the verdict of //euler1d/solver:euler1d_solver
+[55 / 58] Checking the verdict of //euler1d/solver:euler1d_solver; 1s linux-sandbox
+[56 / 58] [Prepa] RattlePublish euler1d/solver/euler1d_solver
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 13.805s, Critical Path: 12.84s
+INFO: 7 processes: 51 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=14s peak_combined_rss_kb=803984
+NEGATIVE_TEST[euler1d_solver.bad_face]=PASS (rc=1, proof rusanov_f64-returns, proofs/Lib.antt:764-766)
+error: prove a part of the goal as a lemma of its own, with fewer hypotheses in reach; name the hypotheses that the call needs after `only`, `grind only (…)`: it then reads no others
+   --> euler1d/solver/proofs/Lib.antt:765:29
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=41740656640 free_4tb_end=41740615680 free_ssd_start=72042520576 free_ssd_end=72050053120
+E1_SOLVER_STATUS[E1-3]=PASS
