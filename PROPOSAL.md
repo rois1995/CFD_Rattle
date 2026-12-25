@@ -170,6 +170,12 @@ Scheduled after Phase 0.5 (Burgers 1D vertical slice) and before extensive manua
 - Progressive bounds: elementary ops → thermodynamic conversions → physical flux → wave speeds → numerical flux → one-step update → FP conservation defect → quantitative positivity preservation → multi-step propagation where justified.
 - Documented origin for every numerical tolerance; explicit treatment of near-zero and subnormal regimes.
 
+### Phase 1S — Block Structure (added by the owner on 2026-12-25)
+- **Question:** can a new flux or a new execution mode be plugged into one solver skeleton without a new loop and new proofs of the loop, and at what cost in speed?
+- **Scope:** interfaces for flux and model that follow the block contracts of `CFD_Lean` (`Interfaces.lean` at pin `ae314335`); one generic periodic step with conservation and constant state proved once; Euler 1D and Burgers 1D on the same skeleton; a third simple flux to measure the cost of a new part; a small kernel in scalar and 4-lane form.
+- **Limit:** the block program is at most 10% slower than the concrete program of today (same case, same 2 cores), with the way to measure written before the measurement.
+- **Rules:** new code in a new folder; `burgers1d/` and `euler1d/` stay as the reference. Plan and full owner text: `docs/STATUS.md`.
+
 ### Phase 1C — Verified AVX2 SIMD (`Simd<f64, 4>`)
 - Measured comparison of SoA vs. AoSoA layouts.
 - Lane-wise arithmetic validity and numerical refinement, layout transformations, tail handling, masking, explicit FMA analysis, common quantitative specification (not requiring bitwise equivalence where rounding legitimately differs), machine-code inspection and vectorization benchmarks.

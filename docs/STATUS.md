@@ -12,6 +12,7 @@
 | **Phase 0A** | Automatic Lean-to-AnTT translation (`antt/mathlib` pipeline, Lean 4.35/4.36 compat, `CFD_Lean` minimal slice, native `ℝ` bridge, Rattle integration, scalability) | `Whole-program verified` | **COMPLETE.** `0A-1b`, `0A-1c` (SSD loop image), `0A-2b` (Route (a) `over.sh` failed at `tables.sh:51`; Route (b) selective translation on unmodified `CFD_Lean` `ae314335` Lean `4.36.0` passed `9,538/9,538` decls), `0A-3` (`iso_of_bare` native `reals.Dedekind.ℝ` bridge), `0A-4` (whole-program `-O3` Rattle executable `rattle_bridge_smoke` consuming bridged `CFDLean.Burgers.Rusanov.consistent`, axioms `lem` + `coded.Choice.eps`, cold final replay `1090s`, `13.74 GiB` RSS), and `0A-5` (7/7 scalability tiers passing with `0` unsupported decls, filled `PROPOSAL.md` §5 table, **Architecture B** selected in `docs/PHASE0A_REPORT.md`) all **ACCEPTED** & replayed (`USB_RESETS=0`). Next: Phase 1A (Euler 1D under Architecture B). |
 | **Phase 1A** | Scalar Compressible Euler 1D (Rusanov + FE, periodic uniform) | `Whole-program verified` | **COMPLETE** ([`PHASE1A_REPORT.md`](PHASE1A_REPORT.md): what is proved, what is only tested, what is open). `E1-R1` (Risk 1: verified 80-cell periodic `[f64; 80]` array loop, no manual unrolling, `-O3`, `∅` axioms, cold final replay `1034s`, `14.86 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `E1-R2` (Risk 2: verified `f64` sound-speed kernel `sqrt(gamma * p / rho)` with explicit domain, exact-real definition + one witness value, `-O3`, `∅` axioms, cold final replay `3081s`, `13.82 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `E1-R3` (Risk 3: three `CFD_Lean` 1D Euler theorems bridged to native `ℝ`, among them `step_admissible`; axioms `lem`, `eps` per theorem, `USB_RESETS=0`) **ACCEPTED** & replayed; `E1-1` (state test, pressure and primitive values in `f64`; exact-real conserved values from primitive values, `-O3`, `∅` axioms, cold final replay `1251s`, `13.53 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `E1-2` (momentum flux, energy flux and wave speed in `f64`; exact-real flux definitions and speed bound, `-O3`, `∅` axioms, cold final replay `1331s`, `13.60 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `E1-3` (three-component Rusanov face in `f64`, consistency in exact reals, `-O3`, `∅` axioms, cold final replay `1330s`, `13.93 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `E1-4` (periodic step on 80 cells in `f64`; conservation and constant states in exact reals, `-O3`, `∅` axioms, cold final replay `1376s`, `13.11 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `E1-5` (positivity of density and pressure for one step if `lam * s ≤ 1`, exact reals; axioms `lem`, `eps`, `USB_RESETS=0`) **ACCEPTED** & replayed; `E1-6` (whole program for `cases/euler-density-wave.json`: exit code `0` implies the 95-step run stayed in the domain and ended on the reference table, `-O3`, `∅` axioms, cold final replay `1181s`, `13.26 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; next: Phase 1B (plan below). Target parity case: `CFD_Lean` `cases/euler-density-wave.json`. |
 | **Phase 1B** | Quantitative FP refinement (`May ℝ` / `Near`) | `Partially proved` | **All milestones `F1-1` to `F1-8` closed; report: [`PHASE1B_REPORT.md`](PHASE1B_REPORT.md).** The status stays `Partially proved`: no bound on the distance from the exact run over many steps, one case only. Absolute error bounds for the `f64` formulas of Phase 1A (plan below); `F1-1` (pressure within `2^-28` of the exact pressure on the state box, `-O3`, `∅` axioms, cold final replay `874s`, `13.74 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `F1-2` (velocity within `2^-44`, momentum flux `2^-35`, energy flux `2^-26`, and pressure `2^-36`, on the domain, `-O3`, `∅` axioms, cold final replay `1077s`, `13.66 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `F1-3` (sound speed within `2^-25` and wave speed `|u| + c` within `2^-24`, on the domain, `-O3`, `∅` axioms, cold final replay `1302s`, `13.40 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `F1-4` (Rusanov face within `2^-20` for the mass, `2^-17` for the momentum and `2^-14` for the energy, on the domain, `-O3`, `∅` axioms, cold final replay `1256s`, `13.16 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `F1-5` (one step on 80 cells, `gamma = 2`: each new cell within `lam 2^-19 + 2^-35` for the density, `lam 2^-16 + 2^-32` for the momentum and `lam 2^-13 + 2^-29` for the energy of the exact step from the same cells, `-O3`, `∅` axioms, cold final replay `859s`, `13.47 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `F1-6` (totals over 80 cells in one `f64` step, `gamma = 2`: density moves by at most `2^-40`, momentum `2^-36`, energy `2^-31`, `-O3`, `∅` axioms, cold final replay `1062s`, `13.30 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `F1-7` (one step, `gamma = 2`, 80 cells: `lam s ≤ 1/2` after all roundings, and positive density and exact pressure if the exact step has a margin; that it has the margin is not proved, `-O3`, `∅` axioms, cold final replay `1307s`, `12.96 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed; `F1-8` (totals after any number `N` of steps of the reference case, if the domain check passes before each one: at most `N` times the bounds of `F1-6`, `-O3`, `∅` axioms, cold final replay `854s`, `13.71 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. |
+| **Phase 1S** | Block structure: one generic solver skeleton, with fluxes, models and execution modes that plug in | `Planned` | Owner decision 2026-12-25 (plan and full text below). Next: `S1-1`. |
 | **Phase 1C** | Verified AVX2 SIMD (`Simd<f64, 4>`) | `Planned` | SoA vs AoSoA measured benchmark + lane-wise refinement. |
 | **Phase 1D** | Verified shared-memory multithreading | `Planned` | Disjoint slice partitioning + deterministic reduction. |
 | **Phase 1E** | SSP-RK2/3, HLL, nonuniform periodic meshes, BCs | `Planned` | Composable block extensions. |
@@ -88,9 +89,122 @@ Written by the implementer on 2026-12-25 from `PROPOSAL.md` "Phase 1B". Each mil
 1. `F1-2` to `F1-7` as planned.
 2. `F1-8` does not look for a bound on the distance between the `f64` run and the exact run: such a bound grows exponentially and is not useful. `F1-8` proves only what adds up linearly (the totals), for any `N`.
 3. `docs/PHASE1B_REPORT.md` has three separate lists: (a) what holds for runs of any length; (b) what holds only while the check at each step passes; (c) what is not proved (the distance from the exact run over many steps). It also says which milestones can be used again with other schemes (HLL, RK2/3, 2D) and which must be done again.
-4. At the end of Phase 1B the implementer writes the report and stops. The owner picks the next phase.
+4. At the end of Phase 1B the implementer writes the report and stops. The owner picks the next phase. (Replaced later on the same day: Phase 1S follows without a stop, see below.)
 
 Dependencies: `F1-1` -> `F1-2`, `F1-3` -> `F1-4` -> `F1-5` -> `F1-6`, `F1-7` -> `F1-8`.
+
+## Phase 1S Milestone Plan (Block Structure)
+
+Written by the implementer on 2026-12-25 from the owner decision below. The question: can a new flux or a new execution mode be plugged in without a new loop and new proofs of the loop, and what does it cost in speed?
+
+New code goes in a new folder. `burgers1d/` and `euler1d/` do not change. "Cell" is a cell of `docs/BLOCKS.md`, in the column `Code Interface` unless another one is named. The exact new status of each cell is set in the proposal of the milestone, never above the evidence.
+
+| ID | Scope | `docs/BLOCKS.md` Cell(s) Moved |
+|---|---|---|
+| `S1-1` | **Cost of the abstraction (was `S1-R1`) and the interface of flux and model:** the same small loop in a concrete and in a generic form, equal results bit by bit, measured time, machine code read (is the flux call inlined?). If traits are slow: other mechanisms. Then the interface with its contracts, exact-real (consistency) and `f64` (finite, IEEE formula). `S1-R1` is merged here because alone it moves no cell | `Flux (Rusanov)` |
+| `S1-R2` | **Risk, number of cells:** a proved loop for any number of cells, or the most general form that Rattle allows, with the exact limit and its cause | `Mesh (periodic-uniform-1D)` |
+| `S1-2` | **Generic periodic step:** one loop for every flux that meets the contract; conservation of the totals and constant state proved once | `Boundary (periodic)`, `Time (ForwardEuler)` |
+| `S1-3` | **Euler on the skeleton:** the final contract of `E1-6`, the same tables, the same 240 values bit by bit, exit code `0`; time against `//euler1d/solver:euler1d_solver` (at most 10% slower) | `Model (Euler-ideal-gas-1D)` |
+| `S1-4` | **Burgers on the same skeleton:** the results of `B-2` | `Model (Burgers)`, `Flux (Rusanov)` |
+| `S1-5` | **Rounding proofs of Phase 1B on the skeleton:** which ones hold as they are, which ones are done again; easy ones are moved, the others are listed as open work with the reason | `Model (Euler-ideal-gas-1D)` or `Mesh`, set in its proposal |
+| `S1-6` | **Cost of a new part:** a third, very simple flux; new lines of code, new lines of proof, build time | `Flux`: the row of the new flux (a real new instance) |
+| `S1-R3` | **Risk, abstract execution:** the same small kernel in scalar form and with 4 lanes (`Simd<f64, 4>`); each lane gives the scalar result, or where it differs and why; measured gain; which parts of the proof do not depend on the flux formula | `Execution (scalar-f64)` |
+
+Order: `S1-1` -> `S1-R2` -> `S1-2` -> `S1-3` -> `S1-4` -> `S1-5` -> `S1-6` -> `S1-R3`, then `docs/PHASE1S_REPORT.md`, then stop.
+
+**Owner decision 2026-12-25 (Phase 1S), full text as given:**
+
+~~~text
+DECISIONE DEL PROPRIETARIO (2026-12-25): dopo la Fase 1B viene la Fase 1S (struttura a blocchi).
+Comincia la 1S da solo appena la 1B è chiusa e `docs/PHASE1B_REPORT.md` è scritto.
+Non aspettare una mia risposta. Valgono tutte le regole della MODALITÀ NOTTE:
+niente domande, 2 core con `~/.local/bin/agent-cpu --two`, stessi file vietati,
+stessi assiomi permessi, commit e push dopo ogni risposta del gate.
+
+=== PERCHÉ ===
+Oggi il codice è concreto: un file, 80 celle fisse, Rusanov scritto dentro il ciclo.
+Burgers e Euler sono due programmi che non condividono niente.
+`docs/BLOCKS.md` dice: "un blocco diventa un'interfaccia solo quando esistono due casi
+veri". Ora i due casi esistono (Burgers e Euler). È il momento.
+Voglio sapere una cosa prima di scegliere tra fisica (1E, 2A) e velocità (1C, 1D):
+si può scrivere il solutore a blocchi, in modo che un flusso nuovo o un modo di
+esecuzione nuovo si attacchi senza riscrivere il ciclo e le sue prove? E a che prezzo
+in velocità?
+
+=== PRIMA DI TUTTO ===
+1. Scrivi questa decisione in `docs/STATUS.md` e aggiungi la "Phase 1S" alla roadmap di
+   `PROPOSAL.md`, tra la 1B e la 1C. È un cambio di roadmap deciso da me.
+2. Regola anti-deriva: aggiungi a `docs/BLOCKS.md` una colonna "Code Interface"
+   (stati della solita lista, tutti `Planned` all'inizio). Ogni milestone della 1S
+   deve muovere una cella vera, in questa colonna o in un'altra. Se una prova di
+   rischio non muove onestamente nessuna cella, uniscila alla milestone seguente.
+   Non inventare celle.
+3. Scrivi in `docs/STATUS.md` il piano delle milestone `S1-*`. La lista qui sotto è la
+   traccia. Puoi dividerla o unirla, non puoi togliere obiettivi.
+
+=== REGOLE DELLA FASE ===
+a. Il codice nuovo va in una cartella nuova. Non modificare `burgers1d/` e
+   `euler1d/`: restano il riferimento. Nessuna promessa già chiusa diventa più debole,
+   e i loro controlli devono continuare a passare.
+b. Le interfacce seguono i contratti di CFD_Lean al pin `ae314335`:
+   `.toolchain/cfd_lean_route_b/CFDLean/Exec/FV/Contracts/Blocks/Interfaces.lean`
+   (`ModelContract`, `FluxContract`, `MeshContract`, `BoundaryContract`,
+   `TimeContract`). Scrivi nel record dove segui e dove ti allontani, e perché.
+c. Ogni soglia va scritta nel record PRIMA di misurare, come in `0A-5`.
+   Soglia di velocità: il programma a blocchi può metterci al massimo il 10% in più
+   del programma concreto di oggi, stesso caso, stessi 2 core. Scrivi nel record come
+   misuri (ripetizioni, mediana) prima di farlo.
+d. Rattle può passare tipi e metodi del codice generico mentre il programma gira
+   (`rattle/rattle/docs/REFERENCE.md`, "Generic code is compiled once"). Per questo
+   la velocità va misurata e il codice macchina va guardato: la chiamata al flusso è
+   stata messa in linea, sì o no?
+e. Se i trait risultano lenti, non fermarti. Prova un altro meccanismo (per esempio
+   le macro con contratti di `rattle/rattle/docs/MACROS.md`, o interfaccia solo nelle
+   specifiche e nelle prove con codice concreto per ogni caso). Scrivi nel rapporto
+   quale meccanismo vince e quanto costa ognuno.
+
+=== MILESTONE (TRACCIA) ===
+`S1-R1` Rischio, costo dell'astrazione. Lo stesso piccolo ciclo scritto in modo
+   concreto e in modo generico (trait con contratto, funzione passata come argomento).
+   Stessi risultati bit per bit. Tempo misurato e codice macchina controllato.
+`S1-R2` Rischio, numero di celle. Un ciclo dimostrato per un numero di celle
+   qualsiasi (o il più generale che Rattle permette), al posto di `[f64; 80]`.
+   Se non si può, scrivi il limite esatto e la sua causa.
+`S1-1` Interfaccia del flusso e del modello: contratto in numeri reali esatti
+   (consistenza) e contratto `f64` (finito, formula IEEE).
+`S1-2` Passo periodico generico: un ciclo solo, che accetta ogni flusso che rispetta
+   il contratto. Conservazione dei totali e stato costante dimostrati UNA volta, per
+   ogni flusso che rispetta il contratto.
+`S1-3` Euler attaccato allo scheletro. Stesso contratto finale di `E1-6`, stesse
+   tabelle, stessi 240 valori bit per bit, codice di uscita 0. Tempo rispetto a
+   `//euler1d/solver:euler1d_solver`, con la soglia del punto c.
+`S1-4` Burgers attaccato allo STESSO scheletro. Stessi risultati di `B-2`.
+   Con due casi sullo stesso scheletro l'interfaccia è vera.
+`S1-5` Le prove di arrotondamento della 1B: quali valgono ancora sullo scheletro senza
+   rifarle, quali vanno rifatte. Porta quelle che passano con poco lavoro. Le altre
+   scrivile come lavoro aperto, con il motivo.
+`S1-6` Costo di un pezzo nuovo. Aggiungi un terzo flusso molto semplice (per esempio
+   Lax-Friedrichs con velocità fissa). Misura: righe nuove di codice, righe nuove di
+   prova, tempo di build. Questo numero è la risposta a "quanto costa aggiungere
+   fisica".
+`S1-R3` Rischio, esecuzione astratta. Lo stesso nucleo di calcolo eseguito in due
+   modi: uno scalare e uno a 4 corsie (`Simd<f64, 4>`), su un nucleo piccolo.
+   Dimostra che ogni corsia dà il risultato scalare, oppure scrivi dove differisce
+   e perché. Misura il guadagno. Di' quali parti della prova non dipendono dalla
+   formula del flusso.
+
+=== ALLA FINE ===
+Scrivi `docs/PHASE1S_REPORT.md`, con parole semplici:
+1. la struttura: quali blocchi sono interfacce vere, quali no;
+2. tabella dei tempi: concreto contro a blocchi, per Euler e Burgers;
+3. cosa è dimostrato una volta sola e cosa va rifatto per ogni pezzo nuovo;
+4. il costo misurato del terzo flusso (`S1-6`);
+5. la risposta alla mia domanda: il lavoro di velocità (SIMD, thread) si può scrivere
+   una volta e riusare con altra fisica? Sì, no, o in parte, con i fatti che lo
+   provano;
+6. cosa consigli come fase seguente, con al massimo 2 opzioni.
+Poi fermati. La fase seguente la scelgo io.
+~~~
 
 ## Host Environment & Resource Log
 
