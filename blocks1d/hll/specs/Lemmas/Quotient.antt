@@ -48,7 +48,7 @@ twice x b low (x1, x2) =
     (lin (near.1 & x1 & size & low) (reify atom) unfold follows in tt,
       lin (near.0 & x2 & size & low) (reify atom) unfold follows in tt)
 
--- The difference d of the ends in f64: not below the least number, and each end is at most d.
+-- The difference d of the ends in f64: not below the least number, and each end is at most 2 d.
 pub gap : (sl sr : Float) (d : ℚ)
     → Q.◌≤◌ (val sl) Q.𝟘 → Q.◌≤◌ Q.𝟘 (val sr)
     → Q.◌<◌ (val sl) (val sr)

@@ -1,0 +1,46 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (26 files)
+CONTRACTS_AND_SPECS_OK=PASS (46 blocks)
+SAME_TEXT[gas/specs/Lib.antt / blocks1d/euler_bounds/specs/Lib.antt]=PASS (16 definitions)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/hll_run:blocks1d_hll_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/hll_run:blocks1d_hll_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/hll_run:blocks1d_hll_run (2 packages loaded, 183 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/hll_run:blocks1d_hll_run up-to-date:
+  bazel-bin/blocks1d/hll_run/blocks1d_hll_run
+INFO: Elapsed time: 0.713s, Critical Path: 0.09s
+INFO: 1 process: 87 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[hll_run:blocks1d_hll_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=0s peak_combined_rss_kb=579916
+NEGATIVE_TEST[hll:blocks1d_hll.bad_still]=PASS (rc=1, proof hll_f64-returns, hll/proofs/Lib.antt:82-94)
+error: as printed, the two types first differ where one has `known.args.f_r` (expected), at the start, and the other has `known.args.f_l` (found)
+  --> blocks1d/hll/proofs/Lib.antt:90:29
+found 1 error
+NEGATIVE_TEST[hll:blocks1d_hll.bad_slow]=PASS (rc=1, proof impl-FluxBlock-C-for-Hll-M-face-returns, hll/proofs/Lib.antt:149-168)
+error: as printed, the two types first differ where one has `known.signals-slow_l.result.0` (expected), right after `min_ieee known.signals-slow_l.result.0`, and the other has `known.signals-slow_r.result.0`
+   --> blocks1d/hll/proofs/Lib.antt:155:102
+found 1 error
+NEGATIVE_TEST[hll:blocks1d_hll.bad_law]=PASS (rc=1, proof impl<const C: usize, M: Signals<C>> FluxBlock<C> for Hll<M> {, hll/bad_law/lib.rt:69-109)
+error: as printed, the two types first differ where one has `Hll-Value` (expected), right after `(self :`, and the other has `Rattle.blocks1d_hll.types.Hll` (found)
+  --> blocks1d/hll/bad_law/lib.rt:69:1
+found 1 error
+NEGATIVE_TEST[gas:blocks1d_gas.bad_signal]=PASS (rc=1, proof impl-Signals-3-for-Gas-signals-returns, gas/proofs/Lib.antt:244-263)
+error: computed as far as they go, the two types are `((T (finite (Ieee.add binary64 known.primitive_f64-w.result.u known.primitive_f64-w.result.c)) × Re…[3046 bytes]…)))))) (get_or known.args.u.now 0 (fin false 0 (pos 0)))))))`
+   --> blocks1d/gas/proofs/Lib.antt:251:5
+found 1 error
+S1_DISK: free_4tb_start=37637099520 free_4tb_end=37637021696 free_ssd_start=71275032576 free_ssd_end=71274864640
+S1_STATUS[P1-3]=PASS
+first 10419281561238549949 steps 48
+second 12812195475053280039 steps 51
+ring 194810310919736046 steps 51
+HLL_REFERENCE=PASS (3 numbers)
+Build completed successfully (11378 jobs).
+burgers HLL / first-order / forward-euler  N = 64  steps = 48  time = 1.000000000000e-1
+TABLES_EQUAL_CFD_LEAN=PASS (2 tables, 128 values)
+P1_TABLES_STATUS[P1-3]=PASS

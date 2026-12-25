@@ -39,7 +39,7 @@ mom_real gamma r m e = flux_mom (real m) (real e) (cell_vel r m) (cell_prs gamma
 abbrev pub en_real : (gamma r m e : Float) → ℝ
 en_real gamma r m e = flux_en (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)
 
--- The gas model: a good cell, its f64 fluxes and wave speed, the f64 face
+-- The gas model: a good cell, its f64 fluxes and wave speed
 abbrev pub gas_good : Float → List Float → Type 0
 gas_good gamma u = GammaDomain gamma × StateDomain gamma (B.at u 0) (B.at u 1) (B.at u 2)
 
@@ -51,7 +51,7 @@ gas_flux gamma u k =
 abbrev pub gas_wave : Float → List Float → Float
 gas_wave gamma u = cell_wave gamma (B.at u 0) (B.at u 1) (B.at u 2)
 
--- The exact fluxes, largest speed and face, from the f64 cells
+-- The exact fluxes, from the f64 cells
 unfoldable pub gas_flux_real : Float → List Float → ℕ → ℝ
 gas_flux_real gamma u zero = real (B.at u 1)
 gas_flux_real gamma u (suc zero) = mom_real gamma (B.at u 0) (B.at u 1) (B.at u 2)
