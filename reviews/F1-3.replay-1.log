@@ -1,0 +1,25 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (10 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.983s, Critical Path: 0.10s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=2s peak_combined_rss_kb=577664
+NEGATIVE_TEST[euler1d_solver.bad_wave_bound]=PASS (rc=1, proof cell_flux_f64-returns, proofs/Lib.antt:1802-1818)
+error: as printed, the two types differ only where one has `60` (expected), right after `WaveNear`, and the other has `24` (found)
+    --> euler1d/solver/proofs/Lib.antt:1817:7
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=40554270720 free_4tb_end=40554270720 free_ssd_start=71918592000 free_ssd_end=71935029248
+E1_SOLVER_STATUS[F1-3]=PASS
