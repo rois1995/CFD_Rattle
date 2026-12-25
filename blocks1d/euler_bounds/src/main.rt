@@ -1,0 +1,149 @@
+//! The reference case of E1-6 on the generic solver, with the rounding bounds of Phase 1B in the contract.
+
+#![targets("x86_64-linux")]
+
+use blocks1d_core::{Cell, ModelBlock, Plan, Run, Rusanov, TimeRule, run};
+use blocks1d_euler::{
+    cell_flux_f64, cells, initial_e, initial_m, initial_r, reference_e, reference_m, reference_r, run_euler, same_col, state_ok,
+};
+
+ghost { from std.Bool use false, true };
+
+/// The run of `blocks1d/euler`, for any start. Only the contract is new.
+#[total]
+pub fn run_bounds(u0: &[[f64; 3]; 80]) -> Run<3, 80>
+    ensures {
+        result.ok ≡ true
+          → specs.BoundedPath result.steps
+              (specs.col 0 u0.now) (specs.col 1 u0.now) (specs.col 2 u0.now)
+              result.t (specs.col 0 result.u) (specs.col 1 result.u) (specs.col 2 result.u)
+            × specs.TotalsNear 40 36 31 result.steps
+              (specs.col 0 u0.now) (specs.col 1 u0.now) (specs.col 2 u0.now)
+              (specs.col 0 result.u) (specs.col 1 result.u) (specs.col 2 result.u)
+            × specs.AllStates specs.two_f (specs.col 0 result.u) (specs.col 1 result.u) (specs.col 2 result.u)
+            × (specs.before_end result.t ≡ false)
+    }
+{
+    run_euler(u0)
+}
+
+/// Ideal gas with any gamma: density, momentum and total energy in a cell. `check` also tests gamma: 1 < gamma <= 16.
+#[derive(Clone, Copy)]
+pub struct Gas {
+    pub gamma: f64,
+}
+
+impl ModelBlock<3> for Gas {
+    ghost good = { λ it u. specs.gas_good it.gamma u };
+    ghost flux_ieee = { λ it u k. specs.gas_flux it.gamma u k };
+    ghost wave_ieee = { λ it u. specs.gas_wave it.gamma u };
+    ghost flux_real = { λ it u k. specs.gas_flux_real it.gamma u k };
+
+    #[total]
+    fn check(&self, u: &[f64; 3]) -> bool {
+        if 1.0 < self.gamma && self.gamma <= 16.0 {
+            state_ok(self.gamma, u[0], u[1], u[2])
+        } else {
+            false
+        }
+    }
+
+    #[total]
+    fn cell(&self, u: &[f64; 3]) -> Cell<3> {
+        let f = cell_flux_f64(self.gamma, u[0], u[1], u[2]);
+        Cell { flux: [u[1], f.mom, f.en], wave: f.wave }
+    }
+}
+
+/// The time rule of E1-6 for any cell size, CFL number and end time. `plan` tests them, and it tests the step size.
+#[derive(Clone, Copy)]
+pub struct CflRule {
+    pub dx: f64,
+    pub cfl: f64,
+    pub end: f64,
+}
+
+impl TimeRule for CflRule {
+    ghost good_time = { λ _ t. specs.Size 1024 t };
+    ghost before_end = { λ self t. specs.less_ieee t self.end };
+    ghost lam_ieee = { λ self t wave. specs.gas_lam self.dx self.cfl self.end t wave };
+    ghost time_ieee = { λ self t wave. specs.gas_time self.dx self.cfl self.end t wave };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        t < self.end
+    }
+
+    #[total]
+    fn plan(&self, t: f64, wave: f64) -> Plan {
+        let data_ok = 0.0 < self.dx && self.dx <= 1024.0 && 0.0 <= self.cfl && self.cfl <= 1024.0
+            && 0.0 <= self.end && self.end <= 1024.0;
+        if data_ok && 0.0 < wave {
+            let left = self.end - t;
+            let by_cfl = self.cfl * self.dx / wave;
+            let dt = if by_cfl < left { by_cfl } else { left };
+            let k = dt / self.dx;
+            if 0.0 <= k && k <= 10.0 && k * wave <= 0.401 {
+                let sum = t + dt;
+                let t1 = if dt == left { self.end } else if sum < self.end { sum } else { self.end };
+                Plan { ok: -1024.0 <= t1 && t1 <= 1024.0, k, t: t1 }
+            } else {
+                Plan { ok: false, k: 0.0, t }
+            }
+        } else {
+            Plan { ok: false, k: 0.0, t }
+        }
+    }
+}
+
+/// A run with free parameters: gamma, number of cells, dx, CFL number, end time, start and largest number of steps.
+#[total]
+pub fn run_gas<const N: usize>(gas: Gas, rule: CflRule, u0: &[[f64; 3]; N], most: u32) -> Run<3, N>
+    ensures {
+        result.ok ≡ true
+          → specs.GasPath N gas.gamma rule.dx rule.cfl rule.end result.steps u0.now result.t result.u
+            × specs.GasTotals N result.steps u0.now result.u
+            × specs.AllGood N (specs.gas_good gas.gamma) result.u
+            × (specs.less_ieee result.t rule.end ≡ false)
+    }
+{
+    let flux = Rusanov { model: gas };
+    run::<3, N, Rusanov<Gas>, CflRule>(&flux, &rule, 0.0, u0, most)
+}
+
+/// Two runs with `run_gas`: the case of E1-6 (the same 95 steps and the same 240 numbers), and a case with other
+/// parameters: 50 cells, gamma 1.4, dx 1/50, CFL 0.3, end time 1/4, a start with a jump.
+#[total]
+pub fn gas_cases() -> bool {
+    let u0 = cells(&initial_r(), &initial_m(), &initial_e());
+    let a = run_gas::<80>(Gas { gamma: 2.0 }, CflRule { dx: 0.0125, cfl: 0.4, end: 0.125 }, &u0, 200);
+    let same_r = same_col(&a.u, 0, &reference_r());
+    let same_m = same_col(&a.u, 1, &reference_m());
+    let same_e = same_col(&a.u, 2, &reference_e());
+    let mut v0 = [[1.0, 0.0, 2.5]; 50];
+    for i in 25..50 {
+        v0[i] = [0.125, 0.0, 0.25];
+    }
+    let b = run_gas::<50>(Gas { gamma: 1.4 }, CflRule { dx: 0.02, cfl: 0.3, end: 0.25 }, &v0, 400);
+    a.ok && a.steps == 95 && same_r && same_m && same_e && b.ok && b.t == 0.25
+}
+
+/// 0: every step stayed in the domain, and after 95 steps the end time was reached and the result is
+/// equal to the reference table.
+/// 1: a state or a step size left the domain, or 200 steps were not enough.
+/// 2: another number of steps, or a result that is not equal to the reference table.
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.BoundedRun }
+{
+    let u0 = cells(&initial_r(), &initial_m(), &initial_e());
+    let end = run_bounds(&u0);
+    if end.ok {
+        let same_r = same_col(&end.u, 0, &reference_r());
+        let same_m = same_col(&end.u, 1, &reference_m());
+        let same_e = same_col(&end.u, 2, &reference_e());
+        if end.steps == 95 && same_r && same_m && same_e && gas_cases() { 0 } else { 2 }
+    } else {
+        1
+    }
+}

@@ -1,0 +1,403 @@
+# S1-5: texts, program and negative tests. Read by scripts/s1_check.sh.
+
+@@ euler_bounds/src/main.rt | Gas
+#[derive(Clone, Copy)]
+pub struct Gas {
+    pub gamma: f64,
+}
+
+@@ euler_bounds/src/main.rt | impl Gas
+impl ModelBlock<3> for Gas {
+    ghost good = { λ it u. specs.gas_good it.gamma u };
+    ghost flux_ieee = { λ it u k. specs.gas_flux it.gamma u k };
+    ghost wave_ieee = { λ it u. specs.gas_wave it.gamma u };
+    ghost flux_real = { λ it u k. specs.gas_flux_real it.gamma u k };
+
+    #[total]
+    fn check(&self, u: &[f64; 3]) -> bool {
+        if 1.0 < self.gamma && self.gamma <= 16.0 {
+            state_ok(self.gamma, u[0], u[1], u[2])
+        } else {
+            false
+        }
+    }
+
+    #[total]
+    fn cell(&self, u: &[f64; 3]) -> Cell<3> {
+        let f = cell_flux_f64(self.gamma, u[0], u[1], u[2]);
+        Cell { flux: [u[1], f.mom, f.en], wave: f.wave }
+    }
+}
+
+@@ euler_bounds/src/main.rt | CflRule
+#[derive(Clone, Copy)]
+pub struct CflRule {
+    pub dx: f64,
+    pub cfl: f64,
+    pub end: f64,
+}
+
+@@ euler_bounds/src/main.rt | impl CflRule
+impl TimeRule for CflRule {
+    ghost good_time = { λ _ t. specs.Size 1024 t };
+    ghost before_end = { λ self t. specs.less_ieee t self.end };
+    ghost lam_ieee = { λ self t wave. specs.gas_lam self.dx self.cfl self.end t wave };
+    ghost time_ieee = { λ self t wave. specs.gas_time self.dx self.cfl self.end t wave };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        t < self.end
+    }
+
+    #[total]
+    fn plan(&self, t: f64, wave: f64) -> Plan {
+        let data_ok = 0.0 < self.dx && self.dx <= 1024.0 && 0.0 <= self.cfl && self.cfl <= 1024.0
+            && 0.0 <= self.end && self.end <= 1024.0;
+        if data_ok && 0.0 < wave {
+            let left = self.end - t;
+            let by_cfl = self.cfl * self.dx / wave;
+            let dt = if by_cfl < left { by_cfl } else { left };
+            let k = dt / self.dx;
+            if 0.0 <= k && k <= 10.0 && k * wave <= 0.401 {
+                let sum = t + dt;
+                let t1 = if dt == left { self.end } else if sum < self.end { sum } else { self.end };
+                Plan { ok: -1024.0 <= t1 && t1 <= 1024.0, k, t: t1 }
+            } else {
+                Plan { ok: false, k: 0.0, t }
+            }
+        } else {
+            Plan { ok: false, k: 0.0, t }
+        }
+    }
+}
+
+@@ euler_bounds/src/main.rt | run_bounds
+#[total]
+pub fn run_bounds(u0: &[[f64; 3]; 80]) -> Run<3, 80>
+    ensures {
+        result.ok ≡ true
+          → specs.BoundedPath result.steps
+              (specs.col 0 u0.now) (specs.col 1 u0.now) (specs.col 2 u0.now)
+              result.t (specs.col 0 result.u) (specs.col 1 result.u) (specs.col 2 result.u)
+            × specs.TotalsNear 40 36 31 result.steps
+              (specs.col 0 u0.now) (specs.col 1 u0.now) (specs.col 2 u0.now)
+              (specs.col 0 result.u) (specs.col 1 result.u) (specs.col 2 result.u)
+            × specs.AllStates specs.two_f (specs.col 0 result.u) (specs.col 1 result.u) (specs.col 2 result.u)
+            × (specs.before_end result.t ≡ false)
+    }
+{
+    run_euler(u0)
+}
+
+@@ euler_bounds/src/main.rt | run_gas
+#[total]
+pub fn run_gas<const N: usize>(gas: Gas, rule: CflRule, u0: &[[f64; 3]; N], most: u32) -> Run<3, N>
+    ensures {
+        result.ok ≡ true
+          → specs.GasPath N gas.gamma rule.dx rule.cfl rule.end result.steps u0.now result.t result.u
+            × specs.GasTotals N result.steps u0.now result.u
+            × specs.AllGood N (specs.gas_good gas.gamma) result.u
+            × (specs.less_ieee result.t rule.end ≡ false)
+    }
+{
+    let flux = Rusanov { model: gas };
+    run::<3, N, Rusanov<Gas>, CflRule>(&flux, &rule, 0.0, u0, most)
+}
+
+@@ euler_bounds/src/main.rt | gas_cases
+#[total]
+pub fn gas_cases() -> bool {
+    let u0 = cells(&initial_r(), &initial_m(), &initial_e());
+    let a = run_gas::<80>(Gas { gamma: 2.0 }, CflRule { dx: 0.0125, cfl: 0.4, end: 0.125 }, &u0, 200);
+    let same_r = same_col(&a.u, 0, &reference_r());
+    let same_m = same_col(&a.u, 1, &reference_m());
+    let same_e = same_col(&a.u, 2, &reference_e());
+    let mut v0 = [[1.0, 0.0, 2.5]; 50];
+    for i in 25..50 {
+        v0[i] = [0.125, 0.0, 0.25];
+    }
+    let b = run_gas::<50>(Gas { gamma: 1.4 }, CflRule { dx: 0.02, cfl: 0.3, end: 0.25 }, &v0, 400);
+    a.ok && a.steps == 95 && same_r && same_m && same_e && b.ok && b.t == 0.25
+}
+
+@@ euler_bounds/src/main.rt | main
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.BoundedRun }
+{
+    let u0 = cells(&initial_r(), &initial_m(), &initial_e());
+    let end = run_bounds(&u0);
+    if end.ok {
+        let same_r = same_col(&end.u, 0, &reference_r());
+        let same_m = same_col(&end.u, 1, &reference_m());
+        let same_e = same_col(&end.u, 2, &reference_e());
+        if end.steps == 95 && same_r && same_m && same_e && gas_cases() { 0 } else { 2 }
+    } else {
+        1
+    }
+}
+
+@@ euler_bounds/specs/Lib.antt | pressure_real
+abbrev pub pressure_real : (gamma mom en vel : ℝ) → ℝ
+pressure_real gamma mom en vel = (gamma - 𝟙) * (en - mom * vel * rat (1 // 2))
+
+@@ euler_bounds/specs/Lib.antt | wave_end
+abbrev pub wave_end : (vel snd : ℝ) → ℝ
+wave_end vel snd = Real.abs vel + snd
+
+@@ euler_bounds/specs/Lib.antt | cell_vel
+abbrev pub cell_vel : (r m : Float) → ℝ
+cell_vel r m = real m * rat (inv (val r))
+
+@@ euler_bounds/specs/Lib.antt | cell_prs
+abbrev pub cell_prs : (gamma r m e : Float) → ℝ
+cell_prs gamma r m e = pressure_real (real gamma) (real m) (real e) (cell_vel r m)
+
+@@ euler_bounds/specs/Lib.antt | cell_snd
+abbrev pub cell_snd : (gamma r m e : Float) → ℝ
+cell_snd gamma r m e = sqrt (real gamma * cell_prs gamma r m e * rat (inv (val r)))
+
+@@ euler_bounds/specs/Lib.antt | rusanov_face
+abbrev pub rusanov_face : (a f_l f_r u_l u_r : ℝ) → ℝ
+rusanov_face a f_l f_r u_l u_r = (f_l + f_r) * rat (1 // 2) - a * rat (1 // 2) * (u_r - u_l)
+
+@@ euler_bounds/specs/Lib.antt | mom_real
+abbrev pub mom_real : (gamma r m e : Float) → ℝ
+mom_real gamma r m e = flux_mom (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)
+
+@@ euler_bounds/specs/Lib.antt | en_real
+abbrev pub en_real : (gamma r m e : Float) → ℝ
+en_real gamma r m e = flux_en (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)
+
+@@ euler_bounds/specs/Lib.antt | end_real
+abbrev pub end_real : (gamma r m e : Float) → ℝ
+end_real gamma r m e = wave_end (cell_vel r m) (cell_snd gamma r m e)
+
+@@ euler_bounds/specs/Lib.antt | pair_end
+abbrev pub pair_end : (gamma r_l m_l e_l r_r m_r e_r : Float) → ℝ
+pair_end gamma r_l m_l e_l r_r m_r e_r = Real.max (end_real gamma r_l m_l e_l) (end_real gamma r_r m_r e_r)
+
+@@ euler_bounds/specs/Lib.antt | StepClose
+abbrev pub StepClose : (n : ℕ) (lam : Float) (x y : ℝ) → Type 0
+StepClose n lam x y = Real.abs (x - y) ≤ real lam * rat (1 // (2 ^ n)) + rat (1 // (2 ^ n)) * rat (1 // 65536)
+
+@@ euler_bounds/specs/Lib.antt | StepNear
+abbrev pub StepNear : (i j l : ℕ) (t : Float) (r m e r1 m1 e1 : List Float) → Type 0
+StepNear i j l t r m e r1 m1 e1 =
+    (k : ℕ) → k <ℕ 80
+      → StepClose i (lam_ieee t r m e) (val_at r1 k) (exact_r t r m e k)
+        × StepClose j (lam_ieee t r m e) (val_at m1 k) (exact_m t r m e k)
+        × StepClose l (lam_ieee t r m e) (val_at e1 k) (exact_e t r m e k)
+
+@@ euler_bounds/specs/Lib.antt | StepBalance
+abbrev pub StepBalance : (i j l : ℕ) (r m e r1 m1 e1 : List Float) → Type 0
+StepBalance i j l r m e r1 m1 e1 =
+    (Real.abs (total 79 (val_at r1) - total 79 (val_at r)) ≤ rat (1 // (2 ^ i)))
+      × (Real.abs (total 79 (val_at m1) - total 79 (val_at m)) ≤ rat (1 // (2 ^ j)))
+      × (Real.abs (total 79 (val_at e1) - total 79 (val_at e)) ≤ rat (1 // (2 ^ l)))
+
+@@ euler_bounds/specs/Lib.antt | CflKept
+abbrev pub CflKept : (n : ℕ) (t : Float) (r m e : List Float) → Type 0
+CflKept n t r m e =
+    ((k : ℕ) → k <ℕ 80
+        → speed (vel_at r m) (snd_at r m e) k (right 79 k) ≤ real (top_wave 80 two_f r m e) + rat (1 // (2 ^ 24)))
+      × (𝟘 ≤ real (lam_ieee t r m e))
+      × (real (lam_ieee t r m e) * (real (top_wave 80 two_f r m e) + rat (1 // (2 ^ 24))) ≤ rat (1 // n))
+
+@@ euler_bounds/specs/Lib.antt | inner
+abbrev pub inner : (rho mom en : ℝ) → ℝ
+inner rho mom en = rho * en - mom * mom * rat (1 // 2)
+
+@@ euler_bounds/specs/Lib.antt | MarginKept
+abbrev pub MarginKept : (t : Float) (r m e r1 m1 e1 : List Float) → Type 0
+MarginKept t r m e r1 m1 e1 =
+    (k : ℕ) → k <ℕ 80
+      → real (lam_ieee t r m e) * rat (1 // (2 ^ 18)) + rat (1 // (2 ^ 34)) ≤ exact_r t r m e k
+      → real (lam_ieee t r m e) * rat (1 // 16) + rat (1 // (2 ^ 20))
+          ≤ inner (exact_r t r m e k) (exact_m t r m e k) (exact_e t r m e k)
+      → (𝟘 < val_at r1 k)
+        × (𝟘 < cell_prs two_f (cell r1 k) (cell m1 k) (cell e1 k))
+
+@@ euler_bounds/specs/Lib.antt | TotalsNear
+abbrev pub TotalsNear : (i j l n : ℕ) (r0 m0 e0 r m e : List Float) → Type 0
+TotalsNear i j l n r0 m0 e0 r m e =
+    (Real.abs (total 79 (val_at r) - total 79 (val_at r0)) ≤ whole n * rat (1 // (2 ^ i)))
+      × (Real.abs (total 79 (val_at m) - total 79 (val_at m0)) ≤ whole n * rat (1 // (2 ^ j)))
+      × (Real.abs (total 79 (val_at e) - total 79 (val_at e0)) ≤ whole n * rat (1 // (2 ^ l)))
+
+@@ euler_bounds/specs/Lib.antt | BoundedPath
+unfoldable pub BoundedPath : ℕ → (r0 m0 e0 : List Float) (t : Float) (r m e : List Float) → Type 0
+BoundedPath zero r0 m0 e0 t r m e = (t ≡ zero_f) × (r ≡ r0) × (m ≡ m0) × (e ≡ e0)
+BoundedPath (suc n) r0 m0 e0 t r m e =
+    (t' : Float) ×
+    (r' : List Float) ×
+    (m' : List Float) ×
+    (e' : List Float) ×
+      BoundedPath n r0 m0 e0 t' r' m' e'
+        × AllStates two_f r' m' e'
+        × (before_end t' ≡ true)
+        × StepOf t' r' m' e' t r m e
+        × StepNear 19 16 13 t' r' m' e' r m e
+        × StepBalance 40 36 31 r' m' e' r m e
+        × CflKept 2 t' r' m' e'
+        × MarginKept t' r' m' e' r m e
+
+@@ euler_bounds/specs/Lib.antt | BoundedRun
+abbrev pub BoundedRun : Type 0
+BoundedRun =
+    (t : Float) × (r : List Float) × (m : List Float) × (e : List Float) ×
+      BoundedPath 95 initial_r initial_m initial_e t r m e
+        × TotalsNear 40 36 31 95 initial_r initial_m initial_e r m e
+        × AllStates two_f r m e
+        × (before_end t ≡ false)
+        × SameCells r reference_r
+        × SameCells m reference_m
+        × SameCells e reference_e
+
+@@ euler_bounds/specs/Lib.antt | gas_good
+abbrev pub gas_good : Float → List Float → Type 0
+gas_good gamma u = GammaDomain gamma × StateDomain gamma (B.at u 0) (B.at u 1) (B.at u 2)
+
+@@ euler_bounds/specs/Lib.antt | gas_flux
+abbrev pub gas_flux : Float → List Float → ℕ → Float
+gas_flux gamma u k =
+    cell (B.at u 1 ∷ cell_mom_flux gamma (B.at u 0) (B.at u 1) (B.at u 2)
+      ∷ cell_en_flux gamma (B.at u 0) (B.at u 1) (B.at u 2) ∷ []) k
+
+@@ euler_bounds/specs/Lib.antt | gas_wave
+abbrev pub gas_wave : Float → List Float → Float
+gas_wave gamma u = cell_wave gamma (B.at u 0) (B.at u 1) (B.at u 2)
+
+@@ euler_bounds/specs/Lib.antt | gas_speed
+abbrev pub gas_speed : Float → (l r : List Float) → Float
+gas_speed gamma l r = B.larger_ieee (gas_wave gamma l) (gas_wave gamma r)
+
+@@ euler_bounds/specs/Lib.antt | gas_face
+abbrev pub gas_face : Float → (l r : List Float) → ℕ → Float
+gas_face gamma l r k =
+    B.rusanov_ieee (gas_speed gamma l r) (gas_flux gamma l k) (gas_flux gamma r k) (B.at l k) (B.at r k)
+
+@@ euler_bounds/specs/Lib.antt | gas_flux_real
+unfoldable pub gas_flux_real : Float → List Float → ℕ → ℝ
+gas_flux_real gamma u zero = real (B.at u 1)
+gas_flux_real gamma u (suc zero) = mom_real gamma (B.at u 0) (B.at u 1) (B.at u 2)
+gas_flux_real gamma u (suc (suc _)) = en_real gamma (B.at u 0) (B.at u 1) (B.at u 2)
+
+@@ euler_bounds/specs/Lib.antt | gas_end
+abbrev pub gas_end : Float → (l r : List Float) → ℝ
+gas_end gamma l r = pair_end gamma (B.at l 0) (B.at l 1) (B.at l 2) (B.at r 0) (B.at r 1) (B.at r 2)
+
+@@ euler_bounds/specs/Lib.antt | gas_face_real
+abbrev pub gas_face_real : Float → (l r : List Float) → ℕ → ℝ
+gas_face_real gamma l r k =
+    rusanov_face (gas_end gamma l r) (gas_flux_real gamma l k) (gas_flux_real gamma r k) (real (B.at l k)) (real (B.at r k))
+
+@@ euler_bounds/specs/Lib.antt | gas_dt
+abbrev pub gas_dt : (dx cfl en t wave : Float) → Float
+gas_dt dx cfl en t wave =
+    smaller_ieee (Ieee.div binary64 (Ieee.mul binary64 cfl dx) wave) (Ieee.sub binary64 en t)
+
+@@ euler_bounds/specs/Lib.antt | lam_most_f
+abbrev pub lam_most_f : Float
+lam_most_f = Bits.of_bits binary64 4621819117588971520
+
+@@ euler_bounds/specs/Lib.antt | lam_top_f
+abbrev pub lam_top_f : Float
+lam_top_f = Bits.of_bits binary64 4600895393720208196
+
+@@ euler_bounds/specs/Lib.antt | lam_test
+abbrev pub lam_test : (lam wave : Float) → Bool
+lam_test lam wave =
+    Compare.le zero_f lam && Compare.le lam lam_most_f && Compare.le (Ieee.mul binary64 lam wave) lam_top_f
+
+@@ euler_bounds/specs/Lib.antt | lam_tested
+abbrev pub lam_tested : (lam wave : Float) → Float
+lam_tested lam wave = cond (lam_test lam wave) lam zero_f
+
+@@ euler_bounds/specs/Lib.antt | gas_lam
+abbrev pub gas_lam : (dx cfl en t wave : Float) → Float
+gas_lam dx cfl en t wave = lam_tested (Ieee.div binary64 (gas_dt dx cfl en t wave) dx) wave
+
+@@ euler_bounds/specs/Lib.antt | gas_time
+abbrev pub gas_time : (dx cfl en t wave : Float) → Float
+gas_time dx cfl en t wave =
+    cond (Compare.eq (gas_dt dx cfl en t wave) (Ieee.sub binary64 en t)) en
+      (smaller_ieee (Ieee.add binary64 t (gas_dt dx cfl en t wave)) en)
+
+@@ euler_bounds/specs/Lib.antt | part
+abbrev pub part : ℕ → List (List Float) → ℕ → ℝ
+part c u i = real (B.at (B.row u i) c)
+
+@@ euler_bounds/specs/Lib.antt | GasStepNear
+abbrev pub GasStepNear : (n : ℕ) (gamma lam : Float) (u u1 : List (List Float)) → Type 0
+GasStepNear n gamma lam u u1 =
+    (i : ℕ) → i <ℕ n
+      → StepClose 19 lam (part 0 u1 i) (B.exact_step n (real lam) (gas_face_real gamma) u 0 i)
+        × StepClose 16 lam (part 1 u1 i) (B.exact_step n (real lam) (gas_face_real gamma) u 1 i)
+        × StepClose 13 lam (part 2 u1 i) (B.exact_step n (real lam) (gas_face_real gamma) u 2 i)
+
+@@ euler_bounds/specs/Lib.antt | GasStepBalance
+abbrev pub GasStepBalance : (n : ℕ) (u u1 : List (List Float)) → Type 0
+GasStepBalance n u u1 =
+    (Real.abs (B.total n (part 0 u1) - B.total n (part 0 u)) ≤ whole n * rat (77 // (2 ^ 53)))
+      × (Real.abs (B.total n (part 1 u1) - B.total n (part 1 u)) ≤ whole n * rat (1613 // (2 ^ 53)))
+      × (Real.abs (B.total n (part 2 u1) - B.total n (part 2 u)) ≤ whole n * rat (44255 // (2 ^ 53)))
+
+@@ euler_bounds/specs/Lib.antt | GasCflKept
+abbrev pub GasCflKept : (n : ℕ) (gamma lam wave : Float) (u : List (List Float)) → Type 0
+GasCflKept n gamma lam wave u =
+    ((k : ℕ) → k <ℕ n → gas_end gamma (B.row u k) (B.row u (B.next n k)) ≤ real wave + rat (1 // (2 ^ 24)))
+      × (𝟘 ≤ real lam)
+      × (real lam * (real wave + rat (1 // (2 ^ 24))) ≤ rat (1 // 2))
+
+@@ euler_bounds/specs/Lib.antt | GasMarginKept
+abbrev pub GasMarginKept : (n : ℕ) (gamma lam : Float) (u u1 : List (List Float)) → Type 0
+GasMarginKept n gamma lam u u1 =
+    (i : ℕ) → i <ℕ n
+      → real lam * rat (1 // (2 ^ 18)) + rat (1 // (2 ^ 34)) ≤ B.exact_step n (real lam) (gas_face_real gamma) u 0 i
+      → real lam * rat (1 // 16) + rat (1 // (2 ^ 20))
+          ≤ inner (B.exact_step n (real lam) (gas_face_real gamma) u 0 i)
+              (B.exact_step n (real lam) (gas_face_real gamma) u 1 i)
+              (B.exact_step n (real lam) (gas_face_real gamma) u 2 i)
+      → (𝟘 < part 0 u1 i)
+        × (𝟘 < cell_prs gamma (B.at (B.row u1 i) 0) (B.at (B.row u1 i) 1) (B.at (B.row u1 i) 2))
+
+@@ euler_bounds/specs/Lib.antt | GasTotals
+abbrev pub GasTotals : (n steps : ℕ) (u0 u : List (List Float)) → Type 0
+GasTotals n steps u0 u =
+    (Real.abs (B.total n (part 0 u) - B.total n (part 0 u0)) ≤ whole steps * (whole n * rat (77 // (2 ^ 53))))
+      × (Real.abs (B.total n (part 1 u) - B.total n (part 1 u0)) ≤ whole steps * (whole n * rat (1613 // (2 ^ 53))))
+      × (Real.abs (B.total n (part 2 u) - B.total n (part 2 u0)) ≤ whole steps * (whole n * rat (44255 // (2 ^ 53))))
+
+@@ euler_bounds/specs/Lib.antt | GasStep
+abbrev pub GasStep : (n : ℕ) (gamma lam wave : Float) (u u1 : List (List Float)) → Type 0
+GasStep n gamma lam wave u u1 =
+    B.StepOf 3 n lam (gas_face gamma) u u1
+      × GasStepNear n gamma lam u u1
+      × GasStepBalance n u u1
+      × GasCflKept n gamma lam wave u
+      × GasMarginKept n gamma lam u u1
+
+@@ euler_bounds/specs/Lib.antt | gas_top
+abbrev pub gas_top : (n : ℕ) (gamma : Float) (u : List (List Float)) → Float
+gas_top n gamma u = B.top_speed (gas_speed gamma) u n n
+
+@@ euler_bounds/specs/Lib.antt | GasPath
+unfoldable pub GasPath : (n : ℕ) (gamma dx cfl en : Float) → (steps : ℕ) → (u0 : List (List Float)) (t : Float) (u : List (List Float)) → Type 0
+GasPath n gamma dx cfl en zero u0 t u = (t ≡ zero_f) × (u ≡ u0)
+GasPath n gamma dx cfl en (suc m) u0 t u =
+    (t' : Float) ×
+    (u' : List (List Float)) ×
+      GasPath n gamma dx cfl en m u0 t' u'
+        × B.AllGood n (gas_good gamma) u'
+        × (Compare.lt t' en ≡ true)
+        × (t ≡ gas_time dx cfl en t' (gas_top n gamma u'))
+        × GasStep n gamma (gas_lam dx cfl en t' (gas_top n gamma u')) (gas_top n gamma u') u' u
+
+@@same euler_bounds/specs/Lib.antt | euler1d/solver/specs/Lib.antt | pressure_real, wave_end, cell_vel, cell_prs, cell_snd, WaveNear, FluxNear, rusanov_face, mom_real, en_real, end_real, pair_end, FaceNear, speed, update, step, face_of, total, lam_ieee, val_at, vel_at, snd_at, mom_flux_at, en_flux_at, exact_r, exact_m, exact_e, StepClose, StepNear, StepBalance, CflKept, inner, MarginKept, TotalsNear
+
+@@bin euler_bounds:blocks1d_euler_bounds
+
+@@neg euler_bounds:blocks1d_euler_bounds.bad_cfl | euler_bounds/bad_cfl/main.rt | euler_bounds/src/main.rt | k * wave <= 0.401 | k * wave <= 0.6 | euler_bounds/proofs/Lib.antt | impl-TimeRule-for-CflRule-plan-returns
+
+@@neg euler_bounds:blocks1d_euler_bounds.bad_totals | euler_bounds/bad_totals/main.rt | euler_bounds/src/main.rt | specs.GasTotals N result.steps | specs.GasTotals 1 result.steps | euler_bounds/proofs/Lib.antt | run_gas-returns
