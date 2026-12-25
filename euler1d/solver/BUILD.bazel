@@ -160,3 +160,17 @@ rattle_binary(
     srcs = ["bad_balance/main.rt"],
     deps = ["@rattle//library/std"],
 )
+
+rattle_binary(
+    name = "euler1d_solver.bad_cfl",
+    fallback = False,
+    o3 = True,
+    proofs = [
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_cfl/main.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_cfl/main.rt"],
+    deps = ["@rattle//library/std"],
+)

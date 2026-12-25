@@ -20,6 +20,8 @@ pub fn step_f64(t: f64, r: &[f64; 80], m: &[f64; 80], e: &[f64; 80]) -> Next
             × specs.StepOf t r.now m.now e.now result.t result.r result.m result.e
             × specs.StepNear 19 16 13 t r.now m.now e.now result.r result.m result.e
             × specs.StepBalance 40 36 31 r.now m.now e.now result.r result.m result.e
+            × specs.CflKept 2 t r.now m.now e.now
+            × specs.MarginKept t r.now m.now e.now result.r result.m result.e
     }
 {
     let f = faces_f64(2.0, r, m, e);

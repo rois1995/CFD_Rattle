@@ -51,7 +51,7 @@ from Rattle.euler1d_solver.specs use
     CellFluxResult, GammaDomain, Primitive, PrimitiveResult, Size, cell_en_flux, cell_mom_flux, cell_wave,
     FaceResult, face_ieee, half_f, AllSize, AllStates, AllTests, cell, en_at, face_en, face_mass, face_mom, same_f, state_test, mass_at, mom_at, wave_at, top_wave, initial_r, initial_m, initial_e, reference_r, reference_m, reference_e, zero_f, StepOf, before_end, TimeDomain, Trajectory, UpdateResult, dt_ieee, dx_f, end_f, smaller_ieee,
     time_ieee, larger_ieee, pair_wave, rusanov_face, face_of, left, right, speed, step, total, update_ieee, en_flux_ieee, flux_en, flux_mass, flux_mom, mom_flux_ieee, wave_end, wave_end_ieee, StateBox, StateDomain, energy, momentum, one_f,
-    StepBalance, StepNear, StepClose, lam_ieee, val_at, vel_at, snd_at, mom_flux_at, en_flux_at, exact_r, exact_m, exact_e, cfl_f, FaceNear, end_real, pair_end, mom_real, en_real, FluxNear, WaveNear, cell_snd, cell_prs, cell_vel, pressure_ieee, pressure_real, PressureNear, sound_ieee, two_f, velocity_ieee
+    CflKept, MarginKept, inner, StepBalance, StepNear, StepClose, lam_ieee, val_at, vel_at, snd_at, mom_flux_at, en_flux_at, exact_r, exact_m, exact_e, cfl_f, FaceNear, end_real, pair_end, mom_real, en_real, FluxNear, WaveNear, cell_snd, cell_prs, cell_vel, pressure_ieee, pressure_real, PressureNear, sound_ieee, two_f, velocity_ieee
 from RattleFloats.Ieee use Float, binary64, fin, inf, is_nan, nan, with_sign
 from RattleFloats.Proofs.FloatOps use
     InRange, abs_val, add_val, div_val, mul_val, root_nonneg, root_squares, root_to_round_near, sqrt_val, sub_val
@@ -75,7 +75,7 @@ from native.List use elements, get_elem?, get_elem?-eq-get_or, get_or, length, l
 use native.Nat as Nat
 use reals.Field.CompleteField as Real
 from reals.Field.CompleteField use operations
-from reals.Field.FieldLaws use rat-lt, ≤_of_<, ≤_of_not-lt
+from reals.Field.FieldLaws use <_of_gap, rat-lt, rat-pos, ≤_of_<, ≤_of_not-lt
 use reals.Field.RatField
 use reals.Field.Size as Size
 from reals.Field.RatField use ℚ_field
@@ -2956,6 +2956,114 @@ step_balance t r m e t1 r1 m1 e1 t_in all made =
           (λ i h. cell_drift k _ _ _ _ _ _ k_ok (parts i omega).2 (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt)))
         (eighty (nat 7205) (nat 1024) (1 // (2 ^ 31)) (lin (tt) (reify atom) unfold follows in tt)) )
 
+-- ---- F1-7: the time step rule, and positivity with a margin
+
+cfl_kept : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float)
+    → TimeDomain t → AllStates two_f r m e
+    → StepOf t r m e t1 r1 m1 e1
+    → CflKept 2 t r m e
+cfl_kept t r m e t1 r1 m1 e1 t_in all (_, _, _, wave, faces, _, _, _, _) =
+    subst Kept_at faces.4.2 (tops, rat_nonneg _ k0, (RS.lin (kwr RS.& k1r) (reify RS.atom) unfold RS.follows in tt))
+  where
+    Kept_at : Float → Type 0
+    Kept_at z =
+        ((k : ℕ) → k <ℕ 80 → Real.◌≤◌ (speed (vel_at r m) (snd_at r m e) k (right 79 k)) (Real.◌+◌ (real z) (Real.rat (1 // (2 ^ 24)))))
+          × (Real.◌≤◌ (Real.rat (nat 0)) (real (Ieee.div binary64 (dt_ieee t z) dx_f)))
+          × (Real.◌≤◌ (Real.◌*◌ (real (Ieee.div binary64 (dt_ieee t z) dx_f)) (Real.◌+◌ (real z) (Real.rat (1 // (2 ^ 24))))) (Real.rat (1 // 2)))
+    k : Float
+    k = Ieee.div binary64 (dt_ieee t wave) dx_f
+    time : TimeFacts (dt_ieee t wave) k wave
+    time = (step_facts t r m e wave t_in all faces.4.2 faces.4.1).0
+    k0 : (Q.◌≤◌ (nat 0) (val k))
+    k0 = time.1.1
+    k1r : (Real.◌≤◌ (real k) (Real.rat (nat 11)))
+    k1r = rat_mono _ _ time.1.2
+    kwr : (Real.◌≤◌ (Real.◌*◌ (real k) (real wave)) (Real.rat (201 // 500)))
+    kwr = subst (λ z. Real.◌≤◌ z (Real.rat (201 // 500))) (rat-mul _ _) (rat_mono _ _ time.2)
+    tops : (j : ℕ) → j <ℕ 80 → Real.◌≤◌ (speed (vel_at r m) (snd_at r m e) j (right 79 j)) (Real.◌+◌ (real wave) (Real.rat (1 // (2 ^ 24))))
+    tops j lt =
+        let (w1, _) = of_abs_le _ _ (pair_wave_fp_error two_f _ _ _ _ _ _ gamma_two (all j lt)
+              (all (right 79 j) (right_inside j lt))) in
+        let up = faces.4.1 j lt in
+        (RS.lin (w1 RS.& up) (reify RS.atom) unfold RS.follows in tt)
+
+-- A new cell is not large
+cell_top : (k q a b out : Float) (c n : ℚ) → LamOk k → Parts k q a b out c n
+    → (Q.◌≤◌ (nat 0) c) → (Q.◌≤◌ c (nat (2 ^ 20))) → (Q.◌≤◌ n (nat (2 ^ 20))) → Within (val out) (Q.◌+◌ (Q.◌+◌ n (Q.◌*◌ (nat 2) c)) (nat 1))
+cell_top k q a b out c n (k_fin, k0, k1) (is, q_in, a_in, b_in, ka, kb) c0 c1 n1 =
+    let made = update_round k q a b c n k_fin k0 k1 q_in a_in b_in ka kb c0 c1 n1 in
+    subst (λ z. Within (val z) (Q.◌+◌ (Q.◌+◌ n (Q.◌*◌ (nat 2) c)) (nat 1))) (sym is)
+      ((lin (made.0 & q_in.1 & ka.1 & kb.0 & c1 & n1) (reify atom) unfold follows in tt), (lin (made.1 & q_in.2 & ka.0 & kb.1 & c1 & n1) (reify atom) unfold follows in tt))
+
+abs_real : (x n : ℚ) → Within x n → Real.◌≤◌ (Real.abs (Real.rat {R = ℝ} x)) (Real.rat n)
+abs_real x n (low, high) =
+    abs_le _ _ (subst (λ z. Real.◌≤◌ z (Real.rat {R = ℝ} x)) (rat-neg n) (rat_mono _ _ low)) (rat_mono _ _ high)
+
+times_bound : (x y a b : ℝ) → Real.◌≤◌ (Real.abs x) a → Real.◌≤◌ (Real.abs y) b
+    → (Real.◌≤◌ (Real.neg (Real.◌*◌ a b)) (Real.◌*◌ x y)) × (Real.◌≤◌ (Real.◌*◌ x y) (Real.◌*◌ a b))
+times_bound x y a b x_in y_in =
+    let (x1, x2) = of_abs_le _ _ x_in in
+    let (y1, y2) = of_abs_le _ _ y_in in
+    ((RS.lin (x1 ✕ y1 RS.& x2 ✕ y2) (reify RS.atom) unfold RS.follows in tt), (RS.lin (x2 ✕ y1 RS.& x1 ✕ y2) (reify RS.atom) unfold RS.follows in tt))
+
+-- `inner` of the f64 cell (r1, m1, e1) and of the exact cell (r, m, e)
+inner_low : (k r m e r1 m1 e1 : ℝ) → (Real.◌≤◌ (Real.rat (nat 0)) k) → (Real.◌≤◌ k (Real.rat (nat 11)))
+    → Real.◌≤◌ (Real.abs r1) (Real.rat (nat 37)) → Real.◌≤◌ (Real.abs m1) (Real.rat (nat 581)) → Real.◌≤◌ (Real.abs e1) (Real.rat (nat 15435))
+    → Apart r1 r (Real.◌+◌ (Real.◌*◌ k (Real.rat (1 // (2 ^ 19)))) (Real.◌*◌ (Real.rat (1 // (2 ^ 19))) (Real.rat (1 // (2 ^ 16))))) → Apart m1 m (Real.◌+◌ (Real.◌*◌ k (Real.rat (1 // (2 ^ 16)))) (Real.◌*◌ (Real.rat (1 // (2 ^ 16))) (Real.rat (1 // (2 ^ 16))))) → Apart e1 e (Real.◌+◌ (Real.◌*◌ k (Real.rat (1 // (2 ^ 13)))) (Real.◌*◌ (Real.rat (1 // (2 ^ 13))) (Real.rat (1 // (2 ^ 16)))))
+    → Real.◌≤◌ (Real.◌+◌ (Real.◌*◌ k (Real.rat (1 // 16))) (Real.rat (1 // (2 ^ 20)))) (inner r m e)
+    → Real.◌≤◌ (Real.rat (1 // (2 ^ 22))) (inner r1 m1 e1)
+inner_low k r m e r1 m1 e1 k0 k1 r_in m_in e_in dr dm de above =
+    let (a1, a2) = times_bound _ _ _ _ dr e_in in
+    let (b1, b2) = times_bound _ _ _ _ r_in de in
+    let (c1, c2) = times_bound _ _ _ _ dr de in
+    let (d1, d2) = times_bound _ _ _ _ m_in dm in
+    let (f1, f2) = times_bound _ _ _ _ dm dm in
+    (RS.lin (a1 RS.& a2 RS.& b1 RS.& b2 RS.& c1 RS.& c2 RS.& d1 RS.& d2 RS.& f1 RS.& f2 RS.& above RS.& k0 RS.& k0 ✕ k1 RS.& RS.square ((Real.◌-◌ m1 m))) (reify RS.atom) unfold RS.follows in tt)
+
+-- rho v = m for the exact velocity of a cell with positive density
+vel_back : (r m : Float) → Q.◌<◌ Q.𝟘 (val r) → (Real.◌*◌ (real r) (cell_vel r m)) ≡ real m
+vel_back r m r_pos =
+    ap (Real.◌*◌ (real r)) (sym (vel_real r m)) ∙ sym (rat-mul _ _)
+    ∙ ap Real.rat ((QS.ring (reify QS.atom) unfold QS.alike in tt) ∙ ap (λ z. (Q.◌*◌ (val m) z)) (mul-inv_of_pos (val r) r_pos) ∙ (QS.ring (reify QS.atom) unfold QS.alike in tt))
+
+prs_low : (g r m e v : ℝ) → g ≡ (Real.rat (nat 2)) → (Real.◌*◌ r v) ≡ m → (Real.◌≤◌ (Real.rat (nat 0)) r) → (Real.◌≤◌ r (Real.rat (nat 37)))
+    → Real.◌≤◌ (Real.rat (1 // (2 ^ 22))) (inner r m e) → Real.◌≤◌ (Real.rat (1 // (2 ^ 28))) (pressure_real g m e v)
+prs_low g r m e v g_is rv r0 r1 above =
+    let z = (Real.◌-◌ e (Real.◌*◌ (Real.◌*◌ m v) (Real.rat (1 // 2)))) in
+    let mm = RS.multiple m (RS.of_≡ rv) in
+    let low : (Real.◌≤◌ (Real.rat (1 // (2 ^ 28))) z) =
+          r_stable _ _ λ no.
+            let b = r_total _ _ no in
+            (RS.lin (b ✕ r0 RS.& r1 RS.& mm RS.& above) (reify RS.atom) unfold RS.follows in tt) in
+    let gz = RS.multiple z (RS.of_≡ g_is) in
+    (RS.lin (low RS.& gz) (reify RS.atom) unfold RS.follows in tt)
+
+margin_kept : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float)
+    → TimeDomain t → AllStates two_f r m e
+    → StepOf t r m e t1 r1 m1 e1
+    → MarginKept t r m e r1 m1 e1
+margin_kept t r m e t1 r1 m1 e1 t_in all made i lt r_margin in_margin =
+    let (k_ok, parts) = step_parts t r m e t1 r1 m1 e1 t_in all made in
+    let (_, k0, k1) = k_ok in
+    let (pr, pm, pe) = parts i lt in
+    let (nr, nm, ne) = step_close t r m e t1 r1 m1 e1 t_in all made i lt in
+    let k0r = rat_nonneg _ k0 in
+    let k1r = rat_mono _ _ k1 in
+    let (n1, _) = of_abs_le _ _ nr in
+    let r_top = cell_top _ _ _ _ _ _ _ k_ok pr (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt) in
+    let m_top = cell_top _ _ _ _ _ _ _ k_ok pm (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt) in
+    let e_top = cell_top _ _ _ _ _ _ _ k_ok pe (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt) (lin (tt) (reify atom) unfold follows in tt) in
+    let r_low : (Real.◌≤◌ (Real.rat (1 // (2 ^ 35))) (val_at r1 i)) = (RS.lin (n1 RS.& r_margin RS.& k0r) (reify RS.atom) unfold RS.follows in tt) in
+    let r_q : (Q.◌≤◌ (1 // (2 ^ 35)) (val (cell r1 i))) = rat_reflects _ _ r_low in
+    let mid = inner_low (real (lam_ieee t r m e)) _ _ _ _ _ _ k0r k1r
+          (abs_real _ (nat 37) ((lin (r_top.0) (reify atom) unfold follows in tt), (lin (r_top.1) (reify atom) unfold follows in tt)))
+          (abs_real _ (nat 581) ((lin (m_top.0) (reify atom) unfold follows in tt), (lin (m_top.1) (reify atom) unfold follows in tt)))
+          (abs_real _ (nat 15435) ((lin (e_top.0) (reify atom) unfold follows in tt), (lin (e_top.1) (reify atom) unfold follows in tt))) nr nm ne in_margin in
+    let p_low = prs_low (real two_f) (val_at r1 i) (val_at m1 i) (val_at e1 i) (cell_vel (cell r1 i) (cell m1 i))
+          (ap Real.rat two_is.1) (vel_back _ _ (lin (r_q) (reify atom) unfold follows in tt)) (RS.lin (r_low) (reify RS.atom) unfold RS.follows in tt) (rat_mono _ _ (lin (r_top.1) (reify atom) unfold follows in tt)) mid in
+    ( <_of_gap _ _ (Real.rat (1 // (2 ^ 35))) (rat-pos ℝ (1 // (2 ^ 35)) (lin (tt) (reify atom) unfold follows in tt)) (RS.lin (r_low) (reify RS.atom) unfold RS.follows in tt),
+      <_of_gap _ _ (Real.rat (1 // (2 ^ 28))) (rat-pos ℝ (1 // (2 ^ 28)) (lin (tt) (reify atom) unfold follows in tt)) (RS.lin (p_low) (reify RS.atom) unfold RS.follows in tt) )
+
 -- All the facts of one step, from the step itself
 abbrev StepAll : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float) → Type 0
 StepAll t r m e t1 r1 m1 e1 =
@@ -2963,6 +3071,8 @@ StepAll t r m e t1 r1 m1 e1 =
       × StepOf t r m e t1 r1 m1 e1
       × StepNear 19 16 13 t r m e r1 m1 e1
       × StepBalance 40 36 31 r m e r1 m1 e1
+      × CflKept 2 t r m e
+      × MarginKept t r m e r1 m1 e1
 
 step_all : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float)
     → TimeDomain t → AllStates two_f r m e
@@ -2971,7 +3081,9 @@ step_all : (t : Float) (r m e : List Float) (t1 : Float) (r1 m1 e1 : List Float)
 step_all t r m e t1 r1 m1 e1 t_in all t1_in made =
     ( t1_in, made,
       step_close t r m e t1 r1 m1 e1 t_in all made,
-      step_balance t r m e t1 r1 m1 e1 t_in all made )
+      step_balance t r m e t1 r1 m1 e1 t_in all made,
+      cfl_kept t r m e t1 r1 m1 e1 t_in all made,
+      margin_kept t r m e t1 r1 m1 e1 t_in all made )
 
 pub step_f64-faces_f64-f-requires : step_f64-faces_f64-f-requires-goal
 step_f64-faces_f64-f-requires known = (gamma_two, known.requires.1)

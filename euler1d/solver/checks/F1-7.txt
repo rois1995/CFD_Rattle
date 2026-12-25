@@ -1,0 +1,93 @@
+# F1-7: texts that must be in euler1d/solver, and the negative tests. Read by scripts/e1_solver_check.sh.
+
+@@ src/main.rt | step_f64
+#[total]
+pub fn step_f64(t: f64, r: &[f64; 80], m: &[f64; 80], e: &[f64; 80]) -> Next
+    requires { specs.TimeDomain t × specs.AllStates specs.two_f r.now m.now e.now }
+    ensures {
+        result.ok ≡ true
+          → specs.TimeDomain result.t
+            × specs.StepOf t r.now m.now e.now result.t result.r result.m result.e
+            × specs.StepNear 19 16 13 t r.now m.now e.now result.r result.m result.e
+            × specs.StepBalance 40 36 31 r.now m.now e.now result.r result.m result.e
+            × specs.CflKept 2 t r.now m.now e.now
+            × specs.MarginKept t r.now m.now e.now result.r result.m result.e
+    }
+{
+    let f = faces_f64(2.0, r, m, e);
+    if 0.0 < f.wave {
+        let left = 0.125 - t;
+        let by_cfl = 0.4 * 0.0125 / f.wave;
+        let dt = if by_cfl < left { by_cfl } else { left };
+        if 0.0 <= dt && dt <= 0.125 {
+            let k = dt / 0.0125;
+            let sum = t + dt;
+            let t1 = if dt == left { 0.125 } else if sum < 0.125 { sum } else { 0.125 };
+            let r1 = update_f64(k, r, &f.mass);
+            let m1 = update_f64(k, m, &f.mom);
+            let e1 = update_f64(k, e, &f.en);
+            Next { ok: 0.0 <= t1 && t1 <= 0.125, t: t1, r: r1, m: m1, e: e1 }
+        } else {
+            Next { ok: false, t, r: *r, m: *m, e: *e }
+        }
+    } else {
+        Next { ok: false, t, r: *r, m: *m, e: *e }
+    }
+}
+
+@@ specs/Lib.antt | speed
+abbrev pub speed : (vel snd : ℕ → ℝ) → ℕ → ℕ → ℝ
+speed vel snd j k = Real.max (wave_end (vel j) (snd j)) (wave_end (vel k) (snd k))
+
+@@ specs/Lib.antt | top_wave
+unfoldable pub top_wave : (i : ℕ) (gamma : Float) (r m e : List Float) → Float
+top_wave zero _ _ _ _ = zero_f
+top_wave (suc i) gamma r m e = larger_ieee (top_wave i gamma r m e) (wave_at gamma r m e i)
+
+@@ specs/Lib.antt | lam_ieee
+abbrev pub lam_ieee : (t : Float) (r m e : List Float) → Float
+lam_ieee t r m e = Ieee.div binary64 (dt_ieee t (top_wave 80 two_f r m e)) dx_f
+
+@@ specs/Lib.antt | cell_vel
+abbrev pub cell_vel : (r m : Float) → ℝ
+cell_vel r m = real m * rat (inv (val r))
+
+@@ specs/Lib.antt | cell_prs
+abbrev pub cell_prs : (gamma r m e : Float) → ℝ
+cell_prs gamma r m e = pressure_real (real gamma) (real m) (real e) (cell_vel r m)
+
+@@ specs/Lib.antt | exact_r
+abbrev pub exact_r : (t : Float) (r m e : List Float) → ℕ → ℝ
+exact_r t r m e = step 79 (real (lam_ieee t r m e)) (vel_at r m) (snd_at r m e) (val_at m) (val_at r)
+
+@@ specs/Lib.antt | exact_m
+abbrev pub exact_m : (t : Float) (r m e : List Float) → ℕ → ℝ
+exact_m t r m e = step 79 (real (lam_ieee t r m e)) (vel_at r m) (snd_at r m e) (mom_flux_at r m e) (val_at m)
+
+@@ specs/Lib.antt | exact_e
+abbrev pub exact_e : (t : Float) (r m e : List Float) → ℕ → ℝ
+exact_e t r m e = step 79 (real (lam_ieee t r m e)) (vel_at r m) (snd_at r m e) (en_flux_at r m e) (val_at e)
+
+@@ specs/Lib.antt | CflKept
+abbrev pub CflKept : (n : ℕ) (t : Float) (r m e : List Float) → Type 0
+CflKept n t r m e =
+    ((k : ℕ) → k <ℕ 80
+        → speed (vel_at r m) (snd_at r m e) k (right 79 k) ≤ real (top_wave 80 two_f r m e) + rat (1 // (2 ^ 24)))
+      × (𝟘 ≤ real (lam_ieee t r m e))
+      × (real (lam_ieee t r m e) * (real (top_wave 80 two_f r m e) + rat (1 // (2 ^ 24))) ≤ rat (1 // n))
+
+@@ specs/Lib.antt | inner
+abbrev pub inner : (rho mom en : ℝ) → ℝ
+inner rho mom en = rho * en - mom * mom * rat (1 // 2)
+
+@@ specs/Lib.antt | MarginKept
+abbrev pub MarginKept : (t : Float) (r m e r1 m1 e1 : List Float) → Type 0
+MarginKept t r m e r1 m1 e1 =
+    (k : ℕ) → k <ℕ 80
+      → real (lam_ieee t r m e) * rat (1 // (2 ^ 18)) + rat (1 // (2 ^ 34)) ≤ exact_r t r m e k
+      → real (lam_ieee t r m e) * rat (1 // 16) + rat (1 // (2 ^ 20))
+          ≤ inner (exact_r t r m e k) (exact_m t r m e k) (exact_e t r m e k)
+      → (𝟘 < val_at r1 k)
+        × (𝟘 < cell_prs two_f (cell r1 k) (cell m1 k) (cell e1 k))
+
+@@neg euler1d_solver.bad_cfl | bad_cfl/main.rt | specs.CflKept 2 t | specs.CflKept 4 t | step_f64-returns

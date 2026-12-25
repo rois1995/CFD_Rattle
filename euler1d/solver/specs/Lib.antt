@@ -426,6 +426,30 @@ StepBalance i j l r m e r1 m1 e1 =
       × (Real.abs (total 79 (val_at m1) - total 79 (val_at m)) ≤ rat (1 // (2 ^ j)))
       × (Real.abs (total 79 (val_at e1) - total 79 (val_at e)) ≤ rat (1 // (2 ^ l)))
 
+-- ==== F1-7: the time step rule of E1-5, and positivity with a margin
+
+-- No exact face speed is above the largest f64 speed plus 2^-24, and lam times that number is at most 1/n.
+abbrev pub CflKept : (n : ℕ) (t : Float) (r m e : List Float) → Type 0
+CflKept n t r m e =
+    ((k : ℕ) → k <ℕ 80
+        → speed (vel_at r m) (snd_at r m e) k (right 79 k) ≤ real (top_wave 80 two_f r m e) + rat (1 // (2 ^ 24)))
+      × (𝟘 ≤ real (lam_ieee t r m e))
+      × (real (lam_ieee t r m e) * (real (top_wave 80 two_f r m e) + rat (1 // (2 ^ 24))) ≤ rat (1 // n))
+
+-- rho E - m² / 2; for rho > 0 it has the sign of the pressure.
+abbrev pub inner : (rho mom en : ℝ) → ℝ
+inner rho mom en = rho * en - mom * mom * rat (1 // 2)
+
+-- If the exact step has density and `inner` above a margin, the f64 cell has positive density and pressure.
+abbrev pub MarginKept : (t : Float) (r m e r1 m1 e1 : List Float) → Type 0
+MarginKept t r m e r1 m1 e1 =
+    (k : ℕ) → k <ℕ 80
+      → real (lam_ieee t r m e) * rat (1 // (2 ^ 18)) + rat (1 // (2 ^ 34)) ≤ exact_r t r m e k
+      → real (lam_ieee t r m e) * rat (1 // 16) + rat (1 // (2 ^ 20))
+          ≤ inner (exact_r t r m e k) (exact_m t r m e k) (exact_e t r m e k)
+      → (𝟘 < val_at r1 k)
+        × (𝟘 < cell_prs two_f (cell r1 k) (cell m1 k) (cell e1 k))
+
 -- (t, r, m, e) comes from (0, r0, m0, e0) in n steps, and every state before it is in
 -- the domain and before the end time.
 unfoldable pub Trajectory : ℕ → (r0 m0 e0 : List Float) (t : Float) (r m e : List Float) → Type 0
