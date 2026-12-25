@@ -18,7 +18,7 @@ All were accepted by the reviewer (`claude-fable-5-2`, account `claude-personal`
 | `E1-5` | `9cdafa5` | 1 / 1 | `lem`, `eps` | — | 79s (sum of steps) | 3.54 GiB |
 | `E1-6` | `bc0e17c` | 1 / 1 | ∅ | 16s | 1181s | 13.26 GiB |
 
-- `lem` is `Prim.Axiom.lem`, `eps` is `coded.Choice.eps`. Both come from the theorem `CFDLean.Euler1D.step_admissible`, translated from Lean. No executable of Phase 1A uses a translated theorem.
+- `lem` is `Prim.Axiom.lem`, `eps` is `coded.Choice.eps`. Both come from the theorems translated from CFD_Lean (three in `E1-R3`; `CFDLean.Euler1D.step_admissible` in `E1-5`). No executable of Phase 1A uses a translated theorem.
 - Warm build: library checks are cached. `1s` to `3s` means that this program was cached too. For `E1-3`, `E1-4` and `E1-6` the program itself was checked again.
 - Cold build: all proofs are checked again, on 2 cores. Zero USB resets in every final replay.
 - Free space at the end: `38.8 GiB` on 4TB, `67.0 GiB` on the SSD image.
