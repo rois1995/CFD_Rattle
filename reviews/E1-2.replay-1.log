@@ -1,0 +1,25 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (17 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 1.568s, Critical Path: 0.14s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=1s peak_combined_rss_kb=535440
+NEGATIVE_TEST[euler1d_solver.bad_flux]=PASS (rc=1, proof cell_flux_f64-returns, proofs/Lib.antt:622-636)
+error: as printed, the two types first differ where one has `Ieee.sub` (expected), at the start, and the other has `mom_flux_ieee` (found)
+   --> euler1d/solver/proofs/Lib.antt:626:33
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=41741307904 free_4tb_end=41741307904 free_ssd_start=72050282496 free_ssd_end=72050163712
+E1_SOLVER_STATUS[E1-2]=PASS

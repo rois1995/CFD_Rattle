@@ -1,4 +1,4 @@
--- Phase 1A (E1-1): proofs for the 1D ideal-gas Euler state.
+-- Phase 1A (E1-1, E1-2): proofs for euler1d/solver.
 
 from RattleGenerated.Prelude use ThisTarget
 mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
@@ -42,7 +42,6 @@ from reals.Rational.RatLaws use stable, ℚ_algebra
 from reals.Solver.Order use abs-≤, abs_nonneg
 from std.Bool use false, not, true
 from std.Logic use inl, inr
-from RattleFloats.Support.Numbers use T
 from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
@@ -463,10 +462,6 @@ wave_end_sized u c u_in c_in =
         (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
         (abs_sized u _ u_in) c_in)
 
--- A finite float is not a NaN, in the form of the goals
-finite_ok : (x : Float) → IsFinite x → T (not (is_nan x))
-finite_ok x x_fin = subst (λ b. T (not b)) (sym (not_nan_eq x x_fin)) tt
-
 -- Reading a size in ℝ
 rat-neg : (q : ℚ) → Real.rat {R = ℝ} (Q.neg q) ≡ Real.neg (Real.rat q)
 rat-neg = unfold operations ℚ_field in RatField.rat-neg ℝ
@@ -617,7 +612,7 @@ cell_flux_f64-not_nan_mul-en known =
     let ((_, u_is), (_, p_is, _), _) = known.primitive_f64-w.ensures.value in
     let en_is = ap₂ (en_flux_ieee known.args.e) u_is p_is in
     let (_, en_in, _, _) = cell_sized _ _ _ _ known.requires.0 known.requires.1 in
-    finite_ok _ (subst IsFinite (sym en_is) en_in.0)
+    not_nan_T _ (subst IsFinite (sym en_is) en_in.0)
 
 pub cell_flux_f64-returns : cell_flux_f64-returns-goal
 cell_flux_f64-returns known =
