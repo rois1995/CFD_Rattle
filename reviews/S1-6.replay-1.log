@@ -1,0 +1,26 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (14 files)
+CONTRACTS_AND_SPECS_OK=PASS (6 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/lax_run:blocks1d_lax_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/lax_run:blocks1d_lax_run (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/lax_run:blocks1d_lax_run (3 packages loaded, 185 targets configured).
+[78 / 82] Checking the theorem of //blocks1d/lax_run:blocks1d_lax_run; 1s linux-sandbox
+INFO: Found 1 target...
+Target //blocks1d/lax_run:blocks1d_lax_run up-to-date:
+  bazel-bin/blocks1d/lax_run/blocks1d_lax_run
+INFO: Elapsed time: 2.909s, Critical Path: 2.26s
+INFO: 4 processes: 78 action cache hit, 1 internal, 3 linux-sandbox.
+INFO: Build completed successfully, 4 total actions
+PROGRAM[lax_run:blocks1d_lax_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=3s peak_combined_rss_kb=527848
+NEGATIVE_TEST[lax:blocks1d_lax.bad_check]=PASS (rc=1, proof impl-FluxBlock-C-for-LaxFriedrichs-M-check-returns, lax/proofs/Lib.antt:81-86)
+error: as printed, the two sides differ only where one has `4652218415073722368` (left), right after `le known.args.self.now.speed (of_bits binary64`, and the other has `4656722014701092864` (right)
+  --> blocks1d/lax/proofs/Lib.antt:84:80
+found 1 error
+S1_DISK: free_4tb_start=40401424384 free_4tb_end=40401424384 free_ssd_start=71676100608 free_ssd_end=71676063744
+S1_STATUS[S1-6]=PASS
