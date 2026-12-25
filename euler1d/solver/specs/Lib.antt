@@ -7,6 +7,7 @@ from RattleFloats.Value use IsFinite, val
 use RattleIeee.Arithmetic as Ieee
 use RattleIeee.Bits as Bits
 use RattleIeee.Compare as Compare
+from reals.Analysis.Sqrt use sqrt
 from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
@@ -124,6 +125,15 @@ cell_vel r m = real m * rat (inv (val r))
 
 abbrev pub cell_prs : (gamma r m e : Float) → ℝ
 cell_prs gamma r m e = pressure_real (real gamma) (real m) (real e) (cell_vel r m)
+
+-- The exact sound speed: the square root of gamma p / r
+abbrev pub cell_snd : (gamma r m e : Float) → ℝ
+cell_snd gamma r m e = sqrt (real gamma * cell_prs gamma r m e * rat (inv (val r)))
+
+-- The float is within 2^-n of the exact |u| + c of the cell.
+abbrev pub WaveNear : (n : ℕ) (gamma r m e wave : Float) → Type 0
+WaveNear n gamma r m e wave =
+    Real.abs (real wave - wave_end (cell_vel r m) (cell_snd gamma r m e)) ≤ rat (1 // (2 ^ n))
 
 -- The floats are within 2^-j and 2^-k of the exact momentum flux and energy flux of the cell.
 abbrev pub FluxNear : (j k : ℕ) (gamma r m e mom en : Float) → Type 0

@@ -68,6 +68,7 @@ pub fn cell_flux_f64(gamma: f64, r: f64, m: f64, e: f64) -> CellFlux
     ensures {
         specs.CellFluxResult gamma r m e result.mom result.en result.wave
             × specs.FluxNear 35 60 gamma r m e result.mom result.en
+            × specs.WaveNear 24 gamma r m e result.wave
     }
 {
     let w = primitive_f64(gamma, r, m, e);

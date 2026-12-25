@@ -51,13 +51,13 @@ from Rattle.euler1d_solver.specs use
     CellFluxResult, GammaDomain, Primitive, PrimitiveResult, Size, cell_en_flux, cell_mom_flux, cell_wave,
     FaceResult, face_ieee, half_f, AllSize, AllStates, AllTests, cell, en_at, face_en, face_mass, face_mom, same_f, state_test, mass_at, mom_at, wave_at, top_wave, initial_r, initial_m, initial_e, reference_r, reference_m, reference_e, zero_f, StepOf, before_end, TimeDomain, Trajectory, UpdateResult, dt_ieee, dx_f, end_f, smaller_ieee,
     time_ieee, larger_ieee, pair_wave, rusanov_face, face_of, left, right, speed, step, total, update_ieee, en_flux_ieee, flux_en, flux_mass, flux_mom, mom_flux_ieee, wave_end, wave_end_ieee, StateBox, StateDomain, energy, momentum, one_f,
-    FluxNear, cell_prs, cell_vel, pressure_ieee, pressure_real, PressureNear, sound_ieee, two_f, velocity_ieee
+    FluxNear, WaveNear, cell_snd, cell_prs, cell_vel, pressure_ieee, pressure_real, PressureNear, sound_ieee, two_f, velocity_ieee
 from RattleFloats.Ieee use Float, binary64, fin, inf, is_nan, nan, with_sign
 from RattleFloats.Proofs.FloatOps use
     InRange, abs_val, add_val, div_val, mul_val, root_nonneg, root_squares, root_to_round_near, sqrt_val, sub_val
 from RattleFloats.Proofs.Bounds use T_of_true, true_of_T
 from RattleFloats.Proofs.Compare use le_iff, lt_iff
-from RattleFloats.Proofs.Real use abs_le, of_abs_le, rat-add, rat-mul, rat-sub, rat_mono, rat_nonneg, rat_reflects, ≤_refl as r_refl, ≤_trans as r_trans
+from RattleFloats.Proofs.Real use abs_le, of_abs_le, rat-add, rat-mul, rat-sub, stable as r_stable, total as r_total, rat_mono, rat_nonneg, rat_reflects, ≤_refl as r_refl, ≤_trans as r_trans
 from RattleFloats.Proofs.Rounding use fl_error, fl_nonneg
 from RattleFloats.Rounds use real
 use RattleFloats.Solve.Rat as QS
@@ -68,6 +68,7 @@ from RattleFloats.Value use HasVal, IsFinite, fl, root, root_to_round, val
 use RattleIeee.Arithmetic as Ieee
 use RattleIeee.Bits as Bits
 use RattleIeee.Compare as Compare
+from reals.Analysis.Sqrt use sqrt, sqrt-mul-sqrt_of_nonneg, sqrt_nonneg
 from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 from native.List use elements, get_elem?, get_elem?-eq-get_or, get_or, length, lengths, replicate, set
@@ -81,7 +82,7 @@ use reals.Rational.Rat as Q
 from reals.Rational.Rat use inv, nat, ℚ, ◌//◌
 from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
 from reals.Rational.RatLaws use stable, ℚ_algebra
-from reals.Solver.Order use abs-≤, abs_nonneg
+from reals.Solver.Order use abs-add, abs-≤, abs_nonneg
 from std.Bool use Bool, cond, false, not, true
 from std.List use List
 from std.Logic use inl, inr
@@ -508,6 +509,9 @@ wave_end_sized u c u_in c_in =
         (abs_sized u _ u_in) c_in)
 
 -- Reading a size in ℝ
+rat-abs : (q : ℚ) → Real.rat {R = ℝ} (Q.abs q) ≡ Real.abs (Real.rat q)
+rat-abs = unfold operations ℚ_field in RatField.rat-abs ℝ
+
 rat-neg : (q : ℚ) → Real.rat {R = ℝ} (Q.neg q) ≡ Real.neg (Real.rat q)
 rat-neg = unfold operations ℚ_field in RatField.rat-neg ℝ
 
@@ -968,6 +972,244 @@ flux_moved : (gamma r m e a b a' b' : Float)
     → a ≡ a' → b ≡ b' → FluxNear 35 26 gamma r m e a' b' → FluxNear 35 26 gamma r m e a b
 flux_moved gamma r m e a b a' b' p q near =
     subst (λ z. FluxNear 35 26 gamma r m e z b) (sym p) (subst (λ z. FluxNear 35 26 gamma r m e a' z) (sym q) near)
+
+-- ---- F1-3: rounding error of the sound speed and of the wave speed
+
+-- gamma p / r in rational numbers
+abbrev arg_q : (gamma r m e : Float) → ℚ
+arg_q gamma r m e = (Q.◌*◌ (Q.◌*◌ (val gamma) (prs_q gamma r m e)) (inv (val r)))
+
+-- The rounded argument: x1 = fl (fl (g p1) v)
+arg_near : (g p v p1 a x1 : ℚ)
+    → (Q.◌≤◌ (nat 1) g) → (Q.◌≤◌ g (nat 16)) → (Q.◌≤◌ (1 // (2 ^ 4)) v) → (Q.◌≤◌ v (nat 16)) → (Q.◌≤◌ (1 // (2 ^ 11)) p) → (Q.◌≤◌ p (nat (2 ^ 14)))
+    → Within (Q.◌-◌ p1 p) (1 // (2 ^ 36))
+    → a ≡ fl binary64 (Q.◌*◌ g p1) → x1 ≡ fl binary64 (Q.◌*◌ a v)
+    → Within (Q.◌-◌ x1 (Q.◌*◌ (Q.◌*◌ g p) v)) (Q.◌+◌ (Q.◌*◌ (Q.◌*◌ g v) (1 // (2 ^ 36))) (Q.◌*◌ (Q.◌*◌ (Q.◌*◌ g p) v) (1 // (2 ^ 51))))
+      × ((Q.◌≤◌ (Q.◌*◌ (Q.◌*◌ g v) (1 // (2 ^ 11))) (Q.◌*◌ (Q.◌*◌ g p) v)) × (Q.◌≤◌ (Q.◌*◌ (Q.◌*◌ g p) v) (nat (2 ^ 22))) × (Q.◌≤◌ (1 // (2 ^ 4)) (Q.◌*◌ g v)) × (Q.◌≤◌ (Q.◌*◌ g v) (nat (2 ^ 8))))
+arg_near g p v p1 a x1 g1 g2 v1 v2 p_low p_high near a_is x_is =
+    let g0 : (Q.◌≤◌ (nat 0) g) = (lin (g1) (reify atom) unfold follows in tt) in
+    let v0 : (Q.◌≤◌ (nat 0) v) = (lin (v1) (reify atom) unfold follows in tt) in
+    let p1_low : (Q.◌≤◌ (1 // (2 ^ 12)) p1) = (lin (p_low & near.0) (reify atom) unfold follows in tt) in
+    let gp_low : (Q.◌≤◌ (1 // (2 ^ 12)) (Q.◌*◌ g p1)) = (lin (g1 ✕ p1_low & g1 & p1_low) (reify atom) unfold follows in tt) in
+    let gp_size : Q.◌≤◌ (Q.abs (Q.◌*◌ g p1)) (Q.◌*◌ g p1) = abs-≤ ℚ_algebra _ _ (lin (tt) (reify atom) unfold follows in tt) (lin (gp_low) (reify atom) unfold follows in tt) in
+    let a_near = near_fl (Q.◌*◌ g p1) in
+    let a1 : (Q.◌≤◌ (Q.◌-◌ a (Q.◌*◌ g p1)) (Q.◌+◌ (Q.◌*◌ (Q.◌*◌ g p1) (1 // (2 ^ 53))) (1 // (2 ^ 1075)))) = (lin (a_is & a_near.0 & gp_size) (reify atom) unfold follows in tt) in
+    let a2 : (Q.◌≤◌ (Q.◌-◌ (Q.◌*◌ g p1) a) (Q.◌+◌ (Q.◌*◌ (Q.◌*◌ g p1) (1 // (2 ^ 53))) (1 // (2 ^ 1075)))) = (lin (a_is & a_near.1 & gp_size) (reify atom) unfold follows in tt) in
+    let a1' : (Q.◌≤◌ (Q.◌-◌ a (Q.◌*◌ g p1)) (Q.◌*◌ (Q.◌*◌ g p1) (1 // (2 ^ 52)))) = (lin (a1 & gp_low) (reify atom) unfold follows in tt) in
+    let a2' : (Q.◌≤◌ (Q.◌-◌ (Q.◌*◌ g p1) a) (Q.◌*◌ (Q.◌*◌ g p1) (1 // (2 ^ 52)))) = (lin (a2 & gp_low) (reify atom) unfold follows in tt) in
+    let a_low : (Q.◌≤◌ (1 // (2 ^ 13)) a) = (lin (a2' & gp_low) (reify atom) unfold follows in tt) in
+    let y_low : (Q.◌≤◌ (1 // (2 ^ 17)) (Q.◌*◌ a v)) = (lin (a_low ✕ v1 & a_low & v1) (reify atom) unfold follows in tt) in
+    let y_size : Q.◌≤◌ (Q.abs (Q.◌*◌ a v)) (Q.◌*◌ a v) = abs-≤ ℚ_algebra _ _ (lin (tt) (reify atom) unfold follows in tt) (lin (y_low) (reify atom) unfold follows in tt) in
+    let x_near = near_fl (Q.◌*◌ a v) in
+    let gv0 : (Q.◌≤◌ (nat 0) (Q.◌*◌ g v)) = (lin (g0 ✕ v0) (reify atom) unfold follows in tt) in
+    let n1 : (Q.◌≤◌ (Q.◌-◌ (Q.◌*◌ (Q.◌*◌ g p1) v) (Q.◌*◌ (Q.◌*◌ g p) v)) (Q.◌*◌ (Q.◌*◌ g v) (1 // (2 ^ 36)))) = (lin (gv0 ✕ near.1) (reify atom) unfold follows in tt) in
+    let n2 : (Q.◌≤◌ (Q.◌-◌ (Q.◌*◌ (Q.◌*◌ g p) v) (Q.◌*◌ (Q.◌*◌ g p1) v)) (Q.◌*◌ (Q.◌*◌ g v) (1 // (2 ^ 36)))) = (lin (gv0 ✕ near.0) (reify atom) unfold follows in tt) in
+    let b1 : (Q.◌≤◌ (Q.◌-◌ (Q.◌*◌ a v) (Q.◌*◌ (Q.◌*◌ g p1) v)) (Q.◌*◌ (Q.◌*◌ (Q.◌*◌ g p1) v) (1 // (2 ^ 52)))) = (lin (a1' ✕ v0) (reify atom) unfold follows in tt) in
+    let b2 : (Q.◌≤◌ (Q.◌-◌ (Q.◌*◌ (Q.◌*◌ g p1) v) (Q.◌*◌ a v)) (Q.◌*◌ (Q.◌*◌ (Q.◌*◌ g p1) v) (1 // (2 ^ 52)))) = (lin (a2' ✕ v0) (reify atom) unfold follows in tt) in
+    let k1 : (Q.◌≤◌ (Q.◌*◌ (Q.◌*◌ g v) (1 // (2 ^ 11))) (Q.◌*◌ (Q.◌*◌ g p) v)) = (lin (gv0 ✕ p_low) (reify atom) unfold follows in tt) in
+    let k2 : (Q.◌≤◌ (Q.◌*◌ g v) (nat (2 ^ 8))) = (lin (g2 ✕ v0 & v2) (reify atom) unfold follows in tt) in
+    let k3 : (Q.◌≤◌ (1 // (2 ^ 4)) (Q.◌*◌ g v)) = (lin (g1 ✕ v0 & v1) (reify atom) unfold follows in tt) in
+    let k4 : (Q.◌≤◌ (Q.◌*◌ (Q.◌*◌ g p) v) (nat (2 ^ 22))) = (lin (gv0 ✕ p_high & k2) (reify atom) unfold follows in tt) in
+    let c1 : (Q.◌≤◌ (Q.◌-◌ x1 (Q.◌*◌ a v)) (Q.◌+◌ (Q.◌*◌ (Q.◌*◌ a v) (1 // (2 ^ 53))) (1 // (2 ^ 1075)))) = (lin (x_is & x_near.0 & y_size) (reify atom) unfold follows in tt) in
+    let c2 : (Q.◌≤◌ (Q.◌-◌ (Q.◌*◌ a v) x1) (Q.◌+◌ (Q.◌*◌ (Q.◌*◌ a v) (1 // (2 ^ 53))) (1 // (2 ^ 1075)))) = (lin (x_is & x_near.1 & y_size) (reify atom) unfold follows in tt) in
+    ( ((lin (c2 & b2 & n2 & b1 & n1 & k1 & k3) (reify atom) unfold follows in tt), (lin (c1 & b1 & n1 & k1 & k3) (reify atom) unfold follows in tt)), (k1, k4, k3, k2) )
+
+-- The rounded root: c1 = fl (root of x1), so c1² is close to x1
+root_sq_near : (x1 c1 : ℚ) → (Q.◌≤◌ (1 // (2 ^ 16)) x1) → (Q.◌≤◌ x1 (nat (2 ^ 23))) → c1 ≡ fl binary64 (root_to_round x1)
+    → Within (Q.◌-◌ (Q.◌*◌ c1 c1) x1) (Q.◌*◌ x1 (1 // (2 ^ 51))) × Within c1 (nat (2 ^ 12)) × (Q.◌≤◌ (nat 0) c1)
+root_sq_near x1 c1 low high c_is =
+    let x0 : (Q.◌≤◌ (nat 0) x1) = (lin (low) (reify atom) unfold follows in tt) in
+    let r0 = root_nonneg x1 in
+    let (sq1, sq2) = root_squares x1 x0 in
+    let near = root_to_round_near x1 in
+    let s = root_to_round x1 in
+    let r_top = from_square (root x1) (nat 3000) (lin (tt) (reify atom) unfold follows in tt) (lin (sq1 & high) (reify atom) unfold follows in tt) in
+    let s0 : (Q.◌≤◌ (nat 0) s) = (lin (r0 & near) (reify atom) unfold follows in tt) in
+    let s_top : (Q.◌≤◌ s (nat 3001)) = (lin (r_top.1 & near) (reify atom) unfold follows in tt) in
+    let u1 : (Q.◌≤◌ (root x1) s) = (lin (near) (reify atom) unfold follows in tt) in
+    let u2 : (Q.◌≤◌ s (Q.◌+◌ (root x1) (1 // (2 ^ 2271)))) = (lin (near) (reify atom) unfold follows in tt) in
+    -- s² against x1
+    let t1 : (Q.◌≤◌ (Q.◌*◌ s s) (Q.◌+◌ x1 (1 // (2 ^ 2200)))) = (lin (u2 ✕ s0 & u2 ✕ r0 & sq1 & s_top & r_top.1) (reify atom) unfold follows in tt) in
+    let t2 : (Q.◌≤◌ x1 (Q.◌+◌ (Q.◌*◌ s s) (1 // (2 ^ 2200)))) = (lin (sq2 & u1 ✕ s0 & u1 ✕ r0 & s_top & r_top.1) (reify atom) unfold follows in tt) in
+    let s_size : Q.◌≤◌ (Q.abs s) s = abs-≤ ℚ_algebra _ _ (lin (tt) (reify atom) unfold follows in tt) (lin (s0) (reify atom) unfold follows in tt) in
+    let s_near = near_fl s in
+    let d1 : (Q.◌≤◌ (Q.◌-◌ c1 s) (Q.◌+◌ (Q.◌*◌ s (1 // (2 ^ 53))) (1 // (2 ^ 1075)))) = (lin (c_is & s_near.0 & s_size) (reify atom) unfold follows in tt) in
+    let d2 : (Q.◌≤◌ (Q.◌-◌ s c1) (Q.◌+◌ (Q.◌*◌ s (1 // (2 ^ 53))) (1 // (2 ^ 1075)))) = (lin (c_is & s_near.1 & s_size) (reify atom) unfold follows in tt) in
+    let c0 : (Q.◌≤◌ (nat 0) c1) = (lin (c_is & fl_nonneg binary64 s s0) (reify atom) unfold follows in tt) in
+    let c_top : (Q.◌≤◌ c1 (nat 3002)) = (lin (d1 & s_top) (reify atom) unfold follows in tt) in
+    ( ( (lin (d2 ✕ s0 & d2 ✕ c0 & d1 ✕ s0 & t2 & t1 & low & s_top & c_top) (reify atom) unfold follows in tt),
+        (lin (d1 ✕ s0 & d1 ✕ c0 & t1 & t2 & low & s_top & c_top) (reify atom) unfold follows in tt) ),
+      ((lin (c0) (reify atom) unfold follows in tt), (lin (c_top) (reify atom) unfold follows in tt)), c0 )
+
+-- c ≥ 0 with c² = x, and y ≥ 0 with y² near x
+root_close : (c x w y : ℝ)
+    → (Real.◌≤◌ (Real.rat (nat 0)) c) → (Real.◌*◌ c c) ≡ x → (Real.◌≤◌ (Real.rat (nat 0)) y)
+    → (Real.◌≤◌ (Real.◌*◌ w (Real.rat (1 // (2 ^ 11)))) x) → (Real.◌≤◌ (Real.rat (1 // (2 ^ 4))) w) → (Real.◌≤◌ w (Real.rat (nat (2 ^ 8)))) → (Real.◌≤◌ x (Real.rat (nat (2 ^ 22))))
+    → (Real.◌≤◌ (Real.◌-◌ (Real.◌*◌ y y) x) (Real.◌+◌ (Real.◌*◌ w (Real.rat (1 // (2 ^ 36)))) (Real.◌*◌ x (Real.rat (1 // (2 ^ 49)))))) → (Real.◌≤◌ (Real.◌-◌ x (Real.◌*◌ y y)) (Real.◌+◌ (Real.◌*◌ w (Real.rat (1 // (2 ^ 36)))) (Real.◌*◌ x (Real.rat (1 // (2 ^ 49))))))
+    → (Real.◌≤◌ (Real.◌-◌ y c) (Real.rat (1 // (2 ^ 25)))) × (Real.◌≤◌ (Real.◌-◌ c y) (Real.rat (1 // (2 ^ 25))))
+root_close c x w y c0 c_is y0 x_low w_low w_high x_high near1 near2 =
+    let sq = RS.of_≡ c_is in
+    let c_big : (Real.◌≤◌ (Real.◌*◌ w (Real.rat (nat 11))) (Real.◌*◌ c (Real.rat (nat (2 ^ 13))))) =
+          r_stable _ _ λ no.
+            let b = r_total _ _ no in
+            (RS.lin (b ✕ b RS.& b ✕ c0 RS.& sq RS.& x_low RS.& w_low RS.& w_high RS.& w_high ✕ w_low) (reify RS.atom) unfold RS.follows in tt) in
+    let c_top : (Real.◌≤◌ c (Real.rat (nat (2 ^ 12)))) =
+          r_stable _ _ λ no.
+            let b = r_total _ _ no in
+            (RS.lin (b ✕ b RS.& b RS.& sq RS.& x_high) (reify RS.atom) unfold RS.follows in tt) in
+    ( ( r_stable _ _ λ no.
+          let b = r_total _ _ no in
+          (RS.lin (b ✕ y0 RS.& b ✕ c0 RS.& b RS.& sq RS.& near1 RS.& c_big RS.& c0 ✕ c_top RS.& w_low) (reify RS.atom) unfold RS.follows in tt) ),
+      ( r_stable _ _ λ no.
+          let b = r_total _ _ no in
+          (RS.lin (b ✕ y0 RS.& b ✕ c0 RS.& b RS.& y0 RS.& sq RS.& near2 RS.& c_big RS.& c0 ✕ c_top RS.& w_low) (reify RS.atom) unfold RS.follows in tt) ) )
+
+-- The value of each step of the sound speed, and the argument against gamma p / r
+sound_steps : (gamma r m e : Float)
+    → GammaDomain gamma → StateDomain gamma r m e
+    → (c : ℚ) × (val (sound_ieee gamma r (pressure_ieee gamma r m e)) ≡ c)
+      × (Within c (nat (2 ^ 12)) × (Q.◌≤◌ (nat 0) c))
+      × Within (Q.◌-◌ (Q.◌*◌ c c) (arg_q gamma r m e)) (Q.◌+◌ (Q.◌*◌ (Q.◌*◌ (val gamma) (inv (val r))) (1 // (2 ^ 36))) (Q.◌*◌ (arg_q gamma r m e) (1 // (2 ^ 49))))
+      × ((Q.◌≤◌ (Q.◌*◌ (Q.◌*◌ (val gamma) (inv (val r))) (1 // (2 ^ 11))) (arg_q gamma r m e)) × (Q.◌≤◌ (arg_q gamma r m e) (nat (2 ^ 22)))
+          × (Q.◌≤◌ (1 // (2 ^ 4)) (Q.◌*◌ (val gamma) (inv (val r)))) × (Q.◌≤◌ (Q.◌*◌ (val gamma) (inv (val r))) (nat (2 ^ 8))))
+sound_steps gamma r m e g_in s_in =
+    let ((r_fin, r1, r2), _, _) = box r m e s_in.0 in
+    let ((g1, g2), (p_low, p_high), _, _) = exact_sizes gamma r m e g_in s_in in
+    let g_fin = (gamma_sized gamma g_in).0 in
+    let p1 = pressure_ieee gamma r m e in
+    let p_fin = (pressure_sized gamma r m e g_in s_in.0).0 in
+    let p_near = pressure_tight gamma r m e g_in s_in in
+    let r_pos = nonzero r r1 in
+    let v = inv (val r) in
+    let v_pos = inv-pos (val r) r_pos in
+    let v_high = inverse_high (val r) (nat 16) r_pos (lin (r1) (reify atom) unfold follows in tt) in
+    let rv = mul-inv_of_pos (val r) r_pos in
+    let v0 : (Q.◌≤◌ (nat 0) v) = (lin (v_pos) (reify atom) unfold follows in tt) in
+    let v_low : (Q.◌≤◌ (1 // (2 ^ 4)) v) = (lin (rv & r2 ✕ v0) (reify atom) unfold follows in tt) in
+    let big : Bound (nat (2 ^ 40)) = ((lin (tt) (reify atom) unfold follows in tt), (lin (tt) (reify atom) unfold follows in tt)) in
+    let p1_in : Within (val p1) (Q.◌+◌ (nat (2 ^ 14)) (nat 1)) = ((lin (p_low & p_near.0) (reify atom) unfold follows in tt), (lin (p_high & p_near.1) (reify atom) unfold follows in tt)) in
+    let g_size : Within (val gamma) (nat 16) = ((lin (g1) (reify atom) unfold follows in tt), g2) in
+    let v_size : Within v (nat 16) = ((lin (v_low) (reify atom) unfold follows in tt), v_high) in
+    let gp = product_within _ _ _ _ g_size p1_in in
+    let (a_fin, a_is) = mul_val binary64 gamma p1 g_fin p_fin (in_range _ _ big ((lin (gp.0) (reify atom) unfold follows in tt), (lin (gp.1) (reify atom) unfold follows in tt))) in
+    let a_near = turned _ _ gp in
+    let a_size : Within (val (Ieee.mul binary64 gamma p1)) (nat (2 ^ 19)) =
+          ((lin (a_is & a_near.0 & gp.0) (reify atom) unfold follows in tt), (lin (a_is & a_near.1 & gp.1) (reify atom) unfold follows in tt)) in
+    let av = product_within _ _ _ _ a_size v_size in
+    let (x_fin, x_is) = div_val binary64 (Ieee.mul binary64 gamma p1) r a_fin r_fin (λ z. (lin (z & r1) (reify atom) unfold follows in tt))
+          (in_range _ _ big ((lin (av.0) (reify atom) unfold follows in tt), (lin (av.1) (reify atom) unfold follows in tt))) in
+    let (x_near, (k1, k2, k3, k4)) = arg_near (val gamma) (prs_q gamma r m e) v (val p1) _ _
+          g1 g2 v_low v_high p_low p_high p_near a_is x_is in
+    let x = val (Ieee.div binary64 (Ieee.mul binary64 gamma p1) r) in
+    let x_low : (Q.◌≤◌ (1 // (2 ^ 16)) x) = (lin (x_near.0 & k1 & k2 & k3 & k4) (reify atom) unfold follows in tt) in
+    let x_high : (Q.◌≤◌ x (nat (2 ^ 23))) = (lin (x_near.1 & k1 & k2 & k3 & k4) (reify atom) unfold follows in tt) in
+    let x0 : (Q.◌≤◌ (nat 0) x) = (lin (x_low) (reify atom) unfold follows in tt) in
+    let t = root_to_round_near x in
+    let r0 = root_nonneg x in
+    let r_top = from_square (root x) (nat 3000) (lin (tt) (reify atom) unfold follows in tt) (lin ((root_squares x x0).0 & x_high) (reify atom) unfold follows in tt) in
+    let (s_fin, s_is) = sqrt_val binary64 _ x_fin x0
+          (in_range _ _ big ((lin (t & r0) (reify atom) unfold follows in tt), (lin (t & r_top.1) (reify atom) unfold follows in tt))) in
+    let (sq, c_in, c0) = root_sq_near x _ x_low x_high s_is in
+    ( _, refl, (c_in, c0),
+      ((lin (sq.0 & x_near.0 & x_near.1 & k1 & k3) (reify atom) unfold follows in tt), (lin (sq.1 & x_near.0 & x_near.1 & k1 & k3) (reify atom) unfold follows in tt)),
+      (k1, k2, k3, k4) )
+
+abs_near : (a b e : ℚ) → Within (Q.◌-◌ a b) e → Within (Q.◌-◌ (Q.abs a) (Q.abs b)) e
+abs_near a b e (low, high) =
+    let ab = abs-≤ ℚ_algebra (Q.◌-◌ a b) e high (lin (low) (reify atom) unfold follows in tt) in
+    let ba = abs-≤ ℚ_algebra (Q.◌-◌ b a) e (lin (low) (reify atom) unfold follows in tt) (lin (high) (reify atom) unfold follows in tt) in
+    let one : (Q.◌≤◌ (Q.abs a) (Q.◌+◌ (Q.abs (Q.◌-◌ a b)) (Q.abs b))) =
+          subst (λ z. Q.◌≤◌ (Q.abs z) (Q.◌+◌ (Q.abs (Q.◌-◌ a b)) (Q.abs b))) (back a b) (abs-add ℚ_algebra (Q.◌-◌ a b) b) in
+    let two : (Q.◌≤◌ (Q.abs b) (Q.◌+◌ (Q.abs (Q.◌-◌ b a)) (Q.abs a))) =
+          subst (λ z. Q.◌≤◌ (Q.abs z) (Q.◌+◌ (Q.abs (Q.◌-◌ b a)) (Q.abs a))) (back b a) (abs-add ℚ_algebra (Q.◌-◌ b a) a) in
+    ((lin (two & ba) (reify atom) unfold follows in tt), (lin (one & ab) (reify atom) unfold follows in tt))
+  where
+    back : (x y : ℚ) → (Q.◌+◌ (Q.◌-◌ x y) y) ≡ x
+    back x y = (QS.ring (reify QS.atom) unfold QS.alike in tt)
+
+-- The exact argument in ℝ
+arg_real : (gamma r m e : Float)
+    → Real.rat (arg_q gamma r m e) ≡ (Real.◌*◌ (Real.◌*◌ (real gamma) (cell_prs gamma r m e)) (Real.rat (inv (val r))))
+arg_real gamma r m e =
+    rat-mul _ _
+    ∙ ap (λ z. Real.◌*◌ z (Real.rat (inv (val r))))
+        (rat-mul _ _ ∙ ap (Real.◌*◌ (real gamma)) (prs_real gamma r m e))
+
+sound_near : (gamma r m e : Float)
+    → GammaDomain gamma → StateDomain gamma r m e
+    → ((Real.◌≤◌ (Real.◌-◌ (real (sound_ieee gamma r (pressure_ieee gamma r m e))) (cell_snd gamma r m e)) (Real.rat (1 // (2 ^ 25)))))
+      × ((Real.◌≤◌ (Real.◌-◌ (cell_snd gamma r m e) (real (sound_ieee gamma r (pressure_ieee gamma r m e)))) (Real.rat (1 // (2 ^ 25)))))
+sound_near gamma r m e g_in s_in =
+    let (c, c_is, (_, c0), (n1, n2), (k1, k2, k3, k4)) = sound_steps gamma r m e g_in s_in in
+    let x = arg_q gamma r m e in
+    let w = (Q.◌*◌ (val gamma) (inv (val r))) in
+    let x_is = arg_real gamma r m e in
+    let x0 : (Q.◌≤◌ (nat 0) x) = (lin (k1 & k3) (reify atom) unfold follows in tt) in
+    let root_is = sqrt-mul-sqrt_of_nonneg _ (subst (Real.◌≤◌ Real.𝟘) x_is (rat_nonneg _ x0)) ∙ sym x_is in
+    let made = root_close (cell_snd gamma r m e) (Real.rat x) (Real.rat w) (Real.rat c)
+          (sqrt_nonneg _) root_is (rat_nonneg _ c0)
+          (subst (λ z. Real.◌≤◌ z (Real.rat x)) (rat-mul _ _) (rat_mono _ _ k1))
+          (rat_mono _ _ k3) (rat_mono _ _ k4) (rat_mono _ _ k2)
+          (upper x w (Q.◌*◌ c c) _ (rat-mul c c) (lin (n2) (reify atom) unfold follows in tt))
+          (lower x w (Q.◌*◌ c c) _ (rat-mul c c) (lin (n1) (reify atom) unfold follows in tt)) in
+    subst (λ z. ((Real.◌≤◌ (Real.◌-◌ (Real.rat z) (cell_snd gamma r m e)) (Real.rat (1 // (2 ^ 25))))) × ((Real.◌≤◌ (Real.◌-◌ (cell_snd gamma r m e) (Real.rat z)) (Real.rat (1 // (2 ^ 25))))))
+      (sym c_is) made
+  where
+    bound_is : (x w : ℚ) → Real.rat {R = ℝ} (Q.◌+◌ (Q.◌*◌ w (1 // (2 ^ 36))) (Q.◌*◌ x (1 // (2 ^ 49)))) ≡ (Real.◌+◌ (Real.◌*◌ (Real.rat w) (Real.rat (1 // (2 ^ 36)))) (Real.◌*◌ (Real.rat x) (Real.rat (1 // (2 ^ 49)))))
+    bound_is x w = rat-add _ _ ∙ ap₂ Real.◌+◌ (rat-mul _ _) (rat-mul _ _)
+    upper : (x w s : ℚ) (t : ℝ) → Real.rat {R = ℝ} s ≡ t → (Q.◌≤◌ (Q.◌-◌ s x) (Q.◌+◌ (Q.◌*◌ w (1 // (2 ^ 36))) (Q.◌*◌ x (1 // (2 ^ 49)))))
+        → (Real.◌≤◌ (Real.◌-◌ t (Real.rat x)) (Real.◌+◌ (Real.◌*◌ (Real.rat w) (Real.rat (1 // (2 ^ 36)))) (Real.◌*◌ (Real.rat x) (Real.rat (1 // (2 ^ 49))))))
+    upper x w s t s_is h =
+        (RS.lin (RS.of_≡ s_is RS.& RS.of_≡ (rat-sub s x) RS.& RS.of_≡ (bound_is x w) RS.& rat_mono _ _ h) (reify RS.atom) unfold RS.follows in tt)
+    lower : (x w s : ℚ) (t : ℝ) → Real.rat {R = ℝ} s ≡ t → (Q.◌≤◌ (Q.◌-◌ x s) (Q.◌+◌ (Q.◌*◌ w (1 // (2 ^ 36))) (Q.◌*◌ x (1 // (2 ^ 49)))))
+        → (Real.◌≤◌ (Real.◌-◌ (Real.rat x) t) (Real.◌+◌ (Real.◌*◌ (Real.rat w) (Real.rat (1 // (2 ^ 36)))) (Real.◌*◌ (Real.rat x) (Real.rat (1 // (2 ^ 49))))))
+    lower x w s t s_is h =
+        (RS.lin (RS.of_≡ s_is RS.& RS.of_≡ (rat-sub x s) RS.& RS.of_≡ (bound_is x w) RS.& rat_mono _ _ h) (reify RS.atom) unfold RS.follows in tt)
+
+pub sound_fp_error : (gamma r m e : Float)
+    → GammaDomain gamma → StateDomain gamma r m e
+    → Real.◌≤◌ (Real.abs (Real.◌-◌ (real (sound_ieee gamma r (pressure_ieee gamma r m e))) (cell_snd gamma r m e)))
+        (Real.rat (1 // (2 ^ 25)))
+sound_fp_error gamma r m e g_in s_in =
+    let (a, b) = sound_near gamma r m e g_in s_in in
+    abs_le _ _ (RS.lin (b) (reify RS.atom) unfold RS.follows in tt) a
+
+-- |u| + c
+wave_parts : (gamma r m e : Float)
+    → GammaDomain gamma → StateDomain gamma r m e
+    → Within (Q.◌-◌ (val (cell_wave gamma r m e)) (Q.◌+◌ (Q.abs (vel_q r m)) (val (sound_ieee gamma r (pressure_ieee gamma r m e))))) (1 // (2 ^ 38))
+      × Within (val (cell_wave gamma r m e)) (nat (2 ^ 13))
+wave_parts gamma r m e g_in s_in =
+    let (_, _, _, u_in) = exact_sizes gamma r m e g_in s_in in
+    let u_near = velocity_tight gamma r m e g_in s_in in
+    let (c, c_is, (c_in, _), _, _) = sound_steps gamma r m e g_in s_in in
+    let u1 = velocity_ieee r m in
+    let c1 = sound_ieee gamma r (pressure_ieee gamma r m e) in
+    let (a_fin, a_is) = abs_val u1 (velocity_sized r m e s_in.0).0 in
+    let c_fin = (sound_pos gamma r m e g_in s_in).0 in
+    let u1_in : Within (val u1) (nat 257) = ((lin (u_in.0 & u_near.0) (reify atom) unfold follows in tt), (lin (u_in.1 & u_near.1) (reify atom) unfold follows in tt)) in
+    let a_top = abs-≤ ℚ_algebra (val u1) (nat 257) u1_in.1 (lin (u1_in.0) (reify atom) unfold follows in tt) in
+    let a_low = abs_nonneg ℚ_algebra (val u1) in
+    let a = val (with_sign false u1) in
+    let sum_in : Within (Q.◌+◌ a (val c1)) (nat 5000) =
+          ((lin (a_is & c_is & a_low & c_in.0) (reify atom) unfold follows in tt), (lin (a_is & c_is & a_top & c_in.1) (reify atom) unfold follows in tt)) in
+    let big : Bound (nat (2 ^ 40)) = ((lin (tt) (reify atom) unfold follows in tt), (lin (tt) (reify atom) unfold follows in tt)) in
+    let (_, w_is) = add_val binary64 _ c1 a_fin c_fin (in_range _ _ big ((lin (sum_in.0) (reify atom) unfold follows in tt), (lin (sum_in.1) (reify atom) unfold follows in tt))) in
+    let w_near = turned _ _ sum_in in
+    let u_abs = abs_near _ _ _ u_near in
+    ( ((lin (w_is & a_is & w_near.0 & u_abs.0) (reify atom) unfold follows in tt), (lin (w_is & a_is & w_near.1 & u_abs.1) (reify atom) unfold follows in tt)),
+      ((lin (w_is & w_near.0 & sum_in.0) (reify atom) unfold follows in tt), (lin (w_is & w_near.1 & sum_in.1) (reify atom) unfold follows in tt)) )
+
+wave_close : (gamma r m e : Float)
+    → GammaDomain gamma → StateDomain gamma r m e
+    → WaveNear 24 gamma r m e (cell_wave gamma r m e)
+wave_close gamma r m e g_in s_in =
+    let (s1, s2) = sound_near gamma r m e g_in s_in in
+    let (off, _) = wave_parts gamma r m e g_in s_in in
+    let (o1, o2) = of_abs_le _ _ (near_real _ _ _ _ off
+          (rat-add _ _ ∙ ap (λ z. Real.◌+◌ z (real (sound_ieee gamma r (pressure_ieee gamma r m e))))
+            (rat-abs (vel_q r m) ∙ ap Real.abs (vel_real r m)))) in
+    abs_le _ _ (RS.lin (o1 RS.& s2) (reify RS.atom) unfold RS.follows in tt) (RS.lin (o2 RS.& s1) (reify RS.atom) unfold RS.follows in tt)
 
 -- On the domain the pressure is better than on the box.
 pub pressure_domain_error : (gamma r m e : Float)
@@ -1571,7 +1813,8 @@ cell_flux_f64-returns known =
         (moved (2 ^ 42) _ _ en_is en_in, en_is),
         (moved (2 ^ 42) _ _ wave_is wave_in, wave_is,
           subst (λ z. Real.◌≤◌ Real.𝟘 (real z)) (sym wave_is) wave_low) ),
-      flux_moved _ _ _ _ _ _ _ _ mom_is en_is (flux_close _ _ _ _ known.requires.0 known.requires.1) )
+      flux_moved _ _ _ _ _ _ _ _ mom_is en_is (flux_close _ _ _ _ known.requires.0 known.requires.1),
+      subst (WaveNear 24 _ _ _ _) (sym wave_is) (wave_close _ _ _ _ known.requires.0 known.requires.1) )
 
 pub cell_checks-cell_flux_f64-f-requires : cell_checks-cell_flux_f64-f-requires-goal
 cell_checks-cell_flux_f64-f-requires known =
