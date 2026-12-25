@@ -209,6 +209,42 @@ Scrivi `docs/PHASE1S_REPORT.md`, con parole semplici:
 Poi fermati. La fase seguente la scelgo io.
 ~~~
 
+**Owner addition 2026-12-25 (Phase 1S, changes `S1-5` and the final report), full text as given:**
+
+````text
+AGGIUNTA DEL PROPRIETARIO alla Fase 1S (2026-12-25). Non fermare il lavoro in corso.
+Scrivi questa aggiunta in `docs/STATUS.md` accanto alla decisione della 1S.
+Valgono le regole della MODALITÀ NOTTE: niente domande.
+
+=== PERCHÉ ===
+I limiti della 1B in cima alla catena valgono solo per un caso: 80 celle, gamma 2,
+`dx = 1/80`, CFL 0.4, tempo finale `1/8`. Così servono poco. Voglio sapere quanto di
+quei limiti diventa generale sullo scheletro nuovo.
+
+=== COSA CAMBIA IN `S1-5` ===
+1. Per ogni limite della 1B (`F1-1` ... `F1-8`) scrivi una tabella con una riga per
+   parametro: numero di celle, gamma, `dx`, CFL, tempo finale, stato iniziale, scatola
+   del dominio. Per ogni parametro di' se è LIBERO o FISSO.
+2. Per ogni parametro FISSO scrivi la causa esatta, una di queste:
+   - è una costante nel codice;
+   - la prova usa quel numero (di' dove);
+   - è un limite di Rattle (di' quale).
+   E scrivi quanto costa liberarlo: poco, medio, molto, con il motivo.
+3. Dove costa poco, porta il limite sullo scheletro con il parametro libero.
+   Primo candidato: i totali (`F1-6`, `F1-8`) con il numero di celle e il tempo finale
+   liberi. Se il limite dipende dal parametro, scrivi la formula, non un numero.
+4. Nessun limite già chiuso diventa più debole. Se liberare un parametro richiede un
+   limite più largo, tieni anche quello vecchio.
+5. Solo una stima, senza farlo: cosa serve per chiudere il buco del margine di `F1-7`
+   (il passo esatto ha il margine)? Di' se si chiude sul dominio di oggi o se serve un
+   dominio più stretto, e perché.
+
+=== NEL RAPPORTO `docs/PHASE1S_REPORT.md` ===
+Aggiungi una sezione "Quanto sono generali i limiti di arrotondamento", con la tabella
+del punto 1 e una frase finale chiara: con lo scheletro di oggi, per quali casi
+(celle, gamma, CFL, tempo finale) posso dichiarare i limiti senza lavoro nuovo.
+````
+
 ## Host Environment & Resource Log
 
 - **CPU:** Intel Core i7-9700 (8 cores, AVX2 + FMA, no AVX-512)
