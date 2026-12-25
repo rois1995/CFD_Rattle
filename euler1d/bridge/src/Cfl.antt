@@ -1,0 +1,56 @@
+-- Phase 1A (E1-5): positivity of the periodic Euler step when dt follows the largest wave speed.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌≤◌ as ◌≤ℕ◌
+use euler_bridge.Bridge as Bridge
+from euler_bridge.Statement use Admissible, left, right, speed, step_en, step_mom, step_rho
+use native.Nat as Nat
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use rat, whole, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+use reals.Field.FieldLaws as F
+from reals.Field.Solve use algebra, fold-rat, follows, lin, over, reify, ◌&◌
+from reals.Rational.Rat use ◌//◌
+from std.Path use subst, ◌≡◌
+
+right_left : (n k : ℕ) → k ≤ℕ n → right n (left n k) ≡ k
+unfolding left
+right_left n zero _ = Nat.mod_self (suc n)
+right_left n (suc k) h = Nat.mod-eq_of_lt omega
+
+left_in : (n k : ℕ) → k ≤ℕ n → left n k ≤ℕ n
+unfolding left
+left_in n zero _ = omega
+left_in n (suc k) h = omega
+
+-- lam a ≤ lam s and lam b ≤ lam s with lam s ≤ 1 give lam (a + b) ≤ 2.
+two_faces : (lam s a b : ℝ)
+    → 𝟘 ≤ lam * (s - a) → 𝟘 ≤ lam * (s - b) → lam * s ≤ 𝟙 → lam * (a + b) ≤ whole 2
+two_faces =
+    over (algebra ℝ) 4 _ λ ρ. simp (reify, fold-rat ρ) λ h k l. lin (h & k & l) unfold follows in tt
+
+gap : (s a : ℝ) → a ≤ s → 𝟘 ≤ s - a
+gap = over (algebra ℝ) 2 _ λ ρ. simp (reify, fold-rat ρ) λ h. lin h unfold follows in tt
+
+-- `s` is not below any face speed and lam s ≤ 1 (the reference case takes lam s ≤ 0.4). Then every
+-- new cell has density > 0, and pressure > 0 for the velocity v with rho' v = m'.
+pub euler_step_positive : (n : ℕ) (gamma lam s : ℝ) (rho mom en vel prs snd : ℕ → ℝ)
+    → 𝟙 < gamma
+    → 𝟘 ≤ lam
+    → lam * s ≤ 𝟙
+    → ((k : ℕ) → k ≤ℕ n → Admissible gamma (rho k) (mom k) (en k) (vel k) (prs k) (snd k))
+    → ((k : ℕ) → k ≤ℕ n → speed vel snd k (right n k) ≤ s)
+    → (i : ℕ)
+    → i ≤ℕ n
+    → (𝟘 < step_rho n lam rho mom en vel prs snd i)
+      × ((v : ℝ)
+          → step_rho n lam rho mom en vel prs snd i * v ≡ step_mom n lam rho mom en vel prs snd i
+          → 𝟘 < (gamma - 𝟙) * (step_en n lam rho mom en vel prs snd i
+              - step_mom n lam rho mom en vel prs snd i * v * rat (1 // 2)))
+euler_step_positive n gamma lam s rho mom en vel prs snd g_gt lam_low cfl cells fastest =
+    Bridge.euler_step_admissible n gamma lam rho mom en vel prs snd g_gt lam_low cells λ k h.
+      let from_left = subst (λ j. speed vel snd (left n k) j ≤ s) (right_left n k h)
+            (fastest (left n k) (left_in n k h)) in
+      two_faces lam s _ _
+        (F.mul_nonneg lam _ lam_low (gap s _ from_left))
+        (F.mul_nonneg lam _ lam_low (gap s _ (fastest k h)))
+        cfl

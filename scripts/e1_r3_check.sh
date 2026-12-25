@@ -2,7 +2,7 @@
 # Phase 1A Risk 3 (E1-R3): bridge three CFD_Lean 1D Euler theorems (pin ae314335) to native
 # reals.Dedekind.ℝ. Compiles euler1d/bridge/CFDEulerBridge.lean on top of phase0a/bridge/CFDBridge.lean,
 # translates its three theorems with scripts/phase0a_translate.sh, and checks euler1d/bridge/src
-# with antt and with antt-core --kernel both.
+# with antt and with antt-core --kernel both. Also covers euler_bridge.Cfl.euler_step_positive (E1-5).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -237,6 +237,7 @@ if ! run_timed "bridge_antt_core_both" "$CORE_OUT" \
   --show euler_bridge.Bridge.euler_face_consistent \
   --show euler_bridge.Bridge.euler_pressure_of_primitive \
   --show euler_bridge.Bridge.euler_step_admissible \
+  --show euler_bridge.Cfl.euler_step_positive \
   "$WORK_ML/cache"; then
   tail -n 60 "$CORE_OUT"
   echo "ERROR: antt-core --kernel both failed on bridge" >&2
@@ -268,11 +269,11 @@ if not axiom_lines:
     raise SystemExit("ERROR: no axioms found in antt-core output")
 Path(sys.argv[2]).write_text("\n".join(axiom_lines) + "\n", "utf-8")
 
-# Exact statements of the three theorems, and of every definition they use from Statement.antt
+# Exact statements of the four theorems, and of every definition they use from Statement.antt
 shown = sorted({ln for ln in lines if ln.startswith('"euler_bridge.')})
 expected = sorted(Path(sys.argv[3]).read_text("utf-8").splitlines())
-if sum(ln.startswith('"euler_bridge.Bridge.euler_') for ln in expected) != 3:
-    raise SystemExit("ERROR: signatures.txt must hold 3 theorem statements")
+if sum(ln.startswith(('"euler_bridge.Bridge.euler_', '"euler_bridge.Cfl.euler_')) for ln in expected) != 4:
+    raise SystemExit("ERROR: signatures.txt must hold 4 theorem statements")
 if shown != expected:
     for ln in sorted(set(shown) ^ set(expected)):
         print(("+ " if ln in shown else "- ") + ln[:400])
@@ -284,7 +285,8 @@ PY
 # 7. Per-theorem antt-core --hashes --kernel proved --show attribution
 phase0a_guard "${GUARD_DIRS[@]}"
 for sym in ml.Base.Choice.eps_exists euler_bridge.Bridge.euler_face_consistent \
-  euler_bridge.Bridge.euler_pressure_of_primitive euler_bridge.Bridge.euler_step_admissible; do
+  euler_bridge.Bridge.euler_pressure_of_primitive euler_bridge.Bridge.euler_step_admissible \
+  euler_bridge.Cfl.euler_step_positive; do
   ATTR_OUT="$(antt-core --hashes --kernel proved -j "${JOBS:-2}" --memory-limit 8GiB --step-limit 500000000 \
     --arena-nodes 1073741823 --allow-native-ext nat \
     --allow-axioms Prim.Axiom.ac,Prim.Axiom.lem,coded.Choice.eps \
