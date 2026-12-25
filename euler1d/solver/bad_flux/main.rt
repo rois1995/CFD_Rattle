@@ -511,8 +511,10 @@ pub fn reference_e() -> [f64; 80]
     ]
 }
 
-/// 0: every step stayed in the domain, the end time was reached, and the result is that of CFD_Lean.
-/// 1: a state or a step size left the domain. 2: another result than CFD_Lean.
+/// 0: every step stayed in the domain, and after 95 steps the end time was reached and the result is
+/// equal to the reference table.
+/// 1: a state or a step size left the domain, or 200 steps were not enough.
+/// 2: another number of steps, or a result that is not equal to the reference table.
 #[total]
 pub fn main() -> u8
     ensures { result ≡ 0 → specs.GoodRun }

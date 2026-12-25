@@ -1,0 +1,31 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (21 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.710s, Critical Path: 0.06s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=1s peak_combined_rss_kb=561304
+NEGATIVE_TEST[euler1d_solver.bad_domain]=PASS (rc=1, proof run_f64-loop-i-preserved, proofs/Lib.antt:1566-1598)
+error: as printed, the two types first differ where one has `two_f` (expected), right after `AllStates`, and the other has `(Bits.of_bits binary64 4611686018427387904)` (found)
+    --> euler1d/solver/proofs/Lib.antt:1587:23
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=41684389888 free_4tb_end=41684365312 free_ssd_start=71965458432 free_ssd_end=71965384704
+E1_SOLVER_STATUS[E1-6]=PASS
+Build completed successfully (11378 jobs).
+METRIC[fv1d_lake_build]: elapsed=4s
+euler Rusanov / first-order / forward-euler  N = 80  steps = 95  time = 1.250000000000e-1
+L1 errors = 2.222742272160e-2 4.445484544320e-2 4.445484544320e-2
+TABLES_EQUAL_CFD_LEAN=PASS (6 tables, 480 values, steps 0 and 95)
+E1_6_TABLES_STATUS=PASS
