@@ -1,0 +1,65 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (11 files)
+CONTRACTS_AND_SPECS_OK=PASS (11 blocks)
+SAME_TEXT[burgers/specs/Lib.antt / burgers1d/specs/Lib.antt]=PASS (12 definitions)
+SAME_TEXT[burgers/src/main.rt / burgers1d/src/main.rt]=PASS (1 definitions)
+SAME_TEXT[burgers_turns/src/main.rt / blocks1d/burgers/src/main.rt]=PASS (2 definitions)
+SAME_TEXT[burgers_concrete/src/main.rt / burgers1d/src/main.rt]=PASS (5 definitions)
+SAME_TEXT[burgers_concrete/src/main.rt / blocks1d/burgers_turns/src/main.rt]=PASS (4 definitions)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/burgers:blocks1d_burgers (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/burgers:blocks1d_burgers (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/burgers:blocks1d_burgers (2 packages loaded, 175 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/burgers:blocks1d_burgers up-to-date:
+  bazel-bin/blocks1d/burgers/blocks1d_burgers
+INFO: Elapsed time: 0.855s, Critical Path: 0.06s
+INFO: 1 process: 63 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[burgers:blocks1d_burgers]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/burgers_turns:blocks1d_burgers_turns (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/burgers_turns:blocks1d_burgers_turns (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/burgers_turns:blocks1d_burgers_turns (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/burgers_turns:blocks1d_burgers_turns up-to-date:
+  bazel-bin/blocks1d/burgers_turns/blocks1d_burgers_turns
+INFO: Elapsed time: 0.295s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[burgers_turns:blocks1d_burgers_turns]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/burgers_concrete:blocks1d_burgers_concrete (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/burgers_concrete:blocks1d_burgers_concrete (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/burgers_concrete:blocks1d_burgers_concrete (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/burgers_concrete:blocks1d_burgers_concrete up-to-date:
+  bazel-bin/blocks1d/burgers_concrete/blocks1d_burgers_concrete
+INFO: Elapsed time: 0.304s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[burgers_concrete:blocks1d_burgers_concrete]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=2s peak_combined_rss_kb=560232
+NEGATIVE_TEST[burgers:blocks1d_burgers.bad_order]=PASS (rc=1, proof step_burgers_1d-returns, burgers/proofs/Lib.antt:334-369)
+error: computed as far as they go, the two types differ only where one has `0` (expected) and the other has `1` (found)
+   --> blocks1d/burgers/proofs/Lib.antt:354:25
+found 1 error
+NEGATIVE_TEST[burgers:blocks1d_burgers.bad_value]=PASS (rc=1, proof main-returns, burgers/proofs/Lib.antt:400-441)
+error: computed as far as they go, the two types first differ where one has `3` (expected) and the other has `1` (found)
+   --> blocks1d/burgers/proofs/Lib.antt:438:101
+found 1 error
+TIME[burgers_concrete:blocks1d_burgers_concrete]: median=0.037098s min=0.035269s max=0.041921s runs=21
+TIME[burgers_turns:blocks1d_burgers_turns]: median=0.036144s min=0.034852s max=0.039652s runs=21
+RATIO[burgers_turns:blocks1d_burgers_turns / burgers_concrete:blocks1d_burgers_concrete]=0.9743 limit=1.10 PASS
+S1_DISK: free_4tb_start=40403234816 free_4tb_end=40403230720 free_ssd_start=71517986816 free_ssd_end=71518277632
+S1_STATUS[S1-4]=PASS
