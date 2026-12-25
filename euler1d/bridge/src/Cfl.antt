@@ -31,7 +31,7 @@ two_faces =
 gap : (s a : ℝ) → a ≤ s → 𝟘 ≤ s - a
 gap = over (algebra ℝ) 2 _ λ ρ. simp (reify, fold-rat ρ) λ h. lin h unfold follows in tt
 
--- `s` is not below any face speed and lam s ≤ 1 (the reference case takes lam s ≤ 0.4). Then every
+-- `s` is not below any face speed and lam s ≤ 1 (in exact reals the reference case takes lam s ≤ 0.4; background, not checked). Then every
 -- new cell has density > 0, and pressure > 0 for the velocity v with rho' v = m'.
 pub euler_step_positive : (n : ℕ) (gamma lam s : ℝ) (rho mom en vel prs snd : ℕ → ℝ)
     → 𝟙 < gamma
