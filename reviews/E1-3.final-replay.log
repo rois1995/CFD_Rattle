@@ -1,0 +1,192 @@
+SHA: ad46721aef3949ee29916fe802cd8ec1bde30ae1
+START_TS: 2026-12-25 03:30:45
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (15 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Starting local Bazel server (9.3.1) and connecting to it...
+INFO: Starting clean (this may take a while). Use --async if the clean takes more than several minutes.
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (2 packages loaded)
+Analyzing: target //euler1d/solver:euler1d_solver (5 packages loaded, 6 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (5 packages loaded, 6 targets configured)
+
+Analyzing: target //euler1d/solver:euler1d_solver (40 packages loaded, 1861 targets configured)
+
+Analyzing: target //euler1d/solver:euler1d_solver (53 packages loaded, 4499 targets configured)
+
+Analyzing: target //euler1d/solver:euler1d_solver (64 packages loaded, 4501 targets configured)
+
+Analyzing: target //euler1d/solver:euler1d_solver (114 packages loaded, 4534 targets configured)
+
+Analyzing: target //euler1d/solver:euler1d_solver (144 packages loaded, 6099 targets configured)
+
+Analyzing: target //euler1d/solver:euler1d_solver (167 packages loaded, 7947 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (174 packages loaded, 8298 targets configured).
+[1 / 1] no actions running
+[5 / 59] [Prepa] Action external/rattle+/bazel/stated_logic.hashes
+[8 / 59] Executing genrule @@rattle+//:bootstrapped; 0s linux-sandbox
+[9 / 59] Checking the logic of @rattle//bazel:checked_logic; 0s linux-sandbox ... (2 actions, 1 running)
+[9 / 59] Checking the logic of @rattle//bazel:checked_logic; 11s linux-sandbox ... (2 actions, 1 running)
+[9 / 59] Checking the logic of @rattle//bazel:checked_logic; 41s linux-sandbox ... (2 actions, 1 running)
+[9 / 59] Checking the logic of @rattle//bazel:checked_logic; 48s linux-sandbox ... (2 actions running)
+[11 / 59] Checking the theorem of @rattle//library/core:core.tests; 0s linux-sandbox ... (2 actions, 1 running)
+[11 / 59] Checking the theorem of @rattle//library/core:core.tests; 1s linux-sandbox ... (2 actions running)
+[12 / 59] Running the interface step of @rattle//library/core:core; 2s linux-sandbox ... (2 actions running)
+[13 / 59] Checking the contracts of @rattle//library/core:core; 1s linux-sandbox ... (2 actions, 1 running)
+[16 / 59] Checking the contracts of @rattle//library/core:core; 3s linux-sandbox ... (2 actions, 1 running)
+[18 / 59] Checking the contracts of @rattle//library/core:core; 4s linux-sandbox ... (2 actions, 1 running)
+[22 / 59] Checking the contracts of @rattle//library/core:core; 5s linux-sandbox ... (2 actions running)
+[23 / 59] Checking the contracts of @rattle//library/core:core; 7s linux-sandbox ... (2 actions running)
+[24 / 59] Checking the contracts of @rattle//library/core:core; 9s linux-sandbox ... (2 actions, 1 running)
+[25 / 59] Checking the contracts of @rattle//library/core:core; 10s linux-sandbox ... (2 actions running)
+[26 / 59] Checking the contracts of @rattle//library/core:core; 11s linux-sandbox ... (2 actions running)
+[26 / 59] Checking the contracts of @rattle//library/core:core; 22s linux-sandbox ... (2 actions running)
+[27 / 59] Checking the contracts of @rattle//library/core:core; 25s linux-sandbox
+[27 / 59] Checking the contracts of @rattle//library/core:core; 37s linux-sandbox
+[27 / 59] Checking the contracts of @rattle//library/core:core; 67s linux-sandbox
+[28 / 59] [Prepa] Checking the theorem of @rattle//library/os:os.tests
+[30 / 59] Checking the theorem of @rattle//library/core:core; 1s linux-sandbox ... (2 actions running)
+[31 / 59] Checking the theorem of @rattle//library/core:core; 6s linux-sandbox ... (2 actions, 1 running)
+[32 / 59] Checking the theorem of @rattle//library/core:core; 7s linux-sandbox ... (2 actions running)
+[33 / 59] Checking the theorem of @rattle//library/core:core; 13s linux-sandbox ... (2 actions, 1 running)
+[34 / 59] Checking the theorem of @rattle//library/core:core; 15s linux-sandbox ... (2 actions running)
+[35 / 59] Checking the theorem of @rattle//library/core:core; 19s linux-sandbox ... (2 actions, 1 running)
+[35 / 59] Checking the theorem of @rattle//library/core:core; 21s linux-sandbox ... (2 actions running)
+[35 / 59] Checking the theorem of @rattle//library/core:core; 31s linux-sandbox ... (2 actions running)
+[35 / 59] Checking the theorem of @rattle//library/core:core; 61s linux-sandbox ... (2 actions running)
+[36 / 59] Checking the theorem of @rattle//library/core:core; 70s linux-sandbox
+[36 / 59] Checking the theorem of @rattle//library/core:core; 71s linux-sandbox ... (2 actions running)
+[37 / 59] Checking the theorem of @rattle//library/core:core; 74s linux-sandbox ... (2 actions, 1 running)
+[37 / 59] Checking the theorem of @rattle//library/core:core; 76s linux-sandbox ... (2 actions running)
+[38 / 59] Checking the theorem of @rattle//library/core:core; 77s linux-sandbox ... (2 actions, 1 running)
+[39 / 59] Checking the theorem of @rattle//library/core:core; 78s linux-sandbox ... (2 actions, 1 running)
+[39 / 59] Checking the theorem of @rattle//library/core:core; 80s linux-sandbox ... (2 actions running)
+[39 / 59] Checking the theorem of @rattle//library/core:core; 89s linux-sandbox ... (2 actions running)
+[40 / 59] Checking the theorem of @rattle//library/core:core; 90s linux-sandbox ... (2 actions running)
+[41 / 59] Checking the theorem of @rattle//library/core:core; 92s linux-sandbox ... (2 actions, 1 running)
+[41 / 59] Checking the theorem of @rattle//library/core:core; 94s linux-sandbox ... (2 actions running)
+[42 / 59] Checking the theorem of @rattle//library/core:core; 95s linux-sandbox ... (2 actions running)
+[43 / 59] Checking the theorem of @rattle//library/core:core; 96s linux-sandbox ... (2 actions running)
+[43 / 59] Checking the theorem of @rattle//library/core:core; 106s linux-sandbox ... (2 actions running)
+[44 / 59] Checking the theorem of @rattle//library/core:core; 128s linux-sandbox ... (2 actions, 1 running)
+[44 / 59] Checking the theorem of @rattle//library/core:core; 130s linux-sandbox ... (2 actions running)
+[45 / 59] Checking the theorem of @rattle//library/core:core; 131s linux-sandbox ... (2 actions, 1 running)
+[45 / 59] Checking the theorem of @rattle//library/core:core; 133s linux-sandbox ... (2 actions running)
+[45 / 59] Checking the theorem of @rattle//library/core:core; 143s linux-sandbox ... (2 actions running)
+[45 / 59] Checking the theorem of @rattle//library/core:core; 173s linux-sandbox ... (2 actions running)
+[45 / 59] Checking the theorem of @rattle//library/core:core; 233s linux-sandbox ... (2 actions running)
+[45 / 59] Checking the theorem of @rattle//library/core:core; 293s linux-sandbox ... (2 actions running)
+[45 / 59] Checking the theorem of @rattle//library/core:core; 353s linux-sandbox ... (2 actions running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 357s linux-sandbox ... (2 actions, 1 running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 358s linux-sandbox ... (2 actions running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 368s linux-sandbox ... (2 actions running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 398s linux-sandbox ... (2 actions running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 458s linux-sandbox ... (2 actions running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 518s linux-sandbox ... (2 actions running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 578s linux-sandbox ... (2 actions running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 638s linux-sandbox ... (2 actions running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 698s linux-sandbox ... (2 actions running)
+[46 / 59] Checking the theorem of @rattle//library/core:core; 758s linux-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/std:std; 416s linux-sandbox ... (2 actions, 1 running)
+[47 / 59] Checking the theorem of @rattle//library/std:std; 418s linux-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/std:std; 428s linux-sandbox ... (2 actions running)
+[47 / 59] Checking the theorem of @rattle//library/std:std; 458s linux-sandbox ... (2 actions running)
+[48 / 59] Checking the theorem of @rattle//library/std:std; 485s linux-sandbox ... (2 actions, 1 running)
+[48 / 59] Checking the theorem of @rattle//library/std:std; 486s linux-sandbox ... (2 actions running)
+[49 / 59] Checking the theorem of @rattle//library/std:std; 494s linux-sandbox ... (2 actions, 1 running)
+[49 / 59] Checking the theorem of @rattle//library/std:std; 495s linux-sandbox ... (2 actions running)
+[50 / 59] Checking the theorem of @rattle//library/std:std; 501s linux-sandbox ... (2 actions, 1 running)
+[50 / 59] Checking the theorem of @rattle//library/std:std; 502s linux-sandbox ... (2 actions running)
+[50 / 59] Checking the theorem of @rattle//library/std:std; 512s linux-sandbox ... (2 actions running)
+[50 / 59] Checking the theorem of @rattle//library/std:std; 542s linux-sandbox ... (2 actions running)
+[51 / 59] Checking the theorem of @rattle//library/std:std; 597s linux-sandbox ... (2 actions, 1 running)
+[51 / 59] Checking the theorem of @rattle//library/std:std; 599s linux-sandbox ... (2 actions running)
+[51 / 59] Checking the theorem of @rattle//library/std:std; 609s linux-sandbox ... (2 actions running)
+[52 / 59] Checking the theorem of @rattle//library/std:std; 610s linux-sandbox ... (2 actions running)
+[53 / 59] Checking the theorem of @rattle//library/std:std; 611s linux-sandbox ... (2 actions running)
+[53 / 59] Checking the theorem of @rattle//library/std:std; 621s linux-sandbox ... (2 actions running)
+[54 / 59] Checking the theorem of @rattle//library/std:std; 646s linux-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 657s linux-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 687s linux-sandbox
+[54 / 59] Checking the theorem of @rattle//library/std:std; 747s linux-sandbox
+[55 / 59] [Prepa] Checking the typing of @rattle//library/std:std
+[55 / 59] Checking the typing of @rattle//library/std:std; 1s linux-sandbox ... (2 actions running)
+[56 / 59] Checking the typing of @rattle//library/std:std; 7s linux-sandbox ... (2 actions, 1 running)
+[58 / 59] Checking the typing of @rattle//library/std:std; 8s linux-sandbox
+[58 / 59] Checking the typing of @rattle//library/std:std; 18s linux-sandbox
+[59 / 59] no actions running
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 1325.535s, Critical Path: 1211.28s
+INFO: 59 processes: 5 internal, 54 linux-sandbox.
+INFO: Build completed successfully, 59 total actions
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=1330s peak_combined_rss_kb=14603816
+NEGATIVE_TEST[euler1d_solver.bad_face]=PASS (rc=1, proof rusanov_f64-returns, proofs/Lib.antt:764-766)
+error: prove a part of the goal as a lemma of its own, with fewer hypotheses in reach; name the hypotheses that the call needs after `only`, `grind only (…)`: it then reads no others
+   --> euler1d/solver/proofs/Lib.antt:765:29
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=41740554240 free_4tb_end=41740247040 free_ssd_start=72050044928 free_ssd_end=72066252800
+E1_SOLVER_STATUS[E1-3]=PASS
+== older milestone E1-1
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (20 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 1.412s, Critical Path: 0.13s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=2s peak_combined_rss_kb=524320
+NEGATIVE_TEST[euler1d_solver.bad_unchecked]=PASS (rc=1, proof main-primitive_f64-w-requires, proofs/Lib.antt:682-685)
+error: as printed, the two types differ only where one has `4607182418800017408` (expected), right after `… ) (Bits.of_bits binary64 4616189618054758400) (Bits.of_bits binary64`
+   --> euler1d/solver/proofs/Lib.antt:684:17
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=41740247040 free_4tb_end=41740247040 free_ssd_start=72066265088 free_ssd_end=72060649472
+E1_SOLVER_STATUS[E1-1]=PASS
+== older milestone E1-2
+BUILD_BAZEL_OK=PASS
+CONTRACTS_AND_SPECS_OK=PASS (17 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (2 packages loaded, 173 targets configured).
+[1 / 1] no actions running
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 1.858s, Critical Path: 0.14s
+INFO: 1 process: 57 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+VERDICT_AND_ZERO_AXIOMS_OK=PASS
+METRIC[euler1d_solver_build]: elapsed=2s peak_combined_rss_kb=542672
+NEGATIVE_TEST[euler1d_solver.bad_flux]=PASS (rc=1, proof cell_flux_f64-returns, proofs/Lib.antt:693-707)
+error: as printed, the two types first differ where one has `Ieee.sub` (expected), at the start, and the other has `mom_flux_ieee` (found)
+   --> euler1d/solver/proofs/Lib.antt:697:33
+found 1 error
+E1_SOLVER_DISK: free_4tb_start=41740247040 free_4tb_end=41740230656 free_ssd_start=72060661760 free_ssd_end=72055316480
+E1_SOLVER_STATUS[E1-2]=PASS
+USB_RESETS=0
+REPLAY_RC=0
