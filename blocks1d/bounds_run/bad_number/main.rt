@@ -1,0 +1,84 @@
+//! Phase 1E: two cases on the same `run_near`, with the bounds of the totals in plain numbers.
+
+#![targets("x86_64-linux")]
+
+use blocks1d_bounds::run_near;
+use blocks1d_core::{Burgers, FixedStep, Run, Rusanov};
+use blocks1d_euler::{cells, initial_e, initial_m, initial_r, reference_e, reference_m, reference_r, same_col};
+use blocks1d_gas::{CflRule, Gas};
+
+ghost { from std.Bool use false, true };
+
+/// Burgers, 80 cells, dt / dx = 1/4, dt = 1/256, end time 1/4. Each new value is rounded by at most 4730 / 2^53.
+#[total]
+pub fn burgers_case(u0: &[[f64; 1]; 80]) -> Run<1, 80>
+    ensures {
+        result.ok ≡ true
+          → specs.BurgersPath result.steps u0.now result.t result.u × specs.Drift 0 4730 result.steps u0.now result.u
+    }
+{
+    let flux = Rusanov { model: Burgers {} };
+    let rule = FixedStep { lam: 0.25, dt: 0.00390625, end: 0.25 };
+    run_near::<1, 80, Rusanov<Burgers>, FixedStep>(&flux, &rule, 0.0, u0, 100)
+}
+
+/// The gas case of E1-6: gamma 2, 80 cells, dx 1/80, CFL 0.4, end time 1/8. The numbers are for mass, momentum and energy.
+#[total]
+pub fn gas_case(u0: &[[f64; 3]; 80]) -> Run<3, 80>
+    ensures {
+        result.ok ≡ true
+          → specs.GasPath result.steps u0.now result.t result.u
+            × specs.Drift 0 97 result.steps u0.now result.u
+            × specs.Drift 1 1613 result.steps u0.now result.u
+            × specs.Drift 2 45486 result.steps u0.now result.u
+    }
+{
+    let flux = Rusanov { model: Gas { gamma: 2.0 } };
+    let rule = CflRule { dx: 0.0125, cfl: 0.4, end: 0.125 };
+    run_near::<3, 80, Rusanov<Gas>, CflRule>(&flux, &rule, 0.0, u0, 200)
+}
+
+/// A jump: 3/2 in the first 40 cells, -1/2 in the others.
+#[total]
+pub fn burgers_start() -> [[f64; 1]; 80]
+    ensures { specs.Jump result }
+{
+    let mut u = [[0.0]; 80];
+    for i in 0..80 {
+        u[i] = if i < 40 { [1.5] } else { [-0.5] };
+    }
+    u
+}
+
+/// The bits of all numbers of the last state, its time and its number of steps.
+#[total]
+pub fn hash_of(end: &Run<1, 80>) -> u64 {
+    let mut hash = 1_u64;
+    for i in 0..80 {
+        hash = hash.rotate_left(5) ^ end.u[i][0].to_bits();
+    }
+    (hash.rotate_left(5) ^ end.t.to_bits()).rotate_left(5) ^ (end.steps as u64)
+}
+
+/// 0: both runs are ok, so both have the bounds of their totals. The gas made 95 steps to the reference tables of CFD_Lean.
+/// Burgers gave the number that was computed outside Rattle (Python f64).
+/// 1: the Burgers case is not as expected. 2: the gas case is not.
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.BothCases }
+{
+    let v0 = burgers_start();
+    let b = burgers_case(&v0);
+    let u0 = cells(&initial_r(), &initial_m(), &initial_e());
+    let a = gas_case(&u0);
+    let same_r = same_col(&a.u, 0, &reference_r());
+    let same_m = same_col(&a.u, 1, &reference_m());
+    let same_e = same_col(&a.u, 2, &reference_e());
+    if !(b.ok && b.steps == 64 && hash_of(&b) == 17028006434833924878) {
+        1
+    } else if !(a.ok && a.steps == 95 && same_r && same_m && same_e) {
+        2
+    } else {
+        0
+    }
+}

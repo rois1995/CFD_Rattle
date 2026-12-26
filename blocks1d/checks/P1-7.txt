@@ -1,0 +1,411 @@
+# P1-7: texts, programs and negative tests. Read by scripts/s1_check.sh.
+
+@@ bounds/specs/Bounds.antt | Apart
+abbrev pub Apart : (x y e : ℝ) → Type 0
+Apart x y e = Real.abs (x - y) ≤ e
+
+@@ bounds/specs/Bounds.antt | Range
+abbrev pub Range : (most q : ℚ) → Type 0
+Range most q = (Q.◌≤◌ Q.𝟘 q) × (Q.◌≤◌ q most)
+
+@@ bounds/specs/Bounds.antt | SpeedOk
+abbrev pub SpeedOk : Float → Type 0
+SpeedOk w = IsFinite w × (𝟘 ≤ real w) × (real w ≤ rat (nat (2 ^ 13)))
+
+@@ bounds/specs/Bounds.antt | FluxOk
+pub record FluxOk (ratio error : ℚ) (w f : Float) (x : ℝ) : Type 0 where
+  pub finite : IsFinite f
+  pub below : Real.abs x ≤ rat ratio * real w
+  pub close : Apart (real f) x (rat error)
+
+@@ bounds/specs/Bounds.antt | ModelNear
+pub record ModelNear (c : ℕ) (good : List Float → Type 0) (flux : List Float → ℕ → Float) (wave : List Float → Float)
+    (exact : List Float → ℕ → ℝ) (size ratio error : ℕ → ℚ) : Type 0 where
+  pub ranges : (k : ℕ) → k <ℕ c → Range (nat 1024) (size k) × Range (nat (2 ^ 15)) (ratio k) × Range (nat 1) (error k)
+  pub sizes : (u : List Float) → good u → (k : ℕ) → k <ℕ c → Real.abs (real (at u k)) ≤ rat (size k)
+  pub waves : (u : List Float) → good u → SpeedOk (wave u)
+  pub fluxes : (u : List Float) → good u → (k : ℕ) → k <ℕ c → FluxOk (ratio k) (error k) (wave u) (flux u k) (exact u k)
+
+@@ bounds/specs/Bounds.antt | FluxNear
+pub record FluxNear (c : ℕ) (good : List Float → Type 0) (face : List Float → List Float → ℕ → Float)
+    (speed : List Float → List Float → Float) (exact : List Float → List Float → ℕ → ℝ) (size ratio error : ℕ → ℚ) : Type 0 where
+  pub ranges : (k : ℕ) → k <ℕ c → Range (nat 1024) (size k) × Range (nat (2 ^ 17)) (ratio k) × Range (nat 2) (error k)
+  pub sizes : (u : List Float) → good u → (k : ℕ) → k <ℕ c → Real.abs (real (at u k)) ≤ rat (size k)
+  pub speeds : (l r : List Float) → good l → good r → SpeedOk (speed l r)
+  pub faces : (l r : List Float) → good l → good r → (k : ℕ) → k <ℕ c
+      → FluxOk (ratio k) (error k) (speed l r) (face l r k) (exact l r k)
+
+@@ bounds/specs/Bounds.antt | rusanov_ratio
+abbrev pub rusanov_ratio : (size ratio : ℚ) → ℚ
+rusanov_ratio size ratio = Q.◌+◌ ratio size
+
+@@ bounds/specs/Bounds.antt | rusanov_error
+abbrev pub rusanov_error : (size ratio error : ℚ) → ℚ
+rusanov_error size ratio error =
+    Q.◌+◌ error (Q.◌*◌ (Q.◌+◌ (Q.◌*◌ (nat (2 ^ 15)) (Q.◌+◌ ratio size)) (nat 16)) (1 // (2 ^ 53)))
+
+@@ bounds/specs/Bounds.antt | two_minus
+abbrev pub two_minus : ℕ → ℚ
+two_minus n = 1 // (2 ^ n)
+
+@@ bounds/specs/Bounds.antt | burgers_size
+abbrev pub burgers_size : ℚ
+burgers_size = nat 1024
+
+@@ bounds/specs/Bounds.antt | burgers_ratio
+abbrev pub burgers_ratio : ℚ
+burgers_ratio = nat 512
+
+@@ bounds/specs/Bounds.antt | burgers_error
+abbrev pub burgers_error : ℚ
+burgers_error = two_minus 32
+
+@@ bounds/specs/Bounds.antt | gas_size
+unfoldable pub gas_size : ℕ → ℚ
+gas_size zero = nat 16
+gas_size (suc zero) = nat 64
+gas_size (suc (suc _)) = nat 1024
+
+@@ bounds/specs/Bounds.antt | gas_ratio
+unfoldable pub gas_ratio : ℕ → ℚ
+gas_ratio zero = nat 17
+gas_ratio (suc zero) = nat 578
+gas_ratio (suc (suc _)) = nat 17409
+
+@@ bounds/specs/Bounds.antt | gas_error
+unfoldable pub gas_error : ℕ → ℚ
+gas_error zero = nat 0
+gas_error (suc zero) = 1 // (2 ^ 35)
+gas_error (suc (suc _)) = 1 // (2 ^ 26)
+
+@@ bounds/specs/Bounds.antt | lam_most_f
+abbrev pub lam_most_f : Float
+lam_most_f = Bits.of_bits binary64 4621819117588971520
+
+@@ bounds/specs/Bounds.antt | lam_top_f
+abbrev pub lam_top_f : Float
+lam_top_f = Bits.of_bits binary64 4600895393720208196
+
+@@ bounds/specs/Bounds.antt | lam_test
+abbrev pub lam_test : (lam wave : Float) → Bool
+lam_test lam wave =
+    Compare.le zero_f lam && Compare.le lam lam_most_f && Compare.le (Ieee.mul binary64 lam wave) lam_top_f
+
+@@ bounds/specs/Bounds.antt | lam_tested
+abbrev pub lam_tested : (lam wave : Float) → Float
+lam_tested lam wave = cond (lam_test lam wave) lam zero_f
+
+@@ bounds/specs/Bounds.antt | flow
+abbrev pub flow : (ratio error : ℚ) → ℚ
+flow ratio error = Q.◌+◌ (Q.◌*◌ ratio (201 // 500)) (Q.◌*◌ (nat 11) error)
+
+@@ bounds/specs/Bounds.antt | rounding
+abbrev pub rounding : (size ratio error : ℚ) → ℚ
+rounding size ratio error =
+    Q.◌*◌ (Q.◌+◌ (Q.◌+◌ (Q.◌*◌ (nat 6) (flow ratio error)) size) (nat 1)) (1 // (2 ^ 53))
+
+@@ bounds/specs/Bounds.antt | part
+abbrev pub part : ℕ → List (List Float) → ℕ → ℝ
+part k u i = real (at (row u i) k)
+
+@@ bounds/specs/Bounds.antt | StepNear
+abbrev pub StepNear : (c n : ℕ) (lam : Float) (exact : List Float → List Float → ℕ → ℝ) (error round : ℕ → ℚ)
+    → (u u1 : List (List Float)) → Type 0
+StepNear c n lam exact error round u u1 =
+    (i : ℕ) → i <ℕ n → (k : ℕ) → k <ℕ c
+      → Apart (part k u1 i) (exact_step n (real lam) exact u k i) (real lam * (rat (error k) + rat (error k)) + rat (round k))
+
+@@ bounds/specs/Bounds.antt | StepBalance
+abbrev pub StepBalance : (c n : ℕ) (round : ℕ → ℚ) (u u1 : List (List Float)) → Type 0
+StepBalance c n round u u1 =
+    (k : ℕ) → k <ℕ c → Apart (total n (part k u1)) (total n (part k u)) (whole n * rat (round k))
+
+@@ bounds/specs/Bounds.antt | TotalsNear
+abbrev pub TotalsNear : (c n steps : ℕ) (round : ℕ → ℚ) (u0 u : List (List Float)) → Type 0
+TotalsNear c n steps round u0 u =
+    (k : ℕ) → k <ℕ c → Apart (total n (part k u)) (total n (part k u0)) (whole steps * (whole n * rat (round k)))
+
+@@ bounds/specs/Bounds.antt | NearPath
+unfoldable pub NearPath : (c n : ℕ) (good : List Float → Type 0) (face : List Float → List Float → ℕ → Float)
+    (speed : List Float → List Float → Float) (exact : List Float → List Float → ℕ → ℝ) (error round : ℕ → ℚ)
+    (before_end : Float → Bool) (lam time : Float → Float → Float)
+    → (steps : ℕ) → (t0 : Float) (u0 : List (List Float)) (t : Float) (u : List (List Float)) → Type 0
+NearPath c n good face speed exact error round before_end lam time zero t0 u0 t u = (t ≡ t0) × (u ≡ u0)
+NearPath c n good face speed exact error round before_end lam time (suc m) t0 u0 t u =
+    (t' : Float) ×
+    (u' : List (List Float)) ×
+      NearPath c n good face speed exact error round before_end lam time m t0 u0 t' u'
+        × AllGood n good u'
+        × (before_end t' ≡ true)
+        × (t ≡ time t' (top_speed speed u' n n))
+        × StepOf c n (lam t' (top_speed speed u' n n)) face u' u
+        × StepNear c n (lam t' (top_speed speed u' n n)) exact error round u' u
+        × StepBalance c n round u' u
+
+@@ bounds_run/specs/Lib.antt | Drift
+abbrev pub Drift : (k most steps : ℕ) (u0 u : List (List Float)) → Type 0
+Drift k most steps u0 u = Apart (total 80 (part k u)) (total 80 (part k u0)) (whole steps * (whole 80 * rat (most // (2 ^ 53))))
+
+@@ bounds_run/specs/Lib.antt | jump_cell
+abbrev pub jump_cell : ℕ → List Float → Type 0
+jump_cell i v =
+    (i <ℕ 40 → v ≡ Bits.of_bits binary64 4609434218613702656 ∷ []) × (40 ≤ℕ i → v ≡ Bits.of_bits binary64 13826050856027422720 ∷ [])
+
+@@ bounds_run/specs/Lib.antt | Jump
+abbrev pub Jump : List (List Float) → Type 0
+Jump u = (i : ℕ) → i <ℕ 80 → jump_cell i (row u i)
+
+@@ bounds_run/specs/Lib.antt | burgers_speed
+abbrev pub burgers_speed : (l r : List Float) → Float
+burgers_speed l r = larger_ieee (abs_ieee (at l 0)) (abs_ieee (at r 0))
+
+@@ bounds_run/specs/Lib.antt | BurgersPath
+abbrev pub BurgersPath : (steps : ℕ) (u0 : List (List Float)) (t : Float) (u : List (List Float)) → Type 0
+BurgersPath steps u0 t u =
+    NearPath 1 80 (EachSize 1024 1)
+      (λ l r k. rusanov_ieee (burgers_speed l r) (burgers_ieee (at l 0)) (burgers_ieee (at r 0)) (at l k) (at r k))
+      burgers_speed
+      (λ l r k. rusanov_real (real (burgers_speed l r)) (burgers_real (real (at l 0))) (burgers_real (real (at r 0))) (real (at l k)) (real (at r k)))
+      (λ _. rusanov_error burgers_size burgers_ratio burgers_error)
+      (λ _. rounding burgers_size (rusanov_ratio burgers_size burgers_ratio) (rusanov_error burgers_size burgers_ratio burgers_error))
+      (λ t. less_ieee t (Bits.of_bits binary64 4598175219545276416))
+      (λ _ wave. lam_tested (Bits.of_bits binary64 4598175219545276416) wave)
+      (λ t _. add_ieee t (Bits.of_bits binary64 4571153621781053440))
+      steps zero_f u0 t u
+
+@@ bounds_run/specs/Lib.antt | gas_speed
+abbrev pub gas_speed : (l r : List Float) → Float
+gas_speed l r = larger_ieee (gas_wave two_f l) (gas_wave two_f r)
+
+@@ bounds_run/specs/Lib.antt | dx_f
+abbrev pub dx_f : Float
+dx_f = Bits.of_bits binary64 4578359381184846234
+
+@@ bounds_run/specs/Lib.antt | cfl_f
+abbrev pub cfl_f : Float
+cfl_f = Bits.of_bits binary64 4600877379321698714
+
+@@ bounds_run/specs/Lib.antt | end_f
+abbrev pub end_f : Float
+end_f = Bits.of_bits binary64 4593671619917905920
+
+@@ bounds_run/specs/Lib.antt | GasPath
+abbrev pub GasPath : (steps : ℕ) (u0 : List (List Float)) (t : Float) (u : List (List Float)) → Type 0
+GasPath steps u0 t u =
+    NearPath 3 80 (gas_good two_f)
+      (λ l r k. rusanov_ieee (gas_speed l r) (gas_flux two_f l k) (gas_flux two_f r k) (at l k) (at r k))
+      gas_speed
+      (λ l r k. rusanov_real (real (gas_speed l r)) (gas_flux_real two_f l k) (gas_flux_real two_f r k) (real (at l k)) (real (at r k)))
+      (λ k. rusanov_error (gas_size k) (gas_ratio k) (gas_error k))
+      (λ k. rounding (gas_size k) (rusanov_ratio (gas_size k) (gas_ratio k)) (rusanov_error (gas_size k) (gas_ratio k) (gas_error k)))
+      (λ t. less_ieee t end_f)
+      (λ t wave. lam_tested (gas_lam dx_f cfl_f end_f t wave) wave)
+      (gas_time dx_f cfl_f end_f)
+      steps zero_f u0 t u
+
+@@ bounds_run/specs/Lib.antt | BurgersCase
+abbrev pub BurgersCase : Type 0
+BurgersCase = (u0 : List (List Float)) × (t : Float) × (u : List (List Float)) × Jump u0 × BurgersPath 64 u0 t u × Drift 0 4730 64 u0 u
+
+@@ bounds_run/specs/Lib.antt | GasCase
+abbrev pub GasCase : Type 0
+GasCase =
+    (u0 : List (List Float)) × (t : Float) × (u : List (List Float)) ×
+      ((col 0 u0 ≡ initial_r) × (col 1 u0 ≡ initial_m) × (col 2 u0 ≡ initial_e))
+        × (SameCells (col 0 u) reference_r × SameCells (col 1 u) reference_m × SameCells (col 2 u) reference_e)
+        × GasPath 95 u0 t u
+        × (Drift 0 97 95 u0 u × Drift 1 1614 95 u0 u × Drift 2 45486 95 u0 u)
+
+@@ bounds_run/specs/Lib.antt | BothCases
+abbrev pub BothCases : Type 0
+BothCases = BurgersCase × GasCase
+
+@@ bounds/src/lib.rt | NearModel
+pub trait NearModel<const C: usize>: ModelBlock<C> {
+    ghost size: { Self → specs.ℕ → specs.ℚ };
+    ghost ratio: { Self → specs.ℕ → specs.ℚ };
+    ghost error: { Self → specs.ℕ → specs.ℚ };
+    ghost near: {
+        (self : Self)
+          → specs.ModelNear C (Self-ModelBlock.good self) (Self-ModelBlock.flux_ieee self) (Self-ModelBlock.wave_ieee self)
+              (Self-ModelBlock.flux_real self) (size self) (ratio self) (error self)
+    };
+}
+
+@@ bounds/src/lib.rt | NearFlux
+pub trait NearFlux<const C: usize>: FluxBlock<C> {
+    ghost size: { Self → specs.ℕ → specs.ℚ };
+    ghost ratio: { Self → specs.ℕ → specs.ℚ };
+    ghost error: { Self → specs.ℕ → specs.ℚ };
+    ghost near: {
+        (self : Self)
+          → specs.FluxNear C (Self-FluxBlock.good self) (Self-FluxBlock.face_ieee self) (Self-FluxBlock.speed_ieee self)
+              (Self-FluxBlock.face_real self) (size self) (ratio self) (error self)
+    };
+}
+
+@@ bounds/src/lib.rt | impl<const C: usize, M: NearModel<C>> NearFlux<C> for Rusanov<M>
+impl<const C: usize, M: NearModel<C>> NearFlux<C> for Rusanov<M> {
+    ghost size = { λ it k. M-NearModel.size it.model k };
+    ghost ratio = { λ it k. specs.rusanov_ratio (M-NearModel.size it.model k) (M-NearModel.ratio it.model k) };
+    ghost error = {
+        λ it k. specs.rusanov_error (M-NearModel.size it.model k) (M-NearModel.ratio it.model k) (M-NearModel.error it.model k)
+    };
+}
+
+@@ bounds/src/lib.rt | impl NearModel<1> for Burgers
+impl NearModel<1> for Burgers {
+    ghost size = { λ _ _. specs.burgers_size };
+    ghost ratio = { λ _ _. specs.burgers_ratio };
+    ghost error = { λ _ _. specs.two_minus 32 };
+}
+
+@@ bounds/src/lib.rt | impl NearModel<3> for Gas
+impl NearModel<3> for Gas {
+    ghost size = { λ _ k. specs.gas_size k };
+    ghost ratio = { λ _ k. specs.gas_ratio k };
+    ghost error = { λ _ k. specs.gas_error k };
+}
+
+@@ bounds/src/lib.rt | Tested
+#[derive(Clone, Copy)]
+pub struct Tested<R> {
+    pub rule: R,
+}
+
+@@ bounds/src/lib.rt | impl<R: TimeRule> TimeRule for Tested<R>
+impl<R: TimeRule> TimeRule for Tested<R> {
+    ghost good_time = { λ it t. R-TimeRule.good_time it.rule t };
+    ghost before_end = { λ it t. R-TimeRule.before_end it.rule t };
+    ghost lam_ieee = { λ it t wave. specs.lam_tested (R-TimeRule.lam_ieee it.rule t wave) wave };
+    ghost time_ieee = { λ it t wave. R-TimeRule.time_ieee it.rule t wave };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        self.rule.running(t)
+    }
+
+    #[total]
+    fn plan(&self, t: f64, wave: f64) -> Plan {
+        let p = self.rule.plan(t, wave);
+        if p.ok && 0.0 <= p.k && p.k <= 10.0 && p.k * wave <= 0.401 {
+            p
+        } else {
+            Plan { ok: false, k: 0.0, t }
+        }
+    }
+}
+
+@@ bounds/src/lib.rt | run_near
+#[total]
+pub fn run_near<const C: usize, const N: usize, F: NearFlux<C>, R: TimeRule + Copy>(
+    flux: &F, rule: &R, t0: f64, u0: &[[f64; C]; N], most: u32,
+) -> Run<C, N>
+    requires { R-TimeRule.good_time rule.now t0 }
+    ensures {
+        result.ok ≡ specs.true
+          → specs.NearPath C N (F-FluxBlock.good flux.now) (F-FluxBlock.face_ieee flux.now) (F-FluxBlock.speed_ieee flux.now)
+              (F-FluxBlock.face_real flux.now) (F-NearFlux.error flux.now)
+              (λ k. specs.rounding (F-NearFlux.size flux.now k) (F-NearFlux.ratio flux.now k) (F-NearFlux.error flux.now k))
+              (R-TimeRule.before_end rule.now)
+              (λ t wave. specs.lam_tested (R-TimeRule.lam_ieee rule.now t wave) wave) (R-TimeRule.time_ieee rule.now)
+              result.steps t0 u0.now result.t result.u
+            × specs.TotalsNear C N result.steps
+                (λ k. specs.rounding (F-NearFlux.size flux.now k) (F-NearFlux.ratio flux.now k) (F-NearFlux.error flux.now k))
+                u0.now result.u
+            × specs.AllGood N (F-FluxBlock.good flux.now) result.u
+            × (R-TimeRule.before_end rule.now result.t ≡ specs.false)
+    }
+{
+    run::<C, N, F, Tested<R>>(flux, &Tested { rule: *rule }, t0, u0, most)
+}
+
+@@ bounds_run/src/main.rt | burgers_case
+#[total]
+pub fn burgers_case(u0: &[[f64; 1]; 80]) -> Run<1, 80>
+    ensures {
+        result.ok ≡ true
+          → specs.BurgersPath result.steps u0.now result.t result.u × specs.Drift 0 4730 result.steps u0.now result.u
+    }
+{
+    let flux = Rusanov { model: Burgers {} };
+    let rule = FixedStep { lam: 0.25, dt: 0.00390625, end: 0.25 };
+    run_near::<1, 80, Rusanov<Burgers>, FixedStep>(&flux, &rule, 0.0, u0, 100)
+}
+
+@@ bounds_run/src/main.rt | gas_case
+#[total]
+pub fn gas_case(u0: &[[f64; 3]; 80]) -> Run<3, 80>
+    ensures {
+        result.ok ≡ true
+          → specs.GasPath result.steps u0.now result.t result.u
+            × specs.Drift 0 97 result.steps u0.now result.u
+            × specs.Drift 1 1614 result.steps u0.now result.u
+            × specs.Drift 2 45486 result.steps u0.now result.u
+    }
+{
+    let flux = Rusanov { model: Gas { gamma: 2.0 } };
+    let rule = CflRule { dx: 0.0125, cfl: 0.4, end: 0.125 };
+    run_near::<3, 80, Rusanov<Gas>, CflRule>(&flux, &rule, 0.0, u0, 200)
+}
+
+@@ bounds_run/src/main.rt | burgers_start
+#[total]
+pub fn burgers_start() -> [[f64; 1]; 80]
+    ensures { specs.Jump result }
+{
+    let mut u = [[0.0]; 80];
+    for i in 0..80 {
+        u[i] = if i < 40 { [1.5] } else { [-0.5] };
+    }
+    u
+}
+
+@@ bounds_run/src/main.rt | hash_of
+#[total]
+pub fn hash_of(end: &Run<1, 80>) -> u64 {
+    let mut hash = 1_u64;
+    for i in 0..80 {
+        hash = hash.rotate_left(5) ^ end.u[i][0].to_bits();
+    }
+    (hash.rotate_left(5) ^ end.t.to_bits()).rotate_left(5) ^ (end.steps as u64)
+}
+
+@@ bounds_run/src/main.rt | main
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.BothCases }
+{
+    let v0 = burgers_start();
+    let b = burgers_case(&v0);
+    let u0 = cells(&initial_r(), &initial_m(), &initial_e());
+    let a = gas_case(&u0);
+    let same_r = same_col(&a.u, 0, &reference_r());
+    let same_m = same_col(&a.u, 1, &reference_m());
+    let same_e = same_col(&a.u, 2, &reference_e());
+    if !(b.ok && b.steps == 64 && hash_of(&b) == 17028006434833924878) {
+        1
+    } else if !(a.ok && a.steps == 95 && same_r && same_m && same_e) {
+        2
+    } else {
+        0
+    }
+}
+
+@@same bounds/specs/Bounds.antt | blocks1d/gas/specs/Lib.antt | lam_most_f, lam_top_f, lam_test, lam_tested
+
+@@bin bounds_run:blocks1d_bounds_run
+
+@@neg bounds:blocks1d_bounds.bad_error | bounds/bad_error/lib.rt | bounds/src/lib.rt | ghost error = { λ _ _. specs.two_minus 32 }; | ghost error = { λ _ _. specs.two_minus 33 }; | bounds/bad_error/lib.rt | impl NearModel<1> for Burgers {
+
+@@neg bounds:blocks1d_bounds.bad_face | bounds/bad_face/lib.rt | bounds/src/lib.rt | λ it k. specs.rusanov_error (M-NearModel.size it.model k) (M-NearModel.ratio it.model k) (M-NearModel.error it.model k) | λ it k. M-NearModel.error it.model k | bounds/bad_face/lib.rt | impl<const C: usize, M: NearModel<C>> NearFlux<C> for Rusanov<M> {
+
+@@neg bounds:blocks1d_bounds.bad_test | bounds/bad_test/lib.rt | bounds/src/lib.rt | if p.ok && 0.0 <= p.k && p.k <= 10.0 && p.k * wave <= 0.401 { | if p.ok && 0.0 <= p.k && p.k <= 10.0 && p.k * wave <= 0.5 { | bounds/proofs/Lib.antt | impl-TimeRule-for-Tested-R-plan-returns
+
+@@neg bounds:blocks1d_bounds.bad_untested | bounds/bad_untested/lib.rt | bounds/src/lib.rt | run::<C, N, F, Tested<R>>(flux, &Tested { rule: *rule }, t0, u0, most) | run::<C, N, F, R>(flux, rule, t0, u0, most) | bounds/proofs/Lib.antt | run_near-returns
+
+@@neg bounds:blocks1d_bounds.bad_totals | bounds/bad_totals/lib.rt | bounds/src/lib.rt | × specs.TotalsNear C N result.steps | × specs.TotalsNear C N 1 | bounds/proofs/Lib.antt | run_near-returns
+
+@@neg bounds_run:blocks1d_bounds_run.bad_number | bounds_run/bad_number/main.rt | bounds_run/src/main.rt | × specs.Drift 1 1614 result.steps u0.now result.u | × specs.Drift 1 1613 result.steps u0.now result.u | bounds_run/proofs/Lib.antt | gas_case-returns
+
+@@neg bounds_run:blocks1d_bounds_run.bad_column | bounds_run/bad_column/main.rt | bounds_run/src/main.rt | let same_m = same_col(&a.u, 1, &reference_m()); | let same_m = same_col(&a.u, 2, &reference_m()); | bounds_run/proofs/Lib.antt | main-returns

@@ -1,0 +1,95 @@
+-- What the f64 test of the step size gives. Same text as in blocks1d/euler_bounds.
+from Prim.Native.Nat use ◌^◌
+from RattleFloats.Ieee use Float, binary64, is_nan
+from RattleFloats.Proofs.Bounds use T_of_true
+from RattleFloats.Proofs.Compare use le_iff
+from RattleFloats.Proofs.FloatOps use mul_val
+from RattleFloats.Proofs.Real use rat_reflects
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+use RattleFloats.Solve.Rat as QS
+from RattleFloats.Value use HasVal, IsFinite, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Compare as Compare
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ◌//◌
+from reals.Rational.RatLaws use ℚ_algebra
+from reals.Solver.Order use abs-≤
+from std.Bool use Bool, cond, false, not, true, true≢false, ◌&&◌
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs use Size, zero_f
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, Sized, between, in_range, mul_sized, near_fl, not_nan_T, product_within, size_of, sized_of
+from RattleFloats.Support.Numbers use T
+from Rattle.blocks1d_bounds.specs.Bounds use lam_most_f, lam_test, lam_tested, lam_top_f
+from Rattle.blocks1d_bounds.specs.Lemmas.Round use zero_is
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abbrev pub LamOk : Float → Type 0
+LamOk k = IsFinite k × Q.◌≤◌ (nat 0) (val k) × Q.◌≤◌ (val k) (nat 11)
+
+-- The step size k is good for the largest speed w.
+abbrev pub LamGood : Float → Float → Type 0
+LamGood k w = LamOk k × Q.◌≤◌ (Q.◌*◌ (val k) (val w)) (201 // 500)
+
+ten_is : HasVal lam_most_f (nat 10)
+unfolding val
+ten_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+lam_top_is : IsFinite lam_top_f × Q.◌≤◌ (val lam_top_f) (4011 // 10000)
+unfolding val
+lam_top_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+both : (a b : Bool) → a && b ≡ true → (a ≡ true) × (b ≡ true)
+both true true _ = (refl, refl)
+both true false h = absurd (true≢false (sym h))
+both false _ h = absurd (true≢false (sym h))
+
+pub zero_good : (w : Float) → LamGood zero_f w
+zero_good w =
+    let z = zero_is.1 in
+    let zw : Q.◌*◌ (val zero_f) (val w) ≡ nat 0 = ap (λ q. Q.◌*◌ q (val w)) z ∙ (QS.ring (reify QS.atom) unfold QS.alike in tt) in
+    ( (zero_is.0, lin z (reify atom) unfold follows in tt, lin z (reify atom) unfold follows in tt),
+      lin zw (reify atom) unfold follows in tt )
+
+pub lam_good : (k w : Float) → Sized w (nat (2 ^ 13)) → LamGood (lam_tested k w) w
+lam_good k w w_in = go (lam_test k w) refl
+  where
+    go : (b : Bool) → lam_test k w ≡ b → LamGood (cond b k zero_f) w
+    go false _ = zero_good w
+    go true is =
+        let (first, prod) = both _ _ is in
+        let (low, high) = both _ _ first in
+        let (k_fin, k0, k1) = between zero_f k lam_most_f (nat 0) (nat 10) zero_is ten_is low high in
+        let q0 = rat_reflects (nat 0) (val k) k0 in
+        let q1 = rat_reflects (val k) (nat 10) k1 in
+        let big : Bound (nat (2 ^ 20)) = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+        let kw = product_within (val k) (val w) (nat 10) (nat (2 ^ 13)) (lin q0 (reify atom) unfold follows in tt, q1) (w_in.1, w_in.2) in
+        let (p_fin, p_is) = mul_val binary64 k w k_fin w_in.0
+              (in_range _ _ big (lin kw.0 (reify atom) unfold follows in tt, lin kw.1 (reify atom) unfold follows in tt)) in
+        let below = (le_iff (Ieee.mul binary64 k w) lam_top_f p_fin lam_top_is.0).0 (T_of_true _ prod) in
+        let size : Q.◌≤◌ (Q.abs (Q.◌*◌ (val k) (val w))) (nat (2 ^ 17)) =
+              abs-≤ ℚ_algebra _ _ (lin kw.1 (reify atom) unfold follows in tt) (lin kw.0 (reify atom) unfold follows in tt) in
+        let near = near_fl (Q.◌*◌ (val k) (val w)) in
+        ( (k_fin, q0, lin q1 (reify atom) unfold follows in tt),
+          lin (near.1 & p_is & below & lam_top_is.1 & size) (reify atom) unfold follows in tt )
+
+-- A step size that passes the test is used as it is.
+pub lam_passed : (lam wave prod : Float) → prod ≡ Ieee.mul binary64 lam wave
+    → Compare.le zero_f lam ≡ true → Compare.le lam lam_most_f ≡ true → Compare.le prod lam_top_f ≡ true
+    → (lam ≡ lam_tested lam wave) × Size 1024 lam
+lam_passed lam wave prod p_is a b c =
+    let c' = ap (λ z. Compare.le z lam_top_f) (sym p_is) ∙ c in
+    let test : lam_test lam wave ≡ true = ap₂ (λ x y. x && y) (ap₂ (λ x y. x && y) a b) c' in
+    let (l_fin, l0, l1) = between zero_f lam lam_most_f (nat 0) (nat 10) zero_is ten_is a b in
+    let q0 = rat_reflects (nat 0) (val lam) l0 in
+    let q1 = rat_reflects (val lam) (nat 10) l1 in
+    ( sym (ap (λ (t : Bool). cond t lam zero_f) test),
+      size_of 1024 _ (l_fin, lin q0 (reify atom) unfold follows in tt, lin q1 (reify atom) unfold follows in tt) )
+
+-- The product in the test is a number.
+pub product_fine : (k w : Float) → Size 1024 k → Size (2 ^ 42) w → T (not (is_nan (Ieee.mul binary64 k w)))
+product_fine k w k_in w_in =
+    not_nan_T _
+      (mul_sized k w (nat 1024) (nat (2 ^ 42)) (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 _ k_in) (sized_of (2 ^ 42) _ w_in)).0

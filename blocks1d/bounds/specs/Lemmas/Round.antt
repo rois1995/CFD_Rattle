@@ -1,0 +1,61 @@
+-- One rounding, and the way between ℚ and ℝ. Same text as in blocks1d/euler_bounds/proofs/Lib.antt.
+from Prim.Native.Nat use suc, ℕ, ◌^◌
+from RattleFloats.Ieee use binary64
+from RattleFloats.Proofs.Real use abs_le, of_abs_le, rat-sub, rat_mono, rat_reflects, ≤_trans as r_trans
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleFloats.Value use HasVal, fl, val
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+use reals.Field.Size as Size
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ, ◌//◌
+from reals.Rational.RatLaws use ℚ_algebra
+from reals.Solver.Order use abs-≤
+from std.Path use subst, sym, ◌≡◌
+from Rattle.blocks1d_core.specs use half_f, zero_f
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Within, near_fl, rat-neg
+from Rattle.blocks1d_bounds.specs.Bounds use Apart
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub whole-suc : (n : ℕ) → Real.rat {R = ℝ} (nat (suc n)) ≡ Real.◌+◌ (Real.rat (nat n)) Real.𝟙
+whole-suc = Size.whole-suc {R = ℝ}
+
+pub half_is : HasVal half_f (1 // 2)
+unfolding val
+half_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+pub zero_is : HasVal zero_f (nat 0)
+unfolding val
+zero_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+-- The error of one rounding
+pub turned : (x n : ℚ) → Within x n → Within (Q.◌-◌ (fl binary64 x) x) (Q.◌+◌ (Q.◌*◌ n (1 // (2 ^ 53))) (1 // (2 ^ 1075)))
+turned x n (a, b) =
+    let size : Q.◌≤◌ (Q.abs x) n = abs-≤ ℚ_algebra x n b (lin a (reify atom) unfold follows in tt) in
+    let near = near_fl x in
+    (lin (near.1 & size) (reify atom) unfold follows in tt, lin (near.0 & size) (reify atom) unfold follows in tt)
+
+pub real_error : (a b e : ℚ) → Within (Q.◌-◌ a b) e → Apart (Real.rat a) (Real.rat b) (Real.rat e)
+real_error a b e (low, high) =
+    abs_le _ (Real.rat e)
+      (subst (λ z. Real.◌≤◌ z (Real.◌-◌ (Real.rat {R = ℝ} a) (Real.rat b))) (rat-neg e)
+        (subst (λ z. Real.◌≤◌ (Real.rat (Q.neg e)) z) (rat-sub a b) (rat_mono _ _ low)))
+      (subst (λ z. Real.◌≤◌ z (Real.rat e)) (rat-sub a b) (rat_mono _ _ high))
+
+pub near_real : (x q e : ℚ) (y : ℝ) → Within (Q.◌-◌ x q) e → Real.rat q ≡ y → Apart (Real.rat x) y (Real.rat e)
+near_real x q e y near is = subst (λ z. Apart (Real.rat x) z (Real.rat e)) is (real_error x q e near)
+
+pub weaker : (x y a b : ℝ) → Apart x y a → Real.◌≤◌ a b → Apart x y b
+weaker x y a b h k = r_trans _ _ _ h k
+
+-- A size in ℝ gives the size in ℚ.
+pub within_of : (x n : ℚ) → Real.◌≤◌ (Real.abs (Real.rat {R = ℝ} x)) (Real.rat n) → Within x n
+within_of x n h =
+    let (low, high) = of_abs_le _ _ h in
+    (rat_reflects _ _ (subst (λ z. Real.◌≤◌ z (Real.rat {R = ℝ} x)) (sym (rat-neg n)) low), rat_reflects _ _ high)
+
+pub size_real : (x n : ℚ) → Within x n → Real.◌≤◌ (Real.abs (Real.rat {R = ℝ} x)) (Real.rat n)
+size_real x n (low, high) =
+    abs_le _ _ (subst (λ z. Real.◌≤◌ z (Real.rat {R = ℝ} x)) (rat-neg n) (rat_mono _ _ low)) (rat_mono _ _ high)

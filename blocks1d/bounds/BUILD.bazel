@@ -1,0 +1,157 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks1d_bounds",
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/euler:blocks1d_euler",
+        "//blocks1d/gas:blocks1d_gas",
+        "//blocks1d/hll:blocks1d_hll",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_bounds.bad_error",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_error/lib.rt",
+    specs = [
+        "specs/Bounds.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Burgers.antt",
+        "specs/Lemmas/Gas.antt",
+        "specs/Lemmas/Round.antt",
+        "specs/Lemmas/Rusanov.antt",
+        "specs/Lemmas/Steps.antt",
+        "specs/Lemmas/Tests.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_error/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/euler:blocks1d_euler",
+        "//blocks1d/gas:blocks1d_gas",
+        "//blocks1d/hll:blocks1d_hll",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_bounds.bad_face",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_face/lib.rt",
+    specs = [
+        "specs/Bounds.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Burgers.antt",
+        "specs/Lemmas/Gas.antt",
+        "specs/Lemmas/Round.antt",
+        "specs/Lemmas/Rusanov.antt",
+        "specs/Lemmas/Steps.antt",
+        "specs/Lemmas/Tests.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_face/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/euler:blocks1d_euler",
+        "//blocks1d/gas:blocks1d_gas",
+        "//blocks1d/hll:blocks1d_hll",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_bounds.bad_test",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_test/lib.rt",
+    specs = [
+        "specs/Bounds.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Burgers.antt",
+        "specs/Lemmas/Gas.antt",
+        "specs/Lemmas/Round.antt",
+        "specs/Lemmas/Rusanov.antt",
+        "specs/Lemmas/Steps.antt",
+        "specs/Lemmas/Tests.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_test/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/euler:blocks1d_euler",
+        "//blocks1d/gas:blocks1d_gas",
+        "//blocks1d/hll:blocks1d_hll",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_bounds.bad_untested",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_untested/lib.rt",
+    specs = [
+        "specs/Bounds.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Burgers.antt",
+        "specs/Lemmas/Gas.antt",
+        "specs/Lemmas/Round.antt",
+        "specs/Lemmas/Rusanov.antt",
+        "specs/Lemmas/Steps.antt",
+        "specs/Lemmas/Tests.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_untested/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/euler:blocks1d_euler",
+        "//blocks1d/gas:blocks1d_gas",
+        "//blocks1d/hll:blocks1d_hll",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_bounds.bad_totals",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_totals/lib.rt",
+    specs = [
+        "specs/Bounds.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Burgers.antt",
+        "specs/Lemmas/Gas.antt",
+        "specs/Lemmas/Round.antt",
+        "specs/Lemmas/Rusanov.antt",
+        "specs/Lemmas/Steps.antt",
+        "specs/Lemmas/Tests.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_totals/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/euler:blocks1d_euler",
+        "//blocks1d/gas:blocks1d_gas",
+        "//blocks1d/hll:blocks1d_hll",
+        "@rattle//library/std",
+    ],
+)

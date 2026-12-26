@@ -1,0 +1,86 @@
+-- What the two cases guarantee.
+from Prim.Native.Nat use ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌, ◌^◌
+from RattleFloats.Ieee use binary64
+use RattleIeee.Bits as Bits
+from std.List use [], ◌∷◌
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use rat, whole, ◌*◌
+from reals.Rational.Rat use ◌//◌
+from std.Path use ◌≡◌
+from Rattle.blocks1d_bounds.specs use
+    Apart, EachSize, Float, List, NearPath, at, burgers_error, burgers_ratio, burgers_size, gas_error, gas_ratio, gas_size, lam_tested, larger_ieee, part, real,
+    rounding, row, rusanov_error, rusanov_ratio, total, zero_f, ℕ
+from Rattle.blocks1d_core.specs use abs_ieee, add_ieee, burgers_ieee, burgers_real, less_ieee, rusanov_ieee, rusanov_real
+from Rattle.blocks1d_gas.specs use gas_flux, gas_flux_real, gas_good, gas_lam, gas_time, gas_wave
+from Rattle.blocks1d_euler.specs use
+    SameCells, col, two_f, initial_e, initial_m, initial_r, reference_e, reference_m, reference_r
+
+-- In 80 cells and `steps` steps the total of component k moved by at most steps * 80 * most / 2^53.
+abbrev pub Drift : (k most steps : ℕ) (u0 u : List (List Float)) → Type 0
+Drift k most steps u0 u = Apart (total 80 (part k u)) (total 80 (part k u0)) (whole steps * (whole 80 * rat (most // (2 ^ 53))))
+
+-- 3/2 in the first 40 cells, -1/2 in the others
+abbrev pub jump_cell : ℕ → List Float → Type 0
+jump_cell i v =
+    (i <ℕ 40 → v ≡ Bits.of_bits binary64 4609434218613702656 ∷ []) × (40 ≤ℕ i → v ≡ Bits.of_bits binary64 13826050856027422720 ∷ [])
+
+abbrev pub Jump : List (List Float) → Type 0
+Jump u = (i : ℕ) → i <ℕ 80 → jump_cell i (row u i)
+
+-- The f64 steps of Rusanov for Burgers from time 0, each with its bounds: dt / dx = 1/4, dt = 1/256, end time 1/4
+abbrev pub burgers_speed : (l r : List Float) → Float
+burgers_speed l r = larger_ieee (abs_ieee (at l 0)) (abs_ieee (at r 0))
+
+abbrev pub BurgersPath : (steps : ℕ) (u0 : List (List Float)) (t : Float) (u : List (List Float)) → Type 0
+BurgersPath steps u0 t u =
+    NearPath 1 80 (EachSize 1024 1)
+      (λ l r k. rusanov_ieee (burgers_speed l r) (burgers_ieee (at l 0)) (burgers_ieee (at r 0)) (at l k) (at r k))
+      burgers_speed
+      (λ l r k. rusanov_real (real (burgers_speed l r)) (burgers_real (real (at l 0))) (burgers_real (real (at r 0))) (real (at l k)) (real (at r k)))
+      (λ _. rusanov_error burgers_size burgers_ratio burgers_error)
+      (λ _. rounding burgers_size (rusanov_ratio burgers_size burgers_ratio) (rusanov_error burgers_size burgers_ratio burgers_error))
+      (λ t. less_ieee t (Bits.of_bits binary64 4598175219545276416))
+      (λ _ wave. lam_tested (Bits.of_bits binary64 4598175219545276416) wave)
+      (λ t _. add_ieee t (Bits.of_bits binary64 4571153621781053440))
+      steps zero_f u0 t u
+
+-- The f64 steps of Rusanov for the gas with gamma = 2 from time 0, each with its bounds: dx = 1/80, CFL 0.4, end time 1/8
+abbrev pub gas_speed : (l r : List Float) → Float
+gas_speed l r = larger_ieee (gas_wave two_f l) (gas_wave two_f r)
+
+abbrev pub dx_f : Float
+dx_f = Bits.of_bits binary64 4578359381184846234
+
+abbrev pub cfl_f : Float
+cfl_f = Bits.of_bits binary64 4600877379321698714
+
+abbrev pub end_f : Float
+end_f = Bits.of_bits binary64 4593671619917905920
+
+abbrev pub GasPath : (steps : ℕ) (u0 : List (List Float)) (t : Float) (u : List (List Float)) → Type 0
+GasPath steps u0 t u =
+    NearPath 3 80 (gas_good two_f)
+      (λ l r k. rusanov_ieee (gas_speed l r) (gas_flux two_f l k) (gas_flux two_f r k) (at l k) (at r k))
+      gas_speed
+      (λ l r k. rusanov_real (real (gas_speed l r)) (gas_flux_real two_f l k) (gas_flux_real two_f r k) (real (at l k)) (real (at r k)))
+      (λ k. rusanov_error (gas_size k) (gas_ratio k) (gas_error k))
+      (λ k. rounding (gas_size k) (rusanov_ratio (gas_size k) (gas_ratio k)) (rusanov_error (gas_size k) (gas_ratio k) (gas_error k)))
+      (λ t. less_ieee t end_f)
+      (λ t wave. lam_tested (gas_lam dx_f cfl_f end_f t wave) wave)
+      (gas_time dx_f cfl_f end_f)
+      steps zero_f u0 t u
+
+-- What exit code 0 means
+abbrev pub BurgersCase : Type 0
+BurgersCase = (u0 : List (List Float)) × (t : Float) × (u : List (List Float)) × Jump u0 × BurgersPath 64 u0 t u × Drift 0 4730 64 u0 u
+
+abbrev pub GasCase : Type 0
+GasCase =
+    (u0 : List (List Float)) × (t : Float) × (u : List (List Float)) ×
+      ((col 0 u0 ≡ initial_r) × (col 1 u0 ≡ initial_m) × (col 2 u0 ≡ initial_e))
+        × (SameCells (col 0 u) reference_r × SameCells (col 1 u) reference_m × SameCells (col 2 u) reference_e)
+        × GasPath 95 u0 t u
+        × (Drift 0 97 95 u0 u × Drift 1 1614 95 u0 u × Drift 2 45486 95 u0 u)
+
+abbrev pub BothCases : Type 0
+BothCases = BurgersCase × GasCase

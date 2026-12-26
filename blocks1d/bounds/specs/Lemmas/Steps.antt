@@ -1,0 +1,265 @@
+-- One step and a run, for every flux with the law FluxNear.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌, ◌^◌
+use native.Nat as Nat
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.FloatOps use mul_val, sub_val
+from RattleFloats.Proofs.Real use abs_le, of_abs_le, rat-add, rat-mul, rat-sub, rat_mono, rat_nonneg, ≤_trans as r_trans
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use IsFinite, val
+use RattleIeee.Arithmetic as Ieee
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ, ◌//◌
+from reals.Rational.RatLaws use nat_mono, ℚ_algebra
+from reals.Solver.Order use abs-mul, abs-≤, abs_of_nonneg
+from std.Bool use Bool
+from std.List use List
+from std.Path use ap, ap₂, subst, sym, ◌∙◌, ◌≡◌
+use Rattle.blocks1d_core.specs.Blocks as B
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use upto
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, Sized, Within, in_range, near_fl
+from Rattle.blocks1d_core.specs.Lemmas.Ring use exact_step_conserves, next_prev, prev_inside
+from Rattle.blocks1d_bounds.specs.Bounds use
+    Apart, FluxNear, FluxOk, NearPath, Range, SpeedOk, StepBalance, StepNear, TotalsNear, flow, lam_tested, part, rounding
+from Rattle.blocks1d_bounds.specs.Lemmas.Round use near_real, turned, weaker, whole-suc, within_of, zero_is
+from Rattle.blocks1d_bounds.specs.Lemmas.Rusanov use larger_above, larger_ok, speed_sized
+from Rattle.blocks1d_bounds.specs.Lemmas.Tests use LamGood, LamOk, lam_good
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- ---- One value: q - k (a - b), with |k a| and |k b| at most c and |q| at most n
+
+update_round : (k q a b : Float) (c n : ℚ)
+    → LamOk k → Sized q n → Sized a (nat (2 ^ 31)) → Sized b (nat (2 ^ 31))
+    → Within (Q.◌*◌ (val k) (val a)) c → Within (Q.◌*◌ (val k) (val b)) c → Range (nat (2 ^ 20)) c → Range (nat 1024) n
+    → Within (Q.◌-◌ (val (B.update_ieee k q a b)) (Q.◌-◌ (val q) (Q.◌*◌ (val k) (Q.◌-◌ (val a) (val b)))))
+        (Q.◌*◌ (Q.◌+◌ (Q.◌+◌ (Q.◌*◌ (nat 6) c) n) (nat 1)) (1 // (2 ^ 53)))
+update_round k q a b c n (k_fin, k0, k1) q_in a_in b_in ka kb (c0, c1) (_, n1) =
+    let big : Bound (nat (2 ^ 40)) = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let x = Q.◌-◌ (val a) (val b) in
+    let x_in : Within x (nat (2 ^ 40)) =
+          (lin (a_in.1 & b_in.2) (reify atom) unfold follows in tt, lin (a_in.2 & b_in.1) (reify atom) unfold follows in tt) in
+    let (d_fin, d_is) = sub_val binary64 a b a_in.0 b_in.0 (in_range _ _ big x_in) in
+    let d = val (Ieee.sub binary64 a b) in
+    let kx : Q.◌≤◌ (Q.abs (Q.◌*◌ (val k) x)) (Q.◌*◌ (nat 2) c) =
+          abs-≤ ℚ_algebra _ _ (lin (ka.1 & kb.0) (reify atom) unfold follows in tt) (lin (ka.0 & kb.1) (reify atom) unfold follows in tt) in
+    let split : Q.abs (Q.◌*◌ (val k) x) ≡ Q.◌*◌ (val k) (Q.abs x) =
+          abs-mul ℚ_algebra (val k) x ∙ ap (λ z. Q.◌*◌ z (Q.abs x)) (abs_of_nonneg ℚ_algebra (val k) k0) in
+    let d_near = near_fl x in
+    let off : ℚ = Q.◌+◌ (Q.◌*◌ (Q.abs x) (1 // (2 ^ 53))) (1 // (2 ^ 1075)) in
+    let d1 : Q.◌≤◌ (Q.◌-◌ d x) off = lin (d_is & d_near.0) (reify atom) unfold follows in tt in
+    let d2 : Q.◌≤◌ (Q.◌-◌ x d) off = lin (d_is & d_near.1) (reify atom) unfold follows in tt in
+    let k_off : ℚ = Q.◌+◌ (Q.◌*◌ c (1 // (2 ^ 52))) (1 // (2 ^ 1070)) in
+    let kd1 : Q.◌≤◌ (Q.◌-◌ (Q.◌*◌ (val k) d) (Q.◌*◌ (val k) x)) k_off =
+          lin (k0 ✕ d1 & split & kx & k1) (reify atom) unfold follows in tt in
+    let kd2 : Q.◌≤◌ (Q.◌-◌ (Q.◌*◌ (val k) x) (Q.◌*◌ (val k) d)) k_off =
+          lin (k0 ✕ d2 & split & kx & k1) (reify atom) unfold follows in tt in
+    let kd_in : Within (Q.◌*◌ (val k) d) (Q.◌+◌ (Q.◌*◌ (nat 2) c) (1 // (2 ^ 30))) =
+          (lin (kd2 & ka.0 & kb.1 & c1) (reify atom) unfold follows in tt, lin (kd1 & ka.1 & kb.0 & c1) (reify atom) unfold follows in tt) in
+    let (p_fin, p_is) = mul_val binary64 k _ k_fin d_fin
+          (in_range _ _ big (lin (kd_in.0 & c1) (reify atom) unfold follows in tt, lin (kd_in.1 & c1) (reify atom) unfold follows in tt)) in
+    let p_near = turned _ _ kd_in in
+    let p = val (Ieee.mul binary64 k (Ieee.sub binary64 a b)) in
+    let p_in : Within p (Q.◌+◌ (Q.◌*◌ (nat 2) c) (1 // (2 ^ 20))) =
+          (lin (p_is & p_near.0 & kd_in.0 & c1) (reify atom) unfold follows in tt,
+            lin (p_is & p_near.1 & kd_in.1 & c1) (reify atom) unfold follows in tt) in
+    let o_in : Within (Q.◌-◌ (val q) p) (Q.◌+◌ (Q.◌+◌ n (Q.◌*◌ (nat 2) c)) (1 // (2 ^ 20))) =
+          (lin (q_in.1 & p_in.1) (reify atom) unfold follows in tt, lin (q_in.2 & p_in.0) (reify atom) unfold follows in tt) in
+    let (_, o_is) = sub_val binary64 q _ q_in.0 p_fin
+          (in_range _ _ big (lin (o_in.0 & c1 & n1) (reify atom) unfold follows in tt, lin (o_in.1 & c1 & n1) (reify atom) unfold follows in tt)) in
+    let o_near = turned _ _ o_in in
+    ( lin (o_is & o_near.0 & p_is & p_near.1 & kd1 & c0) (reify atom) unfold follows in tt,
+      lin (o_is & o_near.1 & p_is & p_near.0 & kd2 & c0) (reify atom) unfold follows in tt )
+
+-- A face with the law: its size, and k times the face is at most `flow`.
+face_in : (ratio error : ℚ) (k w s f : Float) (x : ℝ)
+    → Range (nat (2 ^ 17)) ratio → Range (nat 2) error
+    → LamGood k w → SpeedOk s → Real.◌≤◌ (real s) (real w) → FluxOk ratio error s f x
+    → Sized f (nat (2 ^ 31)) × Within (Q.◌*◌ (val k) (val f)) (flow ratio error)
+face_in ratio error k w s f x (r0, r1) (e0, e1) ((_, k0, k1), kw) (_, s0, s1) below ok =
+    let (x1, x2) = of_abs_le _ _ ok.below in
+    let (c1, c2) = of_abs_le _ _ ok.close in
+    let r0' = rat_mono _ _ r0 in
+    let r1' = rat_mono _ _ r1 in
+    let e0' = rat_mono _ _ e0 in
+    let e1' = rat_mono _ _ e1 in
+    let k0' = rat_mono _ _ k0 in
+    let k1' = rat_mono _ _ k1 in
+    let kw' : Real.◌≤◌ (Real.◌*◌ (real k) (real w)) (Real.rat (201 // 500)) =
+          subst (λ z. Real.◌≤◌ z (Real.rat (201 // 500))) (rat-mul _ _) (rat_mono _ _ kw) in
+    let ks : Real.◌≤◌ (Real.◌*◌ (real k) (real s)) (Real.rat (201 // 500)) =
+          RS.lin (k0' RS.✕ below RS.& kw') (reify RS.atom) unfold RS.follows in tt in
+    let top_is = RS.of_≡ (rat-add (Q.◌*◌ ratio (201 // 500)) (Q.◌*◌ (nat 11) error)
+          ∙ ap₂ Real.◌+◌ (rat-mul ratio (201 // 500)) (rat-mul (nat 11) error)) in
+    let kf_is = RS.of_≡ (rat-mul (val k) (val f)) in
+    let (f1, f2) = within_of (val f) (nat (2 ^ 31)) (abs_le _ _
+          (RS.lin (x1 RS.& c1 RS.& e1' RS.& r0' RS.✕ s1 RS.& r1') (reify RS.atom) unfold RS.follows in tt)
+          (RS.lin (x2 RS.& c2 RS.& e1' RS.& r0' RS.✕ s1 RS.& r1') (reify RS.atom) unfold RS.follows in tt)) in
+    ( (ok.finite, f1, f2),
+      within_of _ _ (abs_le _ _
+        (RS.lin (top_is RS.& kf_is RS.& k0' RS.✕ x1 RS.& k0' RS.✕ c1 RS.& r0' RS.✕ ks RS.& e0' RS.✕ k1') (reify RS.atom) unfold RS.follows in tt)
+        (RS.lin (top_is RS.& kf_is RS.& k0' RS.✕ x2 RS.& k0' RS.✕ c2 RS.& r0' RS.✕ ks RS.& e0' RS.✕ k1') (reify RS.atom) unfold RS.follows in tt)) )
+
+-- One new value: near the exact step, and nearer to the step with the f64 faces
+pub value_near : (size ratio error : ℚ) (k w q a b s_a s_b out : Float) (x_a x_b : ℝ)
+    → Range (nat 1024) size × Range (nat (2 ^ 17)) ratio × Range (nat 2) error
+    → LamGood k w → IsFinite q → Real.◌≤◌ (Real.abs (real q)) (Real.rat size)
+    → SpeedOk s_a → SpeedOk s_b → Real.◌≤◌ (real s_a) (real w) → Real.◌≤◌ (real s_b) (real w)
+    → FluxOk ratio error s_a a x_a → FluxOk ratio error s_b b x_b
+    → out ≡ B.update_ieee k q a b
+    → Apart (real out) (Real.◌-◌ (real q) (Real.◌*◌ (real k) (Real.◌-◌ x_a x_b)))
+        (Real.◌+◌ (Real.◌*◌ (real k) (Real.◌+◌ (Real.rat error) (Real.rat error))) (Real.rat (rounding size ratio error)))
+      × Apart (real out) (Real.◌-◌ (real q) (Real.◌*◌ (real k) (Real.◌-◌ (real a) (real b)))) (Real.rat (rounding size ratio error))
+value_near size ratio error k w q a b s_a s_b out x_a x_b (s_in, r_in, e_in) k_in q_fin q_size sa_in sb_in below_a below_b a_ok b_ok is =
+    let (a_in, ka) = face_in ratio error k w s_a a x_a r_in e_in k_in sa_in below_a a_ok in
+    let (b_in, kb) = face_in ratio error k w s_b b x_b r_in e_in k_in sb_in below_b b_ok in
+    let (q1, q2) = within_of _ _ q_size in
+    let top_in : Range (nat (2 ^ 20)) (flow ratio error) =
+          (lin (r_in.0 & e_in.0) (reify atom) unfold follows in tt, lin (r_in.1 & e_in.1) (reify atom) unfold follows in tt) in
+    let made = update_round k q a b (flow ratio error) size k_in.0 (q_fin, q1, q2) a_in b_in ka kb top_in s_in in
+    let drift : Apart (real out) (Real.◌-◌ (real q) (Real.◌*◌ (real k) (Real.◌-◌ (real a) (real b)))) (Real.rat (rounding size ratio error)) =
+          subst (λ z. Apart (real z) (Real.◌-◌ (real q) (Real.◌*◌ (real k) (Real.◌-◌ (real a) (real b)))) (Real.rat (rounding size ratio error))) (sym is)
+            (near_real _ _ _ _ made
+              (rat-sub _ _ ∙ ap (Real.◌-◌ (real q)) (rat-mul _ _ ∙ ap (Real.◌*◌ (real k)) (rat-sub _ _)))) in
+    let (o1, o2) = of_abs_le _ _ drift in
+    let (a1, a2) = of_abs_le _ _ a_ok.close in
+    let (b1, b2) = of_abs_le _ _ b_ok.close in
+    let kr = rat_mono _ _ k_in.0.1 in
+    ( abs_le _ _
+        (RS.lin (o1 RS.& kr RS.✕ a2 RS.& kr RS.✕ b1) (reify RS.atom) unfold RS.follows in tt)
+        (RS.lin (o2 RS.& kr RS.✕ a1 RS.& kr RS.✕ b2) (reify RS.atom) unfold RS.follows in tt),
+      drift )
+
+-- ---- The largest speed: good, and not below the speed of any face
+
+next_inside : (n k : ℕ) → k <ℕ n → B.next n k <ℕ n
+next_inside n k lt = Nat.mod-lt (suc k) omega
+
+zero_ok : SpeedOk B.zero_f
+zero_ok = (zero_is.0, rat_nonneg _ (lin zero_is.1 (reify atom) unfold follows in tt), rat_mono _ _ (lin zero_is.1 (reify atom) unfold follows in tt))
+
+pub top_facts : (n : ℕ) (good : List Float → Type 0) (speed : List Float → List Float → Float) (u : List (List Float))
+    → ((l r : List Float) → good l → good r → SpeedOk (speed l r))
+    → B.AllGood n good u → (m : ℕ) → m ≤ℕ n
+    → SpeedOk (B.top_speed speed u n m)
+      × ((j : ℕ) → j <ℕ m → Real.◌≤◌ (real (speed (B.row u j) (B.row u (B.next n j)))) (real (B.top_speed speed u n m)))
+unfolding B.top_speed
+top_facts n good speed u speeds all zero _ = (zero_ok, λ j lt. absurd (omega lt))
+top_facts n good speed u speeds all (suc m) h =
+    let (top_in, above) = top_facts n good speed u speeds all m omega in
+    let s_in = speeds _ _ (all m omega) (all (B.next n m) (next_inside n m omega)) in
+    let (up, last) = larger_above _ _ top_in.0 s_in.0 in
+    ( larger_ok _ _ top_in s_in,
+      upto (λ j. Real.◌≤◌ (real (speed (B.row u j) (B.row u (B.next n j)))) (real (B.top_speed speed u n (suc m)))) m
+        last (λ j lt. r_trans _ _ _ (above j lt) up) )
+
+-- ---- Totals
+
+total_apart : (n : ℕ) (x y : ℕ → ℝ) (d : ℝ) → ((i : ℕ) → i <ℕ n → Apart (x i) (y i) d)
+    → Apart (B.total n x) (B.total n y) (Real.◌*◌ (Real.rat (nat n)) d)
+unfolding B.total
+total_apart zero x y d near = abs_le _ _ (RS.lin tt (reify RS.atom) unfold RS.follows in tt) (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+total_apart (suc n) x y d near =
+    let (a1, a2) = of_abs_le _ _ (total_apart n x y d λ i h. near i omega) in
+    let (b1, b2) = of_abs_le _ _ (near n omega) in
+    let more = RS.multiple d (RS.of_≡ (whole-suc n)) in
+    abs_le _ _ (RS.lin (a1 RS.& b1 RS.& more) (reify RS.atom) unfold RS.follows in tt)
+      (RS.lin (a2 RS.& b2 RS.& more) (reify RS.atom) unfold RS.follows in tt)
+
+-- The step with any face keeps the totals, so a step within d of it moves them by at most n d.
+pub ring_drift : (n : ℕ) (lam : ℝ) (face : List Float → List Float → ℕ → ℝ) (u : List (List Float)) (k : ℕ) (new : ℕ → ℝ) (d : ℝ)
+    → ((i : ℕ) → i <ℕ n → Apart (new i) (B.exact_step n lam face u k i) d)
+    → Apart (B.total n new) (B.total n (part k u)) (Real.◌*◌ (Real.rat (nat n)) d)
+ring_drift n lam face u k new d near =
+    subst (λ z. Apart (B.total n new) z (Real.◌*◌ (Real.rat (nat n)) d)) (exact_step_conserves n lam face u k)
+      (total_apart n new (B.exact_step n lam face u k) d near)
+
+-- ---- One step
+
+pub step_near : (c n : ℕ) (good : List Float → Type 0) (face : List Float → List Float → ℕ → Float)
+    (speed : List Float → List Float → Float) (exact : List Float → List Float → ℕ → ℝ) (size ratio error : ℕ → ℚ)
+    (lam : Float) (u u1 : List (List Float))
+    → ((v : List Float) → good v → (k : ℕ) → k <ℕ c → IsFinite (B.at v k))
+    → FluxNear c good face speed exact size ratio error
+    → B.AllGood n good u → LamGood lam (B.top_speed speed u n n) → B.StepOf c n lam face u u1
+    → StepNear c n lam exact error (λ k. rounding (size k) (ratio k) (error k)) u u1
+      × StepBalance c n (λ k. rounding (size k) (ratio k) (error k)) u u1
+step_near c n good face speed exact size ratio error lam u u1 finite law all lam_in made =
+    ( λ i lt k k_in. (value i lt k k_in).0,
+      λ k k_in. ring_drift n (real lam) (λ l r j. real (face l r j)) u k (part k u1) _ (λ i lt. (value i lt k k_in).1) )
+  where
+    w : Float
+    w = B.top_speed speed u n n
+    above : (j : ℕ) → j <ℕ n → Real.◌≤◌ (real (speed (B.row u j) (B.row u (B.next n j)))) (real (B.top_speed speed u n n))
+    above = (top_facts n good speed u law.speeds all n omega).1
+    value : (i : ℕ) → i <ℕ n → (k : ℕ) → k <ℕ c
+        → Apart (part k u1 i) (B.exact_step n (real lam) exact u k i)
+            (Real.◌+◌ (Real.◌*◌ (real lam) (Real.◌+◌ (Real.rat (error k)) (Real.rat (error k)))) (Real.rat (rounding (size k) (ratio k) (error k))))
+          × Apart (part k u1 i) (B.exact_step n (real lam) (λ l r j. real (face l r j)) u k i) (Real.rat (rounding (size k) (ratio k) (error k)))
+    value i lt k k_in =
+        let j = B.prev n i in
+        let j_in = prev_inside n i lt in
+        let here = all i lt in
+        let right = all (B.next n i) (next_inside n i lt) in
+        let left = all j j_in in
+        let below = subst (λ z. Real.◌≤◌ (real (speed (B.row u j) (B.row u z))) (real (B.top_speed speed u n n))) (next_prev n i lt) (above j j_in) in
+        value_near _ _ _ lam (B.top_speed speed u n n) _ _ _ _ _ _ _ _ (law.ranges k k_in) lam_in (finite _ here k k_in) (law.sizes _ here k k_in)
+          (law.speeds _ _ here right) (law.speeds _ _ left here) (above i lt) below
+          (law.faces _ _ here right k k_in) (law.faces _ _ left here k k_in) (made i lt k k_in).1
+
+-- ---- A run
+
+no_move : (x y d : ℝ) → x ≡ y → Apart x y (Real.◌*◌ (Real.rat (nat zero)) d)
+no_move x y d is =
+    let same = RS.of_≡ is in
+    abs_le _ _ (RS.lin same (reify RS.atom) unfold RS.follows in tt) (RS.lin same (reify RS.atom) unfold RS.follows in tt)
+
+one_more_move : (n : ℕ) (x y z d : ℝ) → Apart y z (Real.◌*◌ (Real.rat (nat n)) d) → Apart x y d
+    → Apart x z (Real.◌*◌ (Real.rat (nat (suc n))) d)
+one_more_move n x y z d far near =
+    let (a1, a2) = of_abs_le _ _ far in
+    let (b1, b2) = of_abs_le _ _ near in
+    let more = RS.multiple d (RS.of_≡ (whole-suc n)) in
+    abs_le _ _ (RS.lin (a1 RS.& b1 RS.& more) (reify RS.atom) unfold RS.follows in tt)
+      (RS.lin (a2 RS.& b2 RS.& more) (reify RS.atom) unfold RS.follows in tt)
+
+pub near_path : (c n : ℕ) (good : List Float → Type 0) (face : List Float → List Float → ℕ → Float)
+    (speed : List Float → List Float → Float) (exact : List Float → List Float → ℕ → ℝ) (size ratio error : ℕ → ℚ)
+    (before_end : Float → Bool) (lam time : Float → Float → Float)
+    → ((v : List Float) → good v → (k : ℕ) → k <ℕ c → IsFinite (B.at v k))
+    → FluxNear c good face speed exact size ratio error
+    → (steps : ℕ) (t0 : Float) (u0 : List (List Float)) (t : Float) (u : List (List Float))
+    → B.Trajectory c n good face speed before_end (λ t w. lam_tested (lam t w) w) time steps t0 u0 t u
+    → NearPath c n good face speed exact error (λ k. rounding (size k) (ratio k) (error k)) before_end (λ t w. lam_tested (lam t w) w) time
+        steps t0 u0 t u
+      × TotalsNear c n steps (λ k. rounding (size k) (ratio k) (error k)) u0 u
+unfolding B.Trajectory NearPath
+near_path c n good face speed exact size ratio error before_end lam time finite law zero t0 u0 t u (t_is, u_is) =
+    ((t_is, u_is), λ k _. no_move _ _ _ (ap (λ z. B.total n (part k z)) u_is))
+near_path c n good face speed exact size ratio error before_end lam time finite law (suc m) t0 u0 t u (t', u', path, all, before, t_is, made) =
+    let (old, moved) = near_path c n good face speed exact size ratio error before_end lam time finite law m t0 u0 t' u' path in
+    let lam_in = lam_good (lam t' (B.top_speed speed u' n n)) _ (speed_sized _ (top_facts n good speed u' law.speeds all n omega).0) in
+    let (near, balance) = step_near c n good face speed exact size ratio error _ u' u finite law all lam_in made in
+    ( (t', u', old, all, before, t_is, made, near, balance),
+      λ k k_in. one_more_move m _ _ _ _ (moved k k_in) (balance k k_in) )
+
+-- For a client with a plain number in place of the formula
+pub drift_wider : (n steps : ℕ) (x y : ℝ) (r r' : ℚ) → Q.◌≤◌ r r'
+    → Apart x y (Real.◌*◌ (Real.rat (nat steps)) (Real.◌*◌ (Real.rat (nat n)) (Real.rat r)))
+    → Apart x y (Real.◌*◌ (Real.rat (nat steps)) (Real.◌*◌ (Real.rat (nat n)) (Real.rat r')))
+drift_wider n steps x y r r' more near =
+    let d = rat_mono _ _ more in
+    let n0 = rat_nonneg (nat n) (nat_mono 0 n omega) in
+    let s0 = rat_nonneg (nat steps) (nat_mono 0 steps omega) in
+    let nd : Real.◌≤◌ {R = ℝ} (Real.◌*◌ (Real.rat (nat n)) (Real.rat r)) (Real.◌*◌ (Real.rat (nat n)) (Real.rat r')) =
+          RS.lin (n0 RS.✕ d) (reify RS.atom) unfold RS.follows in tt in
+    weaker _ _ _ _ near (RS.lin (s0 RS.✕ nd) (reify RS.atom) unfold RS.follows in tt)
+
+pub totals_wider : (c n steps : ℕ) (round round' : ℕ → ℚ) (u0 u : List (List Float))
+    → ((k : ℕ) → k <ℕ c → Q.◌≤◌ (round k) (round' k))
+    → TotalsNear c n steps round u0 u → TotalsNear c n steps round' u0 u
+totals_wider c n steps round round' u0 u more near k k_in = drift_wider n steps _ _ _ _ (more k k_in) (near k k_in)

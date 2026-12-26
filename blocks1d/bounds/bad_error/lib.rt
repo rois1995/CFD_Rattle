@@ -1,0 +1,110 @@
+//! Phase 1E: optional laws that tie the exact flux of a block to its f64 flux. The bounds of a step and of a run follow, once for every flux.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_core::{Burgers, FluxBlock, ModelBlock, Plan, Run, Rusanov, TimeRule, run};
+use blocks1d_gas::Gas;
+
+/// Optional law of a model. For a good state u, component k and the f64 wave speed w = wave_ieee u, 0 <= w <= 2^13:
+/// |u k| <= size k, |exact flux| <= ratio k * w, |f64 flux - exact flux| <= error k.
+/// The constants are not negative, size <= 2^10, ratio <= 2^15, error <= 1.
+pub trait NearModel<const C: usize>: ModelBlock<C> {
+    ghost size: { Self → specs.ℕ → specs.ℚ };
+    ghost ratio: { Self → specs.ℕ → specs.ℚ };
+    ghost error: { Self → specs.ℕ → specs.ℚ };
+    ghost near: {
+        (self : Self)
+          → specs.ModelNear C (Self-ModelBlock.good self) (Self-ModelBlock.flux_ieee self) (Self-ModelBlock.wave_ieee self)
+              (Self-ModelBlock.flux_real self) (size self) (ratio self) (error self)
+    };
+}
+
+/// Optional law of a two-cell flux: the same with the face and its f64 speed in place of the flux and the wave speed.
+/// Here ratio <= 2^17 and error <= 2.
+pub trait NearFlux<const C: usize>: FluxBlock<C> {
+    ghost size: { Self → specs.ℕ → specs.ℚ };
+    ghost ratio: { Self → specs.ℕ → specs.ℚ };
+    ghost error: { Self → specs.ℕ → specs.ℚ };
+    ghost near: {
+        (self : Self)
+          → specs.FluxNear C (Self-FluxBlock.good self) (Self-FluxBlock.face_ieee self) (Self-FluxBlock.speed_ieee self)
+              (Self-FluxBlock.face_real self) (size self) (ratio self) (error self)
+    };
+}
+
+/// Rusanov, once for every model with the law.
+impl<const C: usize, M: NearModel<C>> NearFlux<C> for Rusanov<M> {
+    ghost size = { λ it k. M-NearModel.size it.model k };
+    ghost ratio = { λ it k. specs.rusanov_ratio (M-NearModel.size it.model k) (M-NearModel.ratio it.model k) };
+    ghost error = {
+        λ it k. specs.rusanov_error (M-NearModel.size it.model k) (M-NearModel.ratio it.model k) (M-NearModel.error it.model k)
+    };
+}
+
+/// Burgers: |u| <= 1024, u^2 / 2 <= 512 |u|, and two roundings in the flux.
+impl NearModel<1> for Burgers {
+    ghost size = { λ _ _. specs.burgers_size };
+    ghost ratio = { λ _ _. specs.burgers_ratio };
+    ghost error = { λ _ _. specs.two_minus 33 };
+}
+
+/// The gas for any gamma. The largest wave speed of a good state is not below 2^-8, and its f64 value is 2^-24 near it:
+/// so the ratios are 1 above those of the exact speed.
+impl NearModel<3> for Gas {
+    ghost size = { λ _ k. specs.gas_size k };
+    ghost ratio = { λ _ k. specs.gas_ratio k };
+    ghost error = { λ _ k. specs.gas_error k };
+}
+
+/// A time rule with a test of the step size: lam = dt / dx is in [0, 10] and lam * wave is not above 0.401.
+#[derive(Clone, Copy)]
+pub struct Tested<R> {
+    pub rule: R,
+}
+
+impl<R: TimeRule> TimeRule for Tested<R> {
+    ghost good_time = { λ it t. R-TimeRule.good_time it.rule t };
+    ghost before_end = { λ it t. R-TimeRule.before_end it.rule t };
+    ghost lam_ieee = { λ it t wave. specs.lam_tested (R-TimeRule.lam_ieee it.rule t wave) wave };
+    ghost time_ieee = { λ it t wave. R-TimeRule.time_ieee it.rule t wave };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        self.rule.running(t)
+    }
+
+    #[total]
+    fn plan(&self, t: f64, wave: f64) -> Plan {
+        let p = self.rule.plan(t, wave);
+        if p.ok && 0.0 <= p.k && p.k <= 10.0 && p.k * wave <= 0.401 {
+            p
+        } else {
+            Plan { ok: false, k: 0.0, t }
+        }
+    }
+}
+
+/// The run of core with a tested step size. If it is ok, every step is near the exact step and nearly keeps the totals.
+#[total]
+pub fn run_near<const C: usize, const N: usize, F: NearFlux<C>, R: TimeRule + Copy>(
+    flux: &F, rule: &R, t0: f64, u0: &[[f64; C]; N], most: u32,
+) -> Run<C, N>
+    requires { R-TimeRule.good_time rule.now t0 }
+    ensures {
+        result.ok ≡ specs.true
+          → specs.NearPath C N (F-FluxBlock.good flux.now) (F-FluxBlock.face_ieee flux.now) (F-FluxBlock.speed_ieee flux.now)
+              (F-FluxBlock.face_real flux.now) (F-NearFlux.error flux.now)
+              (λ k. specs.rounding (F-NearFlux.size flux.now k) (F-NearFlux.ratio flux.now k) (F-NearFlux.error flux.now k))
+              (R-TimeRule.before_end rule.now)
+              (λ t wave. specs.lam_tested (R-TimeRule.lam_ieee rule.now t wave) wave) (R-TimeRule.time_ieee rule.now)
+              result.steps t0 u0.now result.t result.u
+            × specs.TotalsNear C N result.steps
+                (λ k. specs.rounding (F-NearFlux.size flux.now k) (F-NearFlux.ratio flux.now k) (F-NearFlux.error flux.now k))
+                u0.now result.u
+            × specs.AllGood N (F-FluxBlock.good flux.now) result.u
+            × (R-TimeRule.before_end rule.now result.t ≡ specs.false)
+    }
+{
+    run::<C, N, F, Tested<R>>(flux, &Tested { rule: *rule }, t0, u0, most)
+}

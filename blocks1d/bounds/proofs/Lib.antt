@@ -1,0 +1,44 @@
+-- Phase 1E: proofs for blocks1d/bounds.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.Bool use true≢false
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_bounds.crate.needs {𝓁} use
+    impl-TimeRule-for-Tested-R-plan-not_nan_mul-k-goal, impl-TimeRule-for-Tested-R-plan-returns-goal, run_near-returns-goal
+from Rattle.blocks1d_bounds.specs use Size, lam_tested
+from Rattle.blocks1d_bounds.specs.Lemmas.Steps use near_path
+from Rattle.blocks1d_bounds.specs.Lemmas.Tests use lam_passed, product_fine
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- The f64 test in `plan`, in the order of the code
+pub impl-TimeRule-for-Tested-R-plan-not_nan_mul-k : impl-TimeRule-for-Tested-R-plan-not_nan_mul-k-goal
+impl-TimeRule-for-Tested-R-plan-not_nan_mul-k generics known =
+    let (_, k_in, _, _) = known.plan-p.ensures.value known.if-ok.is in
+    product_fine _ _ k_in known.requires.1
+
+pub impl-TimeRule-for-Tested-R-plan-returns : impl-TimeRule-for-Tested-R-plan-returns-goal
+impl-TimeRule-for-Tested-R-plan-returns generics known passed =
+    elim known.after-if-ok.branch [
+    | inl w ↦
+        let (good, _, k_is, t_is) = known.plan-p.ensures.value w.if-ok.is in
+        let (same, small) = lam_passed known.plan-p.result.k known.args.wave _ refl w.if-k.is w.if-k-le.is w.if-k-le-then-k-le.is in
+        let rule = known.args.self.now.rule in
+        let lam = generics.R-TimeRule.lam_ieee rule known.args.t known.args.wave in
+        subst
+          (λ p. generics.R-TimeRule.good_time rule p.t × Size 1024 p.k × (p.k ≡ lam_tested lam known.args.wave)
+            × (p.t ≡ generics.R-TimeRule.time_ieee rule known.args.t known.args.wave))
+          (sym w.value-is)
+          (good, small, same ∙ ap (λ z. lam_tested z known.args.wave) k_is, t_is)
+    | inr w ↦ absurd (true≢false (sym passed ∙ ap (λ p. p.ok) w.value-is))
+    ]
+
+pub run_near-returns : run_near-returns-goal
+run_near-returns generics known passed =
+    let (path, all, done) = known.run.ensures.value passed in
+    let flux = known.args.flux.now in
+    let rule = known.args.rule.now in
+    let (near, totals) = near_path generics.C generics.N _ _ _ _ _ _ _
+          (generics.R-TimeRule.before_end rule) (generics.R-TimeRule.lam_ieee rule) (generics.R-TimeRule.time_ieee rule)
+          (λ v good k k_in. (generics.F-FluxBlock.small flux v good k k_in).0) (generics.F-NearFlux.near flux) _ _ _ _ _ path in
+    (near, totals, all, done)

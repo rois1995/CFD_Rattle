@@ -1,0 +1,54 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "blocks1d_bounds_run",
+    fallback = False,
+    o3 = True,
+    deps = [
+        "//blocks1d/bounds:blocks1d_bounds",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/euler:blocks1d_euler",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "blocks1d_bounds_run.bad_number",
+    fallback = False,
+    o3 = True,
+    proofs = [
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_number/main.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_number/main.rt"],
+    deps = [
+        "//blocks1d/bounds:blocks1d_bounds",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/euler:blocks1d_euler",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "blocks1d_bounds_run.bad_column",
+    fallback = False,
+    o3 = True,
+    proofs = [
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_column/main.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_column/main.rt"],
+    deps = [
+        "//blocks1d/bounds:blocks1d_bounds",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/euler:blocks1d_euler",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)

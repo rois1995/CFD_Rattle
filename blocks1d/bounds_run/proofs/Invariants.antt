@@ -1,0 +1,12 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+use Rattle.blocks1d_bounds_run.crate.given {𝓁} as given
+from Rattle.blocks1d_bounds_run.specs use jump_cell
+from Rattle.blocks1d_core.specs use row
+
+-- The first i cells are done.
+abbrev pub burgers_start : given.burgers_start-given
+burgers_start = record {
+  loop-i = λ now. (now.i ≤ 80) × ((k : ℕ) → k < now.i → jump_cell k (row now.u k));
+}

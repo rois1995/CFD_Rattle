@@ -1,0 +1,87 @@
+-- The law of Burgers.
+from Prim.Native.Nat use ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.FloatOps use abs_val, mul_val
+from RattleFloats.Proofs.Real use rat-mul, rat_mono, rat_nonneg
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+from RattleFloats.Value use IsFinite, fl, val
+use RattleIeee.Arithmetic as Ieee
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ◌//◌
+from reals.Rational.RatLaws use ℚ_algebra
+from reals.Solver.Order use abs-≤, abs-square, abs_nonneg
+from std.List use List
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs use EachSize, Size, abs_ieee, at, burgers_ieee, burgers_real, half_f
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, Within, in_range, product_within, sized_of
+from Rattle.blocks1d_bounds.specs.Bounds use FluxOk, ModelNear, SpeedOk, burgers_error, burgers_ratio, burgers_size
+from Rattle.blocks1d_bounds.specs.Lemmas.Round use half_is, near_real, size_real, turned
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- u u and then the half: two roundings, for |u| ≤ 1024
+square_round : (u : Float) → Size 1024 u
+    → IsFinite (burgers_ieee u) × Within (Q.◌-◌ (val (burgers_ieee u)) (Q.◌*◌ (Q.◌*◌ (val u) (val u)) (1 // 2))) burgers_error
+square_round u u_in =
+    let (u_fin, u_low, u_high) = sized_of 1024 u u_in in
+    let big : Bound (nat (2 ^ 40)) = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let x_in = product_within (val u) (val u) (nat 1024) (nat 1024) (u_low, u_high) (u_low, u_high) in
+    let (p_fin, p_is) = mul_val binary64 u u u_fin u_fin
+          (in_range _ _ big (lin x_in.0 (reify atom) unfold follows in tt, lin x_in.1 (reify atom) unfold follows in tt)) in
+    let p_near = turned _ _ x_in in
+    let p = val (Ieee.mul binary64 u u) in
+    let h_in : Within (Q.◌*◌ p (1 // 2)) (nat (2 ^ 20)) =
+          (lin (p_is & p_near.0 & x_in.0) (reify atom) unfold follows in tt, lin (p_is & p_near.1 & x_in.1) (reify atom) unfold follows in tt) in
+    let h_in' : Within (Q.◌*◌ p (val half_f)) (nat (2 ^ 40)) =
+          subst (λ z. Within (Q.◌*◌ p z) (nat (2 ^ 40))) (sym half_is.1)
+            (lin h_in.0 (reify atom) unfold follows in tt, lin h_in.1 (reify atom) unfold follows in tt) in
+    let (r_fin, r_was) = mul_val binary64 _ half_f p_fin half_is.0 (in_range _ _ big h_in') in
+    let r_is = r_was ∙ ap (λ z. fl binary64 (Q.◌*◌ p z)) half_is.1 in
+    let r_near = turned _ _ h_in in
+    ( r_fin,
+      ( lin (r_is & r_near.0 & p_is & p_near.0) (reify atom) unfold follows in tt,
+        lin (r_is & r_near.1 & p_is & p_near.1) (reify atom) unfold follows in tt ) )
+
+one_flux : (u : Float) → Size 1024 u
+    → SpeedOk (abs_ieee u) × FluxOk burgers_ratio burgers_error (abs_ieee u) (burgers_ieee u) (burgers_real (real u))
+one_flux u u_in =
+    let (u_fin, u_low, u_high) = sized_of 1024 u u_in in
+    let (a_fin, a_is) = abs_val u u_fin in
+    let x = val u in
+    let a = Q.abs x in
+    let a0 = abs_nonneg ℚ_algebra x in
+    let a1 : Q.◌≤◌ a (nat 1024) = abs-≤ ℚ_algebra x _ u_high (lin u_low (reify atom) unfold follows in tt) in
+    let sq = abs-square ℚ_algebra x in
+    let w = val (abs_ieee u) in
+    let in_q : Within (Q.◌*◌ (Q.◌*◌ x x) (1 // 2)) (Q.◌*◌ (nat 512) w) =
+          subst (λ z. Within (Q.◌*◌ (Q.◌*◌ x x) (1 // 2)) (Q.◌*◌ (nat 512) z)) (sym a_is)
+            (lin (a0 ✕ a1 & a0 ✕ a0 & sq & a0) (reify atom) unfold follows in tt, lin (a0 ✕ a1 & sq) (reify atom) unfold follows in tt) in
+    let x_is : Real.rat (Q.◌*◌ (Q.◌*◌ x x) (1 // 2)) ≡ burgers_real (real u) =
+          rat-mul _ _ ∙ ap (λ z. Real.◌*◌ z (Real.rat (1 // 2))) (rat-mul x x) in
+    let (f_fin, f_near) = square_round u u_in in
+    ( ( a_fin, rat_nonneg _ (subst (Q.◌≤◌ Q.𝟘) (sym a_is) a0),
+        rat_mono _ _ (subst (λ z. Q.◌≤◌ z (nat (2 ^ 13))) (sym a_is) (lin a1 (reify atom) unfold follows in tt)) ),
+      record {
+        finite = f_fin;
+        below = subst (λ z. Real.◌≤◌ (Real.abs z) (Real.◌*◌ (Real.rat burgers_ratio) (real (abs_ieee u)))) x_is
+          (subst (λ z. Real.◌≤◌ (Real.abs (Real.rat (Q.◌*◌ (Q.◌*◌ x x) (1 // 2)))) z) (rat-mul (nat 512) w) (size_real _ _ in_q));
+        close = near_real _ _ _ _ f_near x_is;
+      } )
+
+pub burgers_near : ModelNear 1 (EachSize 1024 1) (λ u _. burgers_ieee (at u 0)) (λ u. abs_ieee (at u 0))
+    (λ u _. burgers_real (real (at u 0))) (λ _. burgers_size) (λ _. burgers_ratio) (λ _. burgers_error)
+burgers_near = record {
+  ranges = λ _ _.
+    ( (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt),
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt),
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) );
+  sizes = λ u good k k_in. first u good k k_in;
+  waves = λ u good. (one_flux _ (good 0 omega)).0;
+  fluxes = λ u good k _. (one_flux _ (good 0 omega)).1;
+}
+  where
+    first : (u : List Float) → EachSize 1024 1 u → (k : ℕ) → k <ℕ 1 → Real.◌≤◌ (Real.abs (real (at u k))) (Real.rat burgers_size)
+    first u good k k_in = let (_, low, high) = sized_of 1024 _ (good k k_in) in size_real _ _ (low, high)

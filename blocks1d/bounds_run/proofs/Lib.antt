@@ -1,0 +1,88 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.Logic use inl, inr
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
+from Prim.Native.Nat use ℕ
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from Rattle.blocks1d_bounds.specs use Apart
+from Rattle.blocks1d_euler.specs use SameCells, col
+from RattleLanguage.Target use address_space
+from RattleFloats.Solve.Rat use atom, follows, lin
+from reals.Field.RatField use ℚ_field
+from Rattle.blocks1d_bounds.specs.Bounds use gas_error, gas_ratio, gas_size
+from Rattle.blocks1d_bounds.specs.Lemmas.Steps use drift_wider
+from Rattle.blocks1d_bounds_run.specs use BurgersPath, GasPath, jump_cell
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, write_row
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box
+from Rattle.blocks1d_bounds_run.crate.needs {𝓁} use
+    burgers_case-run_near-requires-goal, burgers_case-returns-goal, gas_case-run_near-requires-goal, gas_case-returns-goal,
+    burgers_start-loop-i-preserved-goal, main-returns-goal
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub burgers_case-run_near-requires : burgers_case-run_near-requires-goal
+burgers_case-run_near-requires _ = in_box _ refl refl
+
+pub burgers_case-returns : burgers_case-returns-goal
+burgers_case-returns known passed =
+    let (path, totals, _, _) = known.run_near.ensures.value passed in
+    (path, drift_wider 80 _ _ _ _ _ (lin tt (reify atom) unfold follows in tt) (totals 0 omega))
+
+pub gas_case-run_near-requires : gas_case-run_near-requires-goal
+gas_case-run_near-requires _ = in_box _ refl refl
+
+pub gas_case-returns : gas_case-returns-goal
+unfolding gas_size gas_ratio gas_error
+gas_case-returns known passed =
+    let (path, totals, _, _) = known.run_near.ensures.value passed in
+    ( path, drift_wider 80 _ _ _ _ _ (lin tt (reify atom) unfold follows in tt) (totals 0 omega),
+      drift_wider 80 _ _ _ _ _ (lin tt (reify atom) unfold follows in tt) (totals 1 omega),
+      drift_wider 80 _ _ _ _ _ (lin tt (reify atom) unfold follows in tt) (totals 2 omega) )
+
+pub burgers_start-loop-i-preserved : burgers_start-loop-i-preserved-goal
+burgers_start-loop-i-preserved known =
+    let i = known.loop-i.i in
+    let inside = known.loop-i-test.is in
+    let next_i = count_up i 80 (address_space known.target) inside omega in
+    ( omega (next_i, inside),
+      λ k lt.
+        write_row jump_cell known.loop-i.u i _ (omega (inside, known.ranges-loop-i.u-length))
+          (elim known.if-i-lt40.branch [
+          | inl w ↦ (λ _. w.value-is, λ high. absurd (omega (high, w.if-i-lt40.is)))
+          | inr w ↦ (λ low. absurd (omega (low, w.if-i-lt40.is)), λ _. w.value-is)
+          ])
+          known.loop-i.invariant.1 k (omega (lt, next_i)) )
+
+at_steps : (x y r : ℝ) (s s' : ℕ) → s ≡ s'
+    → Apart x y (Real.◌*◌ (Real.whole s) r) → Apart x y (Real.◌*◌ (Real.whole s') r)
+at_steps x y r s s' is = subst (λ z. Apart x y (Real.◌*◌ (Real.whole z) r)) is
+
+-- `main` takes the three numbers of the gas from the contract of `gas_case`: smaller ones would do too.
+pub main-returns : main-returns-goal
+main-returns known zero_is =
+    elim known.after-if-ok.branch [
+    | inl w ↦ absurd (omega (zero_is, w.value-is))
+    | inr w ↦
+        elim w.after-if-ok-3.branch [
+        | inl v ↦ absurd (omega (zero_is, w.value-is, v.value-is))
+        | inr v ↦
+            let (path, drift) = known.burgers_case-b.ensures.value w.if-ok.is in
+            let (gas_path, d0, d1, d2) = known.gas_case-a.ensures.value v.if-ok-2.is in
+            let start = known.cells-u0.ensures.value in
+            let v0 = known.burgers_start-v0.result in
+            let b = known.burgers_case-b.result in
+            let a = known.gas_case-a.result in
+            ( ( v0, b.t, b.u, known.burgers_start-v0.ensures.value,
+                subst (λ s. BurgersPath s v0 b.t b.u) w.if-steps-eq64.is path, at_steps _ _ _ _ _ w.if-steps-eq64.is drift ),
+              ( known.cells-u0.result, a.t, a.u,
+                (start.0 ∙ known.initial_r.ensures.value, start.1 ∙ known.initial_m.ensures.value, start.2 ∙ known.initial_e.ensures.value),
+                ( subst (SameCells (col 0 a.u)) known.reference_r.ensures.value (known.same_col-same_r.ensures.value v.if-same_r.is),
+                  subst (SameCells (col 1 a.u)) known.reference_m.ensures.value (known.same_col-same_m.ensures.value v.if-same_m.is),
+                  subst (SameCells (col 2 a.u)) known.reference_e.ensures.value (known.same_col-same_e.ensures.value v.if-same_e.is) ),
+                subst (λ s. GasPath s known.cells-u0.result a.t a.u) v.if-steps-eq95.is gas_path,
+                ( drift_wider 80 95 _ _ _ _ (lin tt (reify atom) unfold follows in tt) (at_steps _ _ _ _ _ v.if-steps-eq95.is d0),
+                  drift_wider 80 95 _ _ _ _ (lin tt (reify atom) unfold follows in tt) (at_steps _ _ _ _ _ v.if-steps-eq95.is d1),
+                  drift_wider 80 95 _ _ _ _ (lin tt (reify atom) unfold follows in tt) (at_steps _ _ _ _ _ v.if-steps-eq95.is d2) ) ) )
+        ]
+    ]

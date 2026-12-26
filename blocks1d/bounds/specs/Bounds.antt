@@ -1,0 +1,155 @@
+-- The laws of a flux with a known distance to the exact flux, and what follows for a step and for a run.
+from Prim.Native.Nat use suc, zero, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use binary64
+from RattleFloats.Value use IsFinite
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, whole, 𝟘, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ◌//◌
+from std.Bool use Bool, cond, ◌&&◌
+from std.Path use ◌≡◌
+pub from reals.Rational.Rat use ℚ
+pub from Rattle.blocks1d_core.specs use
+    AllGood, EachIs, EachSize, Float, List, Size, StepOf, at, exact_step, false, larger_ieee, next, prev, real, row, top_speed, total,
+    true, zero_f, ℕ, ℝ
+
+-- x and y differ by at most e.
+abbrev pub Apart : (x y e : ℝ) → Type 0
+Apart x y e = Real.abs (x - y) ≤ e
+
+abbrev pub Range : (most q : ℚ) → Type 0
+Range most q = (Q.◌≤◌ Q.𝟘 q) × (Q.◌≤◌ q most)
+
+-- A speed between 0 and 2^13
+abbrev pub SpeedOk : Float → Type 0
+SpeedOk w = IsFinite w × (𝟘 ≤ real w) × (real w ≤ rat (nat (2 ^ 13)))
+
+-- The f64 flux f is near the exact flux x, and x is not large for the speed w.
+pub record FluxOk (ratio error : ℚ) (w f : Float) (x : ℝ) : Type 0 where
+  pub finite : IsFinite f
+  pub below : Real.abs x ≤ rat ratio * real w
+  pub close : Apart (real f) x (rat error)
+
+-- The law of a model with c components
+pub record ModelNear (c : ℕ) (good : List Float → Type 0) (flux : List Float → ℕ → Float) (wave : List Float → Float)
+    (exact : List Float → ℕ → ℝ) (size ratio error : ℕ → ℚ) : Type 0 where
+  pub ranges : (k : ℕ) → k <ℕ c → Range (nat 1024) (size k) × Range (nat (2 ^ 15)) (ratio k) × Range (nat 1) (error k)
+  pub sizes : (u : List Float) → good u → (k : ℕ) → k <ℕ c → Real.abs (real (at u k)) ≤ rat (size k)
+  pub waves : (u : List Float) → good u → SpeedOk (wave u)
+  pub fluxes : (u : List Float) → good u → (k : ℕ) → k <ℕ c → FluxOk (ratio k) (error k) (wave u) (flux u k) (exact u k)
+
+-- The law of a two-cell flux with c components
+pub record FluxNear (c : ℕ) (good : List Float → Type 0) (face : List Float → List Float → ℕ → Float)
+    (speed : List Float → List Float → Float) (exact : List Float → List Float → ℕ → ℝ) (size ratio error : ℕ → ℚ) : Type 0 where
+  pub ranges : (k : ℕ) → k <ℕ c → Range (nat 1024) (size k) × Range (nat (2 ^ 17)) (ratio k) × Range (nat 2) (error k)
+  pub sizes : (u : List Float) → good u → (k : ℕ) → k <ℕ c → Real.abs (real (at u k)) ≤ rat (size k)
+  pub speeds : (l r : List Float) → good l → good r → SpeedOk (speed l r)
+  pub faces : (l r : List Float) → good l → good r → (k : ℕ) → k <ℕ c
+      → FluxOk (ratio k) (error k) (speed l r) (face l r k) (exact l r k)
+
+-- Rusanov: |face| ≤ (ratio + size) speed, and the rounding of its six operations
+abbrev pub rusanov_ratio : (size ratio : ℚ) → ℚ
+rusanov_ratio size ratio = Q.◌+◌ ratio size
+
+abbrev pub rusanov_error : (size ratio error : ℚ) → ℚ
+rusanov_error size ratio error =
+    Q.◌+◌ error (Q.◌*◌ (Q.◌+◌ (Q.◌*◌ (nat (2 ^ 15)) (Q.◌+◌ ratio size)) (nat 16)) (1 // (2 ^ 53)))
+
+abbrev pub two_minus : ℕ → ℚ
+two_minus n = 1 // (2 ^ n)
+
+-- Burgers
+abbrev pub burgers_size : ℚ
+burgers_size = nat 1024
+
+abbrev pub burgers_ratio : ℚ
+burgers_ratio = nat 512
+
+abbrev pub burgers_error : ℚ
+burgers_error = two_minus 32
+
+-- The gas, for density, momentum and energy. The density flux is the momentum itself, so it has no error.
+unfoldable pub gas_size : ℕ → ℚ
+gas_size zero = nat 16
+gas_size (suc zero) = nat 64
+gas_size (suc (suc _)) = nat 1024
+
+unfoldable pub gas_ratio : ℕ → ℚ
+gas_ratio zero = nat 17
+gas_ratio (suc zero) = nat 578
+gas_ratio (suc (suc _)) = nat 17409
+
+unfoldable pub gas_error : ℕ → ℚ
+gas_error zero = nat 0
+gas_error (suc zero) = 1 // (2 ^ 35)
+gas_error (suc (suc _)) = 1 // (2 ^ 26)
+
+-- ---- The step size
+
+abbrev pub lam_most_f : Float
+lam_most_f = Bits.of_bits binary64 4621819117588971520
+
+abbrev pub lam_top_f : Float
+lam_top_f = Bits.of_bits binary64 4600895393720208196
+
+-- 0 ≤ lam ≤ 10 and lam wave ≤ 0.401, tested in f64
+abbrev pub lam_test : (lam wave : Float) → Bool
+lam_test lam wave =
+    Compare.le zero_f lam && Compare.le lam lam_most_f && Compare.le (Ieee.mul binary64 lam wave) lam_top_f
+
+-- lam is 0 (and the program stops) if it does not pass the test.
+abbrev pub lam_tested : (lam wave : Float) → Float
+lam_tested lam wave = cond (lam_test lam wave) lam zero_f
+
+-- ---- One step and a run
+
+-- lam |face| is not above this if lam passes the test.
+abbrev pub flow : (ratio error : ℚ) → ℚ
+flow ratio error = Q.◌+◌ (Q.◌*◌ ratio (201 // 500)) (Q.◌*◌ (nat 11) error)
+
+-- The rounding of one new value
+abbrev pub rounding : (size ratio error : ℚ) → ℚ
+rounding size ratio error =
+    Q.◌*◌ (Q.◌+◌ (Q.◌+◌ (Q.◌*◌ (nat 6) (flow ratio error)) size) (nat 1)) (1 // (2 ^ 53))
+
+-- Component k of all cells
+abbrev pub part : ℕ → List (List Float) → ℕ → ℝ
+part k u i = real (at (row u i) k)
+
+-- Each new value is close to the exact step from the same cells.
+abbrev pub StepNear : (c n : ℕ) (lam : Float) (exact : List Float → List Float → ℕ → ℝ) (error round : ℕ → ℚ)
+    → (u u1 : List (List Float)) → Type 0
+StepNear c n lam exact error round u u1 =
+    (i : ℕ) → i <ℕ n → (k : ℕ) → k <ℕ c
+      → Apart (part k u1 i) (exact_step n (real lam) exact u k i) (real lam * (rat (error k) + rat (error k)) + rat (round k))
+
+-- The totals of n cells in one step
+abbrev pub StepBalance : (c n : ℕ) (round : ℕ → ℚ) (u u1 : List (List Float)) → Type 0
+StepBalance c n round u u1 =
+    (k : ℕ) → k <ℕ c → Apart (total n (part k u1)) (total n (part k u)) (whole n * rat (round k))
+
+-- The totals of n cells after `steps` steps
+abbrev pub TotalsNear : (c n steps : ℕ) (round : ℕ → ℚ) (u0 u : List (List Float)) → Type 0
+TotalsNear c n steps round u0 u =
+    (k : ℕ) → k <ℕ c → Apart (total n (part k u)) (total n (part k u0)) (whole steps * (whole n * rat (round k)))
+
+-- The Trajectory of core, and every step has the two bounds.
+unfoldable pub NearPath : (c n : ℕ) (good : List Float → Type 0) (face : List Float → List Float → ℕ → Float)
+    (speed : List Float → List Float → Float) (exact : List Float → List Float → ℕ → ℝ) (error round : ℕ → ℚ)
+    (before_end : Float → Bool) (lam time : Float → Float → Float)
+    → (steps : ℕ) → (t0 : Float) (u0 : List (List Float)) (t : Float) (u : List (List Float)) → Type 0
+NearPath c n good face speed exact error round before_end lam time zero t0 u0 t u = (t ≡ t0) × (u ≡ u0)
+NearPath c n good face speed exact error round before_end lam time (suc m) t0 u0 t u =
+    (t' : Float) ×
+    (u' : List (List Float)) ×
+      NearPath c n good face speed exact error round before_end lam time m t0 u0 t' u'
+        × AllGood n good u'
+        × (before_end t' ≡ true)
+        × (t ≡ time t' (top_speed speed u' n n))
+        × StepOf c n (lam t' (top_speed speed u' n n)) face u' u
+        × StepNear c n (lam t' (top_speed speed u' n n)) exact error round u' u
+        × StepBalance c n round u' u
