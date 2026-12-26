@@ -1,0 +1,81 @@
+//! Data and work for the gas on a ring with blocks1d/lanes, the same for every solver. `steps` is for the time only.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_core::{FixedStep, Rusanov};
+use blocks1d_gas::Gas;
+use blocks1d_scheme::{Constant, ForwardEuler, Periodic, Scheme, Space, Uniform, run};
+
+pub type Ring = Scheme<Rusanov<Gas>, Constant, Periodic, Uniform>;
+
+/// The gas with gamma = 1.4
+#[total]
+pub fn ring() -> Ring {
+    Scheme { flux: Rusanov { model: Gas { gamma: 1.4 } }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} }
+}
+
+/// `low` + r units of the last ten bits of the fraction, with r below 1009 and in no order: from `low` to nearly 2 `low`
+#[total]
+pub fn spread(low: u64, i: usize, factor: u64) -> u64 {
+    let r = (i as u64).wrapping_mul(factor) % 1009;
+    low.wrapping_add(r.wrapping_mul(4398046511104))
+}
+
+/// Test data: density in 1 .. 2, momentum in 0.5 .. 1 with the other sign for every second cell, total energy in 2 .. 4.
+#[total]
+pub fn start(i: usize) -> [f64; 3] {
+    let m = spread(4602678819172646912, i, 7919);
+    [
+        f64::from_bits(spread(4607182418800017408, i, 6397)),
+        f64::from_bits(if i % 2 == 0 { m } else { m ^ 9223372036854775808 }),
+        f64::from_bits(spread(4611686018427387904, i, 5281)),
+    ]
+}
+
+/// A number made from the bits of the cells.
+#[total]
+pub fn bits(u: &[[f64; 3]]) -> u64 {
+    let mut hash = 1_u64;
+    for i in 0..u.len() {
+        for c in 0..3 {
+            hash = hash.rotate_left(5) ^ u[i][c].to_bits();
+        }
+    }
+    hash
+}
+
+/// 10240 forward-Euler steps, from the same start for every solver. 0 if the run does not reach the end.
+#[total]
+pub fn steps<S: Space<3>>(space: &S, u: &mut [[f64; 3]], w: &mut [[f64; 3]], f: &mut [[f64; 3]], e: &mut [[f64; 3]]) -> u64 {
+    let n = u.len();
+    if n > 5000 || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return 0;
+    }
+    for i in 0..n {
+        u[i] = start(i);
+    }
+    let rule = FixedStep { lam: 0.15, dt: 0.0009765625, end: 10.0 };
+    let end = run::<3, S, ForwardEuler, FixedStep>(space, &ForwardEuler {}, &rule, 0.0, u, w, f, e, 1000000);
+    if end.ok { bits(u) } else { 0 }
+}
+
+#[total]
+pub fn work<S: Space<3>>(space: &S, n: usize) -> u64 {
+    if n > 5000 {
+        return 0;
+    }
+    steps::<S>(space, &mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n + 1], &mut vec![[0.0; 3]; n])
+}
+
+/// `work` again and again, for a small grid. 0 if two turns are not equal.
+#[total]
+pub fn turns<S: Space<3>>(space: &S, n: usize, count: u32) -> u64 {
+    let first = work::<S>(space, n);
+    for _ in 1..count {
+        if work::<S>(space, n) != first {
+            return 0;
+        }
+    }
+    first
+}

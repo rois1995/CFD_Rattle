@@ -1,0 +1,323 @@
+-- A run of the generic solver (Rusanov, the gas with gamma = 2, first order, periodic ends) is a run of E1-6.
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌%◌, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌, ◌^◌
+use Rattle.blocks1d_core.specs.Blocks as B
+from Rattle.blocks1d_core.specs.Blocks use AllGood, at, larger_ieee, row, rusanov_ieee, update_ieee
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use next_inner, next_last
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use face_in, size_of, wider
+use Rattle.blocks1d_euler.specs as E
+from Rattle.blocks1d_euler.specs use Size, cell, cfl_lam, cfl_time, col, left, right, tab, two_f
+from Rattle.blocks1d_gas.specs use gas_flux, gas_good, gas_wave
+from Rattle.blocks1d_gas.specs.Lemmas.Sound use box
+from Rattle.blocks1d_lanes.specs.Blocks use top_run
+from Rattle.blocks1d_lanes.specs.Lemmas.Gas use gas_small
+from Rattle.blocks1d_lanes.specs.Lemmas.Top use Above, Among, Finite, among_finite, among_size, either, larger_among, larger_is, only_one, run_ext, run_is, run_more, side_run
+from Rattle.blocks1d_scheme.specs.Blocks use Runs, Stages, State, before, new_side, top_side, until
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use until_end, until_inside
+from RattleFloats.Ieee use Float, binary64, fits, with_sign
+from RattleFloats.Proofs.Real use rat_mono
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use IsFinite, val
+from RattleSep.Proofs.Ieee.Fits use add-fits
+from RattleGenerated.Prelude use ⊤
+from native.List use length
+use native.Nat as Nat
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ◌//◌
+from std.Bool use Bool, cond, false, true
+from std.List use List
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- ---- The solver of blocks1d/scheme for this case
+
+abbrev pub speed : (l r : List Float) → Float
+speed l r = larger_ieee (gas_wave two_f l) (gas_wave two_f r)
+
+abbrev pub face : (l r : List Float) → ℕ → Float
+face l r k = rusanov_ieee (speed l r) (gas_flux two_f l k) (gas_flux two_f r k) (at l k) (at r k)
+
+-- The cells at the two sides of face i of the n + 1 faces of n cells
+abbrev pub lefts : (n : ℕ) → State → ℕ → List Float
+lefts n u = before (row u (n - 1)) (row u)
+
+abbrev pub rights : (n : ℕ) → State → ℕ → List Float
+rights n u = until (row u 0) (row u) n
+
+abbrev pub wave : (n : ℕ) → State → Float
+wave n u = top_side speed (lefts n u) (rights n u) (suc n)
+
+abbrev pub new : (n : ℕ) → Float → State → ℕ → ℕ → Float
+new n k u i c = new_side (λ v right left. update_ieee k v right left) face (lefts n u) (rights n u) u i c
+
+-- The mesh with equal cells asks for nothing (⊤).
+abbrev pub Good : (n : ℕ) → State → Type 0
+Good n u = ⊤ × AllGood n (gas_good two_f) u
+
+abbrev pub Path : (n steps : ℕ) → (u0 : State) (t : Float) (u : State) → Type 0
+Path n steps u0 t u =
+    Runs (Good n) (λ k v v'. Stages 3 n (new n k) (Good n) (λ _. E.zero_f) (λ _. E.zero_f) 0 v v') (wave n) E.before_end cfl_lam
+        cfl_time steps E.zero_f u0 t u
+
+-- ---- Columns of the cells. From here to `pair_at` the text is that of blocks1d/euler/proofs/Lib.antt.
+
+tab_at : (n : ℕ) (f : ℕ → Float) (k : ℕ) → k <ℕ n → cell (tab n f) k ≡ f k
+unfolding tab
+tab_at zero f k lt = absurd (omega lt)
+tab_at (suc n) f zero lt = refl
+tab_at (suc n) f (suc k) lt = tab_at n (λ i. f (suc i)) k (omega lt)
+
+tab_length : (n : ℕ) (f : ℕ → Float) → length (tab n f) ≡ n
+unfolding tab
+tab_length zero f = refl
+tab_length (suc n) f = ap suc (tab_length n (λ i. f (suc i)))
+
+col_at : (c : ℕ) (u : List (List Float)) (k : ℕ) → k <ℕ 80 → cell (col c u) k ≡ B.at (B.row u k) c
+col_at c u k lt = tab_at 80 (λ k. B.at (B.row u k) c) k lt
+
+six : (h : (a b c d e f : Float) → Float) {a b c d e f a' b' c' d' e' f' : Float}
+    → a ≡ a' → b ≡ b' → c ≡ c' → d ≡ d' → e ≡ e' → f ≡ f' → h a b c d e f ≡ h a' b' c' d' e' f'
+six h {a = a} {b = b} {c = c} {d = d} {e = e} {f = f} {a' = a'} {b' = b'} {c' = c'} {d' = d'} {e' = e'} p q r s t u =
+    ap (λ z. h z b c d e f) p ∙ ap (λ z. h a' z c d e f) q ∙ ap (λ z. h a' b' z d e f) r
+    ∙ ap (λ z. h a' b' c' z e f) s ∙ ap (λ z. h a' b' c' d' z f) t ∙ ap (λ z. h a' b' c' d' e' z) u
+
+right_inside : (k : ℕ) → right 79 k <ℕ 80
+right_inside k = Nat.mod-lt (suc k) omega
+
+-- A function of two neighbour cells, on the columns and on the cells
+pair_at : (h : (a b c d e f : Float) → Float) (u : List (List Float)) (k : ℕ) → k <ℕ 80
+    → h (cell (col 0 u) k) (cell (col 1 u) k) (cell (col 2 u) k)
+          (cell (col 0 u) (right 79 k)) (cell (col 1 u) (right 79 k)) (cell (col 2 u) (right 79 k))
+      ≡ h (B.at (B.row u k) 0) (B.at (B.row u k) 1) (B.at (B.row u k) 2)
+          (B.at (B.row u (B.next 80 k)) 0) (B.at (B.row u (B.next 80 k)) 1) (B.at (B.row u (B.next 80 k)) 2)
+pair_at h u k lt =
+    let r = right_inside k in
+    six h (col_at 0 u k lt) (col_at 1 u k lt) (col_at 2 u k lt) (col_at 0 u _ r) (col_at 1 u _ r) (col_at 2 u _ r)
+
+-- ---- The 81 faces of the solver are the 80 faces of E1-6: face 0 is face 79 of E1-6, and face k + 1 is face k.
+
+right_is : (u : State) (k : ℕ) → k <ℕ 80 → rights 80 u (suc k) ≡ row u (right 79 k)
+right_is u k lt =
+    elim (either (suc k) 80) [
+    | inl less ↦ until_inside _ (row u) 80 (suc k) less ∙ ap (row u) (sym (next_inner k 80 less))
+    | inr more ↦
+        let same : suc k ≡ 80 = omega (lt, more) in
+        ap (rights 80 u) same ∙ until_end (row u 0) (row u) 80 ∙ ap (row u) (sym (next_last k 80 same))
+    ]
+
+left_is : (u : State) (k : ℕ) → lefts 80 u k ≡ row u (left 79 k)
+unfolding before left
+left_is u zero = refl
+left_is u (suc k) = refl
+
+left_inside : (k : ℕ) → k <ℕ 80 → left 79 k <ℕ 80
+unfolding left
+left_inside zero _ = omega
+left_inside (suc k) lt = omega lt
+
+right_left : (k : ℕ) → k <ℕ 80 → right 79 (left 79 k) ≡ k
+unfolding left
+right_left zero _ = refl
+right_left (suc k) lt = next_inner k 80 lt
+
+-- Face k + 1 and face k, seen from the cells of E1-6
+after : (h : (l r : List Float) → Float) (u : State) (k : ℕ) → k <ℕ 80
+    → h (lefts 80 u (suc k)) (rights 80 u (suc k)) ≡ h (row u k) (row u (right 79 k))
+unfolding before
+after h u k lt = ap (h (row u k)) (right_is u k lt)
+
+ahead : (h : (l r : List Float) → Float) (u : State) (k : ℕ) → k <ℕ 80
+    → h (lefts 80 u k) (rights 80 u k) ≡ h (row u (left 79 k)) (row u (right 79 (left 79 k)))
+ahead h u k lt =
+    ap₂ h (left_is u k) (until_inside (row u 0) (row u) 80 k lt ∙ ap (row u) (sym (right_left k lt)))
+
+-- ---- Sizes
+
+cell_small : (u : List Float) → gas_good two_f u → (c : ℕ) → c <ℕ 3 → Size 1024 (at u c)
+cell_small u (_, s_in) c lt =
+    let ((r_fin, r1, r2), m_in, e_in) = box _ _ _ s_in.0 in
+    by_case c lt
+      (size_of 1024 _ (r_fin, lin r1 (reify atom) unfold follows in tt, lin r2 (reify atom) unfold follows in tt))
+      (size_of 1024 _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt) m_in)) (size_of 1024 _ e_in)
+  where
+    by_case : (c : ℕ) → c <ℕ 3 → Size 1024 (at u 0) → Size 1024 (at u 1) → Size 1024 (at u 2) → Size 1024 (at u c)
+    by_case zero _ x _ _ = x
+    by_case (suc zero) _ _ x _ = x
+    by_case (suc (suc zero)) _ _ _ x = x
+    by_case (suc (suc (suc c))) lt _ _ _ = absurd (omega lt)
+
+wave_small : (u : List Float) → gas_good two_f u → Size (2 ^ 42) (gas_wave two_f u)
+wave_small u good = let (_, w_in) = gas_small two_f u good in w_in
+
+one_of : (b : Bool) (x y : Float) → Size (2 ^ 42) x → Size (2 ^ 42) y → Size (2 ^ 42) (cond b y x)
+one_of true _ _ _ y_in = y_in
+one_of false _ _ x_in _ = x_in
+
+speed_small : (l r : List Float) → gas_good two_f l → gas_good two_f r → Size (2 ^ 42) (speed l r)
+speed_small l r l_in r_in = one_of _ _ _ (wave_small l l_in) (wave_small r r_in)
+
+face_small : (l r : List Float) → gas_good two_f l → gas_good two_f r → (c : ℕ) → c <ℕ 3 → Size (2 ^ 60) (face l r c)
+face_small l r l_in r_in c lt =
+    size_of (2 ^ 60) _
+      (face_in _ _ _ _ _
+        ( speed_small l r l_in r_in, (gas_small two_f l l_in).0 c lt, (gas_small two_f r r_in).0 c lt, cell_small l l_in c lt,
+          cell_small r r_in c lt ))
+
+zero_small : Size (2 ^ 42) E.zero_f
+unfolding val
+zero_small = size_of (2 ^ 42) E.zero_f (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+-- ---- The largest speed. The order of the faces is another one, but the number is the same.
+
+wave_fits : (u : List Float) → T (fits binary64 (gas_wave two_f u))
+wave_fits u =
+    add-fits binary64 (with_sign false (E.velocity_ieee (at u 0) (at u 1)))
+      (E.sound_ieee two_f (at u 0) (E.pressure_ieee two_f (at u 0) (at u 1) (at u 2)))
+
+speed_fits : (l r : List Float) → T (fits binary64 (speed l r))
+speed_fits l r = either_fits _ (gas_wave two_f l) (gas_wave two_f r) (wave_fits l) (wave_fits r)
+  where
+    either_fits : (b : Bool) (x y : Float) → T (fits binary64 x) → T (fits binary64 y) → T (fits binary64 (cond b y x))
+    either_fits true _ _ _ y_fits = y_fits
+    either_fits false _ _ x_fits _ = x_fits
+
+mod _ (u : State) (all : AllGood 80 (gas_good two_f) u) where
+  -- The speeds of E1-6, and those of the solver
+  abbrev g : ℕ → Float
+  g k = speed (row u k) (row u (right 79 k))
+
+  abbrev f : ℕ → Float
+  f k = speed (lefts 80 u k) (rights 80 u k)
+
+  g_small : (k : ℕ) → k <ℕ 80 → Size (2 ^ 42) (g k)
+  g_small k lt = speed_small (row u k) (row u (right 79 k)) (all k lt) (all _ (right_inside k))
+
+  g_finite : Finite g 80
+  g_finite k lt = (g_small k lt).0
+
+  f_next : (k : ℕ) → k <ℕ 80 → f (suc k) ≡ g k
+  f_next = after speed u
+
+  f_first : f 0 ≡ g 79
+  unfolding left
+  f_first = ahead speed u 0 omega
+
+  f_finite : Finite f 81
+  f_finite zero _ = subst IsFinite (sym f_first) (g_finite 79 omega)
+  f_finite (suc k) lt = subst IsFinite (sym (f_next k (omega lt))) (g_finite k (omega lt))
+
+  top : Float
+  top = top_run g 80
+
+  top_ok : Among g 80 top × Above g 80 top
+  unfolding top
+  top_ok = run_is g 80 g_finite
+
+  -- `first` is one of the numbers of E1-6 (or 0), so the largest of `first` and `top` is `top`.
+  no_new : (first : Float) → IsFinite first → Among g 80 first → larger_ieee first top ≡ top
+  no_new first first_fin among =
+      let (top_in, top_high) = top_ok in
+      let top_fin = among_finite g 80 top g_finite top_in in
+      elim (larger_is first top first_fin top_fin) [
+      | inl (is, le) ↦
+          is ∙ only_one g 80 first top g_finite (λ k _. speed_fits (row u k) (row u (right 79 k))) among
+            (λ k lt. let high = top_high k lt in lin (high & le) (reify atom) unfold follows in tt) top_in top_high
+      | inr (is, _) ↦ is
+      ]
+
+  tops : wave 80 u ≡ top
+  unfolding top top_run
+  tops =
+      let first_is : top_run f 1 ≡ larger_ieee E.zero_f (g 79) = ap (larger_ieee E.zero_f) f_first in
+      let first_in : Among g 80 (larger_ieee E.zero_f (g 79)) =
+            larger_among g 80 79 E.zero_f (g 79) tt (g_finite 79 omega) omega refl (inl refl) in
+      side_run speed (lefts 80 u) (rights 80 u) 81 ∙ sym (run_more f 1 80 f_finite)
+      ∙ ap₂ larger_ieee first_is (run_ext (λ k. f (1 + k)) g 80 (λ k lt. ap f {x = 1 + k} {y = suc k} (omega tt) ∙ f_next k lt))
+      ∙ no_new _ (among_finite g 80 _ g_finite first_in) first_in
+
+  wave_same : (k : ℕ) → k <ℕ 80 → g k ≡ E.wave_at two_f (col 0 u) (col 1 u) (col 2 u) k
+  wave_same k lt = sym (pair_at (E.pair_wave two_f) u k lt)
+
+  same_top : (m : ℕ) → m ≤ℕ 80 → top_run g m ≡ E.top_wave m two_f (col 0 u) (col 1 u) (col 2 u)
+  unfolding top_run E.top_wave
+  same_top zero _ = refl
+  same_top (suc m) le = ap₂ larger_ieee (same_top m (omega le)) (wave_same m (omega le))
+
+  -- The largest speed as E1-6 describes it
+  pub waves_are : Size (2 ^ 42) (wave 80 u)
+      × ((k : ℕ) → k <ℕ 80 → Real.◌≤◌ (real (E.wave_at two_f (col 0 u) (col 1 u) (col 2 u) k)) (real (wave 80 u)))
+      × (wave 80 u ≡ E.top_wave 80 two_f (col 0 u) (col 1 u) (col 2 u))
+  unfolding top
+  waves_are =
+      let (top_in, top_high) = top_ok in
+      ( subst (Size (2 ^ 42)) (sym tops)
+          (among_size (2 ^ 42) g 80 top zero_small g_small top_in),
+        λ k lt. subst (λ z. Real.◌≤◌ (real z) (real (wave 80 u))) (wave_same k lt)
+          (subst (λ z. Real.◌≤◌ (real (g k)) (real z)) (sym tops) (rat_mono _ _ (top_high k lt))),
+        tops ∙ same_top 80 omega )
+
+-- ---- One step
+
+mod _ (u u1 : State) (all : AllGood 80 (gas_good two_f) u) (all1 : AllGood 80 (gas_good two_f) u1) (k : Float)
+    (made : (i : ℕ) → i <ℕ 80 → (c : ℕ) → c <ℕ 3 → at (row u1 i) c ≡ new 80 k u i c) where
+  -- Component c, with its faces h of E1-6
+  part_faces : (h : ℕ → Float) (c : ℕ) → c <ℕ 3 → ((i : ℕ) → i <ℕ 80 → h i ≡ face (row u i) (row u (right 79 i)) c)
+      → (i : ℕ) → i <ℕ 80 → Size (2 ^ 60) (cell (tab 80 h) i) × (cell (tab 80 h) i ≡ h i)
+  part_faces h c c_in is i lt =
+      let here = tab_at 80 h i lt in
+      ( subst (Size (2 ^ 60)) (sym (here ∙ is i lt)) (face_small (row u i) (row u (right 79 i)) (all i lt) (all _ (right_inside i)) c c_in), here )
+
+  part_new : (h : ℕ → Float) (c : ℕ) → c <ℕ 3 → ((i : ℕ) → i <ℕ 80 → h i ≡ face (row u i) (row u (right 79 i)) c)
+      → E.UpdateResult k (col c u) (tab 80 h) (col c u1)
+  part_new h c c_in is =
+      ( tab_length 80 _,
+        λ i lt.
+          let l_in = left_inside i lt in
+          let here = col_at c u1 i lt in
+          let mine : cell (tab 80 h) i ≡ face (lefts 80 u (suc i)) (rights 80 u (suc i)) c =
+                tab_at 80 h i lt ∙ is i lt ∙ sym (after (λ l r. face l r c) u i lt) in
+          let other : cell (tab 80 h) (left 79 i) ≡ face (lefts 80 u i) (rights 80 u i) c =
+                tab_at 80 h _ l_in ∙ is _ l_in ∙ sym (ahead (λ l r. face l r c) u i lt) in
+          ( subst IsFinite (sym here) (cell_small _ (all1 i lt) c c_in).0,
+            here ∙ made i lt c c_in
+              ∙ ap (λ z. update_ieee k z (face (lefts 80 u (suc i)) (rights 80 u (suc i)) c) (face (lefts 80 u i) (rights 80 u i) c)) (sym (col_at c u i lt))
+              ∙ ap₂ (update_ieee k (cell (col c u) i)) (sym mine) (sym other) ) )
+
+step_is : (t t1 : Float) (u u1 : State) → AllGood 80 (gas_good two_f) u → AllGood 80 (gas_good two_f) u1
+    → t1 ≡ cfl_time t (wave 80 u)
+    → ((i : ℕ) → i <ℕ 80 → (c : ℕ) → c <ℕ 3 → at (row u1 i) c ≡ new 80 (cfl_lam t (wave 80 u)) u i c)
+    → E.StepOf t (col 0 u) (col 1 u) (col 2 u) t1 (col 0 u1) (col 1 u1) (col 2 u1)
+step_is t t1 u u1 all all1 t_is made =
+    let k = cfl_lam t (wave 80 u) in
+    let mass = E.mass_at two_f (col 0 u) (col 1 u) (col 2 u) in
+    let mom = E.mom_at two_f (col 0 u) (col 1 u) (col 2 u) in
+    let en = E.en_at two_f (col 0 u) (col 1 u) (col 2 u) in
+    let is0 : (i : ℕ) → i <ℕ 80 → mass i ≡ face (row u i) (row u (right 79 i)) 0 = pair_at (E.face_mass two_f) u in
+    let is1 : (i : ℕ) → i <ℕ 80 → mom i ≡ face (row u i) (row u (right 79 i)) 1 = pair_at (E.face_mom two_f) u in
+    let is2 : (i : ℕ) → i <ℕ 80 → en i ≡ face (row u i) (row u (right 79 i)) 2 = pair_at (E.face_en two_f) u in
+    ( tab 80 mass, tab 80 mom, tab 80 en, wave 80 u,
+      ( (tab_length 80 _, tab_length 80 _, tab_length 80 _), part_faces u u1 all all1 k made mass 0 omega is0,
+        part_faces u u1 all all1 k made mom 1 omega is1, part_faces u u1 all all1 k made en 2 omega is2, waves_are u all ),
+      t_is, part_new u u1 all all1 k made mass 0 omega is0, part_new u u1 all all1 k made mom 1 omega is1,
+      part_new u u1 all all1 k made en 2 omega is2 )
+
+-- ---- The run
+
+pub states_are : (u : State) → AllGood 80 (gas_good two_f) u → E.AllStates two_f (col 0 u) (col 1 u) (col 2 u)
+states_are u all k lt =
+    subst (λ z. E.StateDomain two_f (cell (col 0 u) k) (cell (col 1 u) k) z) (sym (col_at 2 u k lt))
+      (subst (λ z. E.StateDomain two_f (cell (col 0 u) k) z (at (row u k) 2)) (sym (col_at 1 u k lt))
+        (subst (λ z. E.StateDomain two_f z (at (row u k) 1) (at (row u k) 2)) (sym (col_at 0 u k lt)) (all k lt).1))
+
+pub path_is : (n : ℕ) (u0 : State) (t : Float) (u : State) → Path 80 n u0 t u → Good 80 u
+    → E.Trajectory n (col 0 u0) (col 1 u0) (col 2 u0) t (col 0 u) (col 1 u) (col 2 u)
+unfolding Runs Stages E.Trajectory
+path_is zero u0 t u (t_is, u_is) _ = (t_is, ap (col 0) u_is, ap (col 1) u_is, ap (col 2) u_is)
+path_is (suc n) u0 t u (t', u', path, before_good, early, t_is, made) (_, all) =
+    ( t', col 0 u', col 1 u', col 2 u', path_is n u0 t' u' path before_good, states_are u' before_good.1, early,
+      step_is t' t u' u before_good.1 all t_is made )

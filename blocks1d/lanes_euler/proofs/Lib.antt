@@ -1,0 +1,34 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc
+from std.Path use ap, subst, sym
+from RattleFloats.Value use val
+from RattleFloats.Proofs.Real use rat_mono
+from RattleFloats.Solve.Rat use atom, follows, lin
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from Rattle.blocks1d_euler.specs use TimeDomain, zero_f
+from Rattle.blocks1d_lanes_euler.crate.needs {𝓁} use run_lanes-returns-goal, run_lanes-run-end-requires-goal
+from Rattle.blocks1d_lanes_euler.specs.Lemmas.Columns use Good, Path, path_is, states_are
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+zero_time : TimeDomain zero_f
+unfolding val
+zero_time = (tt, rat_mono _ _ (lin tt (reify atom) unfold follows in tt), rat_mono _ _ (lin tt (reify atom) unfold follows in tt))
+
+pub run_lanes-run-end-requires : run_lanes-run-end-requires-goal
+unfolding native.List.replicate
+run_lanes-run-end-requires generics known =
+    let n = known.ranges.u0-length in
+    (sym n, ap suc (sym n), sym n, zero_time)
+
+pub run_lanes-returns : run_lanes-returns-goal
+run_lanes-returns generics known passed =
+    let n = known.ranges.u0-length in
+    let end = known.run-end.result in
+    let u0 = known.args.u0.now in
+    let u1 = known.borrow-run.new in
+    let (path, good, done) = known.run-end.ensures.value passed in
+    let path80 = subst (λ n. Path n end.steps u0 end.t u1) n path in
+    let good80 = subst (λ n. Good n u1) n good in
+    (path_is end.steps u0 end.t u1 path80 good80, states_are u1 good80.1, done)

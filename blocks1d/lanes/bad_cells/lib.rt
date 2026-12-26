@@ -8,8 +8,10 @@ use std::marker::PhantomData;
 
 use core::simd::Simd;
 use core::simd::cmp::SimdPartialOrd;
+use core::simd::StdFloat;
 
 use blocks1d_core::{Burgers, FluxBlock, ModelBlock, Rusanov};
+use blocks1d_gas::Gas;
 use blocks1d_scheme::{Constant, Ends, Mesh, Scheme, Space, Speeds, larger};
 use blocks1d_simd::{Lanes, burgers_flux, rusanov};
 
@@ -543,5 +545,99 @@ impl<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, 
         let g = space.flux.face(&u[n - 1], &end);
         f[n] = g.flux;
         Speeds { ok: true, wave: larger(wave, g.wave) }
+    }
+}
+
+// ---- The gas of blocks1d/gas
+
+/// Division and square root in every lane, for a model that needs them.
+pub trait Roots<const W: usize>: Wide<W> {
+    fn over(self, other: Self) -> Self
+        requires { (k : specs.ℕ) → k < W → specs.IsFinite (specs.div_ieee (Self-Lanes.lane self k) (Self-Lanes.lane other k)) }
+        ensures { (k : specs.ℕ) → k < W → Self-Lanes.lane result k ≡ specs.div_ieee (Self-Lanes.lane self k) (Self-Lanes.lane other k) };
+
+    fn root(self) -> Self
+        requires { (k : specs.ℕ) → k < W → specs.IsFinite (specs.root_ieee (Self-Lanes.lane self k)) }
+        ensures { (k : specs.ℕ) → k < W → Self-Lanes.lane result k ≡ specs.root_ieee (Self-Lanes.lane self k) };
+}
+
+impl Roots<1> for f64 {
+    #[inline]
+    #[total]
+    fn over(self, other: f64) -> f64 {
+        self / other
+    }
+
+    #[inline]
+    #[total]
+    fn root(self) -> f64 {
+        self.sqrt()
+    }
+}
+
+impl Roots<4> for Simd<f64, 4> {
+    #[inline]
+    #[total]
+    fn over(self, by: Simd<f64, 4>) -> Simd<f64, 4> {
+        self / by
+    }
+
+    #[inline]
+    #[total]
+    fn root(self) -> Simd<f64, 4> {
+        self.sqrt()
+    }
+}
+
+/// The pressure (gamma - 1) (e - m m / (2 r)) in every lane, with the operations of `pressure_f64` of blocks1d/euler.
+#[inline]
+#[total]
+pub fn gas_pressure<const W: usize, V: Roots<W>>(gamma: f64, r: V, m: V, e: V) -> V
+    requires {
+        (k : specs.ℕ) → k < W
+          → specs.GammaDomain gamma × specs.StateBox (V-Lanes.lane r k) (V-Lanes.lane m k) (V-Lanes.lane e k)
+    }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → V-Lanes.lane result k ≡ specs.pressure_ieee gamma (V-Lanes.lane r k) (V-Lanes.lane m k) (V-Lanes.lane e k)
+    }
+{
+    let square = m.times(m);
+    let twice = V::all(2.0).times(r);
+    let inner = e.minus(square.over(twice));
+    let factor = V::all(gamma).minus(V::all(1.0));
+    factor.times(inner)
+}
+
+impl<const W: usize, V: Roots<W>> LaneModel<3, W, V> for Gas {
+    /// The tests of `Gas::check`. A pressure is never above 2^27 if the other tests are passed.
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; 3]) -> bool {
+        if 1.0 < self.gamma && self.gamma <= 16.0 && u[0].within(0.0625, 16.0) && u[1].within(-64.0, 64.0) && u[2].within(0.0, 1024.0) {
+            let p = gas_pressure::<W, V>(self.gamma, u[0], u[1], u[2]);
+            p.within(0.0009765625, 134217728.0)
+        } else {
+            false
+        }
+    }
+
+    #[inline]
+    #[total]
+    fn cells(&self, u: &[V; 3]) -> LaneCell<3, V> {
+        let r = u[0];
+        let m = u[1];
+        let e = u[2];
+        let vel = m.over(r);
+        let p = gas_pressure::<W, V>(self.gamma, r, m, e);
+        let heat = V::all(self.gamma).times(p);
+        let ratio = heat.over(r);
+        let sound = ratio.root();
+        let push = m.times(vel);
+        let sum = e.plus(p);
+        let mom = push.plus(p);
+        let en = sum.times(vel);
+        let size = vel.size();
+        LaneCell { flux: [m, mom, en], wave: size.plus(sound) }
     }
 }

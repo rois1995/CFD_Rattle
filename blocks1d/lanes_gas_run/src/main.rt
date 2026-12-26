@@ -1,0 +1,116 @@
+//! The gas with 4 lanes and with 1 lane against the scalar solver, from the same start: equal numbers, bit by bit.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::hint::black_box;
+use std::marker::PhantomData;
+use std::simd::Simd;
+
+use blocks1d_core::Rusanov;
+use blocks1d_gas::{CflRule, Gas};
+use blocks1d_lanes::{Blocks, Fast, Roots};
+use blocks1d_lanes_gas_turns::{bits, start};
+use blocks1d_same::{LocalEnds, run_both};
+use blocks1d_scheme::{Constant, ForwardEuler, Mesh, Method, Outflow, Periodic, Scheme, Spaced, SspRk3, Uniform};
+
+/// Both solvers to t = 0.125. The step size depends on the largest speed. 0 if a run does not reach the end or if one bit
+/// of the two end states, the two times or the two numbers of steps is not the same.
+#[total]
+pub fn number<const W: usize, V: Roots<W>, E: LocalEnds<3> + Copy, G: Mesh + Copy, K: Method + Copy>(
+    gamma: f64, ends: E, mesh: G, method: K, u: &mut [[f64; 3]], v: &mut [[f64; 3]], w: &mut [[f64; 3]], f: &mut [[f64; 3]],
+    e: &mut [[f64; 3]],
+) -> u64 {
+    let n = u.len();
+    if n > 5000 || v.len() != n || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return 0;
+    }
+    for i in 0..n {
+        u[i] = start(i);
+    }
+    let space = Scheme { flux: Rusanov { model: Gas { gamma } }, rec: Constant {}, ends, mesh };
+    let fast = Fast { space, loops: Blocks::<1, W, V> { lanes: PhantomData } };
+    let rule = CflRule { dx: 0.0125, cfl: 0.4, end: 0.125 };
+    let end = run_both::<3, Scheme<Rusanov<Gas>, Constant, E, G>, Blocks<1, W, V>, K, CflRule>(
+        &fast, &method, &rule, 0.0, u, v, w, f, e, 1000,
+    );
+    if !end.scalar.ok || !end.fast.ok || end.scalar.steps != end.fast.steps || end.scalar.t.to_bits() != end.fast.t.to_bits() {
+        return 0;
+    }
+    for i in 0..n {
+        for c in 0..3 {
+            if u[i][c].to_bits() != v[i][c].to_bits() {
+                return 0;
+            }
+        }
+    }
+    bits(v)
+}
+
+/// All cases of one number of lanes. The expected numbers were computed outside Rattle (numpy).
+#[total]
+pub fn all_cases<const W: usize, V: Roots<W>>(sizes: &[usize; 19]) -> bool {
+    // gamma = 2, forward Euler
+    let two = [
+        0, 8935141660703097080, 11524192475872478968, 6616049621677853352, 1967361607556415624,
+        940802083417521147, 17212026373150328777, 3196770249984603461, 1352245734230729045,
+        17164183089117846931, 9719694284089192770, 17237939048609227475, 5427137562500643412,
+        3590072459857875693, 6025739280055115255, 7239263724240066755, 5651613236474185675,
+        9550716997417309889, 8236653635116846991,
+    ];
+    // gamma = 1.4, forward Euler
+    let air = [
+        0, 8935141660703097080, 11520726817383397656, 5104374210293161397, 5518423817696613606,
+        5148566810335418371, 7976342335112414659, 4378508895232370410, 5232011787978943078,
+        1636907065884268089, 8807122721055208541, 3326537010067783781, 8320988075245676528,
+        9510110368940161173, 17865411282912682999, 13814187183560829935, 1645647408041577677,
+        17789404454202952190, 10834180421224020687,
+    ];
+    // gamma = 1.4, SSP-RK3
+    let rk3 = [
+        0, 8935141660703097080, 10961242508323185203, 9767468598544913316, 7733379058893171392,
+        14885463283086549729, 5239352150745940027, 12611411094519716519, 17146244167279967252,
+        3564929090226254333, 16594383354456801575, 9195955276701237708, 6275860355638639167,
+        11196107144179835162, 3401101318077740546, 5578979381061196928, 13555278642781563339,
+        2541913883317008503, 15620064553264565723,
+    ];
+    let mut ok = true;
+    for c in 0..19 {
+        let n = sizes[c];
+        if n > 5000 {
+            return false;
+        }
+        let mut u = vec![[0.0; 3]; n];
+        let mut v = vec![[0.0; 3]; n];
+        let mut w = vec![[0.0; 3]; n];
+        let mut f = vec![[0.0; 3]; n + 1];
+        let mut e = vec![[0.0; 3]; n];
+        if number::<W, V, Periodic, Uniform, ForwardEuler>(2.0, Periodic {}, Uniform {}, ForwardEuler {}, &mut u, &mut v, &mut w, &mut f, &mut e) != two[c] {
+            ok = false;
+        }
+        if number::<W, V, Periodic, Uniform, ForwardEuler>(1.4, Periodic {}, Uniform {}, ForwardEuler {}, &mut u, &mut v, &mut w, &mut f, &mut e) != air[c] {
+            ok = false;
+        }
+        if number::<W, V, Periodic, Uniform, SspRk3>(1.4, Periodic {}, Uniform {}, SspRk3 {}, &mut u, &mut v, &mut w, &mut f, &mut e) != rk3[c] {
+            ok = false;
+        }
+        // Other ends and another mesh: only the two solvers are compared
+        if n != 0 && number::<W, V, Outflow, Spaced, SspRk3>(1.4, Outflow {}, Spaced { dx: 1.0 }, SspRk3 {}, &mut u, &mut v, &mut w, &mut f, &mut e) == 0 {
+            ok = false;
+        }
+    }
+    ok
+}
+
+/// `black_box` hides the sizes from the compiler.
+#[total]
+fn main() -> u8 {
+    let sizes: [usize; 19] = black_box([0, 1, 2, 5, 7, 8, 67, 68, 80, 127, 128, 129, 130, 131, 132, 133, 260, 1000, 4096]);
+    if !all_cases::<4, Simd<f64, 4>>(&sizes) {
+        1
+    } else if !all_cases::<1, f64>(&sizes) {
+        2
+    } else {
+        0
+    }
+}

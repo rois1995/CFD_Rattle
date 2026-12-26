@@ -1,0 +1,291 @@
+-- W lanes: division, square root, and the gas.
+from RattleGenerated.Prelude use ThisTarget
+mod Gas {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64, canonicalize, fin, inf, nan
+from RattleFloats.Rounds use real
+from RattleFloats.Value use IsFinite
+use Rattle.core.specs.Numbers.Simd as Simd
+from native.List use get_elem?, length
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Rational.Rat use ◌//◌
+from std.Bool use false, true, true≢false
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_euler.specs use StateBox, StateDomain, one_f, pressure_ieee, sound_ieee, two_f, velocity_ieee
+from Rattle.blocks1d_gas.specs use gas_flux, gas_good, gas_wave
+from Rattle.blocks1d_lanes.crate.needs {𝓁} use
+    impl-Roots-4-for-Simd-f64-4-over-returns-goal, impl-Roots-4-for-Simd-f64-4-root-returns-goal,
+    gas_pressure-times-square-requires-goal,
+    gas_pressure-times-twice-requires-goal,
+    gas_pressure-over-requires-goal,
+    gas_pressure-minus-inner-requires-goal,
+    gas_pressure-minus-factor-requires-goal,
+    gas_pressure-times-requires-goal,
+    impl-LaneModel-3-W-V-for-Gas-tests-gas_pressure-p-requires-goal,
+    impl-LaneModel-3-W-V-for-Gas-tests-returns-goal,
+    impl-LaneModel-3-W-V-for-Gas-cells-over-vel-requires-goal,
+    impl-LaneModel-3-W-V-for-Gas-cells-gas_pressure-p-requires-goal,
+    impl-LaneModel-3-W-V-for-Gas-cells-times-heat-requires-goal,
+    impl-LaneModel-3-W-V-for-Gas-cells-over-ratio-requires-goal,
+    impl-LaneModel-3-W-V-for-Gas-cells-root-sound-requires-goal,
+    impl-LaneModel-3-W-V-for-Gas-cells-times-push-requires-goal,
+    impl-LaneModel-3-W-V-for-Gas-cells-plus-sum-requires-goal,
+    impl-LaneModel-3-W-V-for-Gas-cells-plus-mom-requires-goal,
+    impl-LaneModel-3-W-V-for-Gas-cells-times-en-requires-goal,
+    impl-LaneModel-3-W-V-for-Gas-cells-plus-requires-goal,
+    impl-LaneModel-3-W-V-for-Gas-cells-returns-goal
+from Rattle.blocks1d_lanes.specs use LaneHolds, LaneIs, Size, abs_ieee, add_ieee, at, div_ieee, mul_ieee, root_ieee, sub_ieee
+from Rattle.blocks1d_lanes.specs.Lemmas.Gas use box_tested, cell_steps, gamma_tested, gas_small, pressure_steps, pressure_tested
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- A vector operation gives the IEEE result in each lane, up to the bits of a NaN. A finite result is no NaN.
+plain : (x y : Float) → canonicalize x ≡ y → IsFinite y → x ≡ y
+plain (fin _ _ _) _ is _ = is
+plain (inf _) _ is _ = is
+plain (nan _ _ _) _ is y_fin = absurd (subst IsFinite (sym is) y_fin)
+
+over_four : (a b r : List Float) → Simd.floats r ≡ Simd.zip_with div_ieee a b → length a ≡ 4 → length b ≡ 4 → length r ≡ 4
+    → (k : ℕ) → k <ℕ 4 → canonicalize (at r k) ≡ div_ieee (at a k) (at b k)
+unfolding std.List.zip_with
+over_four (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) is _ _ _ zero _ = ap (λ xs. at xs 0) is
+over_four (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) is _ _ _ (suc zero) _ = ap (λ xs. at xs 1) is
+over_four (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) is _ _ _ (suc (suc zero)) _ = ap (λ xs. at xs 2) is
+over_four (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) is _ _ _ (suc (suc (suc zero))) _ = ap (λ xs. at xs 3) is
+over_four _ _ _ _ _ _ _ (suc (suc (suc (suc _)))) lt = absurd (omega only lt)
+over_four _ _ _ _ la lb lr _ _ = absurd (omega only (la, lb, lr))
+
+root_four : (a r : List Float) → Simd.floats r ≡ Simd.map root_ieee a → length a ≡ 4 → length r ≡ 4
+    → (k : ℕ) → k <ℕ 4 → canonicalize (at r k) ≡ root_ieee (at a k)
+unfolding std.List.map
+root_four (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) is _ _ zero _ = ap (λ xs. at xs 0) is
+root_four (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) is _ _ (suc zero) _ = ap (λ xs. at xs 1) is
+root_four (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) is _ _ (suc (suc zero)) _ = ap (λ xs. at xs 2) is
+root_four (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (r0 ∷ r1 ∷ r2 ∷ r3 ∷ []) is _ _ (suc (suc (suc zero))) _ = ap (λ xs. at xs 3) is
+root_four _ _ _ _ _ (suc (suc (suc (suc _)))) lt = absurd (omega only lt)
+root_four _ _ _ la lr _ _ = absurd (omega only (la, lr))
+
+pub impl-Roots-4-for-Simd-f64-4-over-returns : impl-Roots-4-for-Simd-f64-4-over-returns-goal
+impl-Roots-4-for-Simd-f64-4-over-returns known k lt =
+    plain _ _ (over_four known.args.self known.args.by known.div.result known.div.ensures.value
+      known.ranges.self-length known.ranges.by-length known.div.range-length k lt) (known.requires k lt)
+
+pub impl-Roots-4-for-Simd-f64-4-root-returns : impl-Roots-4-for-Simd-f64-4-root-returns-goal
+impl-Roots-4-for-Simd-f64-4-root-returns known k lt =
+    plain _ _ (root_four known.args.self known.sqrt.result known.sqrt.ensures.value
+      known.ranges.self-length known.sqrt.range-length k lt) (known.requires k lt)
+
+-- ---- The gas
+
+is_finite : {x y : Float} → x ≡ y → IsFinite y → IsFinite x
+is_finite same y_fin = subst IsFinite (sym same) y_fin
+
+three : (Q : Float → Float → Float → Type 0) {a b c x y z : Float} → a ≡ x → b ≡ y → c ≡ z → Q x y z → Q a b c
+three Q {a = a} {b = b} {y = y} {z = z} a_is b_is c_is here =
+    subst (λ t. Q a b t) (sym c_is) (subst (λ t. Q a t z) (sym b_is) (subst (λ t. Q t y z) (sym a_is) here))
+
+pub gas_pressure-times-square-requires : gas_pressure-times-square-requires-goal
+gas_pressure-times-square-requires generics known k lt =
+    let (g_in, s_in) = known.requires k lt in
+    (pressure_steps _ _ _ _ g_in s_in).0
+
+pub gas_pressure-times-twice-requires : gas_pressure-times-twice-requires-goal
+gas_pressure-times-twice-requires generics known k lt =
+    let (g_in, s_in) = known.requires k lt in
+    is_finite (ap (λ z. mul_ieee z (generics.V-Lanes.lane known.args.r k)) (known.all.ensures.value k lt)) (pressure_steps _ _ _ _ g_in s_in).1
+
+pub gas_pressure-over-requires : gas_pressure-over-requires-goal
+gas_pressure-over-requires generics known k lt =
+    let (g_in, s_in) = known.requires k lt in
+    let a = known.times-square.ensures.value k lt in
+    let b = known.all.ensures.value k lt in
+    let c = known.times-twice.ensures.value k lt in
+    is_finite (cc (a, b, c)) (pressure_steps _ _ _ _ g_in s_in).2
+
+pub gas_pressure-minus-inner-requires : gas_pressure-minus-inner-requires-goal
+gas_pressure-minus-inner-requires generics known k lt =
+    let (g_in, s_in) = known.requires k lt in
+    let a = known.times-square.ensures.value k lt in
+    let b = known.all.ensures.value k lt in
+    let c = known.times-twice.ensures.value k lt in
+    let d = known.over.ensures.value k lt in
+    is_finite (cc (a, b, c, d)) (pressure_steps _ _ _ _ g_in s_in).3
+
+pub gas_pressure-minus-factor-requires : gas_pressure-minus-factor-requires-goal
+gas_pressure-minus-factor-requires generics known k lt =
+    let (g_in, s_in) = known.requires k lt in
+    is_finite (ap₂ sub_ieee (known.all-2.ensures.value k lt) (known.all-3.ensures.value k lt)) (pressure_steps _ _ _ _ g_in s_in).4
+
+pub gas_pressure-times-requires : gas_pressure-times-requires-goal
+gas_pressure-times-requires generics known k lt =
+    let (g_in, s_in) = known.requires k lt in
+    let a = known.times-square.ensures.value k lt in
+    let b = known.all.ensures.value k lt in
+    let c = known.times-twice.ensures.value k lt in
+    let d = known.over.ensures.value k lt in
+    let e = known.minus-inner.ensures.value k lt in
+    let f = known.minus-factor.ensures.value k lt ∙ ap₂ sub_ieee (known.all-2.ensures.value k lt) (known.all-3.ensures.value k lt) in
+    is_finite (cc (a, b, c, d, e, f)) (pressure_steps _ _ _ _ g_in s_in).5
+
+pub impl-LaneModel-3-W-V-for-Gas-tests-gas_pressure-p-requires : impl-LaneModel-3-W-V-for-Gas-tests-gas_pressure-p-requires-goal
+impl-LaneModel-3-W-V-for-Gas-tests-gas_pressure-p-requires generics known k lt =
+    ( gamma_tested _ known.if-gamma.is known.if-gamma-le.is,
+      box_tested _ _ _ (known.within.ensures.value known.if-within.is k lt)
+        (known.within-then-within.ensures.value known.if-within-then-within.is k lt)
+        (known.within-then-within-2.ensures.value known.if-within-then-within-2.is k lt) )
+
+pub impl-LaneModel-3-W-V-for-Gas-tests-returns : impl-LaneModel-3-W-V-for-Gas-tests-returns-goal
+impl-LaneModel-3-W-V-for-Gas-tests-returns generics known passed k v lt is =
+    let gamma = known.args.self.now.gamma in
+    elim known.after-if-gamma.branch [
+    | inr w ↦ absurd (true≢false (sym passed ∙ w.value-is))
+    | inl w ↦
+        let box_in = box_tested _ _ _ (w.within.ensures.value w.if-within.is k lt)
+              (w.within-then-within.ensures.value w.if-within-then-within.is k lt)
+              (w.within-then-within-2.ensures.value w.if-within-then-within-2.is k lt) in
+        let p_low = subst (λ z. Real.◌≤◌ (Real.rat (1 // 1024)) (real z)) (w.gas_pressure-p.ensures.value k lt)
+              (pressure_tested _ (w.within-then-within-3.ensures.value (sym w.value-is ∙ passed) k lt)) in
+        ( gamma_tested gamma w.if-gamma.is w.if-gamma-le.is,
+          three (StateDomain gamma) (sym (is 0 _ omega w.element-u.is)) (sym (is 1 _ omega w.element-u-2.is)) (sym (is 2 _ omega w.element-u-3.is))
+            (box_in, p_low) )
+    ]
+
+pressure_same : (gamma : Float) {r m e r' m' e' : Float} → r ≡ r' → m ≡ m' → e ≡ e'
+    → pressure_ieee gamma r m e ≡ pressure_ieee gamma r' m' e'
+pressure_same gamma r_is m_is e_is = cc (r_is, m_is, e_is)
+
+held : {x y : Float} → x ≡ y → Size (2 ^ 42) y → Size (2 ^ 42) x × (x ≡ y)
+held is y_in = (subst (Size (2 ^ 42)) (sym is) y_in, is)
+
+pub impl-LaneModel-3-W-V-for-Gas-cells-over-vel-requires : impl-LaneModel-3-W-V-for-Gas-cells-over-vel-requires-goal
+impl-LaneModel-3-W-V-for-Gas-cells-over-vel-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    is_finite (ap₂ div_ieee m_is r_is) (cell_steps _ _ _ _ good.0 good.1).0
+
+pub impl-LaneModel-3-W-V-for-Gas-cells-gas_pressure-p-requires : impl-LaneModel-3-W-V-for-Gas-cells-gas_pressure-p-requires-goal
+impl-LaneModel-3-W-V-for-Gas-cells-gas_pressure-p-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    (good.0, three StateBox r_is m_is e_is good.1.0)
+
+pub impl-LaneModel-3-W-V-for-Gas-cells-times-heat-requires : impl-LaneModel-3-W-V-for-Gas-cells-times-heat-requires-goal
+impl-LaneModel-3-W-V-for-Gas-cells-times-heat-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let p_is = known.gas_pressure-p.ensures.value k lt ∙ pressure_same known.args.self.now.gamma r_is m_is e_is in
+    is_finite (ap₂ mul_ieee (known.all.ensures.value k lt) p_is) (cell_steps _ _ _ _ good.0 good.1).1
+
+pub impl-LaneModel-3-W-V-for-Gas-cells-over-ratio-requires : impl-LaneModel-3-W-V-for-Gas-cells-over-ratio-requires-goal
+impl-LaneModel-3-W-V-for-Gas-cells-over-ratio-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let p_is = known.gas_pressure-p.ensures.value k lt ∙ pressure_same known.args.self.now.gamma r_is m_is e_is in
+    let heat_is = known.times-heat.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) p_is in
+    is_finite (ap₂ div_ieee heat_is r_is) (cell_steps _ _ _ _ good.0 good.1).2
+
+pub impl-LaneModel-3-W-V-for-Gas-cells-root-sound-requires : impl-LaneModel-3-W-V-for-Gas-cells-root-sound-requires-goal
+impl-LaneModel-3-W-V-for-Gas-cells-root-sound-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let p_is = known.gas_pressure-p.ensures.value k lt ∙ pressure_same known.args.self.now.gamma r_is m_is e_is in
+    let heat_is = known.times-heat.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) p_is in
+    let ratio_is = known.over-ratio.ensures.value k lt ∙ ap₂ div_ieee heat_is r_is in
+    is_finite (ap root_ieee ratio_is) (cell_steps _ _ _ _ good.0 good.1).3
+
+pub impl-LaneModel-3-W-V-for-Gas-cells-times-push-requires : impl-LaneModel-3-W-V-for-Gas-cells-times-push-requires-goal
+impl-LaneModel-3-W-V-for-Gas-cells-times-push-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let u_is = known.over-vel.ensures.value k lt ∙ ap₂ div_ieee m_is r_is in
+    is_finite (ap₂ mul_ieee m_is u_is) (cell_steps _ _ _ _ good.0 good.1).4
+
+pub impl-LaneModel-3-W-V-for-Gas-cells-plus-sum-requires : impl-LaneModel-3-W-V-for-Gas-cells-plus-sum-requires-goal
+impl-LaneModel-3-W-V-for-Gas-cells-plus-sum-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let p_is = known.gas_pressure-p.ensures.value k lt ∙ pressure_same known.args.self.now.gamma r_is m_is e_is in
+    is_finite (ap₂ add_ieee e_is p_is) (cell_steps _ _ _ _ good.0 good.1).5
+
+pub impl-LaneModel-3-W-V-for-Gas-cells-plus-mom-requires : impl-LaneModel-3-W-V-for-Gas-cells-plus-mom-requires-goal
+impl-LaneModel-3-W-V-for-Gas-cells-plus-mom-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let u_is = known.over-vel.ensures.value k lt ∙ ap₂ div_ieee m_is r_is in
+    let p_is = known.gas_pressure-p.ensures.value k lt ∙ pressure_same known.args.self.now.gamma r_is m_is e_is in
+    let push_is = known.times-push.ensures.value k lt ∙ ap₂ mul_ieee m_is u_is in
+    is_finite (ap₂ add_ieee push_is p_is) ((gas_small _ v good).0 1 omega).0
+
+pub impl-LaneModel-3-W-V-for-Gas-cells-times-en-requires : impl-LaneModel-3-W-V-for-Gas-cells-times-en-requires-goal
+impl-LaneModel-3-W-V-for-Gas-cells-times-en-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let u_is = known.over-vel.ensures.value k lt ∙ ap₂ div_ieee m_is r_is in
+    let p_is = known.gas_pressure-p.ensures.value k lt ∙ pressure_same known.args.self.now.gamma r_is m_is e_is in
+    let sum_is = known.plus-sum.ensures.value k lt ∙ ap₂ add_ieee e_is p_is in
+    is_finite (ap₂ mul_ieee sum_is u_is) ((gas_small _ v good).0 2 omega).0
+
+pub impl-LaneModel-3-W-V-for-Gas-cells-plus-requires : impl-LaneModel-3-W-V-for-Gas-cells-plus-requires-goal
+impl-LaneModel-3-W-V-for-Gas-cells-plus-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let u_is = known.over-vel.ensures.value k lt ∙ ap₂ div_ieee m_is r_is in
+    let p_is = known.gas_pressure-p.ensures.value k lt ∙ pressure_same known.args.self.now.gamma r_is m_is e_is in
+    let heat_is = known.times-heat.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) p_is in
+    let ratio_is = known.over-ratio.ensures.value k lt ∙ ap₂ div_ieee heat_is r_is in
+    let sound_is = known.root-sound.ensures.value k lt ∙ ap root_ieee ratio_is in
+    let size_is = known.size-size.ensures.value k lt ∙ ap abs_ieee u_is in
+    let (_, wave_in) = gas_small _ v good in
+    is_finite (ap₂ add_ieee size_is sound_is) wave_in.0
+
+pub impl-LaneModel-3-W-V-for-Gas-cells-returns : impl-LaneModel-3-W-V-for-Gas-cells-returns-goal
+impl-LaneModel-3-W-V-for-Gas-cells-returns generics known k v lt good is =
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let u_is = known.over-vel.ensures.value k lt ∙ ap₂ div_ieee m_is r_is in
+    let p_is = known.gas_pressure-p.ensures.value k lt ∙ pressure_same known.args.self.now.gamma r_is m_is e_is in
+    let heat_is = known.times-heat.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) p_is in
+    let ratio_is = known.over-ratio.ensures.value k lt ∙ ap₂ div_ieee heat_is r_is in
+    let sound_is = known.root-sound.ensures.value k lt ∙ ap root_ieee ratio_is in
+    let size_is = known.size-size.ensures.value k lt ∙ ap abs_ieee u_is in
+    let push_is = known.times-push.ensures.value k lt ∙ ap₂ mul_ieee m_is u_is in
+    let sum_is = known.plus-sum.ensures.value k lt ∙ ap₂ add_ieee e_is p_is in
+    let mom_is = known.plus-mom.ensures.value k lt ∙ ap₂ add_ieee push_is p_is in
+    let en_is = known.times-en.ensures.value k lt ∙ ap₂ mul_ieee sum_is u_is in
+    let wave_is = known.plus.ensures.value k lt ∙ ap₂ add_ieee size_is sound_is in
+    let (flux_in, wave_in) = gas_small _ v good in
+    ( λ j x j_in seen.
+        by_three (λ j x. Size (2 ^ 42) (generics.V-Lanes.lane x k) × (generics.V-Lanes.lane x k ≡ gas_flux known.args.self.now.gamma v j)) _ _ _
+          (held m_is (flux_in 0 omega)) (held mom_is (flux_in 1 omega)) (held en_is (flux_in 2 omega)) j x j_in seen,
+      subst (Size (2 ^ 42)) (sym wave_is) wave_in, wave_is )
+  where
+    by_three : {A : Type 0} (Q : ℕ → A → Type 0) (a b c : A) → Q 0 a → Q 1 b → Q 2 c
+        → (j : ℕ) (x : A) → j <ℕ 3 → get_elem? (a ∷ b ∷ c ∷ []) j ≡ some x → Q j x
+    by_three Q a b c qa qb qc zero x _ seen = subst (Q 0) {x = a} {y = x} (grind seen) qa
+    by_three Q a b c qa qb qc (suc zero) x _ seen = subst (Q 1) {x = b} {y = x} (grind seen) qb
+    by_three Q a b c qa qb qc (suc (suc zero)) x _ seen = subst (Q 2) {x = c} {y = x} (grind seen) qc
+    by_three Q a b c qa qb qc (suc (suc (suc j))) x j_in _ = absurd (omega j_in)

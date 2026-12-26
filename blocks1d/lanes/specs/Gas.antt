@@ -1,0 +1,10 @@
+-- Phase 1C: the IEEE operations of a gas in one lane.
+from RattleFloats.Ieee use binary64
+use RattleIeee.Arithmetic as Ieee
+pub from RattleFloats.Value use IsFinite
+pub from Rattle.blocks1d_euler.specs use GammaDomain, StateBox, pressure_ieee
+pub from Rattle.blocks1d_scheme.specs use Float, div_ieee
+pub from Rattle.blocks1d_simd.specs use abs_ieee, add_ieee, mul_ieee, sub_ieee
+
+abbrev pub root_ieee : Float → Float
+root_ieee x = Ieee.sqrt binary64 x

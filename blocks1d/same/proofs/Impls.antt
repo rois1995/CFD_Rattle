@@ -7,6 +7,8 @@ from std.Path use ap, ap₂, sym, ◌∙◌, ◌≡◌
 from Rattle.blocks1d_core.crate.declarations {𝓁} use ModelBlock-Members
 from Rattle.blocks1d_core.specs use abs_ieee, burgers_ieee, larger_ieee, rusanov_ieee
 from Rattle.blocks1d_core.types use Burgers, Rusanov
+from Rattle.blocks1d_gas.specs use gas_flux, gas_wave
+from Rattle.blocks1d_gas.types use Gas
 from Rattle.blocks1d_scheme.crate.declarations {𝓁} use Ends-Members, Mesh-Members
 from Rattle.blocks1d_scheme.specs use Float, at, new_side, row
 from Rattle.blocks1d_scheme.specs.Blocks use before, top_side, until
@@ -18,6 +20,14 @@ from Rattle.blocks1d_same.specs.Lemmas.Same use same_before, same_top, same_unti
 pub impl-LocalModel-1-for-Burgers-local : (it : Burgers) (u v : List Float) → SameCell 1 u v
     → SameCell' 1 (λ _. burgers_ieee (at u 0)) (λ _. burgers_ieee (at v 0)) × (abs_ieee (at u 0) ≡ abs_ieee (at v 0))
 impl-LocalModel-1-for-Burgers-local _ u v same = (λ _ _. ap burgers_ieee (same 0 omega), ap abs_ieee (same 0 omega))
+
+pub impl-LocalModel-3-for-Gas-local : (it : Gas) (u v : List Float) → SameCell 3 u v
+    → SameCell' 3 (gas_flux it.gamma u) (gas_flux it.gamma v) × (gas_wave it.gamma u ≡ gas_wave it.gamma v)
+impl-LocalModel-3-for-Gas-local it u v same =
+    let r = same 0 omega in
+    let m = same 1 omega in
+    let e = same 2 omega in
+    (λ j _. cc (r, m, e), cc (r, m, e))
 
 mod _ (C : ℕ) where
   pub impl-LocalEnds-C-for-Periodic-local : (it : Periodic) (a b a' b' : List Float) → SameCell C a a' → SameCell C b b' → SameCell C b b'

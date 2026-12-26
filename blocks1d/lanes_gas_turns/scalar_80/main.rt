@@ -1,0 +1,11 @@
+#![targets("x86_64-linux")]
+
+use std::hint::black_box;
+
+use blocks1d_lanes_gas_turns::{ring, turns};
+
+/// The expected number was computed outside Rattle (numpy). `black_box` hides the size from the compiler.
+#[total]
+fn main() -> u8 {
+    if turns(&ring(), black_box(80), 50) == 10832384520495447862 { 0 } else { 1 }
+}

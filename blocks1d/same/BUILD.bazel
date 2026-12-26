@@ -4,6 +4,7 @@ rattle_library(
     name = "blocks1d_same",
     deps = [
         "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
         "//blocks1d/lanes:blocks1d_lanes",
         "//blocks1d/scheme:blocks1d_scheme",
         "@rattle//library/std",
@@ -25,6 +26,7 @@ rattle_library(
     srcs = ["bad_start/lib.rt"],
     deps = [
         "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
         "//blocks1d/lanes:blocks1d_lanes",
         "//blocks1d/scheme:blocks1d_scheme",
         "@rattle//library/std",

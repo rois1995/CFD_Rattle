@@ -1,0 +1,71 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library")
+
+rattle_library(
+    name = "blocks1d_lanes_gas_turns",
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_scalar",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "scalar/main.rt",
+    specs = [],
+    srcs = ["scalar/main.rt"],
+    deps = [
+        ":blocks1d_lanes_gas_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_four",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "four/main.rt",
+    specs = [],
+    srcs = ["four/main.rt"],
+    deps = [
+        ":blocks1d_lanes_gas_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_scalar_80",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "scalar_80/main.rt",
+    specs = [],
+    srcs = ["scalar_80/main.rt"],
+    deps = [
+        ":blocks1d_lanes_gas_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_four_80",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "four_80/main.rt",
+    specs = [],
+    srcs = ["four_80/main.rt"],
+    deps = [
+        ":blocks1d_lanes_gas_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)

@@ -1,0 +1,13 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.Path use refl
+from Rattle.blocks1d_lanes_gas_turns.crate.needs {𝓁} use steps-run-end-requires-goal
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub steps-run-end-requires : steps-run-end-requires-goal
+steps-run-end-requires generics known =
+    ( omega (known.loop-i.u-keeps_length, known.len-n.ensures.value, known.len.ensures.value, known.if-len-n.is),
+      omega (known.loop-i.u-keeps_length, known.len-n.ensures.value, known.len-else-len-n.ensures.value, known.if-len-n-else-len-n.is),
+      omega (known.loop-i.u-keeps_length, known.len-n.ensures.value, known.len-else-len-n-2.ensures.value, known.if-len-n-else-len-n-2.is),
+      in_box _ refl refl )

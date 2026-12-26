@@ -1,0 +1,56 @@
+//! The reference case of E1-6 on the solver with 4 lanes. The contract of `main` is the one of blocks1d/euler_run.
+
+#![targets("x86_64-linux")]
+
+use std::marker::PhantomData;
+
+use core::simd::Simd;
+
+use blocks1d_core::{Run, Rusanov};
+use blocks1d_euler::{Cfl, cells, initial_e, initial_m, initial_r, reference_e, reference_m, reference_r, same_col};
+use blocks1d_gas::Gas;
+use blocks1d_lanes::{Blocks, Fast, Roots};
+use blocks1d_scheme::{Constant, ForwardEuler, Periodic, Scheme, Uniform, run};
+
+/// `run_euler` of blocks1d/euler with W lanes, for the gas with gamma = 2. The contract is the same.
+#[total]
+pub fn run_lanes<const W: usize, V: Roots<W>>(u0: &[[f64; 3]; 80]) -> Run<3, 80>
+    ensures {
+        result.ok ≡ true
+          → specs.Trajectory result.steps (specs.col 0 u0.now) (specs.col 1 u0.now) (specs.col 2 u0.now)
+              result.t (specs.col 0 result.u) (specs.col 1 result.u) (specs.col 2 result.u)
+            × specs.AllStates specs.two_f (specs.col 0 result.u) (specs.col 1 result.u) (specs.col 2 result.u)
+            × (specs.before_end result.t ≡ false)
+    }
+{
+    let mut u = *u0;
+    let mut w = [[0.0; 3]; 80];
+    let mut f = [[0.0; 3]; 81];
+    let mut e = [[0.0; 3]; 80];
+    let space = Scheme { flux: Rusanov { model: Gas { gamma: 2.0 } }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} };
+    let fast = Fast { space, loops: Blocks::<1, W, V> { lanes: PhantomData } };
+    let end = run::<3, Fast<Scheme<Rusanov<Gas>, Constant, Periodic, Uniform>, Blocks<1, W, V>>, ForwardEuler, Cfl>(
+        &fast, &ForwardEuler {}, &Cfl {}, 0.0, &mut u, &mut w, &mut f, &mut e, 200,
+    );
+    Run { ok: end.ok, steps: end.steps, t: end.t, u }
+}
+
+/// 0: every step stayed in the domain, and after 95 steps the end time was reached and the result is
+/// equal to the reference table.
+/// 1: a state or a step size left the domain, or 200 steps were not enough.
+/// 2: another number of steps, or a result that is not equal to the reference table.
+#[total]
+pub fn main() -> u8
+    ensures { result ≡ 0 → specs.GoodRun }
+{
+    let u0 = cells(&initial_r(), &initial_m(), &initial_e());
+    let end = run_lanes::<4, Simd<f64, 4>>(&u0);
+    if end.ok {
+        let same_r = same_col(&end.u, 0, &reference_r());
+        let same_m = same_col(&end.u, 1, &reference_m());
+        let same_e = same_col(&end.u, 2, &reference_e());
+        if end.steps == 95 && same_r && same_m && same_e { 0 } else { 2 }
+    } else {
+        1
+    }
+}

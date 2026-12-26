@@ -1,0 +1,335 @@
+# V1-4: texts, programs, times and negative tests. Read by scripts/s1_check.sh.
+
+@@ lanes/specs/Gas.antt | root_ieee
+abbrev pub root_ieee : Float → Float
+root_ieee x = Ieee.sqrt binary64 x
+
+@@ lanes/src/lib.rt | Roots
+pub trait Roots<const W: usize>: Wide<W> {
+    fn over(self, other: Self) -> Self
+        requires { (k : specs.ℕ) → k < W → specs.IsFinite (specs.div_ieee (Self-Lanes.lane self k) (Self-Lanes.lane other k)) }
+        ensures { (k : specs.ℕ) → k < W → Self-Lanes.lane result k ≡ specs.div_ieee (Self-Lanes.lane self k) (Self-Lanes.lane other k) };
+
+    fn root(self) -> Self
+        requires { (k : specs.ℕ) → k < W → specs.IsFinite (specs.root_ieee (Self-Lanes.lane self k)) }
+        ensures { (k : specs.ℕ) → k < W → Self-Lanes.lane result k ≡ specs.root_ieee (Self-Lanes.lane self k) };
+}
+
+@@ lanes/src/lib.rt | impl Roots<1> for f64
+impl Roots<1> for f64 {
+    #[inline]
+    #[total]
+    fn over(self, other: f64) -> f64 {
+        self / other
+    }
+
+    #[inline]
+    #[total]
+    fn root(self) -> f64 {
+        self.sqrt()
+    }
+}
+
+@@ lanes/src/lib.rt | impl Roots<4> for Simd<f64, 4>
+impl Roots<4> for Simd<f64, 4> {
+    #[inline]
+    #[total]
+    fn over(self, by: Simd<f64, 4>) -> Simd<f64, 4> {
+        self / by
+    }
+
+    #[inline]
+    #[total]
+    fn root(self) -> Simd<f64, 4> {
+        self.sqrt()
+    }
+}
+
+@@ lanes/src/lib.rt | gas_pressure
+#[inline]
+#[total]
+pub fn gas_pressure<const W: usize, V: Roots<W>>(gamma: f64, r: V, m: V, e: V) -> V
+    requires {
+        (k : specs.ℕ) → k < W
+          → specs.GammaDomain gamma × specs.StateBox (V-Lanes.lane r k) (V-Lanes.lane m k) (V-Lanes.lane e k)
+    }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → V-Lanes.lane result k ≡ specs.pressure_ieee gamma (V-Lanes.lane r k) (V-Lanes.lane m k) (V-Lanes.lane e k)
+    }
+{
+    let square = m.times(m);
+    let twice = V::all(2.0).times(r);
+    let inner = e.minus(square.over(twice));
+    let factor = V::all(gamma).minus(V::all(1.0));
+    factor.times(inner)
+}
+
+@@ lanes/src/lib.rt | impl<const W: usize, V: Roots<W>> LaneModel<3, W, V> for Gas
+impl<const W: usize, V: Roots<W>> LaneModel<3, W, V> for Gas {
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; 3]) -> bool {
+        if 1.0 < self.gamma && self.gamma <= 16.0 && u[0].within(0.0625, 16.0) && u[1].within(-64.0, 64.0) && u[2].within(0.0, 1024.0) {
+            let p = gas_pressure::<W, V>(self.gamma, u[0], u[1], u[2]);
+            p.within(0.0009765625, 134217728.0)
+        } else {
+            false
+        }
+    }
+
+    #[inline]
+    #[total]
+    fn cells(&self, u: &[V; 3]) -> LaneCell<3, V> {
+        let r = u[0];
+        let m = u[1];
+        let e = u[2];
+        let vel = m.over(r);
+        let p = gas_pressure::<W, V>(self.gamma, r, m, e);
+        let heat = V::all(self.gamma).times(p);
+        let ratio = heat.over(r);
+        let sound = ratio.root();
+        let push = m.times(vel);
+        let sum = e.plus(p);
+        let mom = push.plus(p);
+        let en = sum.times(vel);
+        let size = vel.size();
+        LaneCell { flux: [m, mom, en], wave: size.plus(sound) }
+    }
+}
+
+@@ lanes_euler/src/main.rt | run_lanes
+#[total]
+pub fn run_lanes<const W: usize, V: Roots<W>>(u0: &[[f64; 3]; 80]) -> Run<3, 80>
+    ensures {
+        result.ok ≡ true
+          → specs.Trajectory result.steps (specs.col 0 u0.now) (specs.col 1 u0.now) (specs.col 2 u0.now)
+              result.t (specs.col 0 result.u) (specs.col 1 result.u) (specs.col 2 result.u)
+            × specs.AllStates specs.two_f (specs.col 0 result.u) (specs.col 1 result.u) (specs.col 2 result.u)
+            × (specs.before_end result.t ≡ false)
+    }
+{
+    let mut u = *u0;
+    let mut w = [[0.0; 3]; 80];
+    let mut f = [[0.0; 3]; 81];
+    let mut e = [[0.0; 3]; 80];
+    let space = Scheme { flux: Rusanov { model: Gas { gamma: 2.0 } }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} };
+    let fast = Fast { space, loops: Blocks::<1, W, V> { lanes: PhantomData } };
+    let end = run::<3, Fast<Scheme<Rusanov<Gas>, Constant, Periodic, Uniform>, Blocks<1, W, V>>, ForwardEuler, Cfl>(
+        &fast, &ForwardEuler {}, &Cfl {}, 0.0, &mut u, &mut w, &mut f, &mut e, 200,
+    );
+    Run { ok: end.ok, steps: end.steps, t: end.t, u }
+}
+
+@@ lanes_euler/src/main.rt | main
+#[total]
+pub fn main() -> u8
+    ensures { result ≡ 0 → specs.GoodRun }
+{
+    let u0 = cells(&initial_r(), &initial_m(), &initial_e());
+    let end = run_lanes::<4, Simd<f64, 4>>(&u0);
+    if end.ok {
+        let same_r = same_col(&end.u, 0, &reference_r());
+        let same_m = same_col(&end.u, 1, &reference_m());
+        let same_e = same_col(&end.u, 2, &reference_e());
+        if end.steps == 95 && same_r && same_m && same_e { 0 } else { 2 }
+    } else {
+        1
+    }
+}
+
+@@ lanes_gas_run/src/main.rt | number
+#[total]
+pub fn number<const W: usize, V: Roots<W>, E: LocalEnds<3> + Copy, G: Mesh + Copy, K: Method + Copy>(
+    gamma: f64, ends: E, mesh: G, method: K, u: &mut [[f64; 3]], v: &mut [[f64; 3]], w: &mut [[f64; 3]], f: &mut [[f64; 3]],
+    e: &mut [[f64; 3]],
+) -> u64 {
+    let n = u.len();
+    if n > 5000 || v.len() != n || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return 0;
+    }
+    for i in 0..n {
+        u[i] = start(i);
+    }
+    let space = Scheme { flux: Rusanov { model: Gas { gamma } }, rec: Constant {}, ends, mesh };
+    let fast = Fast { space, loops: Blocks::<1, W, V> { lanes: PhantomData } };
+    let rule = CflRule { dx: 0.0125, cfl: 0.4, end: 0.125 };
+    let end = run_both::<3, Scheme<Rusanov<Gas>, Constant, E, G>, Blocks<1, W, V>, K, CflRule>(
+        &fast, &method, &rule, 0.0, u, v, w, f, e, 1000,
+    );
+    if !end.scalar.ok || !end.fast.ok || end.scalar.steps != end.fast.steps || end.scalar.t.to_bits() != end.fast.t.to_bits() {
+        return 0;
+    }
+    for i in 0..n {
+        for c in 0..3 {
+            if u[i][c].to_bits() != v[i][c].to_bits() {
+                return 0;
+            }
+        }
+    }
+    bits(v)
+}
+
+@@ lanes_gas_run/src/main.rt | all_cases
+#[total]
+pub fn all_cases<const W: usize, V: Roots<W>>(sizes: &[usize; 19]) -> bool {
+    let two = [
+        0, 8935141660703097080, 11524192475872478968, 6616049621677853352, 1967361607556415624,
+        940802083417521147, 17212026373150328777, 3196770249984603461, 1352245734230729045,
+        17164183089117846931, 9719694284089192770, 17237939048609227475, 5427137562500643412,
+        3590072459857875693, 6025739280055115255, 7239263724240066755, 5651613236474185675,
+        9550716997417309889, 8236653635116846991,
+    ];
+    let air = [
+        0, 8935141660703097080, 11520726817383397656, 5104374210293161397, 5518423817696613606,
+        5148566810335418371, 7976342335112414659, 4378508895232370410, 5232011787978943078,
+        1636907065884268089, 8807122721055208541, 3326537010067783781, 8320988075245676528,
+        9510110368940161173, 17865411282912682999, 13814187183560829935, 1645647408041577677,
+        17789404454202952190, 10834180421224020687,
+    ];
+    let rk3 = [
+        0, 8935141660703097080, 10961242508323185203, 9767468598544913316, 7733379058893171392,
+        14885463283086549729, 5239352150745940027, 12611411094519716519, 17146244167279967252,
+        3564929090226254333, 16594383354456801575, 9195955276701237708, 6275860355638639167,
+        11196107144179835162, 3401101318077740546, 5578979381061196928, 13555278642781563339,
+        2541913883317008503, 15620064553264565723,
+    ];
+    let mut ok = true;
+    for c in 0..19 {
+        let n = sizes[c];
+        if n > 5000 {
+            return false;
+        }
+        let mut u = vec![[0.0; 3]; n];
+        let mut v = vec![[0.0; 3]; n];
+        let mut w = vec![[0.0; 3]; n];
+        let mut f = vec![[0.0; 3]; n + 1];
+        let mut e = vec![[0.0; 3]; n];
+        if number::<W, V, Periodic, Uniform, ForwardEuler>(2.0, Periodic {}, Uniform {}, ForwardEuler {}, &mut u, &mut v, &mut w, &mut f, &mut e) != two[c] {
+            ok = false;
+        }
+        if number::<W, V, Periodic, Uniform, ForwardEuler>(1.4, Periodic {}, Uniform {}, ForwardEuler {}, &mut u, &mut v, &mut w, &mut f, &mut e) != air[c] {
+            ok = false;
+        }
+        if number::<W, V, Periodic, Uniform, SspRk3>(1.4, Periodic {}, Uniform {}, SspRk3 {}, &mut u, &mut v, &mut w, &mut f, &mut e) != rk3[c] {
+            ok = false;
+        }
+        if n != 0 && number::<W, V, Outflow, Spaced, SspRk3>(1.4, Outflow {}, Spaced { dx: 1.0 }, SspRk3 {}, &mut u, &mut v, &mut w, &mut f, &mut e) == 0 {
+            ok = false;
+        }
+    }
+    ok
+}
+
+@@ lanes_gas_run/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    let sizes: [usize; 19] = black_box([0, 1, 2, 5, 7, 8, 67, 68, 80, 127, 128, 129, 130, 131, 132, 133, 260, 1000, 4096]);
+    if !all_cases::<4, Simd<f64, 4>>(&sizes) {
+        1
+    } else if !all_cases::<1, f64>(&sizes) {
+        2
+    } else {
+        0
+    }
+}
+
+@@ lanes_gas_turns/src/lib.rt | ring
+#[total]
+pub fn ring() -> Ring {
+    Scheme { flux: Rusanov { model: Gas { gamma: 1.4 } }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} }
+}
+
+@@ lanes_gas_turns/src/lib.rt | spread
+#[total]
+pub fn spread(low: u64, i: usize, factor: u64) -> u64 {
+    let r = (i as u64).wrapping_mul(factor) % 1009;
+    low.wrapping_add(r.wrapping_mul(4398046511104))
+}
+
+@@ lanes_gas_turns/src/lib.rt | start
+#[total]
+pub fn start(i: usize) -> [f64; 3] {
+    let m = spread(4602678819172646912, i, 7919);
+    [
+        f64::from_bits(spread(4607182418800017408, i, 6397)),
+        f64::from_bits(if i % 2 == 0 { m } else { m ^ 9223372036854775808 }),
+        f64::from_bits(spread(4611686018427387904, i, 5281)),
+    ]
+}
+
+@@ lanes_gas_turns/src/lib.rt | bits
+#[total]
+pub fn bits(u: &[[f64; 3]]) -> u64 {
+    let mut hash = 1_u64;
+    for i in 0..u.len() {
+        for c in 0..3 {
+            hash = hash.rotate_left(5) ^ u[i][c].to_bits();
+        }
+    }
+    hash
+}
+
+@@ lanes_gas_turns/src/lib.rt | steps
+#[total]
+pub fn steps<S: Space<3>>(space: &S, u: &mut [[f64; 3]], w: &mut [[f64; 3]], f: &mut [[f64; 3]], e: &mut [[f64; 3]]) -> u64 {
+    let n = u.len();
+    if n > 5000 || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return 0;
+    }
+    for i in 0..n {
+        u[i] = start(i);
+    }
+    let rule = FixedStep { lam: 0.15, dt: 0.0009765625, end: 10.0 };
+    let end = run::<3, S, ForwardEuler, FixedStep>(space, &ForwardEuler {}, &rule, 0.0, u, w, f, e, 1000000);
+    if end.ok { bits(u) } else { 0 }
+}
+
+@@ lanes_gas_turns/src/lib.rt | work
+#[total]
+pub fn work<S: Space<3>>(space: &S, n: usize) -> u64 {
+    if n > 5000 {
+        return 0;
+    }
+    steps::<S>(space, &mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n], &mut vec![[0.0; 3]; n + 1], &mut vec![[0.0; 3]; n])
+}
+
+@@ lanes_gas_turns/src/lib.rt | turns
+#[total]
+pub fn turns<S: Space<3>>(space: &S, n: usize, count: u32) -> u64 {
+    let first = work::<S>(space, n);
+    for _ in 1..count {
+        if work::<S>(space, n) != first {
+            return 0;
+        }
+    }
+    first
+}
+
+@@ same/src/lib.rt | impl LocalModel<3> for Gas {}
+impl LocalModel<3> for Gas {}
+
+@@ lanes_gas_turns/src/lib.rt | Ring
+pub type Ring = Scheme<Rusanov<Gas>, Constant, Periodic, Uniform>;
+
+@@ lanes_euler/specs/Lib.antt | GoodRun
+pub from Rattle.blocks1d_euler.specs use AllStates, GoodRun, Trajectory, before_end, col, two_f
+
+@@bin lanes_euler:blocks1d_lanes_euler
+@@bin lanes_gas_run:blocks1d_lanes_gas_run
+@@bin lanes_gas_turns:gas_scalar
+@@bin lanes_gas_turns:gas_four
+@@bin lanes_gas_turns:gas_scalar_80
+@@bin lanes_gas_turns:gas_four_80
+
+@@time lanes_gas_turns:gas_four | lanes_gas_turns:gas_scalar | 1.10 | 21
+
+@@neg lanes:blocks1d_lanes.bad_flux | lanes/bad_flux/lib.rt | lanes/src/lib.rt | LaneCell { flux: [m, mom, en], wave: size.plus(sound) } | LaneCell { flux: [m, mom, mom], wave: size.plus(sound) } | lanes/proofs/Gas.antt | impl-LaneModel-3-W-V-for-Gas-cells-returns
+
+@@neg lanes:blocks1d_lanes.bad_low | lanes/bad_low/lib.rt | lanes/src/lib.rt | p.within(0.0009765625, 134217728.0) | p.within(0.0, 134217728.0) | lanes/proofs/Gas.antt | impl-LaneModel-3-W-V-for-Gas-tests-returns
+
+@@neg lanes:blocks1d_lanes.bad_over | lanes/bad_over/lib.rt | lanes/src/lib.rt | self / by | by / self | lanes/proofs/Gas.antt | impl-Roots-4-for-Simd-f64-4-over-returns
+
+@@neg lanes_euler:blocks1d_lanes_euler.bad_gamma | lanes_euler/bad_gamma/main.rt | lanes_euler/src/main.rt | Gas { gamma: 2.0 } | Gas { gamma: 1.4 } | lanes_euler/proofs/Lib.antt | run_lanes-returns
+
+@@neg lanes_euler:blocks1d_lanes_euler.bad_ok | lanes_euler/bad_ok/main.rt | lanes_euler/src/main.rt | Run { ok: end.ok, steps | Run { ok: true, steps | lanes_euler/proofs/Lib.antt | run_lanes-returns

@@ -5,6 +5,7 @@
 #![total]
 
 use blocks1d_core::{Burgers, ModelBlock, Rusanov, TimeRule};
+use blocks1d_gas::Gas;
 use blocks1d_lanes::{Fast, Loops};
 use blocks1d_scheme::{Constant, End, Ends, Mesh, Method, Outflow, Periodic, Scheme, Space, run};
 
@@ -76,3 +77,6 @@ pub fn run_both<const C: usize, S: LocalSpace<C>, L: Loops<C, S>, K: Method, R: 
     let quick = run::<C, Fast<S, L>, K, R>(fast, method, rule, t0, v, w, f, e, most);
     Both { scalar, fast: quick }
 }
+
+/// The gas of blocks1d/gas looks only at its density, momentum and total energy.
+impl LocalModel<3> for Gas {}
