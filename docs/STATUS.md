@@ -283,6 +283,12 @@ Code goes in `blocks1d/`. `euler1d/` and `burgers1d/` do not change. The checks 
 
 **Joined on 2026-12-25 by the implementer (allowed by the owner: "Puoi dividere o unire"):** `P1-2`, `P1-4` and `P1-5` are done in the record `P1-1`, because the four blocks sit in one loop and each interface needs two real cases. No goal is left out. `P1-8` must also run the reference case `burgers-square-wave.json` of `CFD_Lean` (cells of different widths, MUSCL without a limiter, a step that adapts), because the blocks of `P1-1` cannot run it alone (owner rule d). MUSCL without a limiter is not named in the scope of Phase 1E in `PROPOSAL.md`: the proposal of `P1-8` must show that it is inside the roadmap under owner rule d, or park it for the owner. `P1-8` must also put the Python program of the expected numbers of `P1-1` (`reviews/P1-1.md`) in `scripts/` and run it in its check block.
 
+**Limits of time for `V1-5` and `V1-6`, written on 2026-12-26 before the first measurement of these milestones (owner rule e):** whole steps, 4 lanes against the scalar solver of today, median CPU time.
+- "Gain" is said only if the ratio is at most `0.80` in every series.
+- "Not slower" is said only if the ratio is at most `1.10`, tested by a check line.
+- A case over `1.10` is reported as slower. It gets no check line, and the record names it.
+- Every measured case is reported, with 4096 cells, with 80 cells and for the whole programs of `V1-6`.
+
 **Joined on 2026-12-26 by the implementer (allowed by the owner: "Puoi dividere o unire"):** `V1-1` and `V1-3` are done in the record `V1-2`. The measurement of `V1-1` was done first: 4 lanes take `0.56` to `0.61` (Burgers) and `0.54` to `0.59` (gas) of the time of the face loop of the solver (measured on a first draft of the loop, `blocks1d/face_lanes`, not on the library `blocks1d/lanes`), and that loop has no 4-lane arithmetic from the compiler. So the exit rule does not apply, and Phase 1C goes on with all its milestones. Against the fastest scalar form that we wrote (not in the solver), the gain is smaller: Burgers about `0.76`, gas between `0.80` and `0.87`, so the gas does not meet `0.80` there. The exit rule gives the same answer with both bases, because Burgers passes with both. The numbers get their check with `V1-2`. No goal is left out.
 
 Order: `P1-R1` -> `P1-1` -> `P1-2` -> `P1-3` -> `P1-4` -> `P1-5` -> `P1-6` -> `P1-7` -> `P1-8` -> `docs/PHASE1E_REPORT.md` -> `V1-1` -> `V1-2` -> `V1-3` -> `V1-4` -> `V1-5` -> `V1-6` -> `docs/PHASE1C_REPORT.md`, then stop.
