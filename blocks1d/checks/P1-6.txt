@@ -1,0 +1,420 @@
+# P1-6: texts, program and negative tests. Read by scripts/s1_check.sh.
+
+@@ positive/specs/Lib.antt | wave_end
+abbrev pub wave_end : (vel snd : ℝ) → ℝ
+wave_end vel snd = Real.abs vel + snd
+
+@@ positive/specs/Lib.antt | cell_snd
+abbrev pub cell_snd : (gamma r m e : Float) → ℝ
+cell_snd gamma r m e = sqrt (real gamma * cell_prs gamma r m e * rat (inv (val r)))
+
+@@ positive/specs/Lib.antt | WaveNear
+abbrev pub WaveNear : (n : ℕ) (gamma r m e wave : Float) → Type 0
+WaveNear n gamma r m e wave =
+    Real.abs (real wave - wave_end (cell_vel r m) (cell_snd gamma r m e)) ≤ rat (1 // (2 ^ n))
+
+@@ positive/specs/Lib.antt | FluxNear
+abbrev pub FluxNear : (j k : ℕ) (gamma r m e mom en : Float) → Type 0
+FluxNear j k gamma r m e mom en =
+    (Real.abs (real mom - flux_mom (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)) ≤ rat (1 // (2 ^ j)))
+      × (Real.abs (real en - flux_en (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)) ≤ rat (1 // (2 ^ k)))
+
+@@ positive/specs/Lib.antt | rusanov_face
+abbrev pub rusanov_face : (a f_l f_r u_l u_r : ℝ) → ℝ
+rusanov_face a f_l f_r u_l u_r = (f_l + f_r) * rat (1 // 2) - a * rat (1 // 2) * (u_r - u_l)
+
+@@ positive/specs/Lib.antt | end_real
+abbrev pub end_real : (gamma r m e : Float) → ℝ
+end_real gamma r m e = wave_end (cell_vel r m) (cell_snd gamma r m e)
+
+@@ positive/specs/Lib.antt | pair_end
+abbrev pub pair_end : (gamma r_l m_l e_l r_r m_r e_r : Float) → ℝ
+pair_end gamma r_l m_l e_l r_r m_r e_r = Real.max (end_real gamma r_l m_l e_l) (end_real gamma r_r m_r e_r)
+
+@@ positive/specs/Lib.antt | FaceNear
+abbrev pub FaceNear : (i j k : ℕ) (gamma r_l m_l e_l r_r m_r e_r mass mom en : Float) → Type 0
+FaceNear i j k gamma r_l m_l e_l r_r m_r e_r mass mom en =
+    (Real.abs (real mass - rusanov_face (pair_end gamma r_l m_l e_l r_r m_r e_r)
+        (real m_l) (real m_r) (real r_l) (real r_r)) ≤ rat (1 // (2 ^ i)))
+      × (Real.abs (real mom - rusanov_face (pair_end gamma r_l m_l e_l r_r m_r e_r)
+          (mom_real gamma r_l m_l e_l) (mom_real gamma r_r m_r e_r) (real m_l) (real m_r)) ≤ rat (1 // (2 ^ j)))
+      × (Real.abs (real en - rusanov_face (pair_end gamma r_l m_l e_l r_r m_r e_r)
+          (en_real gamma r_l m_l e_l) (en_real gamma r_r m_r e_r) (real e_l) (real e_r)) ≤ rat (1 // (2 ^ k)))
+
+@@ positive/specs/Lib.antt | speed
+abbrev pub speed : (vel snd : ℕ → ℝ) → ℕ → ℕ → ℝ
+speed vel snd j k = Real.max (wave_end (vel j) (snd j)) (wave_end (vel k) (snd k))
+
+@@ positive/specs/Lib.antt | update
+abbrev pub update : (lam a_l a_r f_l f_c f_r u_l u_c u_r : ℝ) → ℝ
+update lam a_l a_r f_l f_c f_r u_l u_c u_r =
+    u_c - lam * (rusanov_face a_r f_c f_r u_c u_r - rusanov_face a_l f_l f_c u_l u_c)
+
+@@ positive/specs/Lib.antt | step
+abbrev pub step : ℕ → ℝ → (vel snd f q : ℕ → ℝ) → ℕ → ℝ
+step n lam vel snd f q i =
+    update lam (speed vel snd (left n i) i) (speed vel snd i (right n i))
+      (f (left n i)) (f i) (f (right n i)) (q (left n i)) (q i) (q (right n i))
+
+@@ positive/specs/Lib.antt | face_of
+abbrev pub face_of : ℕ → (vel snd f q : ℕ → ℝ) → ℕ → ℝ
+face_of n vel snd f q k =
+    rusanov_face (speed vel snd k (right n k)) (f k) (f (right n k)) (q k) (q (right n k))
+
+@@ positive/specs/Lib.antt | total
+unfoldable pub total : ℕ → (ℕ → ℝ) → ℝ
+total zero q = q zero
+total (suc n) q = total n q + q (suc n)
+
+@@ positive/specs/Lib.antt | lam_ieee
+abbrev pub lam_ieee : (t : Float) (r m e : List Float) → Float
+lam_ieee t r m e = Ieee.div binary64 (dt_ieee t (top_wave 80 two_f r m e)) dx_f
+
+@@ positive/specs/Lib.antt | val_at
+abbrev pub val_at : List Float → ℕ → ℝ
+val_at xs k = real (cell xs k)
+
+@@ positive/specs/Lib.antt | vel_at
+abbrev pub vel_at : (r m : List Float) → ℕ → ℝ
+vel_at r m k = cell_vel (cell r k) (cell m k)
+
+@@ positive/specs/Lib.antt | snd_at
+abbrev pub snd_at : (r m e : List Float) → ℕ → ℝ
+snd_at r m e k = cell_snd two_f (cell r k) (cell m k) (cell e k)
+
+@@ positive/specs/Lib.antt | mom_flux_at
+abbrev pub mom_flux_at : (r m e : List Float) → ℕ → ℝ
+mom_flux_at r m e k = mom_real two_f (cell r k) (cell m k) (cell e k)
+
+@@ positive/specs/Lib.antt | en_flux_at
+abbrev pub en_flux_at : (r m e : List Float) → ℕ → ℝ
+en_flux_at r m e k = en_real two_f (cell r k) (cell m k) (cell e k)
+
+@@ positive/specs/Lib.antt | StepClose
+abbrev pub StepClose : (n : ℕ) (lam : Float) (x y : ℝ) → Type 0
+StepClose n lam x y = Real.abs (x - y) ≤ real lam * rat (1 // (2 ^ n)) + rat (1 // (2 ^ n)) * rat (1 // 65536)
+
+@@ positive/specs/Lib.antt | CflKept
+abbrev pub CflKept : (n : ℕ) (t : Float) (r m e : List Float) → Type 0
+CflKept n t r m e =
+    ((k : ℕ) → k <ℕ 80
+        → speed (vel_at r m) (snd_at r m e) k (right 79 k) ≤ real (top_wave 80 two_f r m e) + rat (1 // (2 ^ 24)))
+      × (𝟘 ≤ real (lam_ieee t r m e))
+      × (real (lam_ieee t r m e) * (real (top_wave 80 two_f r m e) + rat (1 // (2 ^ 24))) ≤ rat (1 // n))
+
+@@ positive/specs/Lib.antt | inner
+abbrev pub inner : (rho mom en : ℝ) → ℝ
+inner rho mom en = rho * en - mom * mom * rat (1 // 2)
+
+@@ positive/specs/Lib.antt | gas_speed
+abbrev pub gas_speed : Float → (l r : List Float) → Float
+gas_speed gamma l r = B.larger_ieee (gas_wave gamma l) (gas_wave gamma r)
+
+@@ positive/specs/Lib.antt | gas_face
+abbrev pub gas_face : Float → (l r : List Float) → ℕ → Float
+gas_face gamma l r k =
+    B.rusanov_ieee (gas_speed gamma l r) (gas_flux gamma l k) (gas_flux gamma r k) (B.at l k) (B.at r k)
+
+@@ positive/specs/Lib.antt | gas_end
+abbrev pub gas_end : Float → (l r : List Float) → ℝ
+gas_end gamma l r = pair_end gamma (B.at l 0) (B.at l 1) (B.at l 2) (B.at r 0) (B.at r 1) (B.at r 2)
+
+@@ positive/specs/Lib.antt | gas_face_real
+abbrev pub gas_face_real : Float → (l r : List Float) → ℕ → ℝ
+gas_face_real gamma l r k =
+    rusanov_face (gas_end gamma l r) (gas_flux_real gamma l k) (gas_flux_real gamma r k) (real (B.at l k)) (real (B.at r k))
+
+@@ positive/specs/Lib.antt | part
+abbrev pub part : ℕ → List (List Float) → ℕ → ℝ
+part c u i = real (B.at (B.row u i) c)
+
+@@ positive/specs/Lib.antt | GasStepNear
+abbrev pub GasStepNear : (n : ℕ) (gamma lam : Float) (u u1 : List (List Float)) → Type 0
+GasStepNear n gamma lam u u1 =
+    (i : ℕ) → i <ℕ n
+      → StepClose 19 lam (part 0 u1 i) (B.exact_step n (real lam) (gas_face_real gamma) u 0 i)
+        × StepClose 16 lam (part 1 u1 i) (B.exact_step n (real lam) (gas_face_real gamma) u 1 i)
+        × StepClose 13 lam (part 2 u1 i) (B.exact_step n (real lam) (gas_face_real gamma) u 2 i)
+
+@@ positive/specs/Lib.antt | GasStepBalance
+abbrev pub GasStepBalance : (n : ℕ) (u u1 : List (List Float)) → Type 0
+GasStepBalance n u u1 =
+    (Real.abs (B.total n (part 0 u1) - B.total n (part 0 u)) ≤ whole n * rat (77 // (2 ^ 53)))
+      × (Real.abs (B.total n (part 1 u1) - B.total n (part 1 u)) ≤ whole n * rat (1613 // (2 ^ 53)))
+      × (Real.abs (B.total n (part 2 u1) - B.total n (part 2 u)) ≤ whole n * rat (44255 // (2 ^ 53)))
+
+@@ positive/specs/Lib.antt | GasCflKept
+abbrev pub GasCflKept : (n : ℕ) (gamma lam wave : Float) (u : List (List Float)) → Type 0
+GasCflKept n gamma lam wave u =
+    ((k : ℕ) → k <ℕ n → gas_end gamma (B.row u k) (B.row u (B.next n k)) ≤ real wave + rat (1 // (2 ^ 24)))
+      × (𝟘 ≤ real lam)
+      × (real lam * (real wave + rat (1 // (2 ^ 24))) ≤ rat (1 // 2))
+
+@@ positive/specs/Lib.antt | GasMarginKept
+abbrev pub GasMarginKept : (n : ℕ) (gamma lam : Float) (u u1 : List (List Float)) → Type 0
+GasMarginKept n gamma lam u u1 =
+    (i : ℕ) → i <ℕ n
+      → real lam * rat (1 // (2 ^ 18)) + rat (1 // (2 ^ 34)) ≤ B.exact_step n (real lam) (gas_face_real gamma) u 0 i
+      → real lam * rat (1 // 16) + rat (1 // (2 ^ 20))
+          ≤ inner (B.exact_step n (real lam) (gas_face_real gamma) u 0 i)
+              (B.exact_step n (real lam) (gas_face_real gamma) u 1 i)
+              (B.exact_step n (real lam) (gas_face_real gamma) u 2 i)
+      → (𝟘 < part 0 u1 i)
+        × (𝟘 < cell_prs gamma (B.at (B.row u1 i) 0) (B.at (B.row u1 i) 1) (B.at (B.row u1 i) 2))
+
+@@ positive/specs/Lib.antt | GasStep
+abbrev pub GasStep : (n : ℕ) (gamma lam wave : Float) (u u1 : List (List Float)) → Type 0
+GasStep n gamma lam wave u u1 =
+    B.StepOf 3 n lam (gas_face gamma) u u1
+      × GasStepNear n gamma lam u u1
+      × GasStepBalance n u u1
+      × GasCflKept n gamma lam wave u
+      × GasMarginKept n gamma lam u u1
+
+@@ positive/specs/Lib.antt | gas_top
+abbrev pub gas_top : (n : ℕ) (gamma : Float) (u : List (List Float)) → Float
+gas_top n gamma u = B.top_speed (gas_speed gamma) u n n
+
+@@ positive/specs/Lib.antt | gas_roomy
+abbrev pub gas_roomy : (gamma most : Float) → List Float → Type 0
+gas_roomy gamma most u =
+    gas_good gamma u
+      × (IsFinite most × (𝟘 ≤ real most) × (real most ≤ whole 10))
+      × (real most * rat (1 // 4) + rat (1 // (2 ^ 18)) ≤ inner (real (B.at u 0)) (real (B.at u 1)) (real (B.at u 2)))
+
+@@ positive/specs/Lib.antt | capped
+abbrev pub capped : (most lam : Float) → Float
+capped most lam = cond (Compare.le lam most) lam zero_f
+
+@@ positive/specs/Lib.antt | capped_lam
+abbrev pub capped_lam : (most dx cfl en t wave : Float) → Float
+capped_lam most dx cfl en t wave = capped most (gas_lam dx cfl en t wave)
+
+@@ positive/specs/Lib.antt | GasPositive
+abbrev pub GasPositive : (n : ℕ) (gamma : Float) (u : List (List Float)) → Type 0
+GasPositive n gamma u =
+    (i : ℕ) → i <ℕ n
+      → (𝟘 < part 0 u i) × (𝟘 < cell_prs gamma (B.at (B.row u i) 0) (B.at (B.row u i) 1) (B.at (B.row u i) 2))
+
+@@ positive/specs/Lib.antt | PositivePath
+unfoldable pub PositivePath : (n : ℕ) (gamma most dx cfl en : Float) → (steps : ℕ) → (u0 : List (List Float)) (t : Float) (u : List (List Float)) → Type 0
+PositivePath n gamma most dx cfl en zero u0 t u = (t ≡ zero_f) × (u ≡ u0)
+PositivePath n gamma most dx cfl en (suc m) u0 t u =
+    (t' : Float) ×
+    (u' : List (List Float)) ×
+      PositivePath n gamma most dx cfl en m u0 t' u'
+        × B.AllGood n (gas_roomy gamma most) u'
+        × (Compare.lt t' en ≡ true)
+        × (t ≡ gas_time dx cfl en t' (gas_top n gamma u'))
+        × GasStep n gamma (capped_lam most dx cfl en t' (gas_top n gamma u')) (gas_top n gamma u') u' u
+        × GasPositive n gamma u
+
+@@ positive/specs/Lemmas/Cone.antt | inner
+abbrev pub inner : (r m e : ℝ) → ℝ
+inner r m e = r * e - m * m * rat (1 // 2)
+
+@@ positive/specs/Lemmas/Cone.antt | en_of
+abbrev pub en_of : (r v i : ℝ) → ℝ
+en_of r v i = r * v * v * rat (1 // 2) + i
+
+@@ positive/specs/Lemmas/Cone.antt | face
+abbrev pub face : (a f_l f_r u_l u_r : ℝ) → ℝ
+face a f_l f_r u_l u_r = (f_l + f_r) * rat (1 // 2) - a * rat (1 // 2) * (u_r - u_l)
+
+@@ positive/specs/Lemmas/Cone.antt | fresh
+abbrev pub fresh : (k a_l a_r f_l f_c f_r u_l u_c u_r : ℝ) → ℝ
+fresh k a_l a_r f_l f_c f_r u_l u_c u_r = u_c - k * (face a_r f_c f_r u_c u_r - face a_l f_l f_c u_l u_c)
+
+@@ positive/specs/Lemmas/Cone.antt | mass_new
+abbrev pub mass_new : (k a_l a_r r_l v_l r v r_r v_r : ℝ) → ℝ
+mass_new k a_l a_r r_l v_l r v r_r v_r = fresh k a_l a_r (r_l * v_l) (r * v) (r_r * v_r) r_l r r_r
+
+@@ positive/specs/Lemmas/Cone.antt | mom_new
+abbrev pub mom_new : (g k a_l a_r r_l v_l i_l r v i r_r v_r i_r : ℝ) → ℝ
+mom_new g k a_l a_r r_l v_l i_l r v i r_r v_r i_r =
+    fresh k a_l a_r (r_l * v_l * v_l + (g - 𝟙) * i_l) (r * v * v + (g - 𝟙) * i) (r_r * v_r * v_r + (g - 𝟙) * i_r)
+      (r_l * v_l) (r * v) (r_r * v_r)
+
+@@ positive/specs/Lemmas/Cone.antt | en_new
+abbrev pub en_new : (g k a_l a_r r_l v_l i_l r v i r_r v_r i_r : ℝ) → ℝ
+en_new g k a_l a_r r_l v_l i_l r v i r_r v_r i_r =
+    fresh k a_l a_r ((en_of r_l v_l i_l + (g - 𝟙) * i_l) * v_l) ((en_of r v i + (g - 𝟙) * i) * v)
+      ((en_of r_r v_r i_r + (g - 𝟙) * i_r) * v_r) (en_of r_l v_l i_l) (en_of r v i) (en_of r_r v_r i_r)
+
+@@ positive/specs/Lemmas/Cone.antt | Neighbour
+abbrev pub Neighbour : (g r i c : ℝ) → Type 1
+Neighbour g r i c = (𝟘 < r) × (𝟘 ≤ i) × (𝟘 < c) × (c * c * r ≡ g * ((g - 𝟙) * i))
+
+@@ positive/specs/Lemmas/Cone.antt | cell_kept
+pub cell_kept : (g k a_l a_r r_l v_l i_l c_l r v i r_r v_r i_r c_r : ℝ)
+    → 𝟙 ≤ g → 𝟘 ≤ k → k * a_l ≤ rat (1 // 2) → k * a_r ≤ rat (1 // 2)
+    → Neighbour g r_l i_l c_l → Neighbour g r_r i_r c_r → 𝟘 < r → 𝟘 ≤ i
+    → c_l ≤ a_l + v_l → c_r ≤ a_r - v_r
+    → (r * rat (1 // 2) ≤ mass_new k a_l a_r r_l v_l r v r_r v_r)
+      × (inner r (r * v) (en_of r v i) * rat (1 // 4)
+          ≤ inner (mass_new k a_l a_r r_l v_l r v r_r v_r) (mom_new g k a_l a_r r_l v_l i_l r v i r_r v_r i_r)
+              (en_new g k a_l a_r r_l v_l i_l r v i r_r v_r i_r))
+
+@@ positive/src/main.rt | Roomy
+#[derive(Clone, Copy)]
+pub struct Roomy {
+    pub gas: Gas,
+    pub most: f64,
+}
+
+@@ positive/src/main.rt | impl ModelBlock<3> for Roomy
+impl ModelBlock<3> for Roomy {
+    ghost good = { λ it u. specs.gas_roomy it.gas.gamma it.most u };
+    ghost flux_ieee = { λ it u k. specs.gas_flux it.gas.gamma u k };
+    ghost wave_ieee = { λ it u. specs.gas_wave it.gas.gamma u };
+    ghost flux_real = { λ it u k. specs.gas_flux_real it.gas.gamma u k };
+
+    #[total]
+    fn check(&self, u: &[f64; 3]) -> bool {
+        if 0.0 <= self.most && self.most <= 10.0 && self.gas.check(u) {
+            0.25 * self.most + 0.00000762939453125 <= u[0] * u[2] - 0.5 * u[1] * u[1]
+        } else {
+            false
+        }
+    }
+
+    #[total]
+    fn cell(&self, u: &[f64; 3]) -> Cell<3> {
+        self.gas.cell(u)
+    }
+}
+
+@@ positive/src/main.rt | Capped
+#[derive(Clone, Copy)]
+pub struct Capped {
+    pub rule: CflRule,
+    pub most: f64,
+}
+
+@@ positive/src/main.rt | impl TimeRule for Capped
+impl TimeRule for Capped {
+    ghost good_time = { λ _ t. specs.Size 1024 t };
+    ghost before_end = { λ self t. specs.less_ieee t self.rule.end };
+    ghost lam_ieee = { λ self t wave. specs.capped_lam self.most self.rule.dx self.rule.cfl self.rule.end t wave };
+    ghost time_ieee = { λ self t wave. specs.gas_time self.rule.dx self.rule.cfl self.rule.end t wave };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        self.rule.running(t)
+    }
+
+    #[total]
+    fn plan(&self, t: f64, wave: f64) -> Plan {
+        let p = self.rule.plan(t, wave);
+        Plan { ok: p.ok && p.k <= self.most, k: p.k, t: p.t }
+    }
+}
+
+@@ positive/src/main.rt | Next
+#[derive(Clone, Copy)]
+pub struct Next<const N: usize> {
+    pub ok: bool,
+    pub u: [[f64; 3]; N],
+}
+
+@@ positive/src/main.rt | step_positive
+#[total]
+pub fn step_positive<const N: usize>(gas: Gas, rule: CflRule, most: f64, t: f64, u: &[[f64; 3]; N]) -> Next<N>
+    requires { specs.Size 1024 t }
+    ensures {
+        result.ok ≡ true
+          → specs.AllGood N (specs.gas_roomy gas.gamma most) u.now
+            × specs.GasStep N gas.gamma (specs.capped_lam most rule.dx rule.cfl rule.end t (specs.gas_top N gas.gamma u.now))
+                (specs.gas_top N gas.gamma u.now) u.now result.u
+            × specs.GasPositive N gas.gamma result.u
+    }
+{
+    let flux = Rusanov { model: Roomy { gas, most } };
+    if all_ok::<3, N, Rusanov<Roomy>>(&flux, u) {
+        let f = faces::<3, N, Rusanov<Roomy>>(&flux, u);
+        let capped = Capped { rule, most };
+        let p = capped.plan(t, f.wave);
+        if p.ok {
+            Next { ok: true, u: update::<3, N>(p.k, u, &f.flux) }
+        } else {
+            Next { ok: false, u: *u }
+        }
+    } else {
+        Next { ok: false, u: *u }
+    }
+}
+
+@@ positive/src/main.rt | run_positive
+#[total]
+pub fn run_positive<const N: usize>(gas: Gas, rule: CflRule, most: f64, u0: &[[f64; 3]; N], max_steps: u32) -> Run<3, N>
+    ensures {
+        result.ok ≡ true
+          → specs.PositivePath N gas.gamma most rule.dx rule.cfl rule.end result.steps u0.now result.t result.u
+            × specs.AllGood N (specs.gas_roomy gas.gamma most) result.u
+            × (specs.less_ieee result.t rule.end ≡ false)
+    }
+{
+    let flux = Rusanov { model: Roomy { gas, most } };
+    run::<3, N, Rusanov<Roomy>, Capped>(&flux, &Capped { rule, most }, 0.0, u0, max_steps)
+}
+
+@@ positive/src/main.rt | reference_case
+#[total]
+pub fn reference_case() -> bool {
+    let u0 = cells(&initial_r(), &initial_m(), &initial_e());
+    let a = run_positive::<80>(Gas { gamma: 2.0 }, CflRule { dx: 0.0125, cfl: 0.4, end: 0.125 }, 0.5, &u0, 200);
+    let same_r = same_col(&a.u, 0, &reference_r());
+    let same_m = same_col(&a.u, 1, &reference_m());
+    let same_e = same_col(&a.u, 2, &reference_e());
+    a.ok && a.steps == 95 && same_r && same_m && same_e
+}
+
+@@ positive/src/main.rt | jump_case
+#[total]
+pub fn jump_case() -> bool {
+    let mut u0 = [[1.0, 0.0, 2.5]; 50];
+    for i in 25..50 {
+        u0[i] = [0.125, 0.0, 0.25];
+    }
+    let b = run_positive::<50>(Gas { gamma: 1.4 }, CflRule { dx: 0.02, cfl: 0.1, end: 0.25 }, 0.1, &u0, 400);
+    b.ok && b.steps == 242 && b.t == 0.25
+}
+
+@@ positive/src/main.rt | apart_case
+#[total]
+pub fn apart_case() -> bool {
+    let mut u0 = [[0.25, -0.25, 0.375]; 50];
+    for i in 25..50 {
+        u0[i] = [0.5, 0.5, 0.375];
+    }
+    let gas = Gas { gamma: 1.4 };
+    let one = step_positive::<50>(gas, CflRule { dx: 0.02, cfl: 0.4, end: 0.25 }, 0.24, 0.0, &u0);
+    let flux = Rusanov { model: Roomy { gas, most: 0.24 } };
+    one.ok && !all_ok::<3, 50, Rusanov<Roomy>>(&flux, &one.u)
+}
+
+@@ positive/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    if !reference_case() {
+        1
+    } else if !jump_case() {
+        2
+    } else if !apart_case() {
+        3
+    } else {
+        0
+    }
+}
+
+@@same positive/specs/Lib.antt | blocks1d/euler_bounds/specs/Lib.antt | wave_end, cell_snd, WaveNear, FluxNear, rusanov_face, end_real, pair_end, FaceNear, speed, update, step, face_of, total, lam_ieee, val_at, vel_at, snd_at, mom_flux_at, en_flux_at, StepClose, CflKept, inner, gas_speed, gas_face, gas_end, gas_face_real, part, GasStepNear, GasStepBalance, GasCflKept, GasMarginKept, GasStep, gas_top
+
+@@bin positive:blocks1d_positive
+
+@@neg positive:blocks1d_positive.bad_uncapped | positive/bad_uncapped/main.rt | positive/src/main.rt | ok: p.ok && p.k <= self.most, | ok: p.ok, | positive/proofs/Lib.antt | impl-TimeRule-for-Capped-plan-returns
+
+@@neg positive:blocks1d_positive.bad_tight | positive/bad_tight/main.rt | positive/src/main.rt | 0.25 * self.most + 0.00000762939453125 | 0.0 * self.most + 0.00000762939453125 | positive/proofs/Lib.antt | impl-ModelBlock-3-for-Roomy-check-returns
+
+@@neg positive:blocks1d_positive.bad_step | positive/bad_step/main.rt | positive/src/main.rt | let capped = Capped { rule, most }; | let capped = Capped { rule, most: 1.0 }; | positive/proofs/Lib.antt | step_positive-returns
+
+@@neg positive:blocks1d_positive.bad_run | positive/bad_run/main.rt | positive/src/main.rt | &Capped { rule, most }, 0.0 | &Capped { rule, most: 1.0 }, 0.0 | positive/proofs/Lib.antt | run_positive-returns

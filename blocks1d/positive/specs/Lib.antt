@@ -1,0 +1,211 @@
+-- The definitions of blocks1d/euler_bounds for the rounding bounds, then the run with positive density and pressure.
+
+pub mod Lemmas
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Rounds use real
+from RattleFloats.Value use IsFinite, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Analysis.Sqrt use sqrt
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, whole, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Rational.Rat use inv, ◌//◌
+from std.Bool use Bool, cond, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
+pub from Rattle.blocks1d_euler.specs use
+    AllStates, GammaDomain, StateDomain, StepOf, before_end, cell, cell_en_flux, cell_mom_flux,
+    cell_wave, dt_ieee, dx_f, flux_en, flux_mom, initial_e, initial_m, initial_r, larger_ieee, left,
+    reference_e, reference_m, reference_r, right, smaller_ieee, top_wave, two_f, zero_f
+pub from Rattle.blocks1d_core.specs use AllGood, Size, less_ieee
+pub from Rattle.blocks1d_gas.specs use
+    cell_prs, cell_vel, en_real, gas_dt, gas_flux, gas_flux_real, gas_good, gas_lam, gas_time, gas_wave, lam_most_f, lam_test, lam_tested, lam_top_f, mom_real, pressure_real
+use Rattle.blocks1d_core.specs.Blocks as B
+
+abbrev pub wave_end : (vel snd : ℝ) → ℝ
+wave_end vel snd = Real.abs vel + snd
+
+abbrev pub cell_snd : (gamma r m e : Float) → ℝ
+cell_snd gamma r m e = sqrt (real gamma * cell_prs gamma r m e * rat (inv (val r)))
+
+abbrev pub WaveNear : (n : ℕ) (gamma r m e wave : Float) → Type 0
+WaveNear n gamma r m e wave =
+    Real.abs (real wave - wave_end (cell_vel r m) (cell_snd gamma r m e)) ≤ rat (1 // (2 ^ n))
+
+abbrev pub FluxNear : (j k : ℕ) (gamma r m e mom en : Float) → Type 0
+FluxNear j k gamma r m e mom en =
+    (Real.abs (real mom - flux_mom (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)) ≤ rat (1 // (2 ^ j)))
+      × (Real.abs (real en - flux_en (real m) (real e) (cell_vel r m) (cell_prs gamma r m e)) ≤ rat (1 // (2 ^ k)))
+
+abbrev pub rusanov_face : (a f_l f_r u_l u_r : ℝ) → ℝ
+rusanov_face a f_l f_r u_l u_r = (f_l + f_r) * rat (1 // 2) - a * rat (1 // 2) * (u_r - u_l)
+
+abbrev pub end_real : (gamma r m e : Float) → ℝ
+end_real gamma r m e = wave_end (cell_vel r m) (cell_snd gamma r m e)
+
+abbrev pub pair_end : (gamma r_l m_l e_l r_r m_r e_r : Float) → ℝ
+pair_end gamma r_l m_l e_l r_r m_r e_r = Real.max (end_real gamma r_l m_l e_l) (end_real gamma r_r m_r e_r)
+
+abbrev pub FaceNear : (i j k : ℕ) (gamma r_l m_l e_l r_r m_r e_r mass mom en : Float) → Type 0
+FaceNear i j k gamma r_l m_l e_l r_r m_r e_r mass mom en =
+    (Real.abs (real mass - rusanov_face (pair_end gamma r_l m_l e_l r_r m_r e_r)
+        (real m_l) (real m_r) (real r_l) (real r_r)) ≤ rat (1 // (2 ^ i)))
+      × (Real.abs (real mom - rusanov_face (pair_end gamma r_l m_l e_l r_r m_r e_r)
+          (mom_real gamma r_l m_l e_l) (mom_real gamma r_r m_r e_r) (real m_l) (real m_r)) ≤ rat (1 // (2 ^ j)))
+      × (Real.abs (real en - rusanov_face (pair_end gamma r_l m_l e_l r_r m_r e_r)
+          (en_real gamma r_l m_l e_l) (en_real gamma r_r m_r e_r) (real e_l) (real e_r)) ≤ rat (1 // (2 ^ k)))
+
+abbrev pub speed : (vel snd : ℕ → ℝ) → ℕ → ℕ → ℝ
+speed vel snd j k = Real.max (wave_end (vel j) (snd j)) (wave_end (vel k) (snd k))
+
+abbrev pub update : (lam a_l a_r f_l f_c f_r u_l u_c u_r : ℝ) → ℝ
+update lam a_l a_r f_l f_c f_r u_l u_c u_r =
+    u_c - lam * (rusanov_face a_r f_c f_r u_c u_r - rusanov_face a_l f_l f_c u_l u_c)
+
+abbrev pub step : ℕ → ℝ → (vel snd f q : ℕ → ℝ) → ℕ → ℝ
+step n lam vel snd f q i =
+    update lam (speed vel snd (left n i) i) (speed vel snd i (right n i))
+      (f (left n i)) (f i) (f (right n i)) (q (left n i)) (q i) (q (right n i))
+
+abbrev pub face_of : ℕ → (vel snd f q : ℕ → ℝ) → ℕ → ℝ
+face_of n vel snd f q k =
+    rusanov_face (speed vel snd k (right n k)) (f k) (f (right n k)) (q k) (q (right n k))
+
+unfoldable pub total : ℕ → (ℕ → ℝ) → ℝ
+total zero q = q zero
+total (suc n) q = total n q + q (suc n)
+
+abbrev pub lam_ieee : (t : Float) (r m e : List Float) → Float
+lam_ieee t r m e = Ieee.div binary64 (dt_ieee t (top_wave 80 two_f r m e)) dx_f
+
+abbrev pub val_at : List Float → ℕ → ℝ
+val_at xs k = real (cell xs k)
+
+abbrev pub vel_at : (r m : List Float) → ℕ → ℝ
+vel_at r m k = cell_vel (cell r k) (cell m k)
+
+abbrev pub snd_at : (r m e : List Float) → ℕ → ℝ
+snd_at r m e k = cell_snd two_f (cell r k) (cell m k) (cell e k)
+
+abbrev pub mom_flux_at : (r m e : List Float) → ℕ → ℝ
+mom_flux_at r m e k = mom_real two_f (cell r k) (cell m k) (cell e k)
+
+abbrev pub en_flux_at : (r m e : List Float) → ℕ → ℝ
+en_flux_at r m e k = en_real two_f (cell r k) (cell m k) (cell e k)
+
+abbrev pub StepClose : (n : ℕ) (lam : Float) (x y : ℝ) → Type 0
+StepClose n lam x y = Real.abs (x - y) ≤ real lam * rat (1 // (2 ^ n)) + rat (1 // (2 ^ n)) * rat (1 // 65536)
+
+abbrev pub CflKept : (n : ℕ) (t : Float) (r m e : List Float) → Type 0
+CflKept n t r m e =
+    ((k : ℕ) → k <ℕ 80
+        → speed (vel_at r m) (snd_at r m e) k (right 79 k) ≤ real (top_wave 80 two_f r m e) + rat (1 // (2 ^ 24)))
+      × (𝟘 ≤ real (lam_ieee t r m e))
+      × (real (lam_ieee t r m e) * (real (top_wave 80 two_f r m e) + rat (1 // (2 ^ 24))) ≤ rat (1 // n))
+
+abbrev pub inner : (rho mom en : ℝ) → ℝ
+inner rho mom en = rho * en - mom * mom * rat (1 // 2)
+
+-- ---- Phase 1S: the bounds with free parameters: gamma, number of cells, dx, CFL number, end time, start
+
+abbrev pub gas_speed : Float → (l r : List Float) → Float
+gas_speed gamma l r = B.larger_ieee (gas_wave gamma l) (gas_wave gamma r)
+
+abbrev pub gas_face : Float → (l r : List Float) → ℕ → Float
+gas_face gamma l r k =
+    B.rusanov_ieee (gas_speed gamma l r) (gas_flux gamma l k) (gas_flux gamma r k) (B.at l k) (B.at r k)
+
+abbrev pub gas_end : Float → (l r : List Float) → ℝ
+gas_end gamma l r = pair_end gamma (B.at l 0) (B.at l 1) (B.at l 2) (B.at r 0) (B.at r 1) (B.at r 2)
+
+abbrev pub gas_face_real : Float → (l r : List Float) → ℕ → ℝ
+gas_face_real gamma l r k =
+    rusanov_face (gas_end gamma l r) (gas_flux_real gamma l k) (gas_flux_real gamma r k) (real (B.at l k)) (real (B.at r k))
+
+-- Component c of all cells
+abbrev pub part : ℕ → List (List Float) → ℕ → ℝ
+part c u i = real (B.at (B.row u i) c)
+
+-- F1-5: each new cell is close to the exact step from the same cells
+abbrev pub GasStepNear : (n : ℕ) (gamma lam : Float) (u u1 : List (List Float)) → Type 0
+GasStepNear n gamma lam u u1 =
+    (i : ℕ) → i <ℕ n
+      → StepClose 19 lam (part 0 u1 i) (B.exact_step n (real lam) (gas_face_real gamma) u 0 i)
+        × StepClose 16 lam (part 1 u1 i) (B.exact_step n (real lam) (gas_face_real gamma) u 1 i)
+        × StepClose 13 lam (part 2 u1 i) (B.exact_step n (real lam) (gas_face_real gamma) u 2 i)
+
+-- F1-6: the totals of n cells in one step
+abbrev pub GasStepBalance : (n : ℕ) (u u1 : List (List Float)) → Type 0
+GasStepBalance n u u1 =
+    (Real.abs (B.total n (part 0 u1) - B.total n (part 0 u)) ≤ whole n * rat (77 // (2 ^ 53)))
+      × (Real.abs (B.total n (part 1 u1) - B.total n (part 1 u)) ≤ whole n * rat (1613 // (2 ^ 53)))
+      × (Real.abs (B.total n (part 2 u1) - B.total n (part 2 u)) ≤ whole n * rat (44255 // (2 ^ 53)))
+
+-- F1-7: no exact face speed is above the f64 speed by more than 2^-24, and lam times it is at most 1/2
+abbrev pub GasCflKept : (n : ℕ) (gamma lam wave : Float) (u : List (List Float)) → Type 0
+GasCflKept n gamma lam wave u =
+    ((k : ℕ) → k <ℕ n → gas_end gamma (B.row u k) (B.row u (B.next n k)) ≤ real wave + rat (1 // (2 ^ 24)))
+      × (𝟘 ≤ real lam)
+      × (real lam * (real wave + rat (1 // (2 ^ 24))) ≤ rat (1 // 2))
+
+-- F1-7: positive density and pressure after rounding, if the exact step has the margin
+abbrev pub GasMarginKept : (n : ℕ) (gamma lam : Float) (u u1 : List (List Float)) → Type 0
+GasMarginKept n gamma lam u u1 =
+    (i : ℕ) → i <ℕ n
+      → real lam * rat (1 // (2 ^ 18)) + rat (1 // (2 ^ 34)) ≤ B.exact_step n (real lam) (gas_face_real gamma) u 0 i
+      → real lam * rat (1 // 16) + rat (1 // (2 ^ 20))
+          ≤ inner (B.exact_step n (real lam) (gas_face_real gamma) u 0 i)
+              (B.exact_step n (real lam) (gas_face_real gamma) u 1 i)
+              (B.exact_step n (real lam) (gas_face_real gamma) u 2 i)
+      → (𝟘 < part 0 u1 i)
+        × (𝟘 < cell_prs gamma (B.at (B.row u1 i) 0) (B.at (B.row u1 i) 1) (B.at (B.row u1 i) 2))
+
+abbrev pub GasStep : (n : ℕ) (gamma lam wave : Float) (u u1 : List (List Float)) → Type 0
+GasStep n gamma lam wave u u1 =
+    B.StepOf 3 n lam (gas_face gamma) u u1
+      × GasStepNear n gamma lam u u1
+      × GasStepBalance n u u1
+      × GasCflKept n gamma lam wave u
+      × GasMarginKept n gamma lam u u1
+
+abbrev pub gas_top : (n : ℕ) (gamma : Float) (u : List (List Float)) → Float
+gas_top n gamma u = B.top_speed (gas_speed gamma) u n n
+
+-- ---- Phase 1E: a run in which every new f64 state has positive density and pressure
+
+-- A good cell with room for a step with dt / dx up to `most`
+abbrev pub gas_roomy : (gamma most : Float) → List Float → Type 0
+gas_roomy gamma most u =
+    gas_good gamma u
+      × (IsFinite most × (𝟘 ≤ real most) × (real most ≤ whole 10))
+      × (real most * rat (1 // 4) + rat (1 // (2 ^ 18)) ≤ inner (real (B.at u 0)) (real (B.at u 1)) (real (B.at u 2)))
+
+-- lam of the time rule. It is 0 (and the program stops) if it is above `most`.
+abbrev pub capped : (most lam : Float) → Float
+capped most lam = cond (Compare.le lam most) lam zero_f
+
+abbrev pub capped_lam : (most dx cfl en t wave : Float) → Float
+capped_lam most dx cfl en t wave = capped most (gas_lam dx cfl en t wave)
+
+-- Density and pressure of the f64 cells, in real numbers
+abbrev pub GasPositive : (n : ℕ) (gamma : Float) (u : List (List Float)) → Type 0
+GasPositive n gamma u =
+    (i : ℕ) → i <ℕ n
+      → (𝟘 < part 0 u i) × (𝟘 < cell_prs gamma (B.at (B.row u i) 0) (B.at (B.row u i) 1) (B.at (B.row u i) 2))
+
+-- GasPath with the room before every step and the positive state after it
+unfoldable pub PositivePath : (n : ℕ) (gamma most dx cfl en : Float) → (steps : ℕ) → (u0 : List (List Float)) (t : Float) (u : List (List Float)) → Type 0
+PositivePath n gamma most dx cfl en zero u0 t u = (t ≡ zero_f) × (u ≡ u0)
+PositivePath n gamma most dx cfl en (suc m) u0 t u =
+    (t' : Float) ×
+    (u' : List (List Float)) ×
+      PositivePath n gamma most dx cfl en m u0 t' u'
+        × B.AllGood n (gas_roomy gamma most) u'
+        × (Compare.lt t' en ≡ true)
+        × (t ≡ gas_time dx cfl en t' (gas_top n gamma u'))
+        × GasStep n gamma (capped_lam most dx cfl en t' (gas_top n gamma u')) (gas_top n gamma u') u' u
+        × GasPositive n gamma u

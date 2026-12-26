@@ -1,0 +1,135 @@
+-- One exact Rusanov step keeps density and r e - m^2/2 above a part of the old values.
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use inv, rat, whole, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.FieldLaws use <_of_gap, mul-inv, mul-pos, ≤_of_<
+from reals.Rational.Rat use ◌//◌
+from std.Logic use inr
+from std.Path use ap₂, subst, ◌≡◌
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abbrev pub inner : (r m e : ℝ) → ℝ
+inner r m e = r * e - m * m * rat (1 // 2)
+
+inverse_low : (a y : ℝ) → 𝟘 ≤ a → a * y ≡ 𝟙 → 𝟘 ≤ y
+inverse_low a y a0 one =
+    RS.lin (a0 RS.✕ RS.square y RS.& RS.multiple y (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt
+
+-- If a > 0 and a x is not negative, x is not negative.
+pub cancel : (a x : ℝ) → 𝟘 < a → 𝟘 ≤ a * x → 𝟘 ≤ x
+cancel a x a_pos ax =
+    let one = mul-inv a (inr a_pos) in
+    let y0 = inverse_low a (inv a (inr a_pos)) (≤_of_< _ _ a_pos) one in
+    RS.lin (ax RS.✕ y0 RS.& RS.multiple x (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt
+
+-- The mixed term of two states of the cone
+pub mixed : (r1 m1 e1 r2 m2 e2 : ℝ) → 𝟘 < r1 → 𝟘 < r2 → 𝟘 ≤ inner r1 m1 e1 → 𝟘 ≤ inner r2 m2 e2
+    → 𝟘 ≤ r1 * e2 + r2 * e1 - m1 * m2
+mixed r1 m1 e1 r2 m2 e2 p1 p2 g1 g2 =
+    cancel (r1 * r2) _ (mul-pos _ _ p1 p2)
+      (RS.lin (RS.square r1 RS.✕ g2 RS.& RS.square r2 RS.✕ g1 RS.& RS.square (r1 * m2 - r2 * m1)) (reify RS.atom) unfold RS.follows in tt)
+
+-- a U - F for a cell with density r, velocity v and p = (g - 1) i, where s = a - v is at least the sound speed c
+pub moved : (g r v i s c : ℝ) → 𝟙 ≤ g → 𝟘 ≤ r → 𝟘 ≤ i → 𝟘 ≤ c → c ≤ s → c * c * r ≡ g * ((g - 𝟙) * i)
+    → 𝟘 ≤ inner (r * s) (r * v * s - (g - 𝟙) * i) ((r * v * v * rat (1 // 2) + i) * s - (g - 𝟙) * i * v)
+moved g r v i s c g1 r0 i0 c0 cs sound =
+    let g_low : 𝟘 ≤ g - 𝟙 = RS.lin g1 (reify RS.atom) unfold RS.follows in tt in
+    let s0 : 𝟘 ≤ s = RS.lin (c0 RS.& cs) (reify RS.atom) unfold RS.follows in tt in
+    let gap : 𝟘 ≤ s - c = RS.lin cs (reify RS.atom) unfold RS.follows in tt in
+    let both : 𝟘 ≤ s + c = RS.lin (c0 RS.& s0) (reify RS.atom) unfold RS.follows in tt in
+    let ri : 𝟘 ≤ r * i = RS.lin (r0 RS.✕ i0) (reify RS.atom) unfold RS.follows in tt in
+    let wide : 𝟘 ≤ (s - c) * (s + c) = RS.lin (gap RS.✕ both) (reify RS.atom) unfold RS.follows in tt in
+    let large : 𝟘 ≤ (s - c) * (s + c) * (r * i) = RS.lin (wide RS.✕ ri) (reify RS.atom) unfold RS.follows in tt in
+    let ii : 𝟘 ≤ (g - 𝟙) * (i * i) = RS.lin (g_low RS.✕ RS.square i) (reify RS.atom) unfold RS.follows in tt in
+    let g_up : 𝟘 ≤ g + 𝟙 = RS.lin g1 (reify RS.atom) unfold RS.follows in tt in
+    let rest : 𝟘 ≤ (g - 𝟙) * (i * i) * (g + 𝟙) = RS.lin (ii RS.✕ g_up) (reify RS.atom) unfold RS.follows in tt in
+    RS.lin (large RS.& RS.multiple i (RS.of_≡ sound) RS.& rest) (reify RS.atom) unfold RS.follows in tt
+
+-- The sum of two states of the cone
+pub added : (r1 m1 e1 r2 m2 e2 : ℝ) → 𝟘 < r1 → 𝟘 < r2 → 𝟘 ≤ inner r1 m1 e1 → 𝟘 ≤ inner r2 m2 e2
+    → 𝟘 ≤ inner (r1 + r2) (m1 + m2) (e1 + e2)
+added r1 m1 e1 r2 m2 e2 p1 p2 g1 g2 =
+    RS.lin (g1 RS.& g2 RS.& mixed r1 m1 e1 r2 m2 e2 p1 p2 g1 g2) (reify RS.atom) unfold RS.follows in tt
+
+-- w U + h X with w >= 1/2 and h >= 0
+pub kept : (w h r m e x y z : ℝ) → rat (1 // 2) ≤ w → 𝟘 ≤ h → 𝟘 < r → 𝟘 < x → 𝟘 ≤ inner r m e → 𝟘 ≤ inner x y z
+    → (r * rat (1 // 2) ≤ w * r + h * x)
+      × (inner r m e * rat (1 // 4) ≤ inner (w * r + h * x) (w * m + h * y) (w * e + h * z))
+kept w h r m e x y z w_low h0 r_pos x_pos g1 g2 =
+    let more : 𝟘 ≤ w - rat (1 // 2) = RS.lin w_low (reify RS.atom) unfold RS.follows in tt in
+    let w0 : 𝟘 ≤ w = RS.lin w_low (reify RS.atom) unfold RS.follows in tt in
+    let wide : 𝟘 ≤ w * w - rat (1 // 4) = RS.lin (more RS.✕ more RS.& more) (reify RS.atom) unfold RS.follows in tt in
+    let wh : 𝟘 ≤ w * h = RS.lin (w0 RS.✕ h0) (reify RS.atom) unfold RS.follows in tt in
+    let mix = mixed r m e x y z r_pos x_pos g1 g2 in
+    ( RS.lin (more RS.✕ ≤_of_< _ _ r_pos RS.& h0 RS.✕ ≤_of_< _ _ x_pos) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (wide RS.✕ g1 RS.& wh RS.✕ mix RS.& RS.square h RS.✕ g2) (reify RS.atom) unfold RS.follows in tt )
+
+-- ---- One cell of a Rusanov step. A cell is (r, v, i): density, velocity, and internal energy i = p / (g - 1) per volume.
+abbrev pub en_of : (r v i : ℝ) → ℝ
+en_of r v i = r * v * v * rat (1 // 2) + i
+
+abbrev pub face : (a f_l f_r u_l u_r : ℝ) → ℝ
+face a f_l f_r u_l u_r = (f_l + f_r) * rat (1 // 2) - a * rat (1 // 2) * (u_r - u_l)
+
+abbrev pub fresh : (k a_l a_r f_l f_c f_r u_l u_c u_r : ℝ) → ℝ
+fresh k a_l a_r f_l f_c f_r u_l u_c u_r = u_c - k * (face a_r f_c f_r u_c u_r - face a_l f_l f_c u_l u_c)
+
+abbrev pub mass_new : (k a_l a_r r_l v_l r v r_r v_r : ℝ) → ℝ
+mass_new k a_l a_r r_l v_l r v r_r v_r = fresh k a_l a_r (r_l * v_l) (r * v) (r_r * v_r) r_l r r_r
+
+abbrev pub mom_new : (g k a_l a_r r_l v_l i_l r v i r_r v_r i_r : ℝ) → ℝ
+mom_new g k a_l a_r r_l v_l i_l r v i r_r v_r i_r =
+    fresh k a_l a_r (r_l * v_l * v_l + (g - 𝟙) * i_l) (r * v * v + (g - 𝟙) * i) (r_r * v_r * v_r + (g - 𝟙) * i_r)
+      (r_l * v_l) (r * v) (r_r * v_r)
+
+abbrev pub en_new : (g k a_l a_r r_l v_l i_l r v i r_r v_r i_r : ℝ) → ℝ
+en_new g k a_l a_r r_l v_l i_l r v i r_r v_r i_r =
+    fresh k a_l a_r ((en_of r_l v_l i_l + (g - 𝟙) * i_l) * v_l) ((en_of r v i + (g - 𝟙) * i) * v)
+      ((en_of r_r v_r i_r + (g - 𝟙) * i_r) * v_r) (en_of r_l v_l i_l) (en_of r v i) (en_of r_r v_r i_r)
+
+-- A good neighbour: c is its sound speed
+abbrev pub Neighbour : (g r i c : ℝ) → Type 1
+Neighbour g r i c = (𝟘 < r) × (𝟘 ≤ i) × (𝟘 < c) × (c * c * r ≡ g * ((g - 𝟙) * i))
+
+above : (c s : ℝ) → 𝟘 < c → c ≤ s → 𝟘 < s
+above c s c_pos cs = <_of_gap 𝟘 s c c_pos (RS.lin cs (reify RS.atom) unfold RS.follows in tt)
+
+pub cell_kept : (g k a_l a_r r_l v_l i_l c_l r v i r_r v_r i_r c_r : ℝ)
+    → 𝟙 ≤ g → 𝟘 ≤ k → k * a_l ≤ rat (1 // 2) → k * a_r ≤ rat (1 // 2)
+    → Neighbour g r_l i_l c_l → Neighbour g r_r i_r c_r → 𝟘 < r → 𝟘 ≤ i
+    → c_l ≤ a_l + v_l → c_r ≤ a_r - v_r
+    → (r * rat (1 // 2) ≤ mass_new k a_l a_r r_l v_l r v r_r v_r)
+      × (inner r (r * v) (en_of r v i) * rat (1 // 4)
+          ≤ inner (mass_new k a_l a_r r_l v_l r v r_r v_r) (mom_new g k a_l a_r r_l v_l i_l r v i r_r v_r i_r)
+              (en_new g k a_l a_r r_l v_l i_l r v i r_r v_r i_r))
+cell_kept g k a_l a_r r_l v_l i_l c_l r v i r_r v_r i_r c_r g1 k0 kl kr (rl, il, cl, sl) (rr, ir, cr, sr) r_pos i0 left right =
+    let s_l = a_l + v_l in
+    let s_r = a_r - v_r in
+    let xl = r_l * s_l in
+    let xr = r_r * s_r in
+    let yl = r_l * v_l * s_l + (g - 𝟙) * i_l in
+    let yr = r_r * v_r * s_r - (g - 𝟙) * i_r in
+    let zl = en_of r_l v_l i_l * s_l + (g - 𝟙) * i_l * v_l in
+    let zr = en_of r_r v_r i_r * s_r - (g - 𝟙) * i_r * v_r in
+    let xl_pos = mul-pos r_l s_l rl (above c_l s_l cl left) in
+    let xr_pos = mul-pos r_r s_r rr (above c_r s_r cr right) in
+    let gr : 𝟘 ≤ inner xr yr zr = moved g r_r v_r i_r s_r c_r g1 (≤_of_< _ _ rr) ir (≤_of_< _ _ cr) right sr in
+    let gl : 𝟘 ≤ inner xl yl zl =
+          RS.lin (moved g r_l (𝟘 - v_l) i_l s_l c_l g1 (≤_of_< _ _ rl) il (≤_of_< _ _ cl) left sl) (reify RS.atom) unfold RS.follows in tt in
+    let both = added xl yl zl xr yr zr xl_pos xr_pos gl gr in
+    let sum_pos = <_of_gap 𝟘 (xl + xr) xl xl_pos (RS.lin (≤_of_< _ _ xr_pos) (reify RS.atom) unfold RS.follows in tt) in
+    let own : 𝟘 ≤ inner r (r * v) (en_of r v i) = RS.lin (≤_of_< _ _ r_pos RS.✕ i0) (reify RS.atom) unfold RS.follows in tt in
+    let w = 𝟙 - k * rat (1 // 2) * (a_l + a_r) in
+    let h = k * rat (1 // 2) in
+    let (low, in_low) =
+          kept w h r (r * v) (en_of r v i) (xl + xr) (yl + yr) (zl + zr)
+            (RS.lin (kl RS.& kr) (reify RS.atom) unfold RS.follows in tt) (RS.lin k0 (reify RS.atom) unfold RS.follows in tt)
+            r_pos sum_pos own both in
+    let r_is : w * r + h * (xl + xr) ≡ mass_new k a_l a_r r_l v_l r v r_r v_r = RS.ring (reify RS.atom) unfold RS.alike in tt in
+    let m_is : w * (r * v) + h * (yl + yr) ≡ mom_new g k a_l a_r r_l v_l i_l r v i r_r v_r i_r = RS.ring (reify RS.atom) unfold RS.alike in tt in
+    let e_is : w * en_of r v i + h * (zl + zr) ≡ en_new g k a_l a_r r_l v_l i_l r v i r_r v_r i_r = RS.ring (reify RS.atom) unfold RS.alike in tt in
+    ( subst (λ z. r * rat (1 // 2) ≤ z) r_is low,
+      subst (λ z. inner r (r * v) (en_of r v i) * rat (1 // 4) ≤ z)
+        (ap₂ (λ f z. f z) (ap₂ inner r_is m_is) e_is) in_low )

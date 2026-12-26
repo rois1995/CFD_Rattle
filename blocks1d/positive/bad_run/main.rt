@@ -1,0 +1,163 @@
+//! Euler runs in which every new f64 state has positive density and pressure: a stricter test before each step, and the proof.
+
+#![targets("x86_64-linux")]
+
+use blocks1d_core::{Cell, ModelBlock, Plan, Run, Rusanov, TimeRule, all_ok, faces, run, update};
+use blocks1d_euler::{cells, initial_e, initial_m, initial_r, reference_e, reference_m, reference_r, same_col};
+use blocks1d_gas::{CflRule, Gas};
+
+ghost { from std.Bool use false, true };
+
+/// The gas model with a stricter test: the cell also has room for a step with dt / dx up to `most`.
+#[derive(Clone, Copy)]
+pub struct Roomy {
+    pub gas: Gas,
+    pub most: f64,
+}
+
+impl ModelBlock<3> for Roomy {
+    ghost good = { λ it u. specs.gas_roomy it.gas.gamma it.most u };
+    ghost flux_ieee = { λ it u k. specs.gas_flux it.gas.gamma u k };
+    ghost wave_ieee = { λ it u. specs.gas_wave it.gas.gamma u };
+    ghost flux_real = { λ it u k. specs.gas_flux_real it.gas.gamma u k };
+
+    /// The test has 2^-17, the proof needs 2^-18: the difference covers the rounding of the test.
+    #[total]
+    fn check(&self, u: &[f64; 3]) -> bool {
+        if 0.0 <= self.most && self.most <= 10.0 && self.gas.check(u) {
+            0.25 * self.most + 0.00000762939453125 <= u[0] * u[2] - 0.5 * u[1] * u[1]
+        } else {
+            false
+        }
+    }
+
+    #[total]
+    fn cell(&self, u: &[f64; 3]) -> Cell<3> {
+        self.gas.cell(u)
+    }
+}
+
+/// The time rule of `rule`, which stops the run if dt / dx is above `most`.
+#[derive(Clone, Copy)]
+pub struct Capped {
+    pub rule: CflRule,
+    pub most: f64,
+}
+
+impl TimeRule for Capped {
+    ghost good_time = { λ _ t. specs.Size 1024 t };
+    ghost before_end = { λ self t. specs.less_ieee t self.rule.end };
+    ghost lam_ieee = { λ self t wave. specs.capped_lam self.most self.rule.dx self.rule.cfl self.rule.end t wave };
+    ghost time_ieee = { λ self t wave. specs.gas_time self.rule.dx self.rule.cfl self.rule.end t wave };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        self.rule.running(t)
+    }
+
+    #[total]
+    fn plan(&self, t: f64, wave: f64) -> Plan {
+        let p = self.rule.plan(t, wave);
+        Plan { ok: p.ok && p.k <= self.most, k: p.k, t: p.t }
+    }
+}
+
+/// The end of one step; only valid if `ok`.
+#[derive(Clone, Copy)]
+pub struct Next<const N: usize> {
+    pub ok: bool,
+    pub u: [[f64; 3]; N],
+}
+
+/// One step. The code tests only the old cells and the step size. It does not test the new cells:
+/// that they have positive density and pressure is the theorem.
+#[total]
+pub fn step_positive<const N: usize>(gas: Gas, rule: CflRule, most: f64, t: f64, u: &[[f64; 3]; N]) -> Next<N>
+    requires { specs.Size 1024 t }
+    ensures {
+        result.ok ≡ true
+          → specs.AllGood N (specs.gas_roomy gas.gamma most) u.now
+            × specs.GasStep N gas.gamma (specs.capped_lam most rule.dx rule.cfl rule.end t (specs.gas_top N gas.gamma u.now))
+                (specs.gas_top N gas.gamma u.now) u.now result.u
+            × specs.GasPositive N gas.gamma result.u
+    }
+{
+    let flux = Rusanov { model: Roomy { gas, most } };
+    if all_ok::<3, N, Rusanov<Roomy>>(&flux, u) {
+        let f = faces::<3, N, Rusanov<Roomy>>(&flux, u);
+        let capped = Capped { rule, most };
+        let p = capped.plan(t, f.wave);
+        if p.ok {
+            Next { ok: true, u: update::<3, N>(p.k, u, &f.flux) }
+        } else {
+            Next { ok: false, u: *u }
+        }
+    } else {
+        Next { ok: false, u: *u }
+    }
+}
+
+/// A run with the stricter test. If it is ok, every step gave positive density and pressure in all cells.
+#[total]
+pub fn run_positive<const N: usize>(gas: Gas, rule: CflRule, most: f64, u0: &[[f64; 3]; N], max_steps: u32) -> Run<3, N>
+    ensures {
+        result.ok ≡ true
+          → specs.PositivePath N gas.gamma most rule.dx rule.cfl rule.end result.steps u0.now result.t result.u
+            × specs.AllGood N (specs.gas_roomy gas.gamma most) result.u
+            × (specs.less_ieee result.t rule.end ≡ false)
+    }
+{
+    let flux = Rusanov { model: Roomy { gas, most } };
+    run::<3, N, Rusanov<Roomy>, Capped>(&flux, &Capped { rule, most: 1.0 }, 0.0, u0, max_steps)
+}
+
+/// The case of E1-6 with dt / dx at most 1/2: the same 95 steps and the same 240 numbers.
+#[total]
+pub fn reference_case() -> bool {
+    let u0 = cells(&initial_r(), &initial_m(), &initial_e());
+    let a = run_positive::<80>(Gas { gamma: 2.0 }, CflRule { dx: 0.0125, cfl: 0.4, end: 0.125 }, 0.5, &u0, 200);
+    let same_r = same_col(&a.u, 0, &reference_r());
+    let same_m = same_col(&a.u, 1, &reference_m());
+    let same_e = same_col(&a.u, 2, &reference_e());
+    a.ok && a.steps == 95 && same_r && same_m && same_e
+}
+
+/// A jump: 50 cells, gamma 1.4, dx 1/50, CFL 0.1, end time 1/4. On the right r e - m^2 / 2 is 1/32,
+/// so dt / dx must stay below 1/8.
+#[total]
+pub fn jump_case() -> bool {
+    let mut u0 = [[1.0, 0.0, 2.5]; 50];
+    for i in 25..50 {
+        u0[i] = [0.125, 0.0, 0.25];
+    }
+    let b = run_positive::<50>(Gas { gamma: 1.4 }, CflRule { dx: 0.02, cfl: 0.1, end: 0.25 }, 0.1, &u0, 400);
+    b.ok && b.steps == 242 && b.t == 0.25
+}
+
+/// Two halves that move apart. The old cells pass the test. After one step a cell does not pass it any more,
+/// so here only the theorem gives positive density and pressure.
+#[total]
+pub fn apart_case() -> bool {
+    let mut u0 = [[0.25, -0.25, 0.375]; 50];
+    for i in 25..50 {
+        u0[i] = [0.5, 0.5, 0.375];
+    }
+    let gas = Gas { gamma: 1.4 };
+    let one = step_positive::<50>(gas, CflRule { dx: 0.02, cfl: 0.4, end: 0.25 }, 0.24, 0.0, &u0);
+    let flux = Rusanov { model: Roomy { gas, most: 0.24 } };
+    one.ok && !all_ok::<3, 50, Rusanov<Roomy>>(&flux, &one.u)
+}
+
+/// 0: both runs are ok. 1: the case of E1-6 is not. 2: the jump is not. 3: the step of `apart_case` is not as expected.
+#[total]
+fn main() -> u8 {
+    if !reference_case() {
+        1
+    } else if !jump_case() {
+        2
+    } else if !apart_case() {
+        3
+    } else {
+        0
+    }
+}
