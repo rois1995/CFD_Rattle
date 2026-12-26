@@ -1,0 +1,41 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (27 files)
+CONTRACTS_AND_SPECS_OK=PASS (58 blocks)
+SAME_TEXT[positive/specs/Lib.antt / blocks1d/euler_bounds/specs/Lib.antt]=PASS (33 definitions)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/positive:blocks1d_positive (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/positive:blocks1d_positive (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/positive:blocks1d_positive (2 packages loaded, 181 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/positive:blocks1d_positive up-to-date:
+  bazel-bin/blocks1d/positive/blocks1d_positive
+INFO: Elapsed time: 1.308s, Critical Path: 0.13s
+INFO: 1 process: 81 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[positive:blocks1d_positive]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=2s peak_combined_rss_kb=567856
+NEGATIVE_TEST[positive:blocks1d_positive.bad_uncapped]=PASS (rc=1, proof impl-TimeRule-for-Capped-plan-returns, positive/proofs/Lib.antt:2433-2435)
+error: list a hypothesis at its arguments, write the step by hand, or call `grind` — `grind_qf` finds no proof, but the goal may hold
+    --> blocks1d/positive/proofs/Lib.antt:2434:47
+found 1 error
+NEGATIVE_TEST[positive:blocks1d_positive.bad_tight]=PASS (rc=1, proof impl-ModelBlock-3-for-Roomy-check-returns, positive/proofs/Lib.antt:2413-2431)
+error: as printed, the two types first differ where one has `quarter_f` (expected), right after `Compare.le (Ieee.add binary64 (Ieee.mul binary64`, and the other has `(Bits.of_bits binary64 0)` (found)
+    --> blocks1d/positive/proofs/Lib.antt:2428:82
+found 1 error
+NEGATIVE_TEST[positive:blocks1d_positive.bad_step]=PASS (rc=1, proof step_positive-returns, positive/proofs/Lib.antt:2477-2499)
+error: as printed, the two types first differ where one has `impl-TimeRule-for-Capped-members.lam_ieee record {rule = known.args.rule; most = Bits.of_bits binary64 4607182418800017408} known.args.t w.faces-f.result.wave`
+    --> blocks1d/positive/proofs/Lib.antt:2491:31
+found 1 error
+NEGATIVE_TEST[positive:blocks1d_positive.bad_run]=PASS (rc=1, proof run_positive-returns, positive/proofs/Lib.antt:2439-2443)
+error: computed as far as they go, the two sides differ only where one has `known.args.most` (left) and the other has `fin false 1 (RattleIntegers.Integer.pos 0)` (right), in 2 places
+    --> blocks1d/positive/proofs/Lib.antt:2442:40
+found 1 error
+S1_DISK: free_4tb_start=37578960896 free_4tb_end=37578936320 free_ssd_start=71656849408 free_ssd_end=71656665088
+S1_STATUS[P1-6]=PASS
+jump: steps 242 largest k 0.08451542547285165 least r E - m^2/2 0.03125
+apart: k 0.2287895660411016 least r E - m^2/2: before 0.0625 after 0.04557565394400445 the test asks for 0.06000762939453125
+POSITIVE_REFERENCE=PASS
