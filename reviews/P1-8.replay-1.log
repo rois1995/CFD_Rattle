@@ -1,0 +1,759 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (33 files)
+CONTRACTS_AND_SPECS_OK=PASS (81 blocks)
+NEGATIVE_DIFF_OK=PASS (6 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/whole_square:blocks1d_whole_square (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/whole_square:blocks1d_whole_square (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/whole_square:blocks1d_whole_square (2 packages loaded, 179 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/whole_square:blocks1d_whole_square up-to-date:
+  bazel-bin/blocks1d/whole_square/blocks1d_whole_square
+INFO: Elapsed time: 0.537s, Critical Path: 0.08s
+INFO: 1 process: 75 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[whole_square:blocks1d_whole_square]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/whole_burgers:blocks1d_whole_burgers (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/whole_burgers:blocks1d_whole_burgers (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/whole_burgers:blocks1d_whole_burgers (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/whole_burgers:blocks1d_whole_burgers up-to-date:
+  bazel-bin/blocks1d/whole_burgers/blocks1d_whole_burgers
+INFO: Elapsed time: 0.159s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[whole_burgers:blocks1d_whole_burgers]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/whole_gas:blocks1d_whole_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/whole_gas:blocks1d_whole_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/whole_gas:blocks1d_whole_gas (0 packages loaded, 8 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/whole_gas:blocks1d_whole_gas up-to-date:
+  bazel-bin/blocks1d/whole_gas/blocks1d_whole_gas
+INFO: Elapsed time: 0.190s, Critical Path: 0.01s
+INFO: 1 process: 27 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[whole_gas:blocks1d_whole_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=1s peak_combined_rss_kb=592520
+NEGATIVE_TEST[unlimited:blocks1d_unlimited.bad_slope]=PASS (rc=1, proof unlimited_f64-returns, unlimited/proofs/Lib.antt:110-117)
+error: computed as far as they go, the two types are `Path Float (Ieee.add binary64 known.args.b known.half.result) (Ieee.add binary64 known.args.b (neg (…[614 bytes]…s.b)))) (fin false 1 (negsuc 0))) (fin false 1 (negsuc 0))))`
+   --> blocks1d/unlimited/proofs/Lib.antt:113:5
+found 1 error
+NEGATIVE_TEST[unlimited:blocks1d_unlimited.bad_test]=PASS (rc=1, proof impl-TimeRule-for-Adaptive-plan-returns, unlimited/proofs/Lib.antt:204-256)
+error: computed as far as they go, the two types differ only where one has `10` (expected) and the other has `12` (found), in 2 places
+   --> blocks1d/unlimited/proofs/Lib.antt:252:86
+found 1 error
+NEGATIVE_TEST[unlimited:blocks1d_unlimited.bad_time]=PASS (rc=1, proof impl-TimeRule-for-Adaptive-plan-returns, unlimited/proofs/Lib.antt:204-256)
+error: as printed, the two types first differ where one has `smaller_ieee (Ieee.add binary64 known.args.t w.left.result) known.args.self.now.end`
+   --> blocks1d/unlimited/proofs/Lib.antt:247:33
+found 1 error
+NEGATIVE_TEST[whole_square:blocks1d_whole_square.bad_end]=PASS (rc=1, proof square_ok-returns, whole_square/proofs/Lib.antt:34-35)
+error: list a lemma about the terms that it did not look into, or the instance that you need, `grind (h a)` — `grind` found no proof.
+  --> blocks1d/whole_square/proofs/Lib.antt:35:27
+found 1 error
+NEGATIVE_TEST[whole_burgers:blocks1d_whole_burgers.bad_end]=PASS (rc=1, proof case_ok-returns, whole_burgers/proofs/Lib.antt:50-51)
+error: list a lemma about the terms that it did not look into, or the instance that you need, `grind (h a)` — `grind` found no proof.
+  --> blocks1d/whole_burgers/proofs/Lib.antt:51:34
+found 1 error
+NEGATIVE_TEST[whole_gas:blocks1d_whole_gas.bad_steps]=PASS (rc=1, proof run_tube-returns, whole_gas/proofs/Lib.antt:62-63)
+error: list a lemma about the terms that it did not look into, or the instance that you need, `grind (h a)` — `grind` found no proof.
+  --> blocks1d/whole_gas/proofs/Lib.antt:63:26
+found 1 error
+S1_DISK: free_4tb_start=37526028288 free_4tb_end=37526024192 free_ssd_start=70751670272 free_ssd_end=70751395840
+S1_STATUS[P1-8]=PASS
+burgers-sine-minmod cells 27 steps 13 t 0.03856201239966626 dt 0.0029663086461281744
+burgers-sine-unlimited cells 27 steps 13 t 0.0382 dt 0.0029384615384615382
+burgers-sine-unlimited-fixed cells 200 steps 200 t 0.07999342337474374 dt 0.00039996711687371664
+burgers-sine-unlimited-time cells 200 steps 201 t 0.08000000000000036 dt 0.0003980099502487562
+burgers-square-wave cells 100 steps 42 t 0.1 smallest and largest value 0.21735953777750078 1.1105915234753108
+shock tube cells 50 steps 51 t 0.1 number 12812195475053280039
+WHOLE_PROGRAMS_REFERENCE=PASS
+first [0, 3026418949593006284, 5490474806169284389, 11153047752843799824, 12467625040256821618]
+muscl [0, 3026418949593006284, 16101617757423349543, 14362271196689720301, 17578682880033534382]
+rk2 [0, 3026418949593006284, 426636081361615655, 6284923981559092743, 9314531801660626421]
+outflow [0, 3026418949593006284, 5219805846427125561, 1808708793909898400, 1622153608958106190]
+widths [0, 3026418949593006284, 3757862346723506980, 4928178155571778569, 18113383150286789290]
+all [0, 3026418949593006284, 12225782244717237048, 5895320421352861584, 4227598094009165605]
+SCHEME_NUMBERS=PASS (30 numbers)
+Build completed successfully (11378 jobs).
+burgers Rusanov / muscl(minmod) / ssprk3  N = 27  steps = 13  time = 3.856201239967e-2
+burgers Rusanov / muscl(none) / ssprk3  N = 27  steps = 13  time = 3.820000000000e-2
+fv1d: warning: stage CFL exceeded the planned 1.200000000000e-1 at 16 FE inputs (max 1.200005407468e-1, cfl-max 1.000000000000e0)
+burgers Rusanov / muscl(none) / ssprk3  N = 200  steps = 200  time = 7.999342337474e-2
+burgers Rusanov / muscl(none) / ssprk3  N = 200  steps = 201  time = 8.000000000000e-2
+burgers Rusanov / muscl(none) / forward-euler  N = 100  steps = 42  time = 1.000000000000e-1
+TABLES_EQUAL_CFD_LEAN=PASS (11 tables, 1208 values)
+P1_TABLES_STATUS[P1-8]=PASS
+Build completed successfully (11378 jobs).
+burgers Rusanov / first-order / ssprk3  N = 200  steps = 200  time = 2.666886004739e-1
+burgers Rusanov / first-order / ssprk3  N = 200  steps = 100  time = 4.000000000000e-2
+burgers Rusanov / first-order / ssprk3  N = 4  steps = 2  time = 4.970562748477e-2
+burgers Rusanov / first-order / ssprk3  N = 4  steps = 2  time = 8.284271247462e-2
+burgers Rusanov / first-order / ssprk3  N = 27  steps = 13  time = 3.856201239967e-2
+burgers Rusanov / muscl(minmod) / ssprk3  N = 27  steps = 13  time = 3.856201239967e-2
+burgers Rusanov / muscl(minmod) / ssprk3  N = 200  steps = 200  time = 1.000082251777e-1
+burgers Rusanov / first-order / ssprk3  N = 1  steps = 0  time = 0
+TABLES_EQUAL_CFD_LEAN=PASS (15 tables, 1325 values)
+P1_TABLES_STATUS[P1-1]=PASS
+Build completed successfully (11378 jobs).
+burgers HLL / first-order / forward-euler  N = 64  steps = 48  time = 1.000000000000e-1
+TABLES_EQUAL_CFD_LEAN=PASS (2 tables, 128 values)
+P1_TABLES_STATUS[P1-3]=PASS
+BUILD_BAZEL_OK=PASS (33 files)
+CONTRACTS_AND_SPECS_OK=PASS (8 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/ring:blocks1d_ring (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/ring:blocks1d_ring (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/ring:blocks1d_ring (2 packages loaded, 177 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/ring:blocks1d_ring up-to-date:
+  bazel-bin/blocks1d/ring/blocks1d_ring
+INFO: Elapsed time: 0.515s, Critical Path: 0.07s
+INFO: 1 process: 69 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[ring:blocks1d_ring]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=0s peak_combined_rss_kb=621996
+NEGATIVE_TEST[core:blocks1d_core.bad_place]=PASS (rc=1, proof faces-loop-i-preserved, core/proofs/Lib.antt:175-220)
+error: computed as far as they go, the two types differ only where one has `known.if-i.j` (expected) and the other has `known.loop-i.i` (found), in 4 places
+   --> blocks1d/core/proofs/Lib.antt:216:9
+found 1 error
+S1_DISK: free_4tb_start=37526024192 free_4tb_end=37525721088 free_ssd_start=70751412224 free_ssd_end=70751408128
+S1_STATUS[S1-R2]=PASS
+BUILD_BAZEL_OK=PASS (33 files)
+CONTRACTS_AND_SPECS_OK=PASS (29 blocks)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/cost:cost_concrete (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/cost:cost_concrete (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/cost:cost_concrete (2 packages loaded, 177 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/cost:cost_concrete up-to-date:
+  bazel-bin/blocks1d/cost/cost_concrete
+INFO: Elapsed time: 0.624s, Critical Path: 0.08s
+INFO: 1 process: 69 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[cost:cost_concrete]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/cost:cost_trait (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/cost:cost_trait (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/cost:cost_trait (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/cost:cost_trait up-to-date:
+  bazel-bin/blocks1d/cost/cost_trait
+INFO: Elapsed time: 0.171s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[cost:cost_trait]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/cost:cost_closure (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/cost:cost_closure (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/cost:cost_closure (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/cost:cost_closure up-to-date:
+  bazel-bin/blocks1d/cost/cost_closure
+INFO: Elapsed time: 0.191s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[cost:cost_closure]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=2s peak_combined_rss_kb=625160
+NEGATIVE_TEST[core:blocks1d_core.bad_law]=PASS (rc=1, proof impl<const C: usize, M: ModelBlock<C>> FluxBlock<C> for Rusanov<M>, core/bad_law/lib.rt:73-104)
+error: as printed, the two types first differ where one has `Rusanov-Value` (expected), right after `(self :`, and the other has `Rattle.blocks1d_core.types.Rusanov` (found)
+  --> blocks1d/core/bad_law/lib.rt:73:1
+found 1 error
+NEGATIVE_TEST[core:blocks1d_core.bad_formula]=PASS (rc=1, proof burgers_flux_f64-returns, core/proofs/Lib.antt:125-127)
+error: computed as far as they go, the two types differ only where one has `1` (expected) and the other has `0` (found), in 4 places
+   --> blocks1d/core/proofs/Lib.antt:126:34
+found 1 error
+INLINE[cost:cost_concrete]=PASS (blocks1d_cost::work_concrete: 35 f64 products in it, 3 calls or jumps out of it, all to: blocks1d_cost::samples, _overflow)
+INLINE[cost:cost_trait]=PASS (blocks1d_cost::work_trait: 35 f64 products in it, 3 calls or jumps out of it, all to: blocks1d_cost::samples, _overflow)
+INLINE[cost:cost_closure]=PASS (blocks1d_cost::work_closure: 35 f64 products in it, 3 calls or jumps out of it, all to: blocks1d_cost::samples, _overflow)
+TIME[cost:cost_concrete]: median=0.207116s min=0.204877s max=0.212162s runs=21
+TIME[cost:cost_trait]: median=0.208816s min=0.206388s max=0.213515s runs=21
+TIME[cost:cost_closure]: median=0.208534s min=0.206052s max=0.212324s runs=21
+RATIO[cost:cost_trait / cost:cost_concrete]=1.0082 limit=1.10 PASS
+RATIO[cost:cost_closure / cost:cost_concrete]=1.0068 limit=1.10 PASS
+S1_DISK: free_4tb_start=37525721088 free_4tb_end=37525716992 free_ssd_start=70751424512 free_ssd_end=70751076352
+S1_STATUS[S1-1]=PASS
+BUILD_BAZEL_OK=PASS (33 files)
+CONTRACTS_AND_SPECS_OK=PASS (23 blocks)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/steps:blocks1d_steps (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/steps:blocks1d_steps (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/steps:blocks1d_steps (2 packages loaded, 177 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/steps:blocks1d_steps up-to-date:
+  bazel-bin/blocks1d/steps/blocks1d_steps
+INFO: Elapsed time: 0.431s, Critical Path: 0.05s
+INFO: 1 process: 69 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[steps:blocks1d_steps]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=1s peak_combined_rss_kb=625408
+NEGATIVE_TEST[core:blocks1d_core.bad_cell]=PASS (rc=1, proof update-loop-i-preserved, core/proofs/Lib.antt:322-361)
+error: as printed, the two types differ only where one has `known.if-i-eq0.j` (expected), right after `… k) (row known.args.f.now (prev generics.N k))) (row (set known.loop-i.out`
+   --> blocks1d/core/proofs/Lib.antt:356:9
+found 1 error
+NEGATIVE_TEST[core:blocks1d_core.bad_check]=PASS (rc=1, proof run-loop-i-preserved, core/proofs/Lib.antt:466-519)
+error: `record {if-ok-then-running : record {is : Equal Bool w.plan-p.result.ok true}; update-next : record {result : ListOf (ListOf Float); ensures : record {value : update-ensures-as-written {𝓁} generics.C generics.N record {} known.this-call w.plan-p.result.k record {now = known.loop-i.u} reco
+   --> blocks1d/core/proofs/Lib.antt:494:19
+found 1 error
+S1_DISK: free_4tb_start=37525716992 free_4tb_end=37525716992 free_ssd_start=70751383552 free_ssd_end=70751256576
+S1_STATUS[S1-2]=PASS
+BUILD_BAZEL_OK=PASS (33 files)
+CONTRACTS_AND_SPECS_OK=PASS (30 blocks)
+SAME_TEXT[euler/specs/Lib.antt / euler1d/solver/specs/Lib.antt]=PASS (59 definitions)
+SAME_TEXT[euler/src/lib.rt / euler1d/solver/src/main.rt]=PASS (8 definitions)
+SAME_TEXT[euler/src/lib.rt / euler1d/solver/src/main.rt]=PASS (2 functions, code only)
+SAME_TEXT[concrete/src/main.rt / euler1d/solver/src/main.rt]=PASS (21 functions, code only)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/euler_run:blocks1d_euler_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/euler_run:blocks1d_euler_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/euler_run:blocks1d_euler_run (2 packages loaded, 177 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/euler_run:blocks1d_euler_run up-to-date:
+  bazel-bin/blocks1d/euler_run/blocks1d_euler_run
+INFO: Elapsed time: 0.614s, Critical Path: 0.09s
+INFO: 1 process: 69 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[euler_run:blocks1d_euler_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/euler_turns:blocks1d_euler_turns up-to-date:
+  bazel-bin/blocks1d/euler_turns/blocks1d_euler_turns
+INFO: Elapsed time: 0.156s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[euler_turns:blocks1d_euler_turns]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/concrete:blocks1d_concrete (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/concrete:blocks1d_concrete (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/concrete:blocks1d_concrete (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/concrete:blocks1d_concrete up-to-date:
+  bazel-bin/blocks1d/concrete/blocks1d_concrete
+INFO: Elapsed time: 0.168s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[concrete:blocks1d_concrete]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+Analyzing: target //euler1d/solver:euler1d_solver (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //euler1d/solver:euler1d_solver (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //euler1d/solver:euler1d_solver up-to-date:
+  bazel-bin/euler1d/solver/euler1d_solver
+INFO: Elapsed time: 0.165s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[//euler1d/solver:euler1d_solver]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=1s peak_combined_rss_kb=625568
+NEGATIVE_TEST[euler:blocks1d_euler.bad_mass]=PASS (rc=1, proof impl-ModelBlock-3-for-Euler-cell-returns, euler/proofs/Lib.antt:794-819)
+error: as printed, the two types first differ where one has `impl-ModelBlock-3-for-Euler-members.flux_ieee known.args.self.now known.args.u.now` (expected), right after `B.EachIs (2 ^ 42) 3 (`
+   --> blocks1d/euler/proofs/Lib.antt:808:6
+found 1 error
+NEGATIVE_TEST[euler:blocks1d_euler.bad_cfl]=PASS (rc=1, proof impl-TimeRule-for-Cfl-plan-returns, euler/proofs/Lib.antt:820-873)
+error: as printed, the two types differ only where one has `dt_ieee known.args.t known.args.wave` (expected), right after `w.if-by_cfl-left.dt ≡`
+   --> blocks1d/euler/proofs/Lib.antt:840:29
+found 1 error
+TIME[concrete:blocks1d_concrete]: median=0.206467s min=0.203077s max=0.210100s runs=21
+TIME[euler_turns:blocks1d_euler_turns]: median=0.209517s min=0.207284s max=0.213902s runs=21
+RATIO[euler_turns:blocks1d_euler_turns / concrete:blocks1d_concrete]=1.0148 limit=1.10 PASS
+TIME[//euler1d/solver:euler1d_solver]: median=0.000451s min=0.000445s max=0.001297s runs=401
+TIME[euler_run:blocks1d_euler_run]: median=0.000450s min=0.000444s max=0.000716s runs=401
+RATIO[euler_run:blocks1d_euler_run / //euler1d/solver:euler1d_solver]=0.9978 limit=1.10 PASS
+S1_DISK: free_4tb_start=37525716992 free_4tb_end=37525712896 free_ssd_start=70751272960 free_ssd_end=70751051776
+S1_STATUS[S1-3]=PASS
+BUILD_BAZEL_OK=PASS (33 files)
+CONTRACTS_AND_SPECS_OK=PASS (11 blocks)
+SAME_TEXT[burgers/specs/Lib.antt / burgers1d/specs/Lib.antt]=PASS (12 definitions)
+SAME_TEXT[burgers/src/main.rt / burgers1d/src/main.rt]=PASS (1 definitions)
+SAME_TEXT[burgers_turns/src/main.rt / blocks1d/burgers/src/main.rt]=PASS (2 definitions)
+SAME_TEXT[burgers_concrete/src/main.rt / burgers1d/src/main.rt]=PASS (5 definitions)
+SAME_TEXT[burgers_concrete/src/main.rt / blocks1d/burgers_turns/src/main.rt]=PASS (4 definitions)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/burgers:blocks1d_burgers (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/burgers:blocks1d_burgers (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/burgers:blocks1d_burgers (2 packages loaded, 175 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/burgers:blocks1d_burgers up-to-date:
+  bazel-bin/blocks1d/burgers/blocks1d_burgers
+INFO: Elapsed time: 0.426s, Critical Path: 0.06s
+INFO: 1 process: 63 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[burgers:blocks1d_burgers]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/burgers_turns:blocks1d_burgers_turns (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/burgers_turns:blocks1d_burgers_turns (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/burgers_turns:blocks1d_burgers_turns (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/burgers_turns:blocks1d_burgers_turns up-to-date:
+  bazel-bin/blocks1d/burgers_turns/blocks1d_burgers_turns
+INFO: Elapsed time: 0.178s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[burgers_turns:blocks1d_burgers_turns]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/burgers_concrete:blocks1d_burgers_concrete (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/burgers_concrete:blocks1d_burgers_concrete (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/burgers_concrete:blocks1d_burgers_concrete (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/burgers_concrete:blocks1d_burgers_concrete up-to-date:
+  bazel-bin/blocks1d/burgers_concrete/blocks1d_burgers_concrete
+INFO: Elapsed time: 0.154s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[burgers_concrete:blocks1d_burgers_concrete]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=1s peak_combined_rss_kb=608776
+NEGATIVE_TEST[burgers:blocks1d_burgers.bad_order]=PASS (rc=1, proof step_burgers_1d-returns, burgers/proofs/Lib.antt:334-369)
+error: computed as far as they go, the two types differ only where one has `0` (expected) and the other has `1` (found)
+   --> blocks1d/burgers/proofs/Lib.antt:354:25
+found 1 error
+NEGATIVE_TEST[burgers:blocks1d_burgers.bad_value]=PASS (rc=1, proof main-returns, burgers/proofs/Lib.antt:400-441)
+error: computed as far as they go, the two types first differ where one has `3` (expected) and the other has `1` (found)
+   --> blocks1d/burgers/proofs/Lib.antt:438:101
+found 1 error
+TIME[burgers_concrete:blocks1d_burgers_concrete]: median=0.034006s min=0.033878s max=0.035255s runs=21
+TIME[burgers_turns:blocks1d_burgers_turns]: median=0.033413s min=0.033218s max=0.035169s runs=21
+RATIO[burgers_turns:blocks1d_burgers_turns / burgers_concrete:blocks1d_burgers_concrete]=0.9826 limit=1.10 PASS
+S1_DISK: free_4tb_start=37525712896 free_4tb_end=37525704704 free_ssd_start=70751072256 free_ssd_end=70750932992
+S1_STATUS[S1-4]=PASS
+BUILD_BAZEL_OK=PASS (33 files)
+CONTRACTS_AND_SPECS_OK=PASS (16 blocks)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/simd_run:simd_one (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/simd_run:simd_one (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/simd_run:simd_one (2 packages loaded, 181 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/simd_run:simd_one up-to-date:
+  bazel-bin/blocks1d/simd_run/simd_one
+INFO: Elapsed time: 0.466s, Critical Path: 0.06s
+INFO: 1 process: 81 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[simd_run:simd_one]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/simd_run:simd_four (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/simd_run:simd_four (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/simd_run:simd_four (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/simd_run:simd_four up-to-date:
+  bazel-bin/blocks1d/simd_run/simd_four
+INFO: Elapsed time: 0.158s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[simd_run:simd_four]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=2s peak_combined_rss_kb=633280
+NEGATIVE_TEST[simd:blocks1d_simd.bad_lane]=PASS (rc=1, proof impl-Lanes-4-for-Simd-f64-4-load-returns, simd/proofs/Lib.antt:262-270)
+error: as printed, the two types differ only where one has `2` (expected), right after `at known.args.xs.now (known.args.i +`, and the other has `3` (found)
+   --> blocks1d/simd/proofs/Lib.antt:269:12
+found 1 error
+NEGATIVE_TEST[simd:blocks1d_simd.bad_larger]=PASS (rc=1, proof impl-Lanes-4-for-Simd-f64-4-larger-returns, simd/proofs/Lib.antt:100-104)
+error: as printed, the two types differ only where one has `select_lanes (bools known.simd_lt.result) known.args.other known.args.self` (expected), right after `known.select.result ≡`
+   --> blocks1d/simd/proofs/Lib.antt:102:100
+found 1 error
+INLINE[simd_run:simd_one]=PASS (blocks1d_simd::burgers_faces#815ed175ad9b1c96: 42 f64 products in it, 0 calls or jumps out of it, all to: _overflow)
+INLINE[simd_run:simd_four]=PASS (blocks1d_simd::burgers_faces#42db6afa3ff34303: 7 f64 products in it, 0 calls or jumps out of it, all to: _overflow)
+TIME[simd_run:simd_one]: median=0.391622s min=0.374247s max=0.411814s runs=21
+TIME[simd_run:simd_four]: median=0.385825s min=0.377316s max=0.419146s runs=21
+RATIO[simd_run:simd_four / simd_run:simd_one]=0.9852 limit=1.10 PASS
+S1_DISK: free_4tb_start=37525704704 free_4tb_end=37525700608 free_ssd_start=70750953472 free_ssd_end=70750502912
+S1_STATUS[S1-R3]=PASS
+BUILD_BAZEL_OK=PASS (33 files)
+CONTRACTS_AND_SPECS_OK=PASS (51 blocks)
+SAME_TEXT[euler_bounds/specs/Lib.antt / euler1d/solver/specs/Lib.antt]=PASS (34 definitions)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/euler_bounds:blocks1d_euler_bounds (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/euler_bounds:blocks1d_euler_bounds (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/euler_bounds:blocks1d_euler_bounds (2 packages loaded, 177 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/euler_bounds:blocks1d_euler_bounds up-to-date:
+  bazel-bin/blocks1d/euler_bounds/blocks1d_euler_bounds
+INFO: Elapsed time: 0.418s, Critical Path: 0.06s
+INFO: 1 process: 69 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[euler_bounds:blocks1d_euler_bounds]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=0s peak_combined_rss_kb=635796
+NEGATIVE_TEST[euler_bounds:blocks1d_euler_bounds.bad_cfl]=PASS (rc=1, proof impl-TimeRule-for-CflRule-plan-returns, euler_bounds/proofs/Lib.antt:2445-2501)
+error: expected type `Compare.le (Ieee.mul binary64 w.k.result known.args.wave) lam_top_f ≡ true`
+    --> blocks1d/euler_bounds/proofs/Lib.antt:2491:95
+found 1 error
+NEGATIVE_TEST[euler_bounds:blocks1d_euler_bounds.bad_totals]=PASS (rc=1, proof run_gas-returns, euler_bounds/proofs/Lib.antt:2505-2509)
+error: as printed, the two types differ only where one has `1` (expected), right after `GasTotals`, and the other has `generics.N` (found)
+    --> blocks1d/euler_bounds/proofs/Lib.antt:2509:15
+found 1 error
+S1_DISK: free_4tb_start=37525700608 free_4tb_end=37525700608 free_ssd_start=70750814208 free_ssd_end=70750691328
+S1_STATUS[S1-5]=PASS
+BUILD_BAZEL_OK=PASS (33 files)
+CONTRACTS_AND_SPECS_OK=PASS (6 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/lax_run:blocks1d_lax_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/lax_run:blocks1d_lax_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/lax_run:blocks1d_lax_run (2 packages loaded, 181 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/lax_run:blocks1d_lax_run up-to-date:
+  bazel-bin/blocks1d/lax_run/blocks1d_lax_run
+INFO: Elapsed time: 0.485s, Critical Path: 0.05s
+INFO: 1 process: 81 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[lax_run:blocks1d_lax_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=1s peak_combined_rss_kb=636220
+NEGATIVE_TEST[lax:blocks1d_lax.bad_check]=PASS (rc=1, proof impl-FluxBlock-C-for-LaxFriedrichs-M-check-returns, lax/proofs/Lib.antt:81-86)
+error: as printed, the two sides differ only where one has `4652218415073722368` (left), right after `le known.args.self.now.speed (of_bits binary64`, and the other has `4656722014701092864` (right)
+  --> blocks1d/lax/proofs/Lib.antt:84:80
+found 1 error
+S1_DISK: free_4tb_start=37525700608 free_4tb_end=37525684224 free_ssd_start=70750707712 free_ssd_end=70750633984
+S1_STATUS[S1-6]=PASS
+BUILD_BAZEL_OK=PASS (33 files)
+CONTRACTS_AND_SPECS_OK=PASS (11 blocks)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/cells_run:blocks1d_cells_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/cells_run:blocks1d_cells_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/cells_run:blocks1d_cells_run (2 packages loaded, 181 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/cells_run:blocks1d_cells_run up-to-date:
+  bazel-bin/blocks1d/cells_run/blocks1d_cells_run
+INFO: Elapsed time: 0.470s, Critical Path: 0.06s
+INFO: 1 process: 81 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[cells_run:blocks1d_cells_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/cells_turns:blocks1d_cells_turns (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/cells_turns:blocks1d_cells_turns (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/cells_turns:blocks1d_cells_turns (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/cells_turns:blocks1d_cells_turns up-to-date:
+  bazel-bin/blocks1d/cells_turns/blocks1d_cells_turns
+INFO: Elapsed time: 0.223s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[cells_turns:blocks1d_cells_turns]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/euler_turns:blocks1d_euler_turns up-to-date:
+  bazel-bin/blocks1d/euler_turns/blocks1d_euler_turns
+INFO: Elapsed time: 0.160s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[euler_turns:blocks1d_euler_turns]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=2s peak_combined_rss_kb=636488
+NEGATIVE_TEST[cells:blocks1d_cells.bad_place]=PASS (rc=1, proof faces-loop-i-preserved, cells/proofs/Lib.antt:65-113)
+error: computed as far as they go, the two types differ only where one has `known.if-i-n.j` (expected) and the other has `known.loop-i.i` (found), in 4 places
+   --> blocks1d/cells/proofs/Lib.antt:109:9
+found 1 error
+NEGATIVE_TEST[cells:blocks1d_cells.bad_copy]=PASS (rc=1, proof run-loop-i-preserved, cells/proofs/Lib.antt:255-314)
+error: as printed, the two types differ only where one has `Trajectory generics.C (length known.args.u.old) (generics.F-FluxBlock.good known.args.flux.now) (generics.F-FluxBlock.face_ieee known.args.flux.now) (generics.F-FluxBlock.speed_ieee known.args.flux.now) (generics.R-TimeRule.before_end known
+   --> blocks1d/cells/proofs/Lib.antt:306:123
+found 1 error
+TIME[euler_turns:blocks1d_euler_turns]: median=0.209502s min=0.206755s max=0.218829s runs=21
+TIME[cells_turns:blocks1d_cells_turns]: median=0.198427s min=0.194370s max=0.204231s runs=21
+RATIO[cells_turns:blocks1d_cells_turns / euler_turns:blocks1d_euler_turns]=0.9471 limit=1.10 PASS
+S1_DISK: free_4tb_start=37525684224 free_4tb_end=37525680128 free_ssd_start=70750650368 free_ssd_end=70750498816
+S1_STATUS[P1-R1]=PASS
+BUILD_BAZEL_OK=PASS (33 files)
+CONTRACTS_AND_SPECS_OK=PASS (104 blocks)
+NEGATIVE_DIFF_OK=PASS (6 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/scheme_run:blocks1d_scheme_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/scheme_run:blocks1d_scheme_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/scheme_run:blocks1d_scheme_run (2 packages loaded, 181 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/scheme_run:blocks1d_scheme_run up-to-date:
+  bazel-bin/blocks1d/scheme_run/blocks1d_scheme_run
+INFO: Elapsed time: 0.430s, Critical Path: 0.08s
+INFO: 1 process: 81 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[scheme_run:blocks1d_scheme_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/scheme_turns:blocks1d_scheme_turns (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/scheme_turns:blocks1d_scheme_turns (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/scheme_turns:blocks1d_scheme_turns (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/scheme_turns:blocks1d_scheme_turns up-to-date:
+  bazel-bin/blocks1d/scheme_turns/blocks1d_scheme_turns
+INFO: Elapsed time: 0.173s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[scheme_turns:blocks1d_scheme_turns]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/euler_turns:blocks1d_euler_turns (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/euler_turns:blocks1d_euler_turns up-to-date:
+  bazel-bin/blocks1d/euler_turns/blocks1d_euler_turns
+INFO: Elapsed time: 0.177s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[euler_turns:blocks1d_euler_turns]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/scheme_burgers:blocks1d_scheme_burgers (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/scheme_burgers:blocks1d_scheme_burgers (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/scheme_burgers:blocks1d_scheme_burgers (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/scheme_burgers:blocks1d_scheme_burgers up-to-date:
+  bazel-bin/blocks1d/scheme_burgers/blocks1d_scheme_burgers
+INFO: Elapsed time: 0.150s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[scheme_burgers:blocks1d_scheme_burgers]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/burgers_turns:blocks1d_burgers_turns (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/burgers_turns:blocks1d_burgers_turns (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/burgers_turns:blocks1d_burgers_turns (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/burgers_turns:blocks1d_burgers_turns up-to-date:
+  bazel-bin/blocks1d/burgers_turns/blocks1d_burgers_turns
+INFO: Elapsed time: 0.179s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[burgers_turns:blocks1d_burgers_turns]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=3s peak_combined_rss_kb=637252
+NEGATIVE_TEST[scheme:blocks1d_scheme.bad_side]=PASS (rc=1, proof impl-Reconstruction-C-for-Minmod-traces-loop-k-preserved, scheme/proofs/Minmod.antt:155-175)
+error: as printed, the two types differ only where one has `known.muscl_f64-m.result.0` (expected), right after `at (set known.loop-k.plus known.loop-k.k`, and the other has `known.muscl_f64-m.result.1`
+   --> blocks1d/scheme/proofs/Minmod.antt:172:9
+found 1 error
+NEGATIVE_TEST[scheme:blocks1d_scheme.bad_outside]=PASS (rc=1, proof impl-Space-C-for-Scheme-F-R-E-M-faces-loop-i-init, scheme/proofs/Faces.antt:117-140)
+error: as printed, the two types first differ where one has `known.traces_of-last.result.minus` (expected), right after `… known.args.self.now.ends known.traces-still_first.result.plus`
+   --> blocks1d/scheme/proofs/Faces.antt:132:15
+found 1 error
+NEGATIVE_TEST[scheme:blocks1d_scheme.bad_copy]=PASS (rc=1, proof run-loop-i-preserved, scheme/proofs/Time.antt:167-218)
+error: compared part by part, the two types first differ where one has `w.borrow-step.new` (expected) and the other has `w.borrow-step-then-running.new` (found)
+   --> blocks1d/scheme/proofs/Time.antt:214:67
+found 1 error
+NEGATIVE_TEST[scheme:blocks1d_scheme.bad_rate]=PASS (rc=1, proof impl<'a> Mesh for Widths<'a> {, scheme/bad_rate/lib.rt:282-313)
+error: as printed, the two types first differ where one has `Rattle.blocks1d_scheme.crate.declarations.Widths-Value` (expected), right after `(self :`, and the other has `Rattle.blocks1d_scheme.types.Widths`
+   --> blocks1d/scheme/bad_rate/lib.rt:282:1
+found 1 error
+NEGATIVE_TEST[scheme:blocks1d_scheme.bad_closed]=PASS (rc=1, proof impl<const C: usize> Ends<C> for Outflow {, scheme/bad_closed/lib.rt:169-176)
+error: as printed, the two types first differ where one has `Rattle.blocks1d_scheme.crate.declarations.Outflow-Value` (expected), at the start, and the other has `Rattle.blocks1d_scheme.types.Outflow`
+   --> blocks1d/scheme/bad_closed/lib.rt:169:1
+found 1 error
+NEGATIVE_TEST[scheme:blocks1d_scheme.bad_stage]=PASS (rc=1, proof stages-loop-s-preserved, scheme/proofs/Time.antt:125-149)
+error: computed as far as they go, the two types differ only where one has `known.loop-s.s` (expected) and the other has `0` (found), in 2 places
+   --> blocks1d/scheme/proofs/Time.antt:146:106
+found 1 error
+TIME[euler_turns:blocks1d_euler_turns]: median=0.207884s min=0.205719s max=0.211758s runs=21
+TIME[scheme_turns:blocks1d_scheme_turns]: median=0.195561s min=0.193596s max=0.200111s runs=21
+TIME[burgers_turns:blocks1d_burgers_turns]: median=0.033674s min=0.032694s max=0.035104s runs=21
+TIME[scheme_burgers:blocks1d_scheme_burgers]: median=0.034582s min=0.034196s max=0.036046s runs=21
+RATIO[scheme_turns:blocks1d_scheme_turns / euler_turns:blocks1d_euler_turns]=0.9407 limit=1.10 PASS
+RATIO[scheme_burgers:blocks1d_scheme_burgers / burgers_turns:blocks1d_burgers_turns]=1.0270 limit=1.10 PASS
+S1_DISK: free_4tb_start=37525680128 free_4tb_end=37525676032 free_ssd_start=70750523392 free_ssd_end=70750105600
+S1_STATUS[P1-1]=PASS
+BUILD_BAZEL_OK=PASS (33 files)
+CONTRACTS_AND_SPECS_OK=PASS (46 blocks)
+SAME_TEXT[gas/specs/Lib.antt / blocks1d/euler_bounds/specs/Lib.antt]=PASS (16 definitions)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/hll_run:blocks1d_hll_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/hll_run:blocks1d_hll_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/hll_run:blocks1d_hll_run (2 packages loaded, 183 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/hll_run:blocks1d_hll_run up-to-date:
+  bazel-bin/blocks1d/hll_run/blocks1d_hll_run
+INFO: Elapsed time: 0.468s, Critical Path: 0.07s
+INFO: 1 process: 87 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[hll_run:blocks1d_hll_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=0s peak_combined_rss_kb=637992
+NEGATIVE_TEST[hll:blocks1d_hll.bad_still]=PASS (rc=1, proof hll_f64-returns, hll/proofs/Lib.antt:82-94)
+error: as printed, the two types first differ where one has `known.args.f_r` (expected), at the start, and the other has `known.args.f_l` (found)
+  --> blocks1d/hll/proofs/Lib.antt:90:29
+found 1 error
+NEGATIVE_TEST[hll:blocks1d_hll.bad_slow]=PASS (rc=1, proof impl-FluxBlock-C-for-Hll-M-face-returns, hll/proofs/Lib.antt:149-168)
+error: as printed, the two types first differ where one has `known.signals-slow_l.result.0` (expected), right after `min_ieee known.signals-slow_l.result.0`, and the other has `known.signals-slow_r.result.0`
+   --> blocks1d/hll/proofs/Lib.antt:155:102
+found 1 error
+NEGATIVE_TEST[hll:blocks1d_hll.bad_law]=PASS (rc=1, proof impl<const C: usize, M: Signals<C>> FluxBlock<C> for Hll<M> {, hll/bad_law/lib.rt:69-109)
+error: as printed, the two types first differ where one has `Hll-Value` (expected), right after `(self :`, and the other has `Rattle.blocks1d_hll.types.Hll` (found)
+  --> blocks1d/hll/bad_law/lib.rt:69:1
+found 1 error
+NEGATIVE_TEST[gas:blocks1d_gas.bad_signal]=PASS (rc=1, proof impl-Signals-3-for-Gas-signals-returns, gas/proofs/Lib.antt:244-263)
+error: computed as far as they go, the two types are `((T (finite (Ieee.add binary64 known.primitive_f64-w.result.u known.primitive_f64-w.result.c)) × Re…[3046 bytes]…)))))) (get_or known.args.u.now 0 (fin false 0 (pos 0)))))))`
+   --> blocks1d/gas/proofs/Lib.antt:251:5
+found 1 error
+S1_DISK: free_4tb_start=37525676032 free_4tb_end=37525671936 free_ssd_start=70750126080 free_ssd_end=70749995008
+S1_STATUS[P1-3]=PASS
+BUILD_BAZEL_OK=PASS (33 files)
+CONTRACTS_AND_SPECS_OK=PASS (58 blocks)
+SAME_TEXT[positive/specs/Lib.antt / blocks1d/euler_bounds/specs/Lib.antt]=PASS (33 definitions)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/positive:blocks1d_positive (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/positive:blocks1d_positive (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/positive:blocks1d_positive (2 packages loaded, 181 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/positive:blocks1d_positive up-to-date:
+  bazel-bin/blocks1d/positive/blocks1d_positive
+INFO: Elapsed time: 0.570s, Critical Path: 0.10s
+INFO: 1 process: 81 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[positive:blocks1d_positive]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=1s peak_combined_rss_kb=638644
+NEGATIVE_TEST[positive:blocks1d_positive.bad_uncapped]=PASS (rc=1, proof impl-TimeRule-for-Capped-plan-returns, positive/proofs/Lib.antt:2433-2435)
+error: list a hypothesis at its arguments, write the step by hand, or call `grind` — `grind_qf` finds no proof, but the goal may hold
+    --> blocks1d/positive/proofs/Lib.antt:2434:47
+found 1 error
+NEGATIVE_TEST[positive:blocks1d_positive.bad_tight]=PASS (rc=1, proof impl-ModelBlock-3-for-Roomy-check-returns, positive/proofs/Lib.antt:2413-2431)
+error: as printed, the two types first differ where one has `quarter_f` (expected), right after `Compare.le (Ieee.add binary64 (Ieee.mul binary64`, and the other has `(Bits.of_bits binary64 0)` (found)
+    --> blocks1d/positive/proofs/Lib.antt:2428:82
+found 1 error
+NEGATIVE_TEST[positive:blocks1d_positive.bad_step]=PASS (rc=1, proof step_positive-returns, positive/proofs/Lib.antt:2477-2499)
+error: as printed, the two types first differ where one has `impl-TimeRule-for-Capped-members.lam_ieee record {rule = known.args.rule; most = Bits.of_bits binary64 4607182418800017408} known.args.t w.faces-f.result.wave`
+    --> blocks1d/positive/proofs/Lib.antt:2491:31
+found 1 error
+NEGATIVE_TEST[positive:blocks1d_positive.bad_run]=PASS (rc=1, proof run_positive-returns, positive/proofs/Lib.antt:2439-2443)
+error: computed as far as they go, the two sides differ only where one has `known.args.most` (left) and the other has `fin false 1 (RattleIntegers.Integer.pos 0)` (right), in 2 places
+    --> blocks1d/positive/proofs/Lib.antt:2442:40
+found 1 error
+S1_DISK: free_4tb_start=37525671936 free_4tb_end=37525667840 free_ssd_start=70750011392 free_ssd_end=70749794304
+S1_STATUS[P1-6]=PASS
+BUILD_BAZEL_OK=PASS (33 files)
+CONTRACTS_AND_SPECS_OK=PASS (52 blocks)
+SAME_TEXT[bounds/specs/Bounds.antt / blocks1d/gas/specs/Lib.antt]=PASS (4 definitions)
+NEGATIVE_DIFF_OK=PASS (7 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/bounds_run:blocks1d_bounds_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/bounds_run:blocks1d_bounds_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/bounds_run:blocks1d_bounds_run (2 packages loaded, 183 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/bounds_run:blocks1d_bounds_run up-to-date:
+  bazel-bin/blocks1d/bounds_run/blocks1d_bounds_run
+INFO: Elapsed time: 0.466s, Critical Path: 0.08s
+INFO: 1 process: 87 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[bounds_run:blocks1d_bounds_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=1s peak_combined_rss_kb=639492
+NEGATIVE_TEST[bounds:blocks1d_bounds.bad_error]=PASS (rc=1, proof impl NearModel<1> for Burgers {, bounds/bad_error/lib.rt:46-49)
+error: computed as far as they go, the two types differ only where one has `8589934592` (expected) and the other has `4294967296` (found)
+  --> blocks1d/bounds/bad_error/lib.rt:46:1
+found 1 error
+NEGATIVE_TEST[bounds:blocks1d_bounds.bad_face]=PASS (rc=1, proof impl<const C: usize, M: NearModel<C>> NearFlux<C> for Rusanov<M> {, bounds/bad_face/lib.rt:37-42)
+error: as printed, the two types first differ where one has `Rattle.blocks1d_core.crate.declarations.Rusanov-Value` (expected), right after `(self :`, and the other has `Rattle.blocks1d_core.types.Rusanov`
+  --> blocks1d/bounds/bad_face/lib.rt:37:1
+found 1 error
+NEGATIVE_TEST[bounds:blocks1d_bounds.bad_test]=PASS (rc=1, proof impl-TimeRule-for-Tested-R-plan-returns, bounds/proofs/Lib.antt:20-35)
+error: expected type `le (mul binary64 known.plan-p.result.k known.args.wave) lam_top_f ≡ true`
+  --> blocks1d/bounds/proofs/Lib.antt:25:108
+found 1 error
+NEGATIVE_TEST[bounds:blocks1d_bounds.bad_untested]=PASS (rc=1, proof run_near-returns, bounds/proofs/Lib.antt:36-44)
+error: as printed, the two types first differ where one has `λ x. generics.F-FluxBlock.good known.args.flux.now x` (expected), right after `Trajectory generics.C generics.N (`
+  --> blocks1d/bounds/proofs/Lib.antt:43:122
+found 1 error
+NEGATIVE_TEST[bounds:blocks1d_bounds.bad_totals]=PASS (rc=1, proof run_near-returns, bounds/proofs/Lib.antt:36-44)
+error: as printed, the two types differ only where one has `1` (expected), right after `TotalsNear generics.C generics.N`, and the other has `known.run.result.steps` (found)
+  --> blocks1d/bounds/proofs/Lib.antt:44:12
+found 1 error
+NEGATIVE_TEST[bounds_run:blocks1d_bounds_run.bad_number]=PASS (rc=1, proof gas_case-returns, bounds_run/proofs/Lib.antt:35-42)
+error: as printed, the two sides first differ where one has `Passes` (left), at the start, and the other has `Unit` (right)
+  --> blocks1d/bounds_run/proofs/Lib.antt:40:71
+found 1 error
+NEGATIVE_TEST[bounds_run:blocks1d_bounds_run.bad_column]=PASS (rc=1, proof main-returns, bounds_run/proofs/Lib.antt:62-88)
+error: as printed, the two types differ only where one has `1` (expected), right after `SameCells (col`, and the other has `2` (found)
+  --> blocks1d/bounds_run/proofs/Lib.antt:81:82
+found 1 error
+S1_DISK: free_4tb_start=37525667840 free_4tb_end=37525663744 free_ssd_start=70749810688 free_ssd_end=70749474816
+S1_STATUS[P1-7]=PASS
