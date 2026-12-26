@@ -1,0 +1,32 @@
+-- Phase 1E: the law `still` of MUSCL without a limiter.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Value use IsFinite
+use RattleIeee.Arithmetic as Ieee
+from std.List use List
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use tab_same
+from Rattle.blocks1d_scheme.specs.Lemmas.Zeros use factor_none, one_size, self_less
+from Rattle.blocks1d_unlimited.specs use EachSize, Factor, at, free_minus, free_plus, free_slope, half_f, one_f, tab, zero_f
+from Rattle.blocks1d_unlimited.types use Unlimited
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+slope_none : (back fwd x : Float) → Factor back → Factor fwd → IsFinite x
+    → free_slope back fwd x x x ≡ free_slope one_f one_f x x x
+slope_none back fwd x b f x_in =
+    let one_in : Factor one_f = (one_size, refl) in
+    let none : (a : Float) → Factor a → Ieee.mul binary64 a (Ieee.sub binary64 x x) ≡ zero_f =
+          λ a a_in. ap (Ieee.mul binary64 a) (self_less x x_in) ∙ factor_none a a_in in
+    ap₂ (λ p q. Ieee.mul binary64 (Ieee.mul binary64 (Ieee.add binary64 p q) half_f) half_f)
+      (none back b ∙ sym (none one_f one_in)) (none fwd f ∙ sym (none one_f one_in))
+
+mod _ (C : ℕ) where
+  pub impl-Reconstruction-C-for-Unlimited-still : (it : Unlimited) (back fwd : Float) (v : List Float)
+      → Factor back → Factor fwd → EachSize 1024 C v
+      → (tab C (λ k. free_minus back fwd (at v k) (at v k) (at v k)) ≡ tab C (λ k. free_minus one_f one_f (at v k) (at v k) (at v k)))
+        × (tab C (λ k. free_plus back fwd (at v k) (at v k) (at v k)) ≡ tab C (λ k. free_plus one_f one_f (at v k) (at v k) (at v k)))
+  impl-Reconstruction-C-for-Unlimited-still _ back fwd v b f small =
+      ( tab_same C _ _ λ k lt. ap (λ z. Ieee.sub binary64 (at v k) z) (slope_none back fwd (at v k) b f (small k lt).0),
+        tab_same C _ _ λ k lt. ap (λ z. Ieee.add binary64 (at v k) z) (slope_none back fwd (at v k) b f (small k lt).0) )

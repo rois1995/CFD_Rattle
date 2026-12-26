@@ -1,0 +1,12 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+use Rattle.blocks1d_whole_gas.crate.given {𝓁} as given
+from Rattle.blocks1d_core.specs use row
+from Rattle.blocks1d_whole_gas.specs use start_cell
+from std.Path use ◌≡◌
+
+abbrev pub tube : given.tube-given
+tube = record {
+  loop-i = λ now. (now.i ≤ 50) × ((j : ℕ) → j < now.i → row now.u j ≡ start_cell j);
+}

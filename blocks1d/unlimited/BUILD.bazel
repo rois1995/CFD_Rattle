@@ -1,0 +1,67 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks1d_unlimited",
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_unlimited.bad_slope",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_slope/lib.rt",
+    specs = [
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_slope/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_unlimited.bad_test",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_test/lib.rt",
+    specs = [
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_test/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_unlimited.bad_time",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_time/lib.rt",
+    specs = [
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_time/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)

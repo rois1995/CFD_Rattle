@@ -1,0 +1,345 @@
+-- Phase 1E: proofs for blocks1d/unlimited.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌+◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+from native.List use elements, get_elem?, length, lengths
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.Real use rat_reflects
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleFloats.Value use HasVal, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from RattleLanguage.Target use address_space
+from RattleSep.Proofs.Ieee.Bits use of_bits-to_bits
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat
+from std.Bool use Bool, cond, false, true, true≢false
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read, read_row, upto, write, write_row
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use
+    Bound, Sized, add_sized, between, half_sized, in_box, mul_sized, not_nan_T, size_of, sized_of, sub_sized, wider
+from Rattle.blocks1d_core.types use Plan
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use tab_ext
+from Rattle.blocks1d_unlimited.crate.needs {𝓁} use
+    unlimited_f64-returns-goal, cells-loop-i-preserved-goal, cells-returns-goal,
+    impl-Reconstruction-C-for-Unlimited-traces-loop-k-preserved-goal,
+    impl-Reconstruction-C-for-Unlimited-traces-returns-goal,
+    impl-Reconstruction-C-for-Unlimited-traces-unlimited_f64-m-requires-goal,
+    impl-TimeRule-for-Adaptive-plan-returns-goal,
+    least_width-loop-i-init-goal, least_width-loop-i-preserved-goal, least_width-returns-goal,
+    same_cells-loop-i-preserved-goal, same_cells-returns-goal, same_f64-returns-goal,
+    unlimited_f64-not_nan_add-half-goal, unlimited_f64-not_nan_add-result-goal, unlimited_f64-not_nan_mul-half-2-goal,
+    unlimited_f64-not_nan_mul-half-3-goal, unlimited_f64-not_nan_mul-half-4-goal, unlimited_f64-not_nan_mul-half-goal,
+    unlimited_f64-not_nan_sub-half-2-goal, unlimited_f64-not_nan_sub-half-goal, unlimited_f64-not_nan_sub-result-goal
+from Rattle.blocks1d_unlimited.specs use
+    EachSize, Size, State, adaptive_dt, adaptive_time, at, cells as cells_of, free_minus, free_plus, free_slope, half_f, least_of, row, smaller_ieee
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- ---- MUSCL without a limiter
+
+gap_sized : (x y : Float) → Size 1024 x → Size 1024 y → Sized (Ieee.sub binary64 x y) (nat (2 ^ 12))
+gap_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 x x_in) (sized_of 1024 y y_in))
+
+scaled : (f x y : Float) → Size 1024 f → Size 1024 x → Size 1024 y
+    → Sized (Ieee.mul binary64 f (Ieee.sub binary64 x y)) (nat (2 ^ 23))
+scaled f x y f_in x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized f _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 f f_in) (gap_sized x y x_in y_in))
+
+sum_sized : (x y : Float) → Sized x (nat (2 ^ 23)) → Sized y (nat (2 ^ 23)) → Sized (Ieee.add binary64 x y) (nat (2 ^ 25))
+sum_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (add_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) x_in y_in)
+
+halved : (s : Float) → Sized s (nat (2 ^ 25)) → Sized (Ieee.mul binary64 s half_f) (nat (2 ^ 26))
+halved s s_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized s half_f _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) s_in half_sized)
+
+halved' : (s : Float) → Sized s (nat (2 ^ 26)) → Sized (Ieee.mul binary64 s half_f) (nat (2 ^ 27))
+halved' s s_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized s half_f _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) s_in half_sized)
+
+abbrev Five : (back fwd a b c : Float) → Type 0
+Five back fwd a b c = Size 1024 back × Size 1024 fwd × Size 1024 a × Size 1024 b × Size 1024 c
+
+parts : (back fwd a b c : Float) → Five back fwd a b c
+    → Sized (Ieee.add binary64 (Ieee.mul binary64 back (Ieee.sub binary64 b a)) (Ieee.mul binary64 fwd (Ieee.sub binary64 c b))) (nat (2 ^ 25))
+parts back fwd a b c (back_in, fwd_in, a_in, b_in, c_in) = sum_sized _ _ (scaled _ _ _ back_in b_in a_in) (scaled _ _ _ fwd_in c_in b_in)
+
+slope_sized : (back fwd a b c : Float) → Five back fwd a b c → Sized (free_slope back fwd a b c) (nat (2 ^ 27))
+slope_sized back fwd a b c all = halved' _ (halved _ (parts back fwd a b c all))
+
+pub unlimited_f64-not_nan_sub-half : unlimited_f64-not_nan_sub-half-goal
+unlimited_f64-not_nan_sub-half known =
+    let (_, _, a, b, _) = known.requires in not_nan_T _ (gap_sized _ _ b a).0
+
+pub unlimited_f64-not_nan_mul-half : unlimited_f64-not_nan_mul-half-goal
+unlimited_f64-not_nan_mul-half known =
+    let (back, _, a, b, _) = known.requires in not_nan_T _ (scaled _ _ _ back b a).0
+
+pub unlimited_f64-not_nan_sub-half-2 : unlimited_f64-not_nan_sub-half-2-goal
+unlimited_f64-not_nan_sub-half-2 known =
+    let (_, _, _, b, c) = known.requires in not_nan_T _ (gap_sized _ _ c b).0
+
+pub unlimited_f64-not_nan_mul-half-2 : unlimited_f64-not_nan_mul-half-2-goal
+unlimited_f64-not_nan_mul-half-2 known =
+    let (_, fwd, _, b, c) = known.requires in not_nan_T _ (scaled _ _ _ fwd c b).0
+
+pub unlimited_f64-not_nan_add-half : unlimited_f64-not_nan_add-half-goal
+unlimited_f64-not_nan_add-half known = not_nan_T _ (parts _ _ _ _ _ known.requires).0
+
+pub unlimited_f64-not_nan_mul-half-3 : unlimited_f64-not_nan_mul-half-3-goal
+unlimited_f64-not_nan_mul-half-3 known = not_nan_T _ (halved _ (parts _ _ _ _ _ known.requires)).0
+
+pub unlimited_f64-not_nan_mul-half-4 : unlimited_f64-not_nan_mul-half-4-goal
+unlimited_f64-not_nan_mul-half-4 known = not_nan_T _ (slope_sized _ _ _ _ _ known.requires).0
+
+pub unlimited_f64-returns : unlimited_f64-returns-goal
+unlimited_f64-returns known =
+    let x = known.args in
+    subst
+      (λ h.
+        (Ieee.sub binary64 x.b h ≡ free_minus x.back x.fwd x.a x.b x.c) × (Ieee.add binary64 x.b h ≡ free_plus x.back x.fwd x.a x.b x.c))
+      (sym known.half.is) (refl, refl)
+
+wide_bound : Bound (Q.◌+◌ (nat 1024) (nat (2 ^ 27)))
+wide_bound = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+pub unlimited_f64-not_nan_sub-result : unlimited_f64-not_nan_sub-result-goal
+unlimited_f64-not_nan_sub-result known =
+    not_nan_T _
+      (sub_sized known.args.b known.half.result _ _ wide_bound (sized_of 1024 _ known.requires.3)
+        (subst (λ z. Sized z (nat (2 ^ 27))) (sym known.half.is) (slope_sized _ _ _ _ _ known.requires))).0
+
+pub unlimited_f64-not_nan_add-result : unlimited_f64-not_nan_add-result-goal
+unlimited_f64-not_nan_add-result known =
+    not_nan_T _
+      (add_sized known.args.b known.half.result _ _ wide_bound (sized_of 1024 _ known.requires.3)
+        (subst (λ z. Sized z (nat (2 ^ 27))) (sym known.half.is) (slope_sized _ _ _ _ _ known.requires))).0
+
+got : (n c k : ℕ) (xs : List Float) {x : Float}
+    → get_elem? xs k ≡ some x → k <ℕ c → length xs ≡ c → EachSize n c xs → Size n x
+got n c k xs is inside long all = subst (Size n) (read xs k c is inside long) (all k inside)
+
+three : (h : Float → Float → Float → Float) {a a' b b' c c' : Float} → a ≡ a' → b ≡ b' → c ≡ c' → h a b c ≡ h a' b' c'
+three h {a = a} {a' = a'} {b = b} {b' = b'} {c = c} {c' = c'} p q r =
+    ap (λ z. h z b c) p ∙ ap (λ z. h a' z c) q ∙ ap (λ z. h a' b' z) r
+
+pub impl-Reconstruction-C-for-Unlimited-traces-unlimited_f64-m-requires : impl-Reconstruction-C-for-Unlimited-traces-unlimited_f64-m-requires-goal
+impl-Reconstruction-C-for-Unlimited-traces-unlimited_f64-m-requires generics known =
+    let inside = known.loop-k-test.is in
+    let (back, fwd, a, b, c) = known.requires in
+    ( back, fwd,
+      got 1024 _ _ _ known.element-a.is inside known.ranges.a-length a,
+      got 1024 _ _ _ known.element-b.is inside known.ranges.b-length b,
+      got 1024 _ _ _ known.element-c.is inside known.ranges.c-length c )
+
+pub impl-Reconstruction-C-for-Unlimited-traces-loop-k-preserved : impl-Reconstruction-C-for-Unlimited-traces-loop-k-preserved-goal
+impl-Reconstruction-C-for-Unlimited-traces-loop-k-preserved generics known =
+    let i = known.loop-k.k in
+    let inside = known.loop-k-test.is in
+    let a_is = sym (read _ _ _ known.element-a.is inside known.ranges.a-length) in
+    let b_is = sym (read _ _ _ known.element-b.is inside known.ranges.b-length) in
+    let c_is = sym (read _ _ _ known.element-c.is inside known.ranges.c-length) in
+    let (_, minus, plus) = known.loop-k.invariant in
+    let next_i = count_up i _ (address_space known.target) inside known.ranges.generics-C in
+    let back = known.args.back in
+    let fwd = known.args.fwd in
+    ( omega (next_i, inside),
+      λ k lt.
+        write (λ k x. x ≡ free_minus back fwd (at known.args.a.now k) (at known.args.b.now k) (at known.args.c.now k))
+          known.loop-k.minus i _ (omega (inside, known.ranges-loop-k.minus-length))
+          (known.unlimited_f64-m.ensures.value.0 ∙ three (free_minus back fwd) a_is b_is c_is) minus k (omega (lt, next_i)),
+      λ k lt.
+        write (λ k x. x ≡ free_plus back fwd (at known.args.a.now k) (at known.args.b.now k) (at known.args.c.now k))
+          known.loop-k.plus i _ (omega (inside, known.ranges-loop-k.plus-length))
+          (known.unlimited_f64-m.ensures.value.1 ∙ three (free_plus back fwd) a_is b_is c_is) plus k (omega (lt, next_i)) )
+
+pub impl-Reconstruction-C-for-Unlimited-traces-returns : impl-Reconstruction-C-for-Unlimited-traces-returns-goal
+impl-Reconstruction-C-for-Unlimited-traces-returns generics known =
+    let (top, minus, plus) = known.loop-k.invariant in
+    ( tab_ext generics.C _ _ known.ranges-loop-k.minus-length (λ k lt. minus k (omega (lt, top, known.loop-k-test.is))),
+      tab_ext generics.C _ _ known.ranges-loop-k.plus-length (λ k lt. plus k (omega (lt, top, known.loop-k-test.is))) )
+
+-- ---- The time rule
+
+pick : (b c : Bool) (x y : Float) → b ≡ c → cond b x y ≡ cond c x y
+pick b c x y is = ap (λ z. cond z x y) is
+
+smaller_yes : (a b : Float) → Compare.lt a b ≡ true → smaller_ieee a b ≡ a
+smaller_yes a b is = pick _ _ a b is
+
+smaller_no : (a b : Float) → Compare.lt a b ≡ false → smaller_ieee a b ≡ b
+smaller_no a b is = pick _ _ a b is
+
+zero_is : HasVal (Bits.of_bits binary64 0) (nat 0)
+unfolding val
+zero_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+high_is : HasVal (Bits.of_bits binary64 4652218415073722368) (nat 1024)
+unfolding val
+high_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+dt_in : (d : Float) → Compare.le (Bits.of_bits binary64 0) d ≡ true
+    → Compare.le d (Bits.of_bits binary64 4652218415073722368) ≡ true → Size 1024 d
+dt_in d low high =
+    let (d_fin, a, b) = between _ d _ (nat 0) (nat 1024) zero_is high_is low high in
+    let a' = rat_reflects (nat 0) (val d) a in
+    let b' = rat_reflects (val d) (nat 1024) b in
+    size_of 1024 d (d_fin, lin a' (reify atom) unfold follows in tt, lin b' (reify atom) unfold follows in tt)
+
+pub impl-TimeRule-for-Adaptive-plan-returns : impl-TimeRule-for-Adaptive-plan-returns-goal
+impl-TimeRule-for-Adaptive-plan-returns known =
+    let t = known.args.t in
+    let wave = known.args.wave in
+    let self = known.args.self.now in
+    let S : Plan → Type 0 =
+          λ z.
+          z.ok ≡ true
+            → Size 1024 z.t × Size 1024 z.k × (z.k ≡ adaptive_dt self.least self.cfl self.end t wave)
+              × (z.t ≡ adaptive_time self.least self.cfl self.end t wave) in
+    elim known.after-if-data_ok.branch [
+    | inr w ↦ subst S (sym w.value-is) (λ ok. absurd (grind_qf (ok)))
+    | inl w ↦
+        subst S (sym w.value-is)
+          (elim w.after-if-dt.branch [
+          | inr v ↦ subst S (sym v.value-is) (λ ok. absurd (grind_qf (ok)))
+          | inl v ↦
+              subst S (sym v.value-is)
+                (λ ok.
+                  let dt = w.if-by_cfl-left.dt in
+                  let dt_is : dt ≡ adaptive_dt self.least self.cfl self.end t wave =
+                        elim w.if-by_cfl-left.branch [
+                        | inl u ↦
+                            u.dt-is ∙ sym (smaller_yes w.by_cfl.result w.left.result u.if-by_cfl-left.is)
+                              ∙ ap₂ smaller_ieee w.by_cfl.is w.left.is
+                        | inr u ↦
+                            u.dt-is ∙ sym (smaller_no w.by_cfl.result w.left.result u.if-by_cfl-left.is)
+                              ∙ ap₂ smaller_ieee w.by_cfl.is w.left.is
+                        ] in
+                  let At : Float → Float = λ d. cond (Compare.eq d (Ieee.sub binary64 self.end t)) self.end (smaller_ieee (Ieee.add binary64 t d) self.end) in
+                  let t1_is : v.if-dt-left.t1 ≡ At dt =
+                        elim v.if-dt-left.branch [
+                        | inl u ↦
+                            u.t1-is
+                              ∙ sym (pick _ _ self.end (smaller_ieee (Ieee.add binary64 t dt) self.end)
+                                  (ap (Compare.eq dt) (sym w.left.is) ∙ u.if-dt-left.is))
+                        | inr u ↦
+                            u.t1-is
+                              ∙ (elim u.if-sum-end.branch [
+                                | inl x ↦ x.t1-is ∙ sym (smaller_yes v.sum.result self.end x.if-sum-end.is)
+                                | inr x ↦ x.t1-is ∙ sym (smaller_no v.sum.result self.end x.if-sum-end.is)
+                                ])
+                              ∙ ap (λ z. smaller_ieee z self.end) v.sum.is
+                              ∙ sym (pick _ _ self.end (smaller_ieee (Ieee.add binary64 t dt) self.end)
+                                  (ap (Compare.eq dt) (sym w.left.is) ∙ u.if-dt-left.is))
+                        ] in
+                  elim v.after-if-t1.branch [
+                  | inr u ↦ absurd (true≢false (sym ok ∙ u.value-is))
+                  | inl u ↦ ( in_box _ u.if-t1.is u.if-t1-le.is, dt_in dt v.if-dt.is v.if-dt-le.is, dt_is, t1_is ∙ ap At dt_is )
+                  ])
+          ])
+    ]
+
+-- ---- The smallest width
+
+pub least_width-loop-i-init : least_width-loop-i-init-goal
+unfolding least_of
+least_width-loop-i-init known = (omega tt, refl)
+
+pub least_width-loop-i-preserved : least_width-loop-i-preserved-goal
+unfolding least_of
+least_width-loop-i-preserved known =
+    let i = known.loop-i.i in
+    let w = known.args.w.now in
+    let inside : i <ℕ length w = omega (known.loop-i-test.is, known.len.ensures.value) in
+    let next_i = count_up i (length w) (address_space known.target) inside (omega known.ranges.w-length) in
+    let here = read w i _ known.element-w.is inside refl in
+    let (_, before) = known.loop-i.invariant in
+    let step : known.if-w-least.least ≡ least_of (suc i) w =
+          (elim known.if-w-least.branch [
+          | inl p ↦ p.least-is ∙ sym (smaller_yes known.element-w.value known.loop-i.least p.if-w-least.is)
+          | inr p ↦ p.least-is ∙ sym (smaller_no known.element-w.value known.loop-i.least p.if-w-least.is)
+          ]) ∙ ap₂ smaller_ieee (sym here) before in
+    (omega (next_i, inside), step ∙ ap (λ m. least_of m w) (sym next_i))
+
+pub least_width-returns : least_width-returns-goal
+least_width-returns known =
+    known.loop-i.invariant.1 ∙ ap (λ m. least_of m known.args.w.now) (omega (known.loop-i.invariant.0, known.loop-i-test.is, known.len.ensures.value))
+
+-- ---- Tables
+
+pub same_f64-returns : same_f64-returns-goal
+same_f64-returns known same =
+    let is : known.to_bits.result ≡ known.to_bits-2.result = grind (same) in
+    sym (of_bits-to_bits binary64 known.args.a known.ranges.a.0)
+    ∙ ap (Bits.of_bits binary64) (sym known.to_bits.ensures.value ∙ is ∙ known.to_bits-2.ensures.value)
+    ∙ of_bits-to_bits binary64 known.args.b known.ranges.b.0
+
+cells_ext : (xs : List Float) (u : State) → length u ≡ length xs
+    → ((k : ℕ) → k <ℕ length xs → row u k ≡ at xs k ∷ []) → u ≡ cells_of xs
+unfolding cells_of
+cells_ext [] [] _ _ = refl
+cells_ext [] (_ ∷ _) long _ = absurd (omega long)
+cells_ext (_ ∷ _) [] long _ = absurd (omega long)
+cells_ext (x ∷ xs) (v ∷ u) long same =
+    ap₂ (λ a b. a ∷ b) (same 0 omega) (cells_ext xs u (omega long) (λ k lt. same (suc k) (omega lt)))
+
+single : (x : List Float) → length x ≡ 1 → x ≡ at x 0 ∷ []
+single [] long = absurd (omega long)
+single (x ∷ []) _ = refl
+single (x ∷ y ∷ r) long = absurd (omega long)
+
+pub cells-loop-i-preserved : cells-loop-i-preserved-goal
+cells-loop-i-preserved generics known =
+    let i = known.loop-i.i in
+    let inside = known.loop-i-test.is in
+    let next_i = count_up i _ (address_space known.target) inside known.ranges.generics-N in
+    ( omega (next_i, inside),
+      λ k lt.
+        write_row (λ k x. x ≡ at known.args.a.now k ∷ []) known.loop-i.u i _ (omega (inside, known.ranges-loop-i.u-length))
+          (ap (λ z. z ∷ []) (sym (read _ _ _ known.element-a.is inside known.ranges.a-length)))
+          known.loop-i.invariant.1 k (omega (lt, next_i)) )
+
+pub cells-returns : cells-returns-goal
+cells-returns generics known =
+    let (top, all) = known.loop-i.invariant in
+    cells_ext _ _ (known.ranges-loop-i.u-length ∙ sym known.ranges.a-length)
+      (λ k lt. all k (omega (lt, top, known.loop-i-test.is, known.ranges.a-length)))
+
+pub same_cells-loop-i-preserved : same_cells-loop-i-preserved-goal
+same_cells-loop-i-preserved known =
+    let i = known.loop-i.i in
+    let u = known.args.u.now in
+    let table = known.args.table.now in
+    let n = known.len-n.result in
+    let inside = known.loop-i-test.is in
+    let next_i = count_up i n (address_space known.target) inside known.len-n.range in
+    let x = known.element-u.value in
+    let x_len : length x ≡ 1 = grind (known.ranges.u-items-length, known.element-u.is, elements, lengths) in
+    let x_is = read_row u i n known.element-u.is inside (sym known.len-n.ensures.value) in
+    let v_is = read x 0 1 known.element-u-2.is omega x_len in
+    let t_is = read table i n known.element-table.is inside (omega (known.if-len-n.is, known.len.ensures.value)) in
+    let here : row u i ≡ at table i ∷ [] =
+          x_is ∙ single x x_len ∙ ap (λ z. z ∷ []) (v_is ∙ known.same_f64.ensures.value known.if-not-same_f64.is ∙ sym t_is) in
+    ( omega (next_i, inside),
+      λ k lt. upto (λ k. row u k ≡ at table k ∷ []) i here known.loop-i.invariant.1 k (omega (lt, next_i)) )
+
+pub same_cells-returns : same_cells-returns-goal
+same_cells-returns known passed =
+    let (top, all) = known.loop-i.invariant in
+    cells_ext _ _ (omega (known.if-len-n.is, known.len.ensures.value, known.len-n.ensures.value))
+      (λ k lt. all k (omega (lt, top, known.loop-i-test.is, known.if-len-n.is, known.len.ensures.value)))

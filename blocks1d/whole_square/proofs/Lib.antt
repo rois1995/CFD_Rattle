@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ
+use RattleIeee.Bits as Bits
+from RattleFloats.Ieee use Float, binary64
+from native.List use length
+from std.List use List
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box
+from Rattle.blocks1d_whole_square.crate.needs {𝓁} use
+    square_ok-returns-goal, initial-returns-goal, last-returns-goal, square_ok-run-done-requires-goal, widths-returns-goal
+from Rattle.blocks1d_whole_square.specs use SquareRun, initial, last, widths
+from Rattle.blocks1d_unlimited.specs use floats
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub widths-returns : widths-returns-goal
+unfolding widths floats
+widths-returns _ = refl
+
+pub initial-returns : initial-returns-goal
+unfolding initial floats
+initial-returns _ = refl
+
+pub last-returns : last-returns-goal
+unfolding last floats
+last-returns _ = refl
+
+pub square_ok-run-done-requires : square_ok-run-done-requires-goal
+unfolding native.List.replicate
+square_ok-run-done-requires known =
+    (omega known.cells-u.range-length, omega known.cells-u.range-length, omega known.cells-u.range-length, in_box _ refl refl)
+
+pub square_ok-returns : square_ok-returns-goal
+square_ok-returns known = grind (default_tactic)

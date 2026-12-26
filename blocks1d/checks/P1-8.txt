@@ -1,0 +1,614 @@
+# P1-8: texts, programs and negative tests. Read by scripts/s1_check.sh.
+# The tables of numbers are not here: scripts/p1_tables.sh checks them and their contracts.
+
+@@ unlimited/specs/Lib.antt | free_slope
+abbrev pub free_slope : (back fwd a b c : Float) → Float
+free_slope back fwd a b c =
+    Ieee.mul binary64
+      (Ieee.mul binary64
+        (Ieee.add binary64 (Ieee.mul binary64 back (Ieee.sub binary64 b a)) (Ieee.mul binary64 fwd (Ieee.sub binary64 c b))) half_f)
+      half_f
+
+@@ unlimited/specs/Lib.antt | free_minus
+abbrev pub free_minus : (back fwd a b c : Float) → Float
+free_minus back fwd a b c = Ieee.sub binary64 b (free_slope back fwd a b c)
+
+@@ unlimited/specs/Lib.antt | free_plus
+abbrev pub free_plus : (back fwd a b c : Float) → Float
+free_plus back fwd a b c = Ieee.add binary64 b (free_slope back fwd a b c)
+
+@@ unlimited/specs/Lib.antt | smaller_ieee
+abbrev pub smaller_ieee : (a b : Float) → Float
+smaller_ieee a b = cond (Compare.lt a b) a b
+
+@@ unlimited/specs/Lib.antt | adaptive_dt
+abbrev pub adaptive_dt : (least cfl en t wave : Float) → Float
+adaptive_dt least cfl en t wave =
+    smaller_ieee (Ieee.div binary64 (Ieee.mul binary64 cfl least) wave) (Ieee.sub binary64 en t)
+
+@@ unlimited/specs/Lib.antt | adaptive_time
+abbrev pub adaptive_time : (least cfl en t wave : Float) → Float
+adaptive_time least cfl en t wave =
+    cond (Compare.eq (adaptive_dt least cfl en t wave) (Ieee.sub binary64 en t)) en
+      (smaller_ieee (Ieee.add binary64 t (adaptive_dt least cfl en t wave)) en)
+
+@@ unlimited/specs/Lib.antt | widest_f
+abbrev pub widest_f : Float
+widest_f = Bits.of_bits binary64 4652218415073722368
+
+@@ unlimited/specs/Lib.antt | least_of
+unfoldable pub least_of : (n : ℕ) → (w : List Float) → Float
+least_of zero w = widest_f
+least_of (suc n) w = smaller_ieee (at w n) (least_of n w)
+
+@@ unlimited/specs/Lib.antt | cells
+unfoldable pub cells : List Float → State
+cells [] = []
+cells (x ∷ xs) = (x ∷ []) ∷ cells xs
+
+@@ unlimited/specs/Lib.antt | floats
+unfoldable pub floats : List ℕ → List Float
+floats [] = []
+floats (n ∷ ns) = Bits.of_bits binary64 n ∷ floats ns
+
+@@ whole_square/specs/Lib.antt | face
+abbrev pub face : (l r : List Float) → ℕ → Float
+face l r k =
+    rusanov_ieee (larger_ieee (abs_ieee (at l 0)) (abs_ieee (at r 0))) (burgers_ieee (at l 0)) (burgers_ieee (at r 0)) (at l k) (at r k)
+
+@@ whole_square/specs/Lib.antt | speed
+abbrev pub speed : (l r : List Float) → Float
+speed l r = larger_ieee (abs_ieee (at l 0)) (abs_ieee (at r 0))
+
+@@ whole_square/specs/Lib.antt | minus
+abbrev pub minus : (back fwd : Float) → (a b c : List Float) → List Float
+minus back fwd a b c = tab 1 (λ k. free_minus back fwd (at a k) (at b k) (at c k))
+
+@@ whole_square/specs/Lib.antt | plus
+abbrev pub plus : (back fwd : Float) → (a b c : List Float) → List Float
+plus back fwd a b c = tab 1 (λ k. free_plus back fwd (at a k) (at b k) (at c k))
+
+@@ whole_square/specs/Lib.antt | back
+abbrev pub back : (w : List Float) → (n i : ℕ) → Float
+back w n i = pair_factor (at w i) (at w (prev n i)) (at w i)
+
+@@ whole_square/specs/Lib.antt | fwd
+abbrev pub fwd : (w : List Float) → (n i : ℕ) → Float
+fwd w n i = pair_factor (at w i) (at w i) (at w (next n i))
+
+@@ whole_square/specs/Lib.antt | left_of
+abbrev pub left_of : (w : List Float) → (n : ℕ) → (u : State) → ℕ → List Float
+left_of w n u = line_left minus plus (λ _ far. far) (back w n) (fwd w n) n u
+
+@@ whole_square/specs/Lib.antt | right_of
+abbrev pub right_of : (w : List Float) → (n : ℕ) → (u : State) → ℕ → List Float
+right_of w n u = line_right minus plus (λ _ far. far) (back w n) (fwd w n) n u
+
+@@ whole_square/specs/Lib.antt | wave
+abbrev pub wave : (w : List Float) → (n : ℕ) → (u : State) → Float
+wave w n u = top_side speed (left_of w n u) (right_of w n u) (suc n)
+
+@@ whole_square/specs/Lib.antt | new
+abbrev pub new : (w : List Float) → (n : ℕ) → (dt : Float) → (u : State) → (i c : ℕ) → Float
+new w n dt u i c =
+    new_side (λ v right left. update_ieee (div_ieee dt (at w i)) v right left) face (left_of w n u) (right_of w n u) u i c
+
+@@ whole_square/specs/Lib.antt | Good
+abbrev pub Good : (w : List Float) → (n : ℕ) → (u : State) → Type 0
+Good w n u = ((length w ≡ n) × ((i : ℕ) → i <ℕ n → WidthOk (at w i))) × AllGood n (EachSize 1024 1) u
+
+@@ whole_square/specs/Lib.antt | end_f
+abbrev pub end_f : Float
+end_f = Bits.of_bits binary64 4591870180066957722
+
+@@ whole_square/specs/Lib.antt | cfl_f
+abbrev pub cfl_f : Float
+cfl_f = Bits.of_bits binary64 4599075939470750515
+
+@@ whole_square/specs/Lib.antt | SquareRun
+abbrev pub SquareRun : (w start end : List Float) → Type 0
+SquareRun w start end =
+    Runs (Good w 100) (λ dt u u'. Stages 1 100 (new w 100 dt) (Good w 100) (λ _. zero_f) (λ _. zero_f) 0 u u')
+        (wave w 100) (λ t. less_ieee t end_f)
+        (λ t a. adaptive_dt (least_of 100 w) cfl_f end_f t a) (λ t a. adaptive_time (least_of 100 w) cfl_f end_f t a)
+        42 zero_f (cells start) end_f (cells end)
+      × Good w 100 (cells end)
+
+@@ whole_burgers/specs/Lib.antt | face
+abbrev pub face : (l r : List Float) → ℕ → Float
+face l r k =
+    rusanov_ieee (larger_ieee (abs_ieee (at l 0)) (abs_ieee (at r 0))) (burgers_ieee (at l 0)) (burgers_ieee (at r 0)) (at l k) (at r k)
+
+@@ whole_burgers/specs/Lib.antt | speed
+abbrev pub speed : (l r : List Float) → Float
+speed l r = larger_ieee (abs_ieee (at l 0)) (abs_ieee (at r 0))
+
+@@ whole_burgers/specs/Lib.antt | Value
+abbrev pub Value : Type 0
+Value = (back fwd : Float) → (a b c : List Float) → List Float
+
+@@ whole_burgers/specs/Lib.antt | minmod_minus
+abbrev pub minmod_minus : Value
+minmod_minus back fwd a b c = tab 1 (λ k. muscl_minus back fwd (at a k) (at b k) (at c k))
+
+@@ whole_burgers/specs/Lib.antt | minmod_plus
+abbrev pub minmod_plus : Value
+minmod_plus back fwd a b c = tab 1 (λ k. muscl_plus back fwd (at a k) (at b k) (at c k))
+
+@@ whole_burgers/specs/Lib.antt | unlimited_minus
+abbrev pub unlimited_minus : Value
+unlimited_minus back fwd a b c = tab 1 (λ k. free_minus back fwd (at a k) (at b k) (at c k))
+
+@@ whole_burgers/specs/Lib.antt | unlimited_plus
+abbrev pub unlimited_plus : Value
+unlimited_plus back fwd a b c = tab 1 (λ k. free_plus back fwd (at a k) (at b k) (at c k))
+
+@@ whole_burgers/specs/Lib.antt | left_of
+abbrev pub left_of : (minus plus : Value) → (n : ℕ) → (u : State) → ℕ → List Float
+left_of minus plus n u = line_left minus plus (λ _ far. far) (λ _. one_f) (λ _. one_f) n u
+
+@@ whole_burgers/specs/Lib.antt | right_of
+abbrev pub right_of : (minus plus : Value) → (n : ℕ) → (u : State) → ℕ → List Float
+right_of minus plus n u = line_right minus plus (λ _ far. far) (λ _. one_f) (λ _. one_f) n u
+
+@@ whole_burgers/specs/Lib.antt | wave
+abbrev pub wave : (minus plus : Value) → (n : ℕ) → (u : State) → Float
+wave minus plus n u = top_side speed (left_of minus plus n u) (right_of minus plus n u) (suc n)
+
+@@ whole_burgers/specs/Lib.antt | new
+abbrev pub new : (minus plus : Value) → (n : ℕ) → (dx dt : Float) → (u : State) → (i c : ℕ) → Float
+new minus plus n dx dt u i c =
+    new_side (λ v right left. spaced_ieee dx dt v right left) face (left_of minus plus n u) (right_of minus plus n u) u i c
+
+@@ whole_burgers/specs/Lib.antt | Good
+abbrev pub Good : (dx : Float) → (n : ℕ) → (u : State) → Type 0
+Good dx n u = WidthOk dx × AllGood n (EachSize 1024 1) u
+
+@@ whole_burgers/specs/Lib.antt | CaseRun
+abbrev pub CaseRun : (minus plus : Value) → (n : ℕ) → (dx dt stop : Float) → (steps : ℕ) → (time : Float) → (start end : List Float) → Type 0
+CaseRun minus plus n dx dt stop steps time start end =
+    Runs (Good dx n) (λ k u u'. Stages 1 n (new minus plus n dx k) (Good dx n) rk3_old rk3_new 2 u u')
+        (wave minus plus n) (λ t. less_ieee t stop) (λ _ _. dt) (λ t _. add_ieee t dt)
+        steps zero_f (cells start) time (cells end)
+      × Good dx n (cells end)
+      × (less_ieee time stop ≡ false)
+
+@@ whole_burgers/specs/Lib.antt | num
+abbrev pub num : ℕ → Float
+num n = Bits.of_bits binary64 n
+
+@@ whole_burgers/specs/Lib.antt | MinmodRun
+abbrev pub MinmodRun : Type 0
+MinmodRun =
+    CaseRun minmod_minus minmod_plus 27 (num 4585498420594159464) (num 4568986264581157236) (num 4585718192705355821) 13
+      (num 4585718192705355821) initial_27 last_minmod
+
+@@ whole_burgers/specs/Lib.antt | UnlimitedRun
+abbrev pub UnlimitedRun : Type 0
+UnlimitedRun =
+    CaseRun unlimited_minus unlimited_plus 27 (num 4585498420594159464) (num 4568922053522617302) (num 4585666021220292126) 13
+      (num 4585666021220292126) initial_27 last_unlimited
+
+@@ whole_burgers/specs/Lib.antt | FixedRun
+abbrev pub FixedRun : Type 0
+FixedRun =
+    CaseRun unlimited_minus unlimited_plus 200 (num 4572414629676717179) (num 4556013714687069888) (num 4590428554290406308) 200
+      (num 4590428554290406308) initial_200 last_fixed
+
+@@ whole_burgers/specs/Lib.antt | TimeRun
+abbrev pub TimeRun : Type 0
+TimeRun =
+    CaseRun unlimited_minus unlimited_plus 200 (num 4572414629676717179) (num 4555977611335229637) (num 4590429028186199163) 201
+      (num 4590429028186199189) initial_200 last_time
+
+@@ whole_burgers/specs/Lib.antt | FourRuns
+abbrev pub FourRuns : Type 0
+FourRuns = MinmodRun × UnlimitedRun × FixedRun × TimeRun
+
+@@ whole_gas/specs/Lib.antt | num
+abbrev pub num : ℕ → Float
+num n = Bits.of_bits binary64 n
+
+@@ whole_gas/specs/Lib.antt | gamma_f
+abbrev pub gamma_f : Float
+gamma_f = num 4608983858650965606
+
+@@ whole_gas/specs/Lib.antt | sl
+abbrev pub sl : (l r : List Float) → Float
+sl l r = left_end (gas_slow gamma_f l) (gas_slow gamma_f r)
+
+@@ whole_gas/specs/Lib.antt | sr
+abbrev pub sr : (l r : List Float) → Float
+sr l r = right_end (gas_fast gamma_f l) (gas_fast gamma_f r)
+
+@@ whole_gas/specs/Lib.antt | face
+abbrev pub face : (l r : List Float) → ℕ → Float
+face l r k = hll_ieee (sl l r) (sr l r) (gas_flux gamma_f l k) (gas_flux gamma_f r k) (at l k) (at r k)
+
+@@ whole_gas/specs/Lib.antt | speed
+abbrev pub speed : (l r : List Float) → Float
+speed l r = hll_speed (sl l r) (sr l r)
+
+@@ whole_gas/specs/Lib.antt | minus
+abbrev pub minus : (back fwd : Float) → (a b c : List Float) → List Float
+minus back fwd a b c = tab 3 (λ k. muscl_minus back fwd (at a k) (at b k) (at c k))
+
+@@ whole_gas/specs/Lib.antt | plus
+abbrev pub plus : (back fwd : Float) → (a b c : List Float) → List Float
+plus back fwd a b c = tab 3 (λ k. muscl_plus back fwd (at a k) (at b k) (at c k))
+
+@@ whole_gas/specs/Lib.antt | left_of
+abbrev pub left_of : (n : ℕ) → (u : State) → ℕ → List Float
+left_of n u = line_left minus plus (λ near _. near) (λ _. one_f) (λ _. one_f) n u
+
+@@ whole_gas/specs/Lib.antt | right_of
+abbrev pub right_of : (n : ℕ) → (u : State) → ℕ → List Float
+right_of n u = line_right minus plus (λ near _. near) (λ _. one_f) (λ _. one_f) n u
+
+@@ whole_gas/specs/Lib.antt | wave
+abbrev pub wave : (n : ℕ) → (u : State) → Float
+wave n u = top_side speed (left_of n u) (right_of n u) (suc n)
+
+@@ whole_gas/specs/Lib.antt | new
+abbrev pub new : (n : ℕ) → (k : Float) → (u : State) → (i c : ℕ) → Float
+new n k u i c = new_side (λ v right left. update_ieee k v right left) face (left_of n u) (right_of n u) u i c
+
+@@ whole_gas/specs/Lib.antt | Good
+abbrev pub Good : (n : ℕ) → (u : State) → Type 0
+Good n u = ⊤ × AllGood n (gas_good gamma_f) u
+
+@@ whole_gas/specs/Lib.antt | end_f
+abbrev pub end_f : Float
+end_f = num 4591870180066957722
+
+@@ whole_gas/specs/Lib.antt | lam
+abbrev pub lam : (t wave : Float) → Float
+lam t wave = gas_lam (num 4581421828931458171) (num 4596373779694328218) end_f t wave
+
+@@ whole_gas/specs/Lib.antt | time
+abbrev pub time : (t wave : Float) → Float
+time t wave = gas_time (num 4581421828931458171) (num 4596373779694328218) end_f t wave
+
+@@ whole_gas/specs/Lib.antt | TubeRun
+abbrev pub TubeRun : (start u : State) → Type 0
+TubeRun start u =
+    Runs (Good 50) (λ k v v'. Stages 3 50 (new 50 k) (Good 50) (λ _. half_f) (λ _. half_f) 1 v v')
+        (wave 50) (λ t. less_ieee t end_f) lam time 51 zero_f start end_f u
+      × Good 50 u
+
+@@ whole_gas/specs/Lib.antt | rows
+unfoldable pub rows : ℕ → (ℕ → List Float) → State
+rows zero f = []
+rows (suc n) f = f 0 ∷ rows n (λ i. f (suc i))
+
+@@ whole_gas/specs/Lib.antt | start_cell
+abbrev pub start_cell : ℕ → List Float
+start_cell i =
+    cond (ltb i 25) (num 4607182418800017408 ∷ zero_f ∷ num 4612811918334230528 ∷ [])
+      (num 4593671619917905920 ∷ zero_f ∷ num 4598175219545276416 ∷ [])
+
+@@ whole_gas/specs/Lib.antt | tube
+abbrev pub tube : State
+tube = rows 50 start_cell
+
+@@ whole_gas/specs/Lib.antt | WholeTube
+abbrev pub WholeTube : Type 0
+WholeTube = (u : State) × TubeRun tube u
+
+@@ unlimited/src/lib.rt | unlimited_f64
+#[total]
+pub fn unlimited_f64(back: f64, fwd: f64, a: f64, b: f64, c: f64) -> (f64, f64)
+    requires {
+        specs.Size 1024 back × specs.Size 1024 fwd × specs.Size 1024 a × specs.Size 1024 b × specs.Size 1024 c
+    }
+    ensures { (result.0 ≡ specs.free_minus back fwd a b c) × (result.1 ≡ specs.free_plus back fwd a b c) }
+{
+    let half = (back * (b - a) + fwd * (c - b)) * 0.5 * 0.5;
+    (b - half, b + half)
+}
+
+@@ unlimited/src/lib.rt | Unlimited
+#[derive(Clone, Copy)]
+pub struct Unlimited {}
+
+impl<const C: usize> Reconstruction<C> for Unlimited {
+    ghost minus_ieee = { λ _ back fwd a b c. specs.tab C (λ k. specs.free_minus back fwd (specs.at a k) (specs.at b k) (specs.at c k)) };
+    ghost plus_ieee = { λ _ back fwd a b c. specs.tab C (λ k. specs.free_plus back fwd (specs.at a k) (specs.at b k) (specs.at c k)) };
+
+    #[total]
+    fn is_cell(&self) -> bool {
+        false
+    }
+
+    #[total]
+    fn traces(&self, back: f64, fwd: f64, a: &[f64; C], b: &[f64; C], c: &[f64; C]) -> Traces<C> {
+        let mut minus = [0.0; C];
+        let mut plus = [0.0; C];
+        for k in 0..C {
+            let (m, p) = unlimited_f64(back, fwd, a[k], b[k], c[k]);
+            minus[k] = m;
+            plus[k] = p;
+        }
+        Traces { minus, plus }
+    }
+}
+
+@@ unlimited/src/lib.rt | Adaptive
+#[derive(Clone, Copy)]
+pub struct Adaptive {
+    pub least: f64,
+    pub cfl: f64,
+    pub end: f64,
+}
+
+@@ unlimited/src/lib.rt | impl TimeRule for Adaptive
+impl TimeRule for Adaptive {
+    ghost good_time = { λ _ t. specs.Size 1024 t };
+    ghost before_end = { λ self t. specs.less_ieee t self.end };
+    ghost lam_ieee = { λ self t wave. specs.adaptive_dt self.least self.cfl self.end t wave };
+    ghost time_ieee = { λ self t wave. specs.adaptive_time self.least self.cfl self.end t wave };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        t < self.end
+    }
+
+    #[total]
+    fn plan(&self, t: f64, wave: f64) -> Plan {
+        let data_ok = 0.0 < self.least && self.least <= 1024.0 && 0.0 <= self.cfl && self.cfl <= 1024.0
+            && 0.0 <= self.end && self.end <= 1024.0;
+        if data_ok && 0.0 < wave {
+            let left = self.end - t;
+            let by_cfl = self.cfl * self.least / wave;
+            let dt = if by_cfl < left { by_cfl } else { left };
+            if 0.0 <= dt && dt <= 1024.0 {
+                let sum = t + dt;
+                let t1 = if dt == left { self.end } else if sum < self.end { sum } else { self.end };
+                Plan { ok: -1024.0 <= t1 && t1 <= 1024.0, k: dt, t: t1 }
+            } else {
+                Plan { ok: false, k: 0.0, t }
+            }
+        } else {
+            Plan { ok: false, k: 0.0, t }
+        }
+    }
+}
+
+@@ unlimited/src/lib.rt | least_width
+#[total]
+pub fn least_width(w: &[f64]) -> f64
+    ensures { result ≡ specs.least_of (length w.now) w.now }
+{
+    let mut least = 1024.0;
+    for i in 0..w.len() {
+        if w[i] < least {
+            least = w[i];
+        }
+    }
+    least
+}
+
+@@ unlimited/src/lib.rt | same_f64
+#[total]
+pub fn same_f64(a: f64, b: f64) -> bool
+    ensures { result ≡ true → a ≡ b }
+{
+    a.to_bits() == b.to_bits()
+}
+
+@@ unlimited/src/lib.rt | cells
+#[total]
+pub fn cells<const N: usize>(a: &[f64; N]) -> [[f64; 1]; N]
+    ensures { result ≡ specs.cells a.now }
+{
+    let mut u = [[0.0; 1]; N];
+    for i in 0..N {
+        u[i] = [a[i]];
+    }
+    u
+}
+
+@@ unlimited/src/lib.rt | same_cells
+#[total]
+pub fn same_cells(u: &[[f64; 1]], table: &[f64]) -> bool
+    ensures { result ≡ true → u.now ≡ specs.cells table.now }
+{
+    let n = u.len();
+    if table.len() != n {
+        return false;
+    }
+    for i in 0..n {
+        if !same_f64(u[i][0], table[i]) {
+            return false;
+        }
+    }
+    true
+}
+
+@@ whole_square/src/main.rt | square_ok
+#[total]
+pub fn square_ok(w: &[f64; 100], start: &[f64; 100], end: &[f64; 100]) -> bool
+    ensures { result ≡ true → specs.SquareRun w.now start.now end.now }
+{
+    let mut u = cells(start);
+    let mut v = [[0.0; 1]; 100];
+    let mut f = [[0.0; 1]; 101];
+    let mut e = [[0.0; 1]; 100];
+    let space = Scheme { flux: Rusanov { model: Burgers {} }, rec: Unlimited {}, ends: Periodic {}, mesh: Widths { w } };
+    let rule = Adaptive { least: least_width(w), cfl: 0.3, end: 0.1 };
+    let done = run::<1, Scheme<Rusanov<Burgers>, Unlimited, Periodic, Widths>, ForwardEuler, Adaptive>(
+        &space, &ForwardEuler {}, &rule, 0.0, &mut u, &mut v, &mut f, &mut e, 100,
+    );
+    if !done.ok {
+        return false;
+    }
+    if done.steps != 42 {
+        return false;
+    }
+    if !same_f64(done.t, 0.1) {
+        return false;
+    }
+    same_cells(&u, end)
+}
+
+@@ whole_square/src/main.rt | main
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.SquareRun specs.widths specs.initial specs.last }
+{
+    if square_ok(&widths(), &initial(), &last()) { 0 } else { 1 }
+}
+
+@@ whole_burgers/src/main.rt | case_ok
+#[total]
+pub fn case_ok<const N: usize, const M: usize, R: Reconstruction<1> + Copy>(
+    rec: R, dx: f64, dt: f64, stop: f64, steps: u32, time: f64, start: &[f64; N], end: &[f64; N],
+) -> bool
+    ensures {
+        result ≡ true
+          → specs.CaseRun (R-Reconstruction.minus_ieee rec) (R-Reconstruction.plus_ieee rec) N dx dt stop steps time start.now end.now
+    }
+{
+    let n = start.len();
+    if M == 0 || n != M - 1 {
+        return false;
+    }
+    let mut u = cells(start);
+    let mut v = [[0.0; 1]; N];
+    let mut f = [[0.0; 1]; M];
+    let mut e = [[0.0; 1]; N];
+    let space = Scheme { flux: Rusanov { model: Burgers {} }, rec, ends: Periodic {}, mesh: Spaced { dx } };
+    let rule = FixedStep { lam: dt, dt, end: stop };
+    let done = run::<1, Scheme<Rusanov<Burgers>, R, Periodic, Spaced>, SspRk3, FixedStep>(
+        &space, &SspRk3 {}, &rule, 0.0, &mut u, &mut v, &mut f, &mut e, steps,
+    );
+    if !done.ok {
+        return false;
+    }
+    if done.steps != steps {
+        return false;
+    }
+    if !same_f64(done.t, time) {
+        return false;
+    }
+    same_cells(&u, end)
+}
+
+@@ whole_burgers/src/main.rt | main
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.FourRuns }
+{
+    if !case_ok::<27, 28, Minmod>(
+        Minmod {}, 0.037037037037037035, 0.0029663086461281744, 0.03856201239966626, 13, 0.03856201239966626, &initial_27(), &last_minmod(),
+    ) {
+        return 1;
+    }
+    if !case_ok::<27, 28, Unlimited>(
+        Unlimited {}, 0.037037037037037035, 0.0029384615384615382, 0.0382, 13, 0.0382, &initial_27(), &last_unlimited(),
+    ) {
+        return 2;
+    }
+    if !case_ok::<200, 201, Unlimited>(
+        Unlimited {}, 0.005, 0.00039996711687371664, 0.07999342337474374, 200, 0.07999342337474374, &initial_200(), &last_fixed(),
+    ) {
+        return 3;
+    }
+    if !case_ok::<200, 201, Unlimited>(
+        Unlimited {}, 0.005, 0.0003980099502487562, 0.08, 201, 0.08000000000000036, &initial_200(), &last_time(),
+    ) {
+        return 4;
+    }
+    0
+}
+
+@@ whole_gas/src/main.rt | tube
+#[total]
+pub fn tube() -> [[f64; 3]; 50]
+    ensures { result ≡ specs.tube }
+{
+    let mut u = [[0.0; 3]; 50];
+    for i in 0..50 {
+        u[i] = if i < 25 { [1.0, 0.0, 2.5] } else { [0.125, 0.0, 0.25] };
+    }
+    u
+}
+
+@@ whole_gas/src/main.rt | Tube
+#[derive(Clone, Copy)]
+pub struct Tube {
+    pub ok: bool,
+    pub u: [[f64; 3]; 50],
+}
+
+@@ whole_gas/src/main.rt | run_tube
+#[total]
+pub fn run_tube(start: &[[f64; 3]; 50]) -> Tube
+    ensures { result.ok ≡ true → specs.TubeRun start.now result.u }
+{
+    let mut u = *start;
+    let mut v = [[0.0; 3]; 50];
+    let mut f = [[0.0; 3]; 51];
+    let mut e = [[0.0; 3]; 50];
+    let space = Scheme { flux: Hll { model: Gas { gamma: 1.4 } }, rec: Minmod {}, ends: Outflow {}, mesh: Uniform {} };
+    let rule = CflRule { dx: 0.02, cfl: 0.2, end: 0.1 };
+    let done = run::<3, Scheme<Hll<Gas>, Minmod, Outflow, Uniform>, SspRk2, CflRule>(
+        &space, &SspRk2 {}, &rule, 0.0, &mut u, &mut v, &mut f, &mut e, 200,
+    );
+    if !done.ok {
+        return Tube { ok: false, u };
+    }
+    if done.steps != 51 {
+        return Tube { ok: false, u };
+    }
+    if !same_f64(done.t, 0.1) {
+        return Tube { ok: false, u };
+    }
+    Tube { ok: true, u }
+}
+
+@@ whole_gas/src/main.rt | number
+#[total]
+pub fn number(u: &[[f64; 3]; 50]) -> u64 {
+    let mut hash = 1_u64;
+    for i in 0..50 {
+        for c in 0..3 {
+            hash = hash.rotate_left(5) ^ u[i][c].to_bits();
+        }
+    }
+    let t: f64 = 0.1;
+    (hash.rotate_left(5) ^ t.to_bits()).rotate_left(5) ^ 51
+}
+
+@@ whole_gas/src/main.rt | main
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.WholeTube }
+{
+    let end = run_tube(&tube());
+    if !end.ok {
+        return 1;
+    }
+    if number(&end.u) != 12812195475053280039 {
+        return 2;
+    }
+    0
+}
+
+@@bin whole_square:blocks1d_whole_square
+
+@@bin whole_burgers:blocks1d_whole_burgers
+
+@@bin whole_gas:blocks1d_whole_gas
+
+@@neg unlimited:blocks1d_unlimited.bad_slope | unlimited/bad_slope/lib.rt | unlimited/src/lib.rt | (b - half, b + half) | (b + half, b - half) | unlimited/proofs/Lib.antt | unlimited_f64-returns
+
+@@neg unlimited:blocks1d_unlimited.bad_test | unlimited/bad_test/lib.rt | unlimited/src/lib.rt | if 0.0 <= dt && dt <= 1024.0 { | if 0.0 <= dt && dt <= 4096.0 { | unlimited/proofs/Lib.antt | impl-TimeRule-for-Adaptive-plan-returns
+
+@@neg unlimited:blocks1d_unlimited.bad_time | unlimited/bad_time/lib.rt | unlimited/src/lib.rt | let sum = t + dt; | let sum = t + left; | unlimited/proofs/Lib.antt | impl-TimeRule-for-Adaptive-plan-returns
+
+@@neg whole_square:blocks1d_whole_square.bad_end | whole_square/bad_end/main.rt | whole_square/src/main.rt | same_cells(&u, end) | true | whole_square/proofs/Lib.antt | square_ok-returns
+
+@@neg whole_burgers:blocks1d_whole_burgers.bad_end | whole_burgers/bad_end/main.rt | whole_burgers/src/main.rt | same_cells(&u, end) | true | whole_burgers/proofs/Lib.antt | case_ok-returns
+
+@@neg whole_gas:blocks1d_whole_gas.bad_steps | whole_gas/bad_steps/main.rt | whole_gas/src/main.rt | if done.steps != 51 { | if done.steps > 51 { | whole_gas/proofs/Lib.antt | run_tube-returns

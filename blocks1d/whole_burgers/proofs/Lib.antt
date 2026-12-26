@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ
+from native.List use length, replicate
+from std.List use List
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box
+from Rattle.blocks1d_whole_burgers.crate.needs {𝓁} use
+    case_ok-returns-goal, case_ok-run-done-requires-goal,
+    initial_200-returns-goal, initial_27-returns-goal, last_fixed-returns-goal, last_minmod-returns-goal, last_time-returns-goal, last_unlimited-returns-goal
+from Rattle.blocks1d_whole_burgers.specs use initial_200, initial_27, last_fixed, last_minmod, last_time, last_unlimited
+from Rattle.blocks1d_unlimited.specs use floats
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub initial_27-returns : initial_27-returns-goal
+unfolding initial_27 floats
+initial_27-returns _ = refl
+
+pub last_minmod-returns : last_minmod-returns-goal
+unfolding last_minmod floats
+last_minmod-returns _ = refl
+
+pub last_unlimited-returns : last_unlimited-returns-goal
+unfolding last_unlimited floats
+last_unlimited-returns _ = refl
+
+pub initial_200-returns : initial_200-returns-goal
+unfolding initial_200 floats
+initial_200-returns _ = refl
+
+pub last_fixed-returns : last_fixed-returns-goal
+unfolding last_fixed floats
+last_fixed-returns _ = refl
+
+pub last_time-returns : last_time-returns-goal
+unfolding last_time floats
+last_time-returns _ = refl
+
+fills : {A : Type 0} (n : ℕ) (x : A) → length (replicate n x) ≡ n
+unfolding native.List.replicate
+fills zero x = refl
+fills (suc n) x = ap suc (fills n x)
+
+pub case_ok-run-done-requires : case_ok-run-done-requires-goal
+case_ok-run-done-requires generics known =
+    let long = known.cells-u.range-length in
+    let faces : generics.M ≡ suc generics.N = omega (known.if-eq0.is, known.if-n.is, known.len-n.ensures.value, known.ranges.start-length) in
+    (fills _ _ ∙ sym long, fills _ _ ∙ faces ∙ ap suc (sym long), fills _ _ ∙ sym long, in_box _ refl refl)
+
+pub case_ok-returns : case_ok-returns-goal
+case_ok-returns generics known = grind (default_tactic)

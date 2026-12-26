@@ -1,0 +1,31 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+use Rattle.blocks1d_unlimited.crate.given {𝓁} as given
+from Rattle.blocks1d_unlimited.specs use [], at, free_minus, free_plus, least_of, row
+from native.List use length
+from std.List use ◌∷◌
+from std.Path use ◌≡◌
+
+abbrev pub impl-Reconstruction-C-for-Unlimited-traces : (generics : _) → given.impl-Reconstruction-C-for-Unlimited-traces-given generics
+impl-Reconstruction-C-for-Unlimited-traces generics = record {
+  loop-k = λ now.
+      (now.k ≤ generics.C)
+        × ((j : ℕ) → j < now.k → at now.minus j ≡ free_minus now.back now.fwd (at now.a.now j) (at now.b.now j) (at now.c.now j))
+        × ((j : ℕ) → j < now.k → at now.plus j ≡ free_plus now.back now.fwd (at now.a.now j) (at now.b.now j) (at now.c.now j));
+}
+
+abbrev pub least_width : given.least_width-given
+least_width = record {
+  loop-i = λ now. (now.i ≤ length now.w.now) × (now.least ≡ least_of now.i now.w.now);
+}
+
+abbrev pub cells : (generics : _) → given.cells-given generics
+cells generics = record {
+  loop-i = λ now. (now.i ≤ generics.N) × ((j : ℕ) → j < now.i → row now.u j ≡ at now.a.now j ∷ []);
+}
+
+abbrev pub same_cells : given.same_cells-given
+same_cells = record {
+  loop-i = λ now. (now.i ≤ now.n) × ((j : ℕ) → j < now.i → row now.u.now j ≡ at now.table.now j ∷ []);
+}

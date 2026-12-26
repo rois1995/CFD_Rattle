@@ -1,0 +1,141 @@
+//! Phase 1E: MUSCL without a limiter, a step size for cells of different widths, and the comparison of a run with a table.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_core::{Plan, TimeRule};
+use blocks1d_scheme::{Reconstruction, Traces};
+
+ghost { from std.Bool use true };
+
+/// The two values of one component: b less and plus a quarter of the sum of the two scaled differences.
+#[total]
+pub fn unlimited_f64(back: f64, fwd: f64, a: f64, b: f64, c: f64) -> (f64, f64)
+    requires {
+        specs.Size 1024 back × specs.Size 1024 fwd × specs.Size 1024 a × specs.Size 1024 b × specs.Size 1024 c
+    }
+    ensures { (result.0 ≡ specs.free_minus back fwd a b c) × (result.1 ≡ specs.free_plus back fwd a b c) }
+{
+    let half = (back * (b - a) + fwd * (c - b)) * 0.5 * 0.5;
+    (b - half, b + half)
+}
+
+/// MUSCL without a limiter: the slope is the mean of the two scaled differences. It can make new maxima.
+#[derive(Clone, Copy)]
+pub struct Unlimited {}
+
+impl<const C: usize> Reconstruction<C> for Unlimited {
+    ghost minus_ieee = { λ _ back fwd a b c. specs.tab C (λ k. specs.free_minus back fwd (specs.at a k) (specs.at b k) (specs.at c k)) };
+    ghost plus_ieee = { λ _ back fwd a b c. specs.tab C (λ k. specs.free_plus back fwd (specs.at a k) (specs.at b k) (specs.at c k)) };
+
+    #[total]
+    fn is_cell(&self) -> bool {
+        false
+    }
+
+    #[total]
+    fn traces(&self, back: f64, fwd: f64, a: &[f64; C], b: &[f64; C], c: &[f64; C]) -> Traces<C> {
+        let mut minus = [0.0; C];
+        let mut plus = [0.0; C];
+        for k in 0..C {
+            let (m, p) = unlimited_f64(back, fwd, a[k], b[k], c[k]);
+            minus[k] = m;
+            plus[k] = p;
+        }
+        Traces { minus, plus }
+    }
+}
+
+/// The time rule for a mesh where `k` is dt: dt = cfl * least / wave, or the time that is left if that is smaller.
+/// `least` is the smallest width. `plan` tests the data and the step size.
+#[derive(Clone, Copy)]
+pub struct Adaptive {
+    pub least: f64,
+    pub cfl: f64,
+    pub end: f64,
+}
+
+impl TimeRule for Adaptive {
+    ghost good_time = { λ _ t. specs.Size 1024 t };
+    ghost before_end = { λ self t. specs.less_ieee t self.end };
+    ghost lam_ieee = { λ self t wave. specs.adaptive_dt self.least self.cfl self.end t wave };
+    ghost time_ieee = { λ self t wave. specs.adaptive_time self.least self.cfl self.end t wave };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        t < self.end
+    }
+
+    #[total]
+    fn plan(&self, t: f64, wave: f64) -> Plan {
+        let data_ok = 0.0 < self.least && self.least <= 1024.0 && 0.0 <= self.cfl && self.cfl <= 1024.0
+            && 0.0 <= self.end && self.end <= 1024.0;
+        if data_ok && 0.0 < wave {
+            let left = self.end - t;
+            let by_cfl = self.cfl * self.least / wave;
+            let dt = if by_cfl < left { by_cfl } else { left };
+            if 0.0 <= dt && dt <= 1024.0 {
+                let sum = t + left;
+                let t1 = if dt == left { self.end } else if sum < self.end { sum } else { self.end };
+                Plan { ok: -1024.0 <= t1 && t1 <= 1024.0, k: dt, t: t1 }
+            } else {
+                Plan { ok: false, k: 0.0, t }
+            }
+        } else {
+            Plan { ok: false, k: 0.0, t }
+        }
+    }
+}
+
+/// The smallest of 1024 and the widths.
+#[total]
+pub fn least_width(w: &[f64]) -> f64
+    ensures { result ≡ specs.least_of (length w.now) w.now }
+{
+    let mut least = 1024.0;
+    for i in 0..w.len() {
+        if w[i] < least {
+            least = w[i];
+        }
+    }
+    least
+}
+
+// ---- A run and a table
+
+/// The same bits.
+#[total]
+pub fn same_f64(a: f64, b: f64) -> bool
+    ensures { result ≡ true → a ≡ b }
+{
+    a.to_bits() == b.to_bits()
+}
+
+/// One value per cell -> cells with one component.
+#[total]
+pub fn cells<const N: usize>(a: &[f64; N]) -> [[f64; 1]; N]
+    ensures { result ≡ specs.cells a.now }
+{
+    let mut u = [[0.0; 1]; N];
+    for i in 0..N {
+        u[i] = [a[i]];
+    }
+    u
+}
+
+/// `true` only if every cell of u has the bits of the table, and there are as many.
+#[total]
+pub fn same_cells(u: &[[f64; 1]], table: &[f64]) -> bool
+    ensures { result ≡ true → u.now ≡ specs.cells table.now }
+{
+    let n = u.len();
+    if table.len() != n {
+        return false;
+    }
+    for i in 0..n {
+        if !same_f64(u[i][0], table[i]) {
+            return false;
+        }
+    }
+    true
+}

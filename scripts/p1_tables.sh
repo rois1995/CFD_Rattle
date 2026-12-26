@@ -4,6 +4,7 @@
 # blocks1d/checks/ID.tables has one line for each table:  CASE | STEP | COLUMN | FILE | FUNCTION
 # CASE.json is in cases/ of CFD_Lean. The numbers of FUNCTION in blocks1d/FILE must be, bit for bit, the column
 # COLUMN of the snapshot of step STEP. A line  CASE | steps | N  says that the run ends at step N.
+# The contract of a table may be  ensures { result ≡ specs.FUNCTION }  and no other.
 set -euo pipefail
 
 ID="${1:?Usage: p1_tables.sh ID}"
@@ -55,7 +56,7 @@ for row in rows:
     snapshot = out / case / "snapshots" / f"solution_{int(step):06d}.csv"
     lean = [float(r[column]).hex() for r in csv.DictReader(snapshot.open())]
     source = (Path("blocks1d") / file).read_text("utf-8")
-    found = re.findall(rf"^pub fn {function}\(\) -> \[f64; (\d+)\]\s*\{{\s*\[(.*?)\]\s*\}}", source, re.S | re.M)
+    found = re.findall(rf"^pub fn {function}\(\) -> \[f64; (\d+)\](?:\s*ensures \{{ result ≡ specs\.{function} \}})?\s*\{{\s*\[(.*?)\]\s*\}}", source, re.S | re.M)
     if len(found) != 1:
         raise SystemExit(f"ERROR: expected one table {function} in {file}")
     mine = [float(x).hex() for x in found[0][1].split(",") if x.strip()]

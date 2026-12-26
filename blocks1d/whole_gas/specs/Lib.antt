@@ -1,0 +1,95 @@
+-- What exit code 0 of the shock tube means.
+from Prim.Native.Nat use suc, zero
+from native.Bool use ltb
+from RattleFloats.Ieee use binary64
+from RattleGenerated.Prelude use ⊤
+use RattleIeee.Bits as Bits
+from std.Bool use cond
+from std.List use ◌∷◌
+from Rattle.blocks1d_core.specs use less_ieee
+from Rattle.blocks1d_gas.specs use gas_fast, gas_flux, gas_good, gas_lam, gas_slow, gas_time
+from Rattle.blocks1d_hll.specs use hll_ieee, hll_speed, left_end, right_end
+from Rattle.blocks1d_scheme.specs use
+    AllGood, Float, List, Runs, Stages, State, [], at, half_f, line_left, line_right, muscl_minus, muscl_plus, new_side, one_f, tab, top_side,
+    update_ieee, zero_f, ℕ
+
+abbrev pub num : ℕ → Float
+num n = Bits.of_bits binary64 n
+
+-- 1.4
+abbrev pub gamma_f : Float
+gamma_f = num 4608983858650965606
+
+-- The HLL flux of the gas, and its speed
+abbrev pub sl : (l r : List Float) → Float
+sl l r = left_end (gas_slow gamma_f l) (gas_slow gamma_f r)
+
+abbrev pub sr : (l r : List Float) → Float
+sr l r = right_end (gas_fast gamma_f l) (gas_fast gamma_f r)
+
+abbrev pub face : (l r : List Float) → ℕ → Float
+face l r k = hll_ieee (sl l r) (sr l r) (gas_flux gamma_f l k) (gas_flux gamma_f r k) (at l k) (at r k)
+
+abbrev pub speed : (l r : List Float) → Float
+speed l r = hll_speed (sl l r) (sr l r)
+
+-- MUSCL with minmod: the values of a cell at its left and right face. The factors `back` and `fwd` are 1 for equal cells.
+abbrev pub minus : (back fwd : Float) → (a b c : List Float) → List Float
+minus back fwd a b c = tab 3 (λ k. muscl_minus back fwd (at a k) (at b k) (at c k))
+
+abbrev pub plus : (back fwd : Float) → (a b c : List Float) → List Float
+plus back fwd a b c = tab 3 (λ k. muscl_plus back fwd (at a k) (at b k) (at c k))
+
+-- The states at the two sides of face i, for n equal cells. Outside is the nearest cell.
+abbrev pub left_of : (n : ℕ) → (u : State) → ℕ → List Float
+left_of n u = line_left minus plus (λ near _. near) (λ _. one_f) (λ _. one_f) n u
+
+abbrev pub right_of : (n : ℕ) → (u : State) → ℕ → List Float
+right_of n u = line_right minus plus (λ near _. near) (λ _. one_f) (λ _. one_f) n u
+
+-- The largest speed of the n + 1 faces
+abbrev pub wave : (n : ℕ) → (u : State) → Float
+wave n u = top_side speed (left_of n u) (right_of n u) (suc n)
+
+-- Component c of the new cell i after one Euler step; k is dt / dx.
+abbrev pub new : (n : ℕ) → (k : Float) → (u : State) → (i c : ℕ) → Float
+new n k u i c = new_side (λ v right left. update_ieee k v right left) face (left_of n u) (right_of n u) u i c
+
+-- Every cell is in the domain of the gas. The mesh with equal cells asks for nothing (⊤).
+abbrev pub Good : (n : ℕ) → (u : State) → Type 0
+Good n u = ⊤ × AllGood n (gas_good gamma_f) u
+
+-- The time rule: dx = 0.02, CFL number 0.2, end time 0.1
+abbrev pub end_f : Float
+end_f = num 4591870180066957722
+
+abbrev pub lam : (t wave : Float) → Float
+lam t wave = gas_lam (num 4581421828931458171) (num 4596373779694328218) end_f t wave
+
+abbrev pub time : (t wave : Float) → Float
+time t wave = gas_time (num 4581421828931458171) (num 4596373779694328218) end_f t wave
+
+-- 51 steps of SSP-RK2 (one stage after the first Euler step) lead from the cells `start` at t = 0 to the cells u at t = 0.1.
+-- Every state is good, and every step starts before the end time.
+abbrev pub TubeRun : (start u : State) → Type 0
+TubeRun start u =
+    Runs (Good 50) (λ k v v'. Stages 3 50 (new 50 k) (Good 50) (λ _. half_f) (λ _. half_f) 1 v v')
+        (wave 50) (λ t. less_ieee t end_f) lam time 51 zero_f start end_f u
+      × Good 50 u
+
+-- f 0, …, f (n - 1)
+unfoldable pub rows : ℕ → (ℕ → List Float) → State
+rows zero f = []
+rows (suc n) f = f 0 ∷ rows n (λ i. f (suc i))
+
+-- Cell i of the start: (1, 0, 2.5) at the left and (0.125, 0, 0.25) at the right
+abbrev pub start_cell : ℕ → List Float
+start_cell i =
+    cond (ltb i 25) (num 4607182418800017408 ∷ zero_f ∷ num 4612811918334230528 ∷ [])
+      (num 4593671619917905920 ∷ zero_f ∷ num 4598175219545276416 ∷ [])
+
+abbrev pub tube : State
+tube = rows 50 start_cell
+
+abbrev pub WholeTube : Type 0
+WholeTube = (u : State) × TubeRun tube u

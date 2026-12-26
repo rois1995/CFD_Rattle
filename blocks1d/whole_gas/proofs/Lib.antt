@@ -1,0 +1,63 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌
+from native.Bool use ltb
+from native.List use length
+from RattleLanguage.Target use address_space
+from std.List use List, [], ◌∷◌
+from std.Bool use Bool, cond, false, true
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs use Float, row
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, write_row
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box
+from Rattle.blocks1d_whole_gas.crate.needs {𝓁} use
+    run_tube-returns-goal, run_tube-run-done-requires-goal, tube-loop-i-preserved-goal, tube-returns-goal
+from Rattle.blocks1d_whole_gas.specs use rows, start_cell
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+ltb_yes : (a b : ℕ) → a <ℕ b → ltb a b ≡ true
+ltb_yes a b lt = grind (lt)
+
+ltb_no : (a b : ℕ) → b ≤ℕ a → ltb a b ≡ false
+ltb_no a b le = grind (le)
+
+rows_ext : (n : ℕ) (f : ℕ → List Float) (u : List (List Float))
+    → length u ≡ n → ((k : ℕ) → k <ℕ n → row u k ≡ f k) → u ≡ rows n f
+unfolding rows
+rows_ext zero f [] _ _ = refl
+rows_ext zero f (_ ∷ _) long _ = absurd (omega long)
+rows_ext (suc n) f [] long _ = absurd (omega long)
+rows_ext (suc n) f (x ∷ u) long same =
+    ap₂ (λ a b. a ∷ b) (same 0 omega) (rows_ext n (λ i. f (suc i)) u (omega long) (λ k lt. same (suc k) (omega lt)))
+
+pick : (b c : Bool) (x y : List Float) → b ≡ c → cond b x y ≡ cond c x y
+pick b c x y is = ap (λ z. cond z x y) is
+
+pub tube-loop-i-preserved : tube-loop-i-preserved-goal
+tube-loop-i-preserved known =
+    let i = known.loop-i.i in
+    let inside = known.loop-i-test.is in
+    let next_i = count_up i 50 (address_space known.target) inside (omega (known.wide_words.address_space)) in
+    let here : known.if-i-lt25.value ≡ start_cell i =
+          elim known.if-i-lt25.branch [
+          | inl w ↦ w.value-is ∙ sym (pick _ _ _ _ (ltb_yes i 25 w.if-i-lt25.is))
+          | inr w ↦ w.value-is ∙ sym (pick _ _ _ _ (ltb_no i 25 w.if-i-lt25.is))
+          ] in
+    ( omega (next_i, inside),
+      λ k lt.
+        write_row (λ k x. x ≡ start_cell k) known.loop-i.u i _ (omega (inside, known.ranges-loop-i.u-length)) here
+          known.loop-i.invariant.1 k (omega (lt, next_i)) )
+
+pub tube-returns : tube-returns-goal
+tube-returns known =
+    let (top, all) = known.loop-i.invariant in
+    rows_ext 50 start_cell _ known.ranges-loop-i.u-length (λ k lt. all k (omega (lt, top, known.loop-i-test.is)))
+
+pub run_tube-run-done-requires : run_tube-run-done-requires-goal
+unfolding native.List.replicate
+run_tube-run-done-requires known =
+    (sym known.ranges.start-length, ap suc (sym known.ranges.start-length), sym known.ranges.start-length, in_box _ refl refl)
+
+pub run_tube-returns : run_tube-returns-goal
+run_tube-returns known = grind (default_tactic)

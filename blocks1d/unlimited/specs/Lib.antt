@@ -1,0 +1,57 @@
+-- Phase 1E: MUSCL without a limiter, the step size for cells of different widths, and tables.
+from Prim.Native.Nat use suc, zero
+from RattleFloats.Ieee use binary64
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from std.Bool use cond
+from std.List use ◌∷◌
+pub from Rattle.blocks1d_core.specs use less_ieee
+pub from Rattle.blocks1d_scheme.specs use EachSize, Factor, Float, List, Size, State, [], at, half_f, one_f, row, tab, zero_f, ℕ
+
+-- Half of the slope of a cell with value b between the values a and c. The slope is the mean of the two scaled differences.
+abbrev pub free_slope : (back fwd a b c : Float) → Float
+free_slope back fwd a b c =
+    Ieee.mul binary64
+      (Ieee.mul binary64
+        (Ieee.add binary64 (Ieee.mul binary64 back (Ieee.sub binary64 b a)) (Ieee.mul binary64 fwd (Ieee.sub binary64 c b))) half_f)
+      half_f
+
+abbrev pub free_minus : (back fwd a b c : Float) → Float
+free_minus back fwd a b c = Ieee.sub binary64 b (free_slope back fwd a b c)
+
+abbrev pub free_plus : (back fwd a b c : Float) → Float
+free_plus back fwd a b c = Ieee.add binary64 b (free_slope back fwd a b c)
+
+abbrev pub smaller_ieee : (a b : Float) → Float
+smaller_ieee a b = cond (Compare.lt a b) a b
+
+-- dt is CFL times the smallest width / wave, or the time left if that is smaller.
+abbrev pub adaptive_dt : (least cfl en t wave : Float) → Float
+adaptive_dt least cfl en t wave =
+    smaller_ieee (Ieee.div binary64 (Ieee.mul binary64 cfl least) wave) (Ieee.sub binary64 en t)
+
+-- The new time: the end itself if dt is the time left
+abbrev pub adaptive_time : (least cfl en t wave : Float) → Float
+adaptive_time least cfl en t wave =
+    cond (Compare.eq (adaptive_dt least cfl en t wave) (Ieee.sub binary64 en t)) en
+      (smaller_ieee (Ieee.add binary64 t (adaptive_dt least cfl en t wave)) en)
+
+-- 1024
+abbrev pub widest_f : Float
+widest_f = Bits.of_bits binary64 4652218415073722368
+
+-- The smallest of 1024 and the first n widths, compared one after the other
+unfoldable pub least_of : (n : ℕ) → (w : List Float) → Float
+least_of zero w = widest_f
+least_of (suc n) w = smaller_ieee (at w n) (least_of n w)
+
+-- Cells with one component
+unfoldable pub cells : List Float → State
+cells [] = []
+cells (x ∷ xs) = (x ∷ []) ∷ cells xs
+
+-- A table from its bit patterns
+unfoldable pub floats : List ℕ → List Float
+floats [] = []
+floats (n ∷ ns) = Bits.of_bits binary64 n ∷ floats ns
