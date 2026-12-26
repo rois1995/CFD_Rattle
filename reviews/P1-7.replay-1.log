@@ -1,0 +1,52 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (29 files)
+CONTRACTS_AND_SPECS_OK=PASS (52 blocks)
+SAME_TEXT[bounds/specs/Bounds.antt / blocks1d/gas/specs/Lib.antt]=PASS (4 definitions)
+NEGATIVE_DIFF_OK=PASS (7 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/bounds_run:blocks1d_bounds_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/bounds_run:blocks1d_bounds_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/bounds_run:blocks1d_bounds_run (2 packages loaded, 183 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/bounds_run:blocks1d_bounds_run up-to-date:
+  bazel-bin/blocks1d/bounds_run/blocks1d_bounds_run
+INFO: Elapsed time: 0.601s, Critical Path: 0.09s
+INFO: 1 process: 87 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[bounds_run:blocks1d_bounds_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=0s peak_combined_rss_kb=582556
+NEGATIVE_TEST[bounds:blocks1d_bounds.bad_error]=PASS (rc=1, proof impl NearModel<1> for Burgers {, bounds/bad_error/lib.rt:46-49)
+error: computed as far as they go, the two types differ only where one has `8589934592` (expected) and the other has `4294967296` (found)
+  --> blocks1d/bounds/bad_error/lib.rt:46:1
+found 1 error
+NEGATIVE_TEST[bounds:blocks1d_bounds.bad_face]=PASS (rc=1, proof impl<const C: usize, M: NearModel<C>> NearFlux<C> for Rusanov<M> {, bounds/bad_face/lib.rt:37-42)
+error: as printed, the two types first differ where one has `Rattle.blocks1d_core.crate.declarations.Rusanov-Value` (expected), right after `(self :`, and the other has `Rattle.blocks1d_core.types.Rusanov`
+  --> blocks1d/bounds/bad_face/lib.rt:37:1
+found 1 error
+NEGATIVE_TEST[bounds:blocks1d_bounds.bad_test]=PASS (rc=1, proof impl-TimeRule-for-Tested-R-plan-returns, bounds/proofs/Lib.antt:20-35)
+error: expected type `le (mul binary64 known.plan-p.result.k known.args.wave) lam_top_f ≡ true`
+  --> blocks1d/bounds/proofs/Lib.antt:25:108
+found 1 error
+NEGATIVE_TEST[bounds:blocks1d_bounds.bad_untested]=PASS (rc=1, proof run_near-returns, bounds/proofs/Lib.antt:36-44)
+error: as printed, the two types first differ where one has `λ x. generics.F-FluxBlock.good known.args.flux.now x` (expected), right after `Trajectory generics.C generics.N (`
+  --> blocks1d/bounds/proofs/Lib.antt:43:122
+found 1 error
+NEGATIVE_TEST[bounds:blocks1d_bounds.bad_totals]=PASS (rc=1, proof run_near-returns, bounds/proofs/Lib.antt:36-44)
+error: as printed, the two types differ only where one has `1` (expected), right after `TotalsNear generics.C generics.N`, and the other has `known.run.result.steps` (found)
+  --> blocks1d/bounds/proofs/Lib.antt:44:12
+found 1 error
+NEGATIVE_TEST[bounds_run:blocks1d_bounds_run.bad_number]=PASS (rc=1, proof gas_case-returns, bounds_run/proofs/Lib.antt:35-42)
+error: as printed, the two sides first differ where one has `Passes` (left), at the start, and the other has `Unit` (right)
+  --> blocks1d/bounds_run/proofs/Lib.antt:40:71
+found 1 error
+NEGATIVE_TEST[bounds_run:blocks1d_bounds_run.bad_column]=PASS (rc=1, proof main-returns, bounds_run/proofs/Lib.antt:62-88)
+error: as printed, the two types differ only where one has `1` (expected), right after `SameCells (col`, and the other has `2` (found)
+  --> blocks1d/bounds_run/proofs/Lib.antt:81:82
+found 1 error
+S1_DISK: free_4tb_start=37527470080 free_4tb_end=37527470080 free_ssd_start=71444848640 free_ssd_end=71444586496
+S1_STATUS[P1-7]=PASS
+steps 64 number 17028006434833924878 largest move of the total for each step and cell, times 2^53: 0.007874644886363637 proved: 4730
+BOUNDS_REFERENCE=PASS
