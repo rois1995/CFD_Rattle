@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.dont_write_bytecode = True  # the import of V1-5.py must leave no file in the repository
 spec = importlib.util.spec_from_file_location("formulas", ROOT / "checks/V1-5.py")
 v5 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(v5)
