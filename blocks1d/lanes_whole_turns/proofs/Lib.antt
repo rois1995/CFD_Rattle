@@ -1,0 +1,40 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.Path use refl
+from RattleFloats.Value use val
+from RattleFloats.Proofs.Real use rat_mono
+from RattleFloats.Solve.Rat use atom, follows, lin
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box
+from Rattle.blocks1d_euler.specs use TimeDomain, zero_f
+from Rattle.blocks1d_lanes_whole_turns.crate.needs {𝓁} use
+    minmod_27-turns-requires-goal, free_27-turns-requires-goal, fixed_200-turns-requires-goal, time_200-turns-requires-goal,
+    square_100-turns-requires-goal, tube_50-turns-requires-goal, euler_80-turns-requires-goal
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub minmod_27-turns-requires : minmod_27-turns-requires-goal
+minmod_27-turns-requires generics known = in_box _ refl refl
+
+pub free_27-turns-requires : free_27-turns-requires-goal
+free_27-turns-requires generics known = in_box _ refl refl
+
+pub fixed_200-turns-requires : fixed_200-turns-requires-goal
+fixed_200-turns-requires generics known = in_box _ refl refl
+
+pub time_200-turns-requires : time_200-turns-requires-goal
+time_200-turns-requires generics known = in_box _ refl refl
+
+pub square_100-turns-requires : square_100-turns-requires-goal
+square_100-turns-requires generics known = in_box _ refl refl
+
+pub tube_50-turns-requires : tube_50-turns-requires-goal
+tube_50-turns-requires generics known = in_box _ refl refl
+
+-- As in the proofs of lanes_euler
+zero_time : TimeDomain zero_f
+unfolding val
+zero_time = (tt, rat_mono _ _ (lin tt (reify atom) unfold follows in tt), rat_mono _ _ (lin tt (reify atom) unfold follows in tt))
+
+pub euler_80-turns-requires : euler_80-turns-requires-goal
+euler_80-turns-requires generics known = zero_time

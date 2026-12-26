@@ -1,0 +1,349 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library")
+
+rattle_library(
+    name = "blocks1d_lanes_whole_turns",
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/euler:blocks1d_euler",
+        "//blocks1d/gas:blocks1d_gas",
+        "//blocks1d/hll:blocks1d_hll",
+        "//blocks1d/lanes_muscl_turns:blocks1d_lanes_muscl_turns",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/unlimited:blocks1d_unlimited",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "minmod_27_scalar",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "minmod_27_scalar/main.rt",
+    specs = [],
+    srcs = ["minmod_27_scalar/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "minmod_27_four",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "minmod_27_four/main.rt",
+    specs = [],
+    srcs = ["minmod_27_four/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "minmod_27_one",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "minmod_27_one/main.rt",
+    specs = [],
+    srcs = ["minmod_27_one/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "free_27_scalar",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "free_27_scalar/main.rt",
+    specs = [],
+    srcs = ["free_27_scalar/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "free_27_four",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "free_27_four/main.rt",
+    specs = [],
+    srcs = ["free_27_four/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "free_27_one",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "free_27_one/main.rt",
+    specs = [],
+    srcs = ["free_27_one/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "fixed_200_scalar",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "fixed_200_scalar/main.rt",
+    specs = [],
+    srcs = ["fixed_200_scalar/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "fixed_200_four",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "fixed_200_four/main.rt",
+    specs = [],
+    srcs = ["fixed_200_four/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "fixed_200_one",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "fixed_200_one/main.rt",
+    specs = [],
+    srcs = ["fixed_200_one/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "time_200_scalar",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "time_200_scalar/main.rt",
+    specs = [],
+    srcs = ["time_200_scalar/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "time_200_four",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "time_200_four/main.rt",
+    specs = [],
+    srcs = ["time_200_four/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "time_200_one",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "time_200_one/main.rt",
+    specs = [],
+    srcs = ["time_200_one/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "square_100_scalar",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "square_100_scalar/main.rt",
+    specs = [],
+    srcs = ["square_100_scalar/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "square_100_four",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "square_100_four/main.rt",
+    specs = [],
+    srcs = ["square_100_four/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "square_100_one",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "square_100_one/main.rt",
+    specs = [],
+    srcs = ["square_100_one/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "tube_50_scalar",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "tube_50_scalar/main.rt",
+    specs = [],
+    srcs = ["tube_50_scalar/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "tube_50_four",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "tube_50_four/main.rt",
+    specs = [],
+    srcs = ["tube_50_four/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "tube_50_one",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "tube_50_one/main.rt",
+    specs = [],
+    srcs = ["tube_50_one/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "euler_80_scalar",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "euler_80_scalar/main.rt",
+    specs = [],
+    srcs = ["euler_80_scalar/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "euler_80_four",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "euler_80_four/main.rt",
+    specs = [],
+    srcs = ["euler_80_four/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "euler_80_one",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "euler_80_one/main.rt",
+    specs = [],
+    srcs = ["euler_80_one/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "euler_80_core",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "euler_80_core/main.rt",
+    specs = [],
+    srcs = ["euler_80_core/main.rt"],
+    deps = [
+        ":blocks1d_lanes_whole_turns",
+        "@rattle//library/std",
+    ],
+)

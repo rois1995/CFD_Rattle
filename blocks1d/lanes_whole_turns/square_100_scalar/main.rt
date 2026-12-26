@@ -1,0 +1,11 @@
+#![targets("x86_64-linux")]
+
+use blocks1d_lanes_whole_turns::{square, square_100, widths};
+
+/// The expected number was computed outside Rattle (numpy).
+#[total]
+fn main() -> u8 {
+    let w = widths();
+    let space = square(&w);
+    if square_100(&space, &w, 10000) == 12764844685100931456 { 0 } else { 1 }
+}

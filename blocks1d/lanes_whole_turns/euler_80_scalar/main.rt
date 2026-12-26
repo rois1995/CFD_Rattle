@@ -1,0 +1,10 @@
+#![targets("x86_64-linux")]
+
+use blocks1d_lanes_whole_turns::{euler_80, ring_80};
+
+/// The expected number was computed outside Rattle (numpy).
+#[total]
+fn main() -> u8 {
+    let space = ring_80();
+    if euler_80(&space, 2000) == 15634200133534146799 { 0 } else { 1 }
+}

@@ -1,0 +1,10 @@
+#![targets("x86_64-linux")]
+
+use blocks1d_lanes_whole_turns::{free_ring, time_200};
+
+/// The expected number was computed outside Rattle (numpy).
+#[total]
+fn main() -> u8 {
+    let space = free_ring(0.005);
+    if time_200(&space, 400) == 13398187933042939088 { 0 } else { 1 }
+}

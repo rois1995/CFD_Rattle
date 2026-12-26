@@ -1,0 +1,15 @@
+#![targets("x86_64-linux")]
+
+use std::marker::PhantomData;
+
+use blocks1d_lanes::Fast;
+use blocks1d_lanes_muscl::SideBlocks;
+use blocks1d_lanes_whole_turns::{free_27, free_ring};
+
+/// The expected number was computed outside Rattle (numpy).
+#[total]
+fn main() -> u8 {
+    let space = free_ring(0.037037037037037035);
+    let fast = Fast { space, loops: SideBlocks::<1, 1, f64> { lanes: PhantomData } };
+    if free_27(&fast, 40000) == 803427491854533468 { 0 } else { 1 }
+}

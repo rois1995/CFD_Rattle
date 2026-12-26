@@ -1,0 +1,15 @@
+#![targets("x86_64-linux")]
+
+use std::marker::PhantomData;
+use std::simd::Simd;
+
+use blocks1d_lanes::{Blocks, Fast};
+use blocks1d_lanes_whole_turns::{euler_80, ring_80};
+
+/// The expected number was computed outside Rattle (numpy).
+#[total]
+fn main() -> u8 {
+    let space = ring_80();
+    let fast = Fast { space, loops: Blocks::<1, 4, Simd<f64, 4>> { lanes: PhantomData } };
+    if euler_80(&fast, 2000) == 15634200133534146799 { 0 } else { 1 }
+}

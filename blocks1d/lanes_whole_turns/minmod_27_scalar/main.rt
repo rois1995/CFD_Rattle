@@ -1,0 +1,10 @@
+#![targets("x86_64-linux")]
+
+use blocks1d_lanes_whole_turns::{minmod_27, ring_27};
+
+/// The expected number was computed outside Rattle (numpy).
+#[total]
+fn main() -> u8 {
+    let space = ring_27();
+    if minmod_27(&space, 40000) == 16081143318343787424 { 0 } else { 1 }
+}

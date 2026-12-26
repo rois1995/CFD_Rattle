@@ -1,0 +1,10 @@
+#![targets("x86_64-linux")]
+
+use blocks1d_lanes_whole_turns::{tube, tube_50};
+
+/// The expected number was computed outside Rattle (numpy).
+#[total]
+fn main() -> u8 {
+    let space = tube();
+    if tube_50(&space, 2000) == 1500190497804129906 { 0 } else { 1 }
+}
