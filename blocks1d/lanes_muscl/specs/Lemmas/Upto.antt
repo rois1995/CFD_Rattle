@@ -1,0 +1,62 @@
+-- More faces of a line: one, or a whole block.
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use val
+from native.List use length, set
+from reals.Field.RatField use ℚ_field
+from std.List use List
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use upto, write_row
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of
+from Rattle.blocks1d_lanes.specs.Blocks use top_run
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use next_group
+from Rattle.blocks1d_lanes.specs.Lemmas.Top use run_ext, run_more, side_run
+from Rattle.blocks1d_lanes_muscl.specs.Blocks use Done
+from Rattle.blocks1d_scheme.specs use EachIs, Size, larger_ieee, row, zero_f
+from Rattle.blocks1d_scheme.specs.Blocks use top_side
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub zero_small : Size (2 ^ 42) zero_f
+unfolding val
+zero_small =
+    size_of (2 ^ 42) zero_f (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+mod _ (c : ℕ) (face : List Float → List Float → ℕ → Float) (speed : List Float → List Float → Float) (l r : ℕ → List Float) where
+
+  pub none_done : (f : List (List Float)) → Done c face speed l r 0 f zero_f
+  unfolding top_side
+  none_done f = (λ k lt. absurd (omega lt), λ k lt. absurd (omega lt), zero_small, refl)
+
+  -- One more face
+  pub one_done : (f : List (List Float)) (i : ℕ) (a b g : List Float) (gw w w' : Float)
+      → a ≡ l i → b ≡ r i → i <ℕ length f
+      → EachIs (2 ^ 60) c (face a b) g → Size (2 ^ 42) gw → gw ≡ speed a b
+      → Size (2 ^ 42) w' → w' ≡ larger_ieee w gw
+      → Done c face speed l r i f w → Done c face speed l r (suc i) (set f i g) w'
+  unfolding top_side
+  one_done f i a b g gw w w' a_is b_is inside made gw_in gw_is new_in new (old, speeds, _, top) =
+      let speed_is = gw_is ∙ ap₂ speed a_is b_is in
+      ( λ k lt.
+          write_row (λ k x. EachIs (2 ^ 60) c (face (l k) (r k)) x) f i g inside
+            (subst (λ z. EachIs (2 ^ 60) c (face (l i) z) g) b_is (subst (λ z. EachIs (2 ^ 60) c (face z b) g) a_is made))
+            old k lt,
+        λ k lt. upto (λ k. Size (2 ^ 42) (speed (l k) (r k))) i (subst (Size (2 ^ 42)) speed_is gw_in) speeds k lt,
+        new_in, new ∙ ap₂ larger_ieee top speed_is )
+
+  -- m more faces
+  pub block_done : (f f' : List (List Float)) (i m : ℕ) (w most w' : Float)
+      → ((j : ℕ) → j <ℕ m → EachIs (2 ^ 60) c (face (l (i + j)) (r (i + j))) (row f' (i + j)))
+      → ((j : ℕ) → j <ℕ i → row f' j ≡ row f j)
+      → ((j : ℕ) → j <ℕ m → Size (2 ^ 42) (speed (l (i + j)) (r (i + j))))
+      → most ≡ top_run (λ j. speed (l (i + j)) (r (i + j))) m
+      → Size (2 ^ 42) w' → w' ≡ larger_ieee w most
+      → Done c face speed l r i f w → Done c face speed l r (i + m) f' w'
+  block_done f f' i m w most w' made kept small most_is new_in new (old, speeds, _, top) =
+      let g : ℕ → Float = λ j. speed (l j) (r j) in
+      let sizes = next_group (λ k. Size (2 ^ 42) (speed (l k) (r k))) i m speeds small in
+      ( next_group (λ k. EachIs (2 ^ 60) c (face (l k) (r k)) (row f' k)) i m
+          (λ k lt. subst (EachIs (2 ^ 60) c (face (l k) (r k))) (sym (kept k lt)) (old k lt)) made,
+        sizes, new_in,
+        new ∙ ap₂ larger_ieee (top ∙ side_run speed l r i) most_is
+          ∙ run_more g i m (λ j lt. (sizes j lt).0) ∙ sym (side_run speed l r (i + m)) )

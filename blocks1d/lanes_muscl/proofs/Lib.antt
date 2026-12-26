@@ -1,0 +1,12 @@
+-- Phase 1C: proofs for blocks1d/lanes_muscl.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+pub mod Sides
+pub mod Blocks
+pub mod Faces
+pub mod Loops
+pub from Sides use *
+pub from Blocks use *
+pub from Faces use *
+pub from Loops use *
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic

@@ -1,0 +1,1087 @@
+# V1-5: texts, programs, times and negative tests. Read by scripts/s1_check.sh.
+
+@@ lanes/specs/Hll.antt | if_less
+abbrev pub if_less : (a b x y : Float) → Float
+if_less a b x y = cond (Compare.lt a b) x y
+
+@@ lanes/specs/Hll.antt | if_at_most
+abbrev pub if_at_most : (a b x y : Float) → Float
+if_at_most a b x y = cond (Compare.le a b) x y
+
+@@ lanes/specs/Hll.antt | Spelled
+abbrev pub Spelled : Float → Type 0
+Spelled x = T (fits binary64 x)
+
+@@ lanes/specs/Hll.antt | pair_of
+unfoldable pub pair_of : (slow fast : Float) → ℕ → Float
+pair_of slow fast zero = slow
+pair_of slow fast (suc _) = fast
+
+@@ lanes_muscl/specs/Blocks.antt | LaneSmall
+abbrev pub LaneSmall : {V : Type 0} → (lane : V → ℕ → Float) → (c : ℕ) → (xs : List V) → (k : ℕ) → Type 0
+LaneSmall {V} lane c xs k = (j : ℕ) (x : V) → j <ℕ c → get_elem? xs j ≡ some x → Size 1024 (lane x k)
+
+@@ lanes_muscl/specs/Blocks.antt | ColumnSmall
+abbrev pub ColumnSmall : (c : ℕ) → (xs : List (List Float)) → (j : ℕ) → Type 0
+ColumnSmall c xs j = (d : ℕ) → d <ℕ c → Size 1024 (at (row xs d) j)
+
+@@ lanes_muscl/specs/Blocks.antt | Done
+abbrev pub Done : (c : ℕ) → (face : List Float → List Float → ℕ → Float) → (speed : List Float → List Float → Float)
+    → (l r : ℕ → List Float) → (m : ℕ) → (f : List (List Float)) → (w : Float) → Type 0
+Done c face speed l r m f w =
+    FacesAre c face l r m f × ((i : ℕ) → i <ℕ m → Size (2 ^ 42) (speed (l i) (r i))) × Size (2 ^ 42) w × (w ≡ top_side speed l r m)
+
+@@ lanes_muscl/specs/Blocks.antt | Upto
+abbrev pub Upto : (c : ℕ) → (face : List Float → List Float → ℕ → Float) → (speed : List Float → List Float → Float)
+    → (minus plus : (back fwd : Float) → (a b c : List Float) → List Float) → (outside : (near far : List Float) → List Float)
+    → (back fwd : ℕ → Float) → (n : ℕ) → (u : List (List Float)) → (m : ℕ) → (f : List (List Float)) → (w : Float) → Type 0
+Upto c face speed minus plus outside back fwd n u =
+    Done c face speed (line_left minus plus outside back fwd n u) (line_right minus plus outside back fwd n u)
+
+@@ lanes/src/lib.rt | Choose
+pub trait Choose<const W: usize>: Roots<W> {
+    fn where_less(self, other: Self, yes: Self, no: Self) -> Self
+        ensures {
+            (k : specs.ℕ) → k < W
+              → (Self-Lanes.lane result k ≡ specs.if_less (Self-Lanes.lane self k) (Self-Lanes.lane other k) (Self-Lanes.lane yes k) (Self-Lanes.lane no k))
+                × specs.Spelled (Self-Lanes.lane self k) × specs.Spelled (Self-Lanes.lane other k)
+        };
+
+    fn where_at_most(self, other: Self, yes: Self, no: Self) -> Self
+        ensures {
+            (k : specs.ℕ) → k < W
+              → Self-Lanes.lane result k ≡ specs.if_at_most (Self-Lanes.lane self k) (Self-Lanes.lane other k) (Self-Lanes.lane yes k) (Self-Lanes.lane no k)
+        };
+
+    fn flip(self) -> Self
+        ensures { (k : specs.ℕ) → k < W → Self-Lanes.lane result k ≡ specs.neg_ieee (Self-Lanes.lane self k) };
+}
+
+@@ lanes/src/lib.rt | impl Choose<1> for f64
+impl Choose<1> for f64 {
+    #[inline]
+    #[total]
+    fn where_less(self, other: f64, yes: f64, no: f64) -> f64 {
+        if self < other { yes } else { no }
+    }
+
+    #[inline]
+    #[total]
+    fn where_at_most(self, other: f64, yes: f64, no: f64) -> f64 {
+        if self <= other { yes } else { no }
+    }
+
+    #[inline]
+    #[total]
+    fn flip(self) -> f64 {
+        -self
+    }
+}
+
+@@ lanes/src/lib.rt | impl Choose<4> for Simd<f64, 4>
+impl Choose<4> for Simd<f64, 4> {
+    #[inline]
+    #[total]
+    fn where_less(self, other: Simd<f64, 4>, yes: Simd<f64, 4>, no: Simd<f64, 4>) -> Simd<f64, 4> {
+        self.simd_lt(other).select(yes, no)
+    }
+
+    #[inline]
+    #[total]
+    fn where_at_most(self, other: Simd<f64, 4>, yes: Simd<f64, 4>, no: Simd<f64, 4>) -> Simd<f64, 4> {
+        self.simd_le(other).select(yes, no)
+    }
+
+    #[inline]
+    #[total]
+    fn flip(self) -> Simd<f64, 4> {
+        -self
+    }
+}
+
+@@ lanes/src/lib.rt | greater_of
+#[inline]
+#[total]
+pub fn greater_of<const W: usize, V: Choose<W>>(a: V, b: V) -> V
+    ensures { (k : specs.ℕ) → k < W → V-Lanes.lane result k ≡ specs.max_ieee (V-Lanes.lane a k) (V-Lanes.lane b k) }
+{
+    a.where_at_most(b, b, a)
+}
+
+@@ lanes/src/lib.rt | lesser_of
+#[inline]
+#[total]
+pub fn lesser_of<const W: usize, V: Choose<W>>(a: V, b: V) -> V
+    ensures { (k : specs.ℕ) → k < W → V-Lanes.lane result k ≡ specs.min_ieee (V-Lanes.lane a k) (V-Lanes.lane b k) }
+{
+    greater_of::<W, V>(a.flip(), b.flip()).flip()
+}
+
+@@ lanes/src/lib.rt | hll_lanes
+#[inline]
+#[total]
+pub fn hll_lanes<const W: usize, V: Choose<W>>(sl: V, sr: V, f_l: V, f_r: V, u_l: V, u_r: V) -> V
+    requires {
+        (k : specs.ℕ) → k < W
+          → (specs.Size (2 ^ 42) (V-Lanes.lane sl k) × specs.not_less specs.zero_r (specs.real (V-Lanes.lane sl k)))
+            × (specs.Size (2 ^ 42) (V-Lanes.lane sr k) × specs.not_less (specs.real (V-Lanes.lane sr k)) specs.zero_r)
+            × specs.Size (2 ^ 42) (V-Lanes.lane f_l k) × specs.Size (2 ^ 42) (V-Lanes.lane f_r k)
+            × specs.Size 1024 (V-Lanes.lane u_l k) × specs.Size 1024 (V-Lanes.lane u_r k)
+    }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → specs.Size (2 ^ 60) (V-Lanes.lane result k)
+            × (V-Lanes.lane result k
+              ≡ specs.hll_ieee (V-Lanes.lane sl k) (V-Lanes.lane sr k) (V-Lanes.lane f_l k) (V-Lanes.lane f_r k)
+                (V-Lanes.lane u_l k) (V-Lanes.lane u_r k))
+    }
+{
+    let gap = sr.minus(sl);
+    let by = sl.where_less(sr, gap, V::all(1.0));
+    let left = sr.times(f_l);
+    let right = sl.times(f_r);
+    let both = left.minus(right);
+    let ends = sl.times(sr);
+    let jump = u_r.minus(u_l);
+    let moved = ends.times(jump);
+    let top = both.plus(moved);
+    let mean = top.over(by);
+    sl.where_less(sr, mean, f_l)
+}
+
+@@ lanes/src/lib.rt | LaneSignals
+pub trait LaneSignals<const C: usize, const W: usize, V: Wide<W>>: LaneModel<C, W, V> + Signals<C> {
+    fn ends(&self, u: &[V; C]) -> [V; 2]
+        requires {
+            (k : specs.ℕ) → k < W
+              → (v : specs.List specs.Float) × Self-ModelBlock.good self.now v × specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+        }
+        ensures {
+            (k : specs.ℕ) (v : specs.List specs.Float) → k < W
+              → Self-ModelBlock.good self.now v → specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+              → specs.LaneHolds (2 ^ 42) V-Lanes.lane 2 result k (specs.pair_of (Self-Signals.slow self.now v) (Self-Signals.fast self.now v))
+        };
+}
+
+@@ lanes/src/lib.rt | impl<const W: usize, V: Wide<W>> LaneSignals<1, W, V> for Burgers
+impl<const W: usize, V: Wide<W>> LaneSignals<1, W, V> for Burgers {
+    #[inline]
+    #[total]
+    fn ends(&self, u: &[V; 1]) -> [V; 2] {
+        [u[0], u[0]]
+    }
+}
+
+@@ lanes/src/lib.rt | impl<const W: usize, V: Roots<W>> LaneSignals<3, W, V> for Gas
+impl<const W: usize, V: Roots<W>> LaneSignals<3, W, V> for Gas {
+    #[inline]
+    #[total]
+    fn ends(&self, u: &[V; 3]) -> [V; 2] {
+        let r = u[0];
+        let m = u[1];
+        let e = u[2];
+        let vel = m.over(r);
+        let p = gas_pressure::<W, V>(self.gamma, r, m, e);
+        let heat = V::all(self.gamma).times(p);
+        let ratio = heat.over(r);
+        let sound = ratio.root();
+        [vel.minus(sound), vel.plus(sound)]
+    }
+}
+
+@@ lanes/src/lib.rt | impl<const C: usize, const W: usize, V: Choose<W>, M: LaneSignals<C, W, V>> LaneFlux<C, 2, W, V> for Hll<M>
+impl<const C: usize, const W: usize, V: Choose<W>, M: LaneSignals<C, W, V>> LaneFlux<C, 2, W, V> for Hll<M> {
+    ghost gives = { λ it v. M-ModelBlock.flux_ieee it.model v };
+    ghost signals = { λ it v. specs.pair_of (M-Signals.slow it.model v) (M-Signals.fast it.model v) };
+
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; C]) -> bool {
+        self.model.tests(u)
+    }
+
+    #[inline]
+    #[total]
+    fn cells(&self, u: &[V; C]) -> Given<C, 2, V> {
+        let it = self.model.cells(u);
+        Given { flux: it.flux, signals: self.model.ends(u) }
+    }
+
+    #[inline]
+    #[total]
+    fn join(&self, l: &[V; C], r: &[V; C], a: &Given<C, 2, V>, b: &Given<C, 2, V>) -> LaneCell<C, V> {
+        let zero = V::all(0.0);
+        let sl = lesser_of::<W, V>(zero, lesser_of::<W, V>(a.signals[0], b.signals[0]));
+        let sr = greater_of::<W, V>(zero, greater_of::<W, V>(a.signals[1], b.signals[1]));
+        let mut flux = a.flux;
+        for c in 0..C {
+            flux[c] = hll_lanes::<W, V>(sl, sr, a.flux[c], b.flux[c], l[c], r[c]);
+        }
+        LaneCell { flux, wave: greater_of::<W, V>(sl.flip(), sr) }
+    }
+}
+
+@@ lanes_muscl/src/lib.rt | LaneSides
+#[derive(Clone, Copy)]
+pub struct LaneSides<const C: usize, V> {
+    pub minus: [V; C],
+    pub plus: [V; C],
+}
+
+@@ lanes_muscl/src/lib.rt | LaneRec
+pub trait LaneRec<const C: usize, const W: usize, V: Wide<W>>: Reconstruction<C> {
+    fn sides(&self, back: V, fwd: V, a: &[V; C], b: &[V; C], c: &[V; C]) -> LaneSides<C, V>
+        requires {
+            (k : specs.ℕ) → k < W
+              → specs.Size 1024 (V-Lanes.lane back k) × specs.Size 1024 (V-Lanes.lane fwd k)
+                × specs.LaneSmall V-Lanes.lane C a.now k × specs.LaneSmall V-Lanes.lane C b.now k × specs.LaneSmall V-Lanes.lane C c.now k
+        }
+        ensures {
+            (k : specs.ℕ) (p q r : specs.List specs.Float) → k < W
+              → specs.LaneIs V-Lanes.lane C a.now k (specs.at p) → specs.LaneIs V-Lanes.lane C b.now k (specs.at q)
+              → specs.LaneIs V-Lanes.lane C c.now k (specs.at r)
+              → specs.LaneIs V-Lanes.lane C result.minus k
+                  (specs.at (Self-Reconstruction.minus_ieee self.now (V-Lanes.lane back k) (V-Lanes.lane fwd k) p q r))
+                × specs.LaneIs V-Lanes.lane C result.plus k
+                  (specs.at (Self-Reconstruction.plus_ieee self.now (V-Lanes.lane back k) (V-Lanes.lane fwd k) p q r))
+        };
+}
+
+@@ lanes_muscl/src/lib.rt | Pair
+#[derive(Clone, Copy)]
+pub struct Pair<V> {
+    pub minus: V,
+    pub plus: V,
+}
+
+@@ lanes_muscl/src/lib.rt | minmod_lanes
+#[inline]
+#[total]
+pub fn minmod_lanes<const W: usize, V: Choose<W>>(a: V, b: V) -> V
+    requires { (k : specs.ℕ) → k < W → specs.Size (2 ^ 24) (V-Lanes.lane a k) × specs.Size (2 ^ 24) (V-Lanes.lane b k) }
+    ensures { (k : specs.ℕ) → k < W → V-Lanes.lane result k ≡ specs.minmod_ieee (V-Lanes.lane a k) (V-Lanes.lane b k) }
+{
+    let zero = V::all(0.0);
+    let up = greater_of::<W, V>(zero, lesser_of::<W, V>(a, b));
+    let down = lesser_of::<W, V>(zero, greater_of::<W, V>(a, b));
+    up.plus(down)
+}
+
+@@ lanes_muscl/src/lib.rt | muscl_lanes
+#[inline]
+#[total]
+pub fn muscl_lanes<const W: usize, V: Choose<W>>(back: V, fwd: V, a: V, b: V, c: V) -> Pair<V>
+    requires {
+        (k : specs.ℕ) → k < W
+          → specs.Size 1024 (V-Lanes.lane back k) × specs.Size 1024 (V-Lanes.lane fwd k)
+            × specs.Size 1024 (V-Lanes.lane a k) × specs.Size 1024 (V-Lanes.lane b k) × specs.Size 1024 (V-Lanes.lane c k)
+    }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → (V-Lanes.lane result.minus k
+              ≡ specs.muscl_minus (V-Lanes.lane back k) (V-Lanes.lane fwd k) (V-Lanes.lane a k) (V-Lanes.lane b k) (V-Lanes.lane c k))
+            × (V-Lanes.lane result.plus k
+              ≡ specs.muscl_plus (V-Lanes.lane back k) (V-Lanes.lane fwd k) (V-Lanes.lane a k) (V-Lanes.lane b k) (V-Lanes.lane c k))
+    }
+{
+    let low = back.times(b.minus(a));
+    let high = fwd.times(c.minus(b));
+    let half = minmod_lanes::<W, V>(low, high).times(V::all(0.5));
+    Pair { minus: b.minus(half), plus: b.plus(half) }
+}
+
+@@ lanes_muscl/src/lib.rt | free_lanes
+#[inline]
+#[total]
+pub fn free_lanes<const W: usize, V: Wide<W>>(back: V, fwd: V, a: V, b: V, c: V) -> Pair<V>
+    requires {
+        (k : specs.ℕ) → k < W
+          → specs.Size 1024 (V-Lanes.lane back k) × specs.Size 1024 (V-Lanes.lane fwd k)
+            × specs.Size 1024 (V-Lanes.lane a k) × specs.Size 1024 (V-Lanes.lane b k) × specs.Size 1024 (V-Lanes.lane c k)
+    }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → (V-Lanes.lane result.minus k
+              ≡ specs.free_minus (V-Lanes.lane back k) (V-Lanes.lane fwd k) (V-Lanes.lane a k) (V-Lanes.lane b k) (V-Lanes.lane c k))
+            × (V-Lanes.lane result.plus k
+              ≡ specs.free_plus (V-Lanes.lane back k) (V-Lanes.lane fwd k) (V-Lanes.lane a k) (V-Lanes.lane b k) (V-Lanes.lane c k))
+    }
+{
+    let low = back.times(b.minus(a));
+    let high = fwd.times(c.minus(b));
+    let mean = low.plus(high).times(V::all(0.5));
+    let half = mean.times(V::all(0.5));
+    Pair { minus: b.minus(half), plus: b.plus(half) }
+}
+
+@@ lanes_muscl/src/lib.rt | impl<const C: usize, const W: usize, V: Choose<W>> LaneRec<C, W, V> for Minmod
+impl<const C: usize, const W: usize, V: Choose<W>> LaneRec<C, W, V> for Minmod {
+    #[inline]
+    #[total]
+    fn sides(&self, back: V, fwd: V, a: &[V; C], b: &[V; C], c: &[V; C]) -> LaneSides<C, V> {
+        let mut minus = *b;
+        let mut plus = *b;
+        for d in 0..C {
+            let it = muscl_lanes::<W, V>(back, fwd, a[d], b[d], c[d]);
+            minus[d] = it.minus;
+            plus[d] = it.plus;
+        }
+        LaneSides { minus, plus }
+    }
+}
+
+@@ lanes_muscl/src/lib.rt | impl<const C: usize, const W: usize, V: Wide<W>> LaneRec<C, W, V> for Unlimited
+impl<const C: usize, const W: usize, V: Wide<W>> LaneRec<C, W, V> for Unlimited {
+    #[inline]
+    #[total]
+    fn sides(&self, back: V, fwd: V, a: &[V; C], b: &[V; C], c: &[V; C]) -> LaneSides<C, V> {
+        let mut minus = *b;
+        let mut plus = *b;
+        for d in 0..C {
+            let it = free_lanes::<W, V>(back, fwd, a[d], b[d], c[d]);
+            minus[d] = it.minus;
+            plus[d] = it.plus;
+        }
+        LaneSides { minus, plus }
+    }
+}
+
+@@ lanes_muscl/src/lib.rt | factors_of
+#[inline]
+#[total]
+pub fn factors_of<M: Mesh>(mesh: &M, n: usize, i: usize, count: usize, back: &mut [f64; 72], fwd: &mut [f64; 72])
+    requires { M-Mesh.good mesh.now n × (i + count ≤ n) × (count ≤ 72) }
+    ensures {
+        (j : specs.ℕ) → j < count
+          → (specs.Size 1024 (specs.at back.new j) × (specs.at back.new j ≡ M-Mesh.back mesh.now n (i + j)))
+            × (specs.Size 1024 (specs.at fwd.new j) × (specs.at fwd.new j ≡ M-Mesh.fwd mesh.now n (i + j)))
+    }
+{
+    for j in 0..count {
+        let (low, high) = mesh.factors(n, i + j);
+        back[j] = low;
+        fwd[j] = high;
+    }
+}
+
+@@ lanes_muscl/src/lib.rt | sides_all
+#[inline]
+#[total]
+pub fn sides_all<const C: usize, const W: usize, V: Wide<W>, R: LaneRec<C, W, V>>(
+    rec: &R, u: &[[f64; 72]; C], back: &[f64; 72], fwd: &[f64; 72], groups: usize, minus: &mut [[f64; 72]; C], plus: &mut [[f64; 72]; C],
+)
+    requires {
+        (groups * W ≤ 64)
+          × ((j : specs.ℕ) → j < groups * W + 2 → specs.ColumnSmall C u.now j)
+          × ((j : specs.ℕ) → j < groups * W → specs.Size 1024 (specs.at back.now j) × specs.Size 1024 (specs.at fwd.now j))
+    }
+    ensures {
+        (j : specs.ℕ) (p q r : specs.List specs.Float) → j < groups * W
+          → specs.ColumnIs C u.now j (specs.at p) → specs.ColumnIs C u.now (suc j) (specs.at q) → specs.ColumnIs C u.now (suc (suc j)) (specs.at r)
+          → specs.ColumnIs C minus.new j (specs.at (R-Reconstruction.minus_ieee rec.now (specs.at back.now j) (specs.at fwd.now j) p q r))
+            × specs.ColumnIs C plus.new j (specs.at (R-Reconstruction.plus_ieee rec.now (specs.at back.now j) (specs.at fwd.now j) p q r))
+    }
+{
+    for b in 0..groups {
+        let i = b * W;
+        let left = fetch::<C, 72, W, V>(u, i);
+        let here = fetch::<C, 72, W, V>(u, i + 1);
+        let right = fetch::<C, 72, W, V>(u, i + 2);
+        let it = rec.sides(V::take::<72>(back, i), V::take::<72>(fwd, i), &left, &here, &right);
+        put::<C, 72, W, V>(&it.minus, minus, i);
+        put::<C, 72, W, V>(&it.plus, plus, i);
+    }
+}
+
+@@ lanes_muscl/src/lib.rt | states
+#[inline]
+#[total]
+pub fn states<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>, R: LaneRec<C, W, V>, E: Ends<C>, M: Mesh>(
+    space: &Scheme<F, R, E, M>, u: &[[f64; C]], i: usize, groups: usize, cu: &mut [[f64; 72]; C], back: &mut [f64; 72],
+    fwd: &mut [f64; 72], minus: &mut [[f64; 72]; C], plus: &mut [[f64; 72]; C],
+) -> bool
+    requires {
+        specs.Divides W × (groups * W ≤ 64) × (1 ≤ i) × (i + groups * W < length u.now)
+          × M-Mesh.good space.now.mesh (length u.now) × specs.AllGood (length u.now) (F-FluxBlock.good space.now.flux) u.now
+    }
+    ensures {
+        ((j : specs.ℕ) → j < groups * W
+          → specs.ColumnIs C minus.new j
+              (specs.at (specs.trace (R-Reconstruction.minus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+                (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now (i + j)))
+            × specs.ColumnIs C plus.new j
+              (specs.at (specs.trace (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+                (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now (i + j))))
+          × (result ≡ true → (j : specs.ℕ) → j < groups * W
+            → F-FluxBlock.good space.now.flux
+                (specs.trace (R-Reconstruction.minus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+                  (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now (i + j))
+              × F-FluxBlock.good space.now.flux
+                (specs.trace (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+                  (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now (i + j)))
+    }
+{
+    gather::<C>(u, i - 1, groups * W + 2, cu);
+    factors_of::<M>(&space.mesh, u.len(), i, groups * W, back, fwd);
+    sides_all::<C, W, V, R>(&space.rec, cu, back, fwd, groups, minus, plus);
+    let low = test_all::<C, S, W, V, F>(&space.flux, minus, groups);
+    let high = test_all::<C, S, W, V, F>(&space.flux, plus, groups);
+    low && high
+}
+
+@@ lanes_muscl/src/lib.rt | join_sides
+#[inline]
+#[total]
+pub fn join_sides<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>>(
+    flux: &F, ul: &[[f64; 72]; C], fl: &[[f64; 72]; C], sl: &[[f64; 72]; S], ur: &[[f64; 72]; C], fr: &[[f64; 72]; C],
+    sr: &[[f64; 72]; S], groups: usize, face: &mut [[f64; 64]; C], wave: &mut [f64; 64],
+)
+    requires {
+        specs.Divides W × (groups * W ≤ 64)
+          × ((j : specs.ℕ) → j < groups * W
+            → (v : specs.List specs.Float)
+              × specs.CellIs C S (F-FluxBlock.good flux.now) (F-LaneFlux.gives flux.now) (F-LaneFlux.signals flux.now) ul.now fl.now sl.now j v)
+          × ((j : specs.ℕ) → j < groups * W
+            → (v : specs.List specs.Float)
+              × specs.CellIs C S (F-FluxBlock.good flux.now) (F-LaneFlux.gives flux.now) (F-LaneFlux.signals flux.now) ur.now fr.now sr.now (suc j) v)
+    }
+    ensures {
+        (j : specs.ℕ) (p q : specs.List specs.Float) → j < groups * W
+          → specs.CellIs C S (F-FluxBlock.good flux.now) (F-LaneFlux.gives flux.now) (F-LaneFlux.signals flux.now) ul.now fl.now sl.now j p
+          → specs.CellIs C S (F-FluxBlock.good flux.now) (F-LaneFlux.gives flux.now) (F-LaneFlux.signals flux.now) ur.now fr.now sr.now (suc j) q
+          → specs.ColumnHolds (2 ^ 60) C face.new j (F-FluxBlock.face_ieee flux.now p q)
+            × specs.Size (2 ^ 42) (specs.at wave.new j) × (specs.at wave.new j ≡ F-FluxBlock.speed_ieee flux.now p q)
+    }
+{
+    for b in 0..groups {
+        let i = b * W;
+        let a = Given { flux: fetch::<C, 72, W, V>(fl, i), signals: fetch::<S, 72, W, V>(sl, i) };
+        let b = Given { flux: fetch::<C, 72, W, V>(fr, i + 1), signals: fetch::<S, 72, W, V>(sr, i + 1) };
+        let it = flux.join(&fetch::<C, 72, W, V>(ul, i), &fetch::<C, 72, W, V>(ur, i + 1), &a, &b);
+        put::<C, 64, W, V>(&it.flux, face, i);
+        it.wave.store::<64>(wave, i);
+    }
+}
+
+@@ lanes_muscl/src/lib.rt | fewer
+#[inline]
+#[total]
+pub fn fewer(a: usize, b: usize) -> usize
+    ensures { (result ≤ a) × (result ≤ b) × ((c : specs.ℕ) → c ≤ a → c ≤ b → c ≤ result) }
+{
+    if a < b { a } else { b }
+}
+
+@@ lanes_muscl/src/lib.rt | few_faces
+#[total]
+pub fn few_faces<const C: usize, F: FluxBlock<C>, R: Reconstruction<C>, E: Ends<C>, M: Mesh>(
+    space: &Scheme<F, R, E, M>, u: &[[f64; C]], from: usize, to: usize, start: f64, f: &mut [[f64; C]],
+) -> Speeds
+    requires {
+        M-Mesh.good space.now.mesh (length u.now) × specs.AllGood (length u.now) (F-FluxBlock.good space.now.flux) u.now
+          × (length f.old ≡ suc (length u.now)) × (1 ≤ from) × (from ≤ to) × (to ≤ length u.now)
+          × specs.Upto C (F-FluxBlock.face_ieee space.now.flux) (F-FluxBlock.speed_ieee space.now.flux)
+              (R-Reconstruction.minus_ieee space.now.rec) (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+              (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now from f.old start
+    }
+    ensures {
+        result.ok ≡ true
+          → specs.Upto C (F-FluxBlock.face_ieee space.now.flux) (F-FluxBlock.speed_ieee space.now.flux)
+              (R-Reconstruction.minus_ieee space.now.rec) (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+              (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now to f.new result.wave
+    }
+{
+    let first = sides_of::<C, F, R, E, M>(space, u, from - 1);
+    if !first.ok {
+        return Speeds { ok: false, wave: 0.0 };
+    }
+    let mut left = first.plus;
+    let mut wave = start;
+    for i in from..to {
+        let t = sides_of::<C, F, R, E, M>(space, u, i);
+        if !t.ok {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let g = space.flux.face(&left, &t.minus);
+        f[i] = g.flux;
+        wave = larger(wave, g.wave);
+        left = t.plus;
+    }
+    Speeds { ok: true, wave }
+}
+
+@@ lanes_muscl/src/lib.rt | Room
+#[derive(Clone, Copy)]
+pub struct Room<const C: usize, const S: usize> {
+    pub cells: [[f64; 72]; C],
+    pub back: [f64; 72],
+    pub fwd: [f64; 72],
+    pub minus: [[f64; 72]; C],
+    pub plus: [[f64; 72]; C],
+    pub plus_flux: [[f64; 72]; C],
+    pub plus_signals: [[f64; 72]; S],
+    pub minus_flux: [[f64; 72]; C],
+    pub minus_signals: [[f64; 72]; S],
+    pub face: [[f64; 64]; C],
+    pub speeds: [f64; 64],
+}
+
+@@ lanes_muscl/src/lib.rt | some_faces
+#[inline]
+#[total]
+pub fn some_faces<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>, R: LaneRec<C, W, V>, E: Ends<C>, M: Mesh>(
+    space: &Scheme<F, R, E, M>, u: &[[f64; C]], at: usize, groups: usize, start: f64, room: &mut Room<C, S>, f: &mut [[f64; C]],
+) -> Speeds
+    requires {
+        (M-Mesh.good space.now.mesh (length u.now) × specs.AllGood (length u.now) (F-FluxBlock.good space.now.flux) u.now)
+          × (length f.old ≡ suc (length u.now)) × specs.Divides W × (groups * W + W ≤ 64) × (2 ≤ at) × (at + (groups * W + W) ≤ length u.now)
+          × specs.Upto C (F-FluxBlock.face_ieee space.now.flux) (F-FluxBlock.speed_ieee space.now.flux)
+              (R-Reconstruction.minus_ieee space.now.rec) (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+              (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now at f.old start
+    }
+    ensures {
+        result.ok ≡ true
+          → specs.Upto C (F-FluxBlock.face_ieee space.now.flux) (F-FluxBlock.speed_ieee space.now.flux)
+              (R-Reconstruction.minus_ieee space.now.rec) (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+              (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now (at + groups * W) f.new result.wave
+    }
+{
+    let inside = states::<C, S, W, V, F, R, E, M>(
+        space, u, at - 1, groups + 1, &mut room.cells, &mut room.back, &mut room.fwd, &mut room.minus, &mut room.plus,
+    );
+    if !inside {
+        return Speeds { ok: false, wave: 0.0 };
+    }
+    fill::<C, S, W, V, F>(&space.flux, &room.plus, groups, &mut room.plus_flux, &mut room.plus_signals);
+    fill::<C, S, W, V, F>(&space.flux, &room.minus, groups, &mut room.minus_flux, &mut room.minus_signals);
+    join_sides::<C, S, W, V, F>(
+        &space.flux, &room.plus, &room.plus_flux, &room.plus_signals, &room.minus, &room.minus_flux, &room.minus_signals, groups,
+        &mut room.face, &mut room.speeds,
+    );
+    scatter::<C>(&room.face, groups * W, f, at);
+    Speeds { ok: true, wave: larger(start, largest::<W, V>(&room.speeds, groups)) }
+}
+
+@@ lanes_muscl/src/lib.rt | inner_faces
+#[total]
+pub fn inner_faces<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>, R: LaneRec<C, W, V>, E: Ends<C>, M: Mesh>(
+    space: &Scheme<F, R, E, M>, u: &[[f64; C]], start: f64, f: &mut [[f64; C]],
+) -> Speeds
+    requires {
+        (M-Mesh.good space.now.mesh (length u.now) × specs.AllGood (length u.now) (F-FluxBlock.good space.now.flux) u.now)
+          × (length f.old ≡ suc (length u.now)) × (1 ≤ length u.now)
+          × specs.Upto C (F-FluxBlock.face_ieee space.now.flux) (F-FluxBlock.speed_ieee space.now.flux)
+              (R-Reconstruction.minus_ieee space.now.rec) (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+              (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now 1 f.old start
+    }
+    ensures {
+        result.ok ≡ true
+          → specs.Upto C (F-FluxBlock.face_ieee space.now.flux) (F-FluxBlock.speed_ieee space.now.flux)
+              (R-Reconstruction.minus_ieee space.now.rec) (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+              (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now (length u.now) f.new result.wave
+    }
+{
+    let n = u.len();
+    let mut at = fewer(n, 2);
+    let first = few_faces::<C, F, R, E, M>(space, u, 1, at, start, f);
+    if !first.ok {
+        return Speeds { ok: false, wave: 0.0 };
+    }
+    let mut wave = first.wave;
+    if divides(W) {
+        let mut room = Room {
+            cells: [[0.0; 72]; C],
+            back: [0.0; 72],
+            fwd: [0.0; 72],
+            minus: [[0.0; 72]; C],
+            plus: [[0.0; 72]; C],
+            plus_flux: [[0.0; 72]; C],
+            plus_signals: [[0.0; 72]; S],
+            minus_flux: [[0.0; 72]; C],
+            minus_signals: [[0.0; 72]; S],
+            face: [[0.0; 64]; C],
+            speeds: [0.0; 64],
+        };
+        for round in 0..n / 32 + 1 {
+            let groups = fewer((n - at) / W, 64 / W);
+            if at >= 2 && groups >= 2 {
+                let it = some_faces::<C, S, W, V, F, R, E, M>(space, u, at, groups - 1, wave, &mut room, f);
+                if !it.ok {
+                    return Speeds { ok: false, wave: 0.0 };
+                }
+                wave = it.wave;
+                at += (groups - 1) * W;
+            }
+        }
+    }
+    few_faces::<C, F, R, E, M>(space, u, at, n, wave, f)
+}
+
+@@ lanes_muscl/src/lib.rt | SideBlocks
+#[derive(Clone, Copy)]
+pub struct SideBlocks<const S: usize, const W: usize, V> {
+    pub lanes: PhantomData<V>,
+}
+
+@@ lanes_muscl/src/lib.rt | impl<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>, R: LaneRec<C, W, V>, E: Ends<C>, M: Mesh>
+impl<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>, R: LaneRec<C, W, V>, E: Ends<C>, M: Mesh>
+    Loops<C, Scheme<F, R, E, M>> for SideBlocks<S, W, V>
+{
+    #[total]
+    fn check(&self, space: &Scheme<F, R, E, M>, u: &[[f64; C]]) -> bool {
+        let n = u.len();
+        let mut ok = space.mesh.check(n);
+        let mut at = 0;
+        if divides(W) {
+            let mut cells = [[0.0; 72]; C];
+            for round in 0..n / 64 + 1 {
+                let groups = fewer((n - at) / W, 64 / W);
+                gather::<C>(u, at, groups * W, &mut cells);
+                if !test_all::<C, S, W, V, F>(&space.flux, &cells, groups) {
+                    ok = false;
+                }
+                at += groups * W;
+            }
+        }
+        for i in at..n {
+            if !space.flux.check(&u[i]) {
+                ok = false;
+            }
+        }
+        ok
+    }
+
+    #[total]
+    fn faces(&self, space: &Scheme<F, R, E, M>, u: &[[f64; C]], f: &mut [[f64; C]]) -> Speeds {
+        let n = u.len();
+        if n == 0 {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let first = sides_of::<C, F, R, E, M>(space, u, 0);
+        let last = sides_of::<C, F, R, E, M>(space, u, n - 1);
+        let still_first = space.rec.traces(1.0, 1.0, &u[0], &u[0], &u[0]);
+        let still_last = space.rec.traces(1.0, 1.0, &u[n - 1], &u[n - 1], &u[n - 1]);
+        let start = space.ends.outside(&still_first.plus, &last.plus);
+        let end = space.ends.outside(&still_last.minus, &first.minus);
+        if !first.ok {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        if !last.ok {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        if !space.flux.check(&start) {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        if !space.flux.check(&end) {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let g = space.flux.face(&start, &first.minus);
+        f[0] = g.flux;
+        let inner = inner_faces::<C, S, W, V, F, R, E, M>(space, u, larger(0.0, g.wave), f);
+        if !inner.ok {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let g = space.flux.face(&last.plus, &end);
+        f[n] = g.flux;
+        Speeds { ok: true, wave: larger(inner.wave, g.wave) }
+    }
+}
+
+@@ lanes_muscl_run/src/main.rt | both
+#[total]
+pub fn both<const C: usize, S: Space<C>, L: Loops<C, S>, K: Method, R: TimeRule>(
+    fast: &Fast<S, L>, method: &K, rule: &R, t0: f64, start: &[[f64; C]],
+) -> u64
+    requires { R-TimeRule.good_time rule.now t0 }
+{
+    let n = start.len();
+    if n == 0 || n > 5000 {
+        return 0;
+    }
+    let mut u = vec![[0.0; C]; n];
+    let mut v = vec![[0.0; C]; n];
+    let mut w = vec![[0.0; C]; n];
+    let mut f = vec![[0.0; C]; n + 1];
+    let mut e = vec![[0.0; C]; n];
+    u.copy_from_slice(start);
+    v.copy_from_slice(start);
+    let a = run::<C, S, K, R>(&fast.space, method, rule, t0, &mut u, &mut w, &mut f, &mut e, 1000);
+    let b = run::<C, Fast<S, L>, K, R>(fast, method, rule, t0, &mut v, &mut w, &mut f, &mut e, 1000);
+    if !a.ok || !b.ok || a.steps != b.steps || a.t.to_bits() != b.t.to_bits() {
+        return 0;
+    }
+    for i in 0..n {
+        for c in 0..C {
+            if u[i][c].to_bits() != v[i][c].to_bits() {
+                return 0;
+            }
+        }
+    }
+    bits_of::<C>(&v)
+}
+
+@@ lanes_muscl_run/src/main.rt | widths
+#[total]
+pub fn widths(n: usize) -> Vec<f64> {
+    let mut w = Vec::new();
+    for i in 0..n {
+        w.push(f64::from_bits(spread(4575657221408423936, i, 5281)));
+    }
+    w
+}
+
+@@ lanes_muscl_run/src/main.rt | all_cases
+#[total]
+pub fn all_cases<const W: usize, V: Choose<W>>(sizes: &[usize; 21]) -> bool {
+    let wave_minmod = [
+        4602678819172646944, 5129663262451420617, 16518730957101609840, 7397582697689931725,
+        103702401479337318, 17211981717164508730, 3476123888347040752, 3332399221310645460,
+        1336573798628911935, 3276496321036659158, 2823307711283931518, 17990080828411764307,
+        9312035017850930131, 3116747525145457254, 17625316725202775944, 8823349310978847725,
+        6424538311167538111, 12500307701335365108, 9516122315613296582, 11281301216345106517,
+        893182314437591619,
+    ];
+    let wave_free = [
+        4602678819172646944, 5012531801928466269, 14860026038984425911, 9810784446359281087,
+        1786684985202209765, 16630377059531413802, 16087429793451045440, 3220431775515217367,
+        4417606177101092294, 3800266254013635939, 3347303213074080560, 2237852861892559041,
+        12971554130094834757, 13421494105498667204, 11222906384641052148, 5042818418119395445,
+        15048755005584718559, 7894353588826597326, 17913340241121492242, 16366538109368054365,
+        11540758994755914034,
+    ];
+    let wave_first = [
+        4602678819172646944, 4898489449958665802, 8584392373708809409, 3556135412349927590,
+        8135920027302710829, 8295988474256743624, 1037929557121432927, 10754874049579930959,
+        13050878275807592392, 7709488871166721862, 13741789807517428246, 15021977728507447700,
+        17758945866754790328, 13976793921415032254, 10656418283885511149, 15163480354119884472,
+        14362072352930906270, 7746868370380682267, 15964621057487972058, 15056598330222109601,
+        4944901548852658492,
+    ];
+    let wave_hll = [
+        4602678819172646944, 4816761304902410057, 12627862551593714238, 15965270382159608446,
+        6131485903211664568, 16359919430019090444, 3537112079062031878, 6135838134082615678,
+        5113199618001471540, 9052236373306801542, 11473702791354734624, 8568753347790482515,
+        7311246277858789817, 15026351205755107100, 13307090673594235361, 4437373980751280130,
+        7517679552206533255, 17105848764115552343, 15642046731748550162, 16833475538377699047,
+        16919774128066049087,
+    ];
+    let gas_minmod = [
+        8935141660703097080, 286718726285638844, 1311207360460891877, 3608953923862768739, 8137597947663623851,
+        7635456485533093728, 5830984528431438374, 4144119503779465257, 62492638099034776, 67640402780152055,
+        2284016091061034531, 11310005210333232712, 17727256571674337874, 1232226437820500008,
+        15441626061300403411, 5196858797386321769, 4300970857069506272, 10424246576849547831,
+        15258280663338031957, 5361640332888713957, 1769935087785321049,
+    ];
+    let gas_first = [
+        8935141660703097080, 6922551330455500698, 8895147053097351582, 14070267601424688840, 81659801236607759,
+        1594773162339169000, 16520186160692042538, 13569267820620003766, 5902402438548465782,
+        10544978700410509270, 1456740550743064077, 4442914987233433491, 17172720558964096998,
+        5368016098324242609, 15498138865190997941, 13199536246761405751, 4591540798415204461,
+        14238260746830419667, 961183339237612039, 11623415437488002915, 16685322932971113644,
+    ];
+    let gas_free = [
+        8935141660703097080, 10961238516226933516, 13297848492971255090, 12774888491996190174,
+        11938836522390496068, 2357548121432378686, 15376208524053914214, 15021557864083754910,
+        17400279538782058285, 3180353445140841209, 8335692824649650219, 2910612935619352640,
+        10505330777968575743, 6583781185854323696, 3460755971766034295, 5040423630077818721,
+        5937525898761959707, 1928451375386878152, 5880075031019937458, 7428347581131047834,
+        16117105744437165552,
+    ];
+    let gas_widths = [
+        8935141660703097080, 12832332695398438135, 4369142873845150467, 8357326957499601649,
+        13075403881123882713, 1913662247564122323, 959755722203892250, 13365006597353417044,
+        13421111503695993864, 2087212676115430932, 12281746131704524343, 15118120833976312552,
+        188096892776769131, 8927085305610020398, 17296198225383406933, 7543932274245036650,
+        10685166000955241651, 8070678285102729019, 16262089850101031317, 18225987477006563433,
+        14674922419472093119,
+    ];
+    let air = Gas { gamma: 1.4 };
+    let one = PhantomData;
+    let even = Spaced { dx: 0.0125 };
+    let small = FixedStep { lam: 0.001953125, dt: 0.001953125, end: 0.0625 };
+    let cfl = CflRule { dx: 0.0125, cfl: 0.4, end: 0.125 };
+    let mut ok = true;
+    for c in 0..21 {
+        let n = sizes[c];
+        if n > 5000 {
+            return false;
+        }
+        let w = widths(n);
+        let wave = wave_start(n);
+        let gas = gas_start(n);
+        let by_width = Adaptive { least: least_width(&w), cfl: 0.3, end: 0.125 };
+        let space = Scheme { flux: Rusanov { model: Burgers {} }, rec: Minmod {}, ends: Periodic {}, mesh: even };
+        let fast = Fast { space, loops: SideBlocks::<1, W, V> { lanes: one } };
+        if both::<1, Scheme<Rusanov<Burgers>, Minmod, Periodic, Spaced>, SideBlocks<1, W, V>, SspRk3, FixedStep>(&fast, &SspRk3 {}, &small, 0.0, &wave) != wave_minmod[c] {
+            ok = false;
+        }
+        let space = Scheme { flux: Rusanov { model: Burgers {} }, rec: Unlimited {}, ends: Periodic {}, mesh: Widths { w: &w } };
+        let fast = Fast { space, loops: SideBlocks::<1, W, V> { lanes: one } };
+        if both::<1, Scheme<Rusanov<Burgers>, Unlimited, Periodic, Widths>, SideBlocks<1, W, V>, ForwardEuler, Adaptive>(&fast, &ForwardEuler {}, &by_width, 0.0, &wave) != wave_free[c] {
+            ok = false;
+        }
+        let space = Scheme { flux: Rusanov { model: Burgers {} }, rec: Constant {}, ends: Outflow {}, mesh: even };
+        let fast = Fast { space, loops: Blocks::<1, W, V> { lanes: one } };
+        if both::<1, Scheme<Rusanov<Burgers>, Constant, Outflow, Spaced>, Blocks<1, W, V>, SspRk2, FixedStep>(&fast, &SspRk2 {}, &small, 0.0, &wave) != wave_first[c] {
+            ok = false;
+        }
+        let space = Scheme { flux: Hll { model: Burgers {} }, rec: Minmod {}, ends: Outflow {}, mesh: Widths { w: &w } };
+        let fast = Fast { space, loops: SideBlocks::<2, W, V> { lanes: one } };
+        if both::<1, Scheme<Hll<Burgers>, Minmod, Outflow, Widths>, SideBlocks<2, W, V>, SspRk2, Adaptive>(&fast, &SspRk2 {}, &by_width, 0.0, &wave) != wave_hll[c] {
+            ok = false;
+        }
+        let space = Scheme { flux: Hll { model: air }, rec: Minmod {}, ends: Outflow {}, mesh: Uniform {} };
+        let fast = Fast { space, loops: SideBlocks::<2, W, V> { lanes: one } };
+        if both::<3, Scheme<Hll<Gas>, Minmod, Outflow, Uniform>, SideBlocks<2, W, V>, SspRk2, CflRule>(&fast, &SspRk2 {}, &cfl, 0.0, &gas) != gas_minmod[c] {
+            ok = false;
+        }
+        let space = Scheme { flux: Hll { model: air }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} };
+        let fast = Fast { space, loops: Blocks::<2, W, V> { lanes: one } };
+        if both::<3, Scheme<Hll<Gas>, Constant, Periodic, Uniform>, Blocks<2, W, V>, ForwardEuler, CflRule>(&fast, &ForwardEuler {}, &cfl, 0.0, &gas) != gas_first[c] {
+            ok = false;
+        }
+        let space = Scheme { flux: Rusanov { model: air }, rec: Unlimited {}, ends: Periodic {}, mesh: Uniform {} };
+        let fast = Fast { space, loops: SideBlocks::<1, W, V> { lanes: one } };
+        if both::<3, Scheme<Rusanov<Gas>, Unlimited, Periodic, Uniform>, SideBlocks<1, W, V>, SspRk2, CflRule>(&fast, &SspRk2 {}, &cfl, 0.0, &gas) != gas_free[c] {
+            ok = false;
+        }
+        let space = Scheme { flux: Hll { model: air }, rec: Minmod {}, ends: Periodic {}, mesh: Widths { w: &w } };
+        let fast = Fast { space, loops: SideBlocks::<2, W, V> { lanes: one } };
+        if both::<3, Scheme<Hll<Gas>, Minmod, Periodic, Widths>, SideBlocks<2, W, V>, SspRk3, Adaptive>(&fast, &SspRk3 {}, &by_width, 0.0, &gas) != gas_widths[c] {
+            ok = false;
+        }
+    }
+    ok
+}
+
+@@ lanes_muscl_run/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    let sizes: [usize; 21] = black_box([1, 2, 3, 4, 5, 6, 7, 8, 9, 63, 64, 65, 66, 67, 68, 69, 80, 130, 133, 260, 1000]);
+    if !all_cases::<4, Simd<f64, 4>>(&sizes) {
+        1
+    } else if !all_cases::<1, f64>(&sizes) {
+        2
+    } else {
+        0
+    }
+}
+
+@@ lanes_muscl_turns/src/lib.rt | wave_muscl
+#[total]
+pub fn wave_muscl() -> WaveMuscl {
+    Scheme { flux: Rusanov { model: Burgers {} }, rec: Minmod {}, ends: Periodic {}, mesh: Uniform {} }
+}
+
+@@ lanes_muscl_turns/src/lib.rt | gas_hll
+#[total]
+pub fn gas_hll() -> GasHll {
+    Scheme { flux: Hll { model: Gas { gamma: 1.4 } }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} }
+}
+
+@@ lanes_muscl_turns/src/lib.rt | gas_muscl
+#[total]
+pub fn gas_muscl() -> GasMuscl {
+    Scheme { flux: Hll { model: Gas { gamma: 1.4 } }, rec: Minmod {}, ends: Periodic {}, mesh: Uniform {} }
+}
+
+@@ lanes_muscl_turns/src/lib.rt | wave_start
+#[total]
+pub fn wave_start(n: usize) -> Vec<[f64; 1]> {
+    let mut u = Vec::new();
+    for i in 0..n {
+        u.push([blocks1d_lanes_turns::start(i)]);
+    }
+    u
+}
+
+@@ lanes_muscl_turns/src/lib.rt | gas_start
+#[total]
+pub fn gas_start(n: usize) -> Vec<[f64; 3]> {
+    let mut u = Vec::new();
+    for i in 0..n {
+        u.push(blocks1d_lanes_gas_turns::start(i));
+    }
+    u
+}
+
+@@ lanes_muscl_turns/src/lib.rt | bits_of
+#[total]
+pub fn bits_of<const C: usize>(u: &[[f64; C]]) -> u64 {
+    let mut hash = 1_u64;
+    for i in 0..u.len() {
+        for c in 0..C {
+            hash = hash.rotate_left(5) ^ u[i][c].to_bits();
+        }
+    }
+    hash
+}
+
+@@ lanes_muscl_turns/src/lib.rt | work
+#[total]
+pub fn work<const C: usize, S: Space<C>, K: Method>(space: &S, method: &K, start: &[[f64; C]], end: f64) -> u64 {
+    let n = start.len();
+    if n > 5000 {
+        return 0;
+    }
+    let mut u = vec![[0.0; C]; n];
+    let mut w = vec![[0.0; C]; n];
+    let mut f = vec![[0.0; C]; n + 1];
+    let mut e = vec![[0.0; C]; n];
+    u.copy_from_slice(start);
+    let rule = FixedStep { lam: 0.15, dt: 0.0009765625, end };
+    let done = run::<C, S, K, FixedStep>(space, method, &rule, 0.0, &mut u, &mut w, &mut f, &mut e, 1000000);
+    if done.ok { bits_of::<C>(&u) } else { 0 }
+}
+
+@@ lanes_muscl_turns/src/lib.rt | turns
+#[total]
+pub fn turns<const C: usize, S: Space<C>, K: Method>(space: &S, method: &K, start: &[[f64; C]], end: f64, count: u32) -> u64 {
+    let first = work::<C, S, K>(space, method, start, end);
+    for _ in 1..count {
+        if work::<C, S, K>(space, method, start, end) != first {
+            return 0;
+        }
+    }
+    first
+}
+
+@@ lanes_muscl_turns/src/lib.rt | WaveMuscl
+pub type WaveMuscl = Scheme<Rusanov<Burgers>, Minmod, Periodic, Uniform>;
+
+@@ lanes_muscl_turns/src/lib.rt | GasHll
+pub type GasHll = Scheme<Hll<Gas>, Constant, Periodic, Uniform>;
+
+@@ lanes_muscl_turns/src/lib.rt | GasMuscl
+pub type GasMuscl = Scheme<Hll<Gas>, Minmod, Periodic, Uniform>;
+
+@@ lanes_muscl_turns/gas_hll_four/main.rt | main
+#[total]
+fn main() -> u8 {
+    let space = gas_hll();
+    let start = gas_start(black_box(4096));
+    if work(&Fast { space, loops: Blocks::<2, 4, Simd<f64, 4>> { lanes: PhantomData } }, &ForwardEuler {}, &start, 10.0) == 12659200420467752749 { 0 } else { 1 }
+}
+
+@@ lanes_muscl_turns/gas_hll_four_80/main.rt | main
+#[total]
+fn main() -> u8 {
+    let space = gas_hll();
+    let start = gas_start(black_box(80));
+    if turns(&Fast { space, loops: Blocks::<2, 4, Simd<f64, 4>> { lanes: PhantomData } }, &ForwardEuler {}, &start, 10.0, 50) == 5599716126548817625 { 0 } else { 1 }
+}
+
+@@ lanes_muscl_turns/gas_hll_scalar/main.rt | main
+#[total]
+fn main() -> u8 {
+    let space = gas_hll();
+    let start = gas_start(black_box(4096));
+    if work(&space, &ForwardEuler {}, &start, 10.0) == 12659200420467752749 { 0 } else { 1 }
+}
+
+@@ lanes_muscl_turns/gas_hll_scalar_80/main.rt | main
+#[total]
+fn main() -> u8 {
+    let space = gas_hll();
+    let start = gas_start(black_box(80));
+    if turns(&space, &ForwardEuler {}, &start, 10.0, 50) == 5599716126548817625 { 0 } else { 1 }
+}
+
+@@ lanes_muscl_turns/gas_muscl_four/main.rt | main
+#[total]
+fn main() -> u8 {
+    let space = gas_muscl();
+    let start = gas_start(black_box(4096));
+    if work(&Fast { space, loops: SideBlocks::<2, 4, Simd<f64, 4>> { lanes: PhantomData } }, &SspRk2 {}, &start, 2.0) == 12755612279240186743 { 0 } else { 1 }
+}
+
+@@ lanes_muscl_turns/gas_muscl_four_80/main.rt | main
+#[total]
+fn main() -> u8 {
+    let space = gas_muscl();
+    let start = gas_start(black_box(80));
+    if turns(&Fast { space, loops: SideBlocks::<2, 4, Simd<f64, 4>> { lanes: PhantomData } }, &SspRk2 {}, &start, 2.0, 50) == 8474838721755230937 { 0 } else { 1 }
+}
+
+@@ lanes_muscl_turns/gas_muscl_scalar/main.rt | main
+#[total]
+fn main() -> u8 {
+    let space = gas_muscl();
+    let start = gas_start(black_box(4096));
+    if work(&space, &SspRk2 {}, &start, 2.0) == 12755612279240186743 { 0 } else { 1 }
+}
+
+@@ lanes_muscl_turns/gas_muscl_scalar_80/main.rt | main
+#[total]
+fn main() -> u8 {
+    let space = gas_muscl();
+    let start = gas_start(black_box(80));
+    if turns(&space, &SspRk2 {}, &start, 2.0, 50) == 8474838721755230937 { 0 } else { 1 }
+}
+
+@@ lanes_muscl_turns/wave_muscl_four/main.rt | main
+#[total]
+fn main() -> u8 {
+    let space = wave_muscl();
+    let start = wave_start(black_box(4096));
+    if work(&Fast { space, loops: SideBlocks::<1, 4, Simd<f64, 4>> { lanes: PhantomData } }, &SspRk2 {}, &start, 5.0) == 10553620498627448916 { 0 } else { 1 }
+}
+
+@@ lanes_muscl_turns/wave_muscl_four_80/main.rt | main
+#[total]
+fn main() -> u8 {
+    let space = wave_muscl();
+    let start = wave_start(black_box(80));
+    if turns(&Fast { space, loops: SideBlocks::<1, 4, Simd<f64, 4>> { lanes: PhantomData } }, &SspRk2 {}, &start, 5.0, 50) == 2578518525913699940 { 0 } else { 1 }
+}
+
+@@ lanes_muscl_turns/wave_muscl_scalar/main.rt | main
+#[total]
+fn main() -> u8 {
+    let space = wave_muscl();
+    let start = wave_start(black_box(4096));
+    if work(&space, &SspRk2 {}, &start, 5.0) == 10553620498627448916 { 0 } else { 1 }
+}
+
+@@ lanes_muscl_turns/wave_muscl_scalar_80/main.rt | main
+#[total]
+fn main() -> u8 {
+    let space = wave_muscl();
+    let start = wave_start(black_box(80));
+    if turns(&space, &SspRk2 {}, &start, 5.0, 50) == 2578518525913699940 { 0 } else { 1 }
+}
+
+@@bin lanes_muscl_run:blocks1d_lanes_muscl_run
+@@bin lanes_muscl_turns:wave_muscl_scalar
+@@bin lanes_muscl_turns:wave_muscl_four
+@@bin lanes_muscl_turns:wave_muscl_scalar_80
+@@bin lanes_muscl_turns:wave_muscl_four_80
+@@bin lanes_muscl_turns:gas_hll_scalar
+@@bin lanes_muscl_turns:gas_hll_four
+@@bin lanes_muscl_turns:gas_hll_scalar_80
+@@bin lanes_muscl_turns:gas_hll_four_80
+@@bin lanes_muscl_turns:gas_muscl_scalar
+@@bin lanes_muscl_turns:gas_muscl_four
+@@bin lanes_muscl_turns:gas_muscl_scalar_80
+@@bin lanes_muscl_turns:gas_muscl_four_80
+
+@@time lanes_muscl_turns:wave_muscl_four | lanes_muscl_turns:wave_muscl_scalar | 0.80 | 21
+@@time lanes_muscl_turns:wave_muscl_four_80 | lanes_muscl_turns:wave_muscl_scalar_80 | 1.10 | 21
+@@time lanes_muscl_turns:gas_hll_four | lanes_muscl_turns:gas_hll_scalar | 0.80 | 21
+@@time lanes_muscl_turns:gas_hll_four_80 | lanes_muscl_turns:gas_hll_scalar_80 | 1.10 | 21
+@@time lanes_muscl_turns:gas_muscl_four | lanes_muscl_turns:gas_muscl_scalar | 0.80 | 21
+@@time lanes_muscl_turns:gas_muscl_four_80 | lanes_muscl_turns:gas_muscl_scalar_80 | 1.10 | 21
+
+@@neg lanes:blocks1d_lanes.bad_choice | lanes/bad_choice/lib.rt | lanes/src/lib.rt | self.simd_lt(other).select(yes, no) | self.simd_lt(other).select(no, yes) | lanes/proofs/Hll.antt | impl-Choose-4-for-Simd-f64-4-where_less-returns
+
+@@neg lanes:blocks1d_lanes.bad_side | lanes/bad_side/lib.rt | lanes/src/lib.rt | sl.where_less(sr, mean, f_l) | sl.where_less(sr, mean, f_r) | lanes/proofs/Hll.antt | hll_lanes-returns
+
+@@neg lanes:blocks1d_lanes.bad_speed | lanes/bad_speed/lib.rt | lanes/src/lib.rt | wave: greater_of::<W, V>(sl.flip(), sr) | wave: greater_of::<W, V>(sl, sr) | lanes/proofs/Hll.antt | impl-LaneFlux-C-2-W-V-for-Hll-M-join-returns
+
+@@neg lanes_muscl:blocks1d_lanes_muscl.bad_factor | lanes_muscl/bad_factor/lib.rt | lanes_muscl/src/lib.rt | back[j] = low; | back[j] = high; | lanes_muscl/proofs/Blocks.antt | factors_of-loop-j-preserved
+
+@@neg lanes_muscl:blocks1d_lanes_muscl.bad_right | lanes_muscl/bad_right/lib.rt | lanes_muscl/src/lib.rt | let right = fetch::<C, 72, W, V>(u, i + 2); | let right = fetch::<C, 72, W, V>(u, i + 1); | lanes_muscl/proofs/Blocks.antt | sides_all-loop-b-preserved
+
+@@neg lanes_muscl:blocks1d_lanes_muscl.bad_end | lanes_muscl/bad_end/lib.rt | lanes_muscl/src/lib.rt | let end = space.ends.outside(&still_last.minus, &first.minus); | let end = space.ends.outside(&still_last.plus, &first.minus); | lanes_muscl/proofs/Loops.antt | impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-returns
+
+@@neg lanes_muscl:blocks1d_lanes_muscl.bad_wave | lanes_muscl/bad_wave/lib.rt | lanes_muscl/src/lib.rt | wave: larger(start, largest::<W, V>(&room.speeds, groups)) | wave: largest::<W, V>(&room.speeds, groups) | lanes_muscl/proofs/Faces.antt | some_faces-returns

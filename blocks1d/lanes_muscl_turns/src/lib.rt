@@ -1,0 +1,92 @@
+//! Data and work for the time of blocks1d/lanes_muscl, the same for every solver. `work` is for the time only.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_core::{Burgers, FixedStep, Rusanov};
+use blocks1d_gas::Gas;
+use blocks1d_hll::Hll;
+use blocks1d_scheme::{Constant, ForwardEuler, Method, Minmod, Periodic, Scheme, Space, SspRk2, Uniform, run};
+
+pub type WaveMuscl = Scheme<Rusanov<Burgers>, Minmod, Periodic, Uniform>;
+pub type GasHll = Scheme<Hll<Gas>, Constant, Periodic, Uniform>;
+pub type GasMuscl = Scheme<Hll<Gas>, Minmod, Periodic, Uniform>;
+
+/// Burgers with the flux of Rusanov and MUSCL with minmod
+#[total]
+pub fn wave_muscl() -> WaveMuscl {
+    Scheme { flux: Rusanov { model: Burgers {} }, rec: Minmod {}, ends: Periodic {}, mesh: Uniform {} }
+}
+
+/// The gas with the flux of HLL, first order
+#[total]
+pub fn gas_hll() -> GasHll {
+    Scheme { flux: Hll { model: Gas { gamma: 1.4 } }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} }
+}
+
+/// The gas with the flux of HLL and MUSCL with minmod
+#[total]
+pub fn gas_muscl() -> GasMuscl {
+    Scheme { flux: Hll { model: Gas { gamma: 1.4 } }, rec: Minmod {}, ends: Periodic {}, mesh: Uniform {} }
+}
+
+/// The start of lanes_turns for n cells
+#[total]
+pub fn wave_start(n: usize) -> Vec<[f64; 1]> {
+    let mut u = Vec::new();
+    for i in 0..n {
+        u.push([blocks1d_lanes_turns::start(i)]);
+    }
+    u
+}
+
+/// The start of lanes_gas_turns for n cells
+#[total]
+pub fn gas_start(n: usize) -> Vec<[f64; 3]> {
+    let mut u = Vec::new();
+    for i in 0..n {
+        u.push(blocks1d_lanes_gas_turns::start(i));
+    }
+    u
+}
+
+/// A number made from the bits of the cells.
+#[total]
+pub fn bits_of<const C: usize>(u: &[[f64; C]]) -> u64 {
+    let mut hash = 1_u64;
+    for i in 0..u.len() {
+        for c in 0..C {
+            hash = hash.rotate_left(5) ^ u[i][c].to_bits();
+        }
+    }
+    hash
+}
+
+/// The run from `start` to the time `end`, 1024 steps for each unit. 0 if it does not reach the end.
+#[total]
+pub fn work<const C: usize, S: Space<C>, K: Method>(space: &S, method: &K, start: &[[f64; C]], end: f64) -> u64 {
+    let n = start.len();
+    if n > 5000 {
+        return 0;
+    }
+    let mut u = vec![[0.0; C]; n];
+    let mut w = vec![[0.0; C]; n];
+    let mut f = vec![[0.0; C]; n + 1];
+    let mut e = vec![[0.0; C]; n];
+    u.copy_from_slice(start);
+    let rule = FixedStep { lam: 0.15, dt: 0.0009765625, end };
+    let done = run::<C, S, K, FixedStep>(space, method, &rule, 0.0, &mut u, &mut w, &mut f, &mut e, 1000000);
+    if done.ok { bits_of::<C>(&u) } else { 0 }
+}
+
+/// `work` again and again, for a small grid. 0 if two turns are not equal.
+#[total]
+pub fn turns<const C: usize, S: Space<C>, K: Method>(space: &S, method: &K, start: &[[f64; C]], end: f64, count: u32) -> u64 {
+    let first = work::<C, S, K>(space, method, start, end);
+    for _ in 1..count {
+        if work::<C, S, K>(space, method, start, end) != first {
+            return 0;
+        }
+    }
+    first
+}

@@ -1,0 +1,115 @@
+-- The two slopes in one lane: every number that is computed is finite.
+from Prim.Native.Nat use ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use IsFinite, val
+use RattleIeee.Arithmetic as Ieee
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, Sized, add_sized, half_sized, mul_sized, size_of, sized_of, sub_sized, wider
+from Rattle.blocks1d_hll.specs.Lemmas.Ends use flip_sized, max_sized
+from Rattle.blocks1d_scheme.specs use Size, half_f, half_slope, max_ieee, min_ieee, minmod_ieee, neg_ieee, zero_f
+from Rattle.blocks1d_unlimited.specs use free_slope
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- The two factors and one component of the three cells
+abbrev pub Five : (back fwd a b c : Float) → Type 0
+Five back fwd a b c = Size 1024 back × Size 1024 fwd × Size 1024 a × Size 1024 b × Size 1024 c
+
+gap_sized : (x y : Float) → Size 1024 x → Size 1024 y → Sized (Ieee.sub binary64 x y) (nat (2 ^ 12))
+gap_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 x x_in) (sized_of 1024 y y_in))
+
+scaled : (f x y : Float) → Size 1024 f → Size 1024 x → Size 1024 y
+    → Sized (Ieee.mul binary64 f (Ieee.sub binary64 x y)) (nat (2 ^ 23))
+scaled f x y f_in x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized f _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 f f_in) (gap_sized x y x_in y_in))
+
+sum_sized : (x y : Float) → Sized x (nat (2 ^ 24)) → Sized y (nat (2 ^ 24)) → Sized (Ieee.add binary64 x y) (nat (2 ^ 26))
+sum_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (add_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) x_in y_in)
+
+halved : (s : Float) → Sized s (nat (2 ^ 26)) → Sized (Ieee.mul binary64 s half_f) (nat (2 ^ 27))
+halved s s_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized s half_f _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) s_in half_sized)
+
+mean_sized : (x y : Float) → Sized x (nat (2 ^ 23)) → Sized y (nat (2 ^ 23))
+    → Sized (Ieee.add binary64 x y) (nat (2 ^ 25)) × Sized (Ieee.mul binary64 (Ieee.add binary64 x y) half_f) (nat (2 ^ 26))
+mean_sized x y x_in y_in =
+    let sum =
+          wider _ _ (nat (2 ^ 25)) (lin tt (reify atom) unfold follows in tt)
+            (add_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) x_in y_in) in
+    ( sum,
+      wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (mul_sized _ half_f _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) sum half_sized) )
+
+wide_bound : Bound (Q.◌+◌ (nat 1024) (nat (2 ^ 27)))
+wide_bound = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+-- b - half and b + half
+two_sides : (b h : Float) → Size 1024 b → Sized h (nat (2 ^ 27)) → IsFinite (Ieee.sub binary64 b h) × IsFinite (Ieee.add binary64 b h)
+two_sides b h b_in h_in =
+    ((sub_sized b h _ _ wide_bound (sized_of 1024 b b_in) h_in).0, (add_sized b h _ _ wide_bound (sized_of 1024 b b_in) h_in).0)
+
+-- The two scaled differences, in the order of the code
+pub two_gaps : (back fwd a b c : Float) → Five back fwd a b c
+    → IsFinite (Ieee.sub binary64 b a) × IsFinite (Ieee.mul binary64 back (Ieee.sub binary64 b a))
+      × IsFinite (Ieee.sub binary64 c b) × IsFinite (Ieee.mul binary64 fwd (Ieee.sub binary64 c b))
+two_gaps back fwd a b c (back_in, fwd_in, a_in, b_in, c_in) =
+    ((gap_sized b a b_in a_in).0, (scaled back b a back_in b_in a_in).0, (gap_sized c b c_in b_in).0, (scaled fwd c b fwd_in c_in b_in).0)
+
+wide_gap : (f x y : Float) → Size 1024 f → Size 1024 x → Size 1024 y
+    → Sized (Ieee.mul binary64 f (Ieee.sub binary64 x y)) (nat (2 ^ 24))
+wide_gap f x y f_in x_in y_in = wider _ _ _ (lin tt (reify atom) unfold follows in tt) (scaled f x y f_in x_in y_in)
+
+pub both_small : (back fwd a b c : Float) → Five back fwd a b c
+    → Size (2 ^ 24) (Ieee.mul binary64 back (Ieee.sub binary64 b a)) × Size (2 ^ 24) (Ieee.mul binary64 fwd (Ieee.sub binary64 c b))
+both_small back fwd a b c (back_in, fwd_in, a_in, b_in, c_in) =
+    (size_of (2 ^ 24) _ (wide_gap back b a back_in b_in a_in), size_of (2 ^ 24) _ (wide_gap fwd c b fwd_in c_in b_in))
+
+-- ---- minmod
+
+zero_sized : Sized zero_f (nat (2 ^ 24))
+unfolding val
+zero_sized = (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+least : (a b : Float) → Sized a (nat (2 ^ 24)) → Sized b (nat (2 ^ 24)) → Sized (min_ieee a b) (nat (2 ^ 24))
+least a b a_in b_in =
+    flip_sized (2 ^ 24) _ (max_sized (2 ^ 24) (neg_ieee a) (neg_ieee b) (flip_sized (2 ^ 24) a a_in) (flip_sized (2 ^ 24) b b_in))
+
+pub minmod_sized : (a b : Float) → Size (2 ^ 24) a → Size (2 ^ 24) b → Sized (minmod_ieee a b) (nat (2 ^ 26))
+minmod_sized a b a_in b_in =
+    let a' = sized_of (2 ^ 24) a a_in in
+    let b' = sized_of (2 ^ 24) b b_in in
+    sum_sized (max_ieee zero_f (min_ieee a b)) (min_ieee zero_f (max_ieee a b)) (max_sized (2 ^ 24) zero_f _ zero_sized (least a b a' b'))
+      (least zero_f _ zero_sized (max_sized (2 ^ 24) a b a' b'))
+
+-- The half slope and the two values
+pub muscl_steps : (back fwd a b c : Float) → Five back fwd a b c
+    → IsFinite (half_slope back fwd a b c)
+      × IsFinite (Ieee.sub binary64 b (half_slope back fwd a b c)) × IsFinite (Ieee.add binary64 b (half_slope back fwd a b c))
+muscl_steps back fwd a b c all =
+    let (low, high) = both_small back fwd a b c all in
+    let half = halved _ (minmod_sized _ _ low high) in
+    let (minus, plus) = two_sides b _ all.3 half in
+    (half.0, minus, plus)
+
+-- ---- No limiter
+
+pub free_steps : (back fwd a b c : Float) → Five back fwd a b c
+    → IsFinite (Ieee.add binary64 (Ieee.mul binary64 back (Ieee.sub binary64 b a)) (Ieee.mul binary64 fwd (Ieee.sub binary64 c b)))
+      × IsFinite (Ieee.mul binary64 (Ieee.add binary64 (Ieee.mul binary64 back (Ieee.sub binary64 b a)) (Ieee.mul binary64 fwd (Ieee.sub binary64 c b))) half_f)
+      × IsFinite (free_slope back fwd a b c)
+      × IsFinite (Ieee.sub binary64 b (free_slope back fwd a b c)) × IsFinite (Ieee.add binary64 b (free_slope back fwd a b c))
+free_steps back fwd a b c (back_in, fwd_in, a_in, b_in, c_in) =
+    let (sum, mean) = mean_sized _ _ (scaled back b a back_in b_in a_in) (scaled fwd c b fwd_in c_in b_in) in
+    let half = halved _ mean in
+    let (minus, plus) = two_sides b _ b_in half in
+    (sum.0, mean.0, half.0, minus, plus)

@@ -1,0 +1,127 @@
+-- The HLL flux in one lane: every number that is computed is finite, also in a lane where the quotient is not used.
+from Prim.Native.Nat use ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.Bounds use T_of_true
+from RattleFloats.Proofs.Compare use lt_iff
+from RattleFloats.Proofs.FloatOps use div_val
+from RattleFloats.Proofs.Real use rat_reflects
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use IsFinite, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Compare as Compare
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use inv, nat
+from reals.Rational.RatLaws use ℚ_algebra
+from std.Bool use Bool, cond, false, true
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use
+    Bound, Sized, add_sized, in_range, mul_sized, rounded, size_of, sized_of, sub_sized, wider
+from Rattle.blocks1d_hll.specs.Lemmas.Quotient use steps
+from Rattle.blocks1d_lanes.specs.Hll use Spelled, hll_ieee, if_less, not_less
+from Rattle.blocks1d_scheme.specs use Size, one_f, zero_r
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- The operands of one component of the face
+abbrev pub Operands : (sl sr f_l f_r u_l u_r : Float) → Type 0
+Operands sl sr f_l f_r u_l u_r =
+    (Size (2 ^ 42) sl × not_less zero_r (real sl)) × (Size (2 ^ 42) sr × not_less (real sr) zero_r)
+      × Size (2 ^ 42) f_l × Size (2 ^ 42) f_r × Size 1024 u_l × Size 1024 u_r
+
+-- What is divided
+abbrev pub top_of : (sl sr f_l f_r u_l u_r : Float) → Float
+top_of sl sr f_l f_r u_l u_r =
+    Ieee.add binary64
+      (Ieee.sub binary64 (Ieee.mul binary64 sr f_l) (Ieee.mul binary64 sl f_r))
+      (Ieee.mul binary64 (Ieee.mul binary64 sl sr) (Ieee.sub binary64 u_r u_l))
+
+big : Bound (Q.◌*◌ (nat (2 ^ 42)) (nat (2 ^ 42)))
+big = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+product : (x y : Float) → Size (2 ^ 42) x → Size (2 ^ 42) y → Sized (Ieee.mul binary64 x y) (nat (2 ^ 85))
+product x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt) (mul_sized x y _ _ big (sized_of _ x x_in) (sized_of _ y y_in))
+
+difference : (x y : Float) → Sized x (nat (2 ^ 85)) → Sized y (nat (2 ^ 85)) → Sized (Ieee.sub binary64 x y) (nat (2 ^ 87))
+difference x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) x_in y_in)
+
+jump_in : (x y : Float) → Size 1024 x → Size 1024 y → Sized (Ieee.sub binary64 x y) (nat (2 ^ 12))
+jump_in x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 x x_in) (sized_of 1024 y y_in))
+
+moved_in : (x y : Float) → Sized x (nat (2 ^ 85)) → Sized y (nat (2 ^ 12)) → Sized (Ieee.mul binary64 x y) (nat (2 ^ 98))
+moved_in x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) x_in y_in)
+
+pub top_in : (sl sr f_l f_r u_l u_r : Float) → Operands sl sr f_l f_r u_l u_r → Sized (top_of sl sr f_l f_r u_l u_r) (nat (2 ^ 100))
+top_in sl sr f_l f_r u_l u_r ((l_in, _), (r_in, _), fl_in, fr_in, ul_in, ur_in) =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (add_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (difference _ _ (product _ _ r_in fl_in) (product _ _ l_in fr_in))
+        (moved_in _ _ (product _ _ l_in r_in) (jump_in _ _ ur_in ul_in)))
+
+-- The results before the division, in the order of the code
+pub before_top : (sl sr f_l f_r u_l u_r : Float) → Operands sl sr f_l f_r u_l u_r
+    → IsFinite (Ieee.sub binary64 sr sl) × IsFinite (Ieee.mul binary64 sr f_l) × IsFinite (Ieee.mul binary64 sl f_r)
+      × IsFinite (Ieee.sub binary64 (Ieee.mul binary64 sr f_l) (Ieee.mul binary64 sl f_r))
+      × IsFinite (Ieee.mul binary64 sl sr) × IsFinite (Ieee.sub binary64 u_r u_l)
+      × IsFinite (Ieee.mul binary64 (Ieee.mul binary64 sl sr) (Ieee.sub binary64 u_r u_l))
+before_top sl sr f_l f_r u_l u_r ((l_in, _), (r_in, _), fl_in, fr_in, ul_in, ur_in) =
+    let left = product _ _ r_in fl_in in
+    let right = product _ _ l_in fr_in in
+    let ends = product _ _ l_in r_in in
+    let jump = jump_in _ _ ur_in ul_in in
+    let gap = sub_sized sr sl _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (sized_of (2 ^ 42) _ r_in) (sized_of (2 ^ 42) _ l_in) in
+    (gap.0, left.0, right.0, (difference _ _ left right).0, ends.0, jump.0, (moved_in _ _ ends jump).0)
+
+one_is : val one_f ≡ Q.𝟙
+unfolding val
+one_is = lin tt (reify atom) unfold follows in tt
+
+one_under : inv Q.𝟙 ≡ Q.𝟙
+unfolding Q.◌//◌ inv
+one_under = refl
+
+-- The unused quotient: the divisor is 1.
+by_one : (x : Float) → Sized x (nat (2 ^ 100)) → IsFinite (Ieee.div binary64 x one_f)
+by_one x (x_fin, x1, x2) =
+    let same : Q.◌*◌ (val x) (inv (val one_f)) ≡ val x =
+          subst (λ z. Q.◌*◌ (val x) z ≡ val x) (sym (ap inv one_is ∙ one_under)) (lin tt (reify atom) unfold follows in tt) in
+    let small = subst (λ z. Q.◌≤◌ (Q.neg (nat (2 ^ 100))) z × Q.◌≤◌ z (nat (2 ^ 100))) (sym same) (x1, x2) in
+    let bound : Bound (nat (2 ^ 100)) = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    (div_val binary64 x one_f x_fin tt (λ zero. lin (one_is & zero) (reify atom) unfold follows in tt) (in_range _ _ bound small)).0
+
+-- The quotient of a lane, and the number that the lane takes
+pub mean_in : (sl sr f_l f_r u_l u_r : Float) → Spelled sl → Spelled sr → Operands sl sr f_l f_r u_l u_r
+    → IsFinite (Ieee.div binary64 (top_of sl sr f_l f_r u_l u_r) (if_less sl sr (Ieee.sub binary64 sr sl) one_f))
+      × Size (2 ^ 60) (hll_ieee sl sr f_l f_r u_l u_r)
+      × (if_less sl sr (Ieee.div binary64 (top_of sl sr f_l f_r u_l u_r) (if_less sl sr (Ieee.sub binary64 sr sl) one_f)) f_l
+        ≡ hll_ieee sl sr f_l f_r u_l u_r)
+mean_in sl sr f_l f_r u_l u_r l_fit r_fit all = pick (Compare.lt sl sr) refl
+  where
+    pick : (t : Bool) → Compare.lt sl sr ≡ t
+        → IsFinite (Ieee.div binary64 (top_of sl sr f_l f_r u_l u_r) (cond t (Ieee.sub binary64 sr sl) one_f))
+          × Size (2 ^ 60) (cond t (Ieee.div binary64 (top_of sl sr f_l f_r u_l u_r) (Ieee.sub binary64 sr sl)) f_l)
+          × (cond t (Ieee.div binary64 (top_of sl sr f_l f_r u_l u_r) (cond t (Ieee.sub binary64 sr sl) one_f)) f_l
+            ≡ cond t (Ieee.div binary64 (top_of sl sr f_l f_r u_l u_r) (Ieee.sub binary64 sr sl)) f_l)
+    pick true less =
+        let ((l_in, l), (r_in, r), fl_in, fr_in, ul_in, ur_in) = all in
+        let quotient =
+              (steps sl sr f_l f_r u_l u_r l_fit r_fit (sized_of _ _ l_in) (sized_of _ _ r_in)
+                (rat_reflects _ _ (RS.lin l (reify RS.atom) unfold RS.follows in tt))
+                (rat_reflects _ _ (RS.lin r (reify RS.atom) unfold RS.follows in tt))
+                ((lt_iff sl sr l_in.0 r_in.0).0 (T_of_true _ less))
+                (sized_of _ _ fl_in) (sized_of _ _ fr_in) (sized_of _ _ ul_in) (sized_of _ _ ur_in)).all in
+        (quotient.0, size_of _ _ quotient, refl)
+    pick false _ =
+        ( by_one _ (top_in sl sr f_l f_r u_l u_r all),
+          size_of _ _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (sized_of (2 ^ 42) _ all.2)), refl )

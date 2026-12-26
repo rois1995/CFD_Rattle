@@ -1,0 +1,49 @@
+-- Lanes, columns and cells of a line, without sizes; and the states at the faces that are not at an end.
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌ as ◌<ℕ◌, ◌≤◌
+from RattleFloats.Ieee use Float
+from native.List use get_elem?, length
+from std.List use List
+from std.Option use some
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_lanes.specs use ColumnIs, LaneIs
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use some_at
+from Rattle.blocks1d_scheme.specs use at, before, line_left, line_right, row, trace, until
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use before_next, until_inside
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub column_put : {V : Type 0} (lane : V → ℕ → Float) (c : ℕ) (xs : List V) (k : ℕ) (m : List (List Float)) (j : ℕ) (v : ℕ → Float)
+    → length xs ≡ c → LaneIs lane c xs k (λ d. at (row m d) j) → LaneIs lane c xs k v → ColumnIs c m j v
+column_put lane c xs k m j v len put made d d_in =
+    let (x, seen) = some_at xs d (omega (d_in, len)) in sym (put d x d_in seen) ∙ made d x d_in seen
+
+pub column_stays : (c : ℕ) (old new : List (List Float)) (j : ℕ) (v : ℕ → Float)
+    → ((d : ℕ) → d <ℕ c → at (row new d) j ≡ at (row old d) j) → ColumnIs c old j v → ColumnIs c new j v
+column_stays c old new j v same is d d_in = same d d_in ∙ is d d_in
+
+-- Lanes of other entries of the columns
+pub lane_place : {V : Type 0} (lane : V → ℕ → Float) (c : ℕ) (xs : List V) (k : ℕ) (m : List (List Float)) (i j : ℕ)
+    → i ≡ j → LaneIs lane c xs k (λ d. at (row m d) i) → LaneIs lane c xs k (λ d. at (row m d) j)
+lane_place lane c xs k m i j same is d x d_in seen = is d x d_in seen ∙ ap (at (row m d)) same
+
+mod _ (rec : (back fwd : Float) → (a b c : List Float) → List Float) (outside : (near far : List Float) → List Float)
+    (back fwd : ℕ → Float) (n : ℕ) (u : List (List Float)) where
+
+  -- The value in a cell with both neighbours inside
+  pub trace_inside : (i : ℕ) (x y : Float) (p q r : List Float) → 1 ≤ i → suc i <ℕ n
+      → x ≡ back i → y ≡ fwd i → p ≡ row u (i - 1) → q ≡ row u i → r ≡ row u (suc i)
+      → rec x y p q r ≡ trace rec outside back fwd n u i
+  trace_inside zero x y p q r one _ _ _ _ _ _ = absurd (omega one)
+  trace_inside (suc i) x y p q r _ lt x_is y_is p_is q_is r_is =
+      let p_is' = p_is ∙ ap (row u) {x = suc i - 1} {y = i} (omega tt) ∙ sym (before_next (outside (row u 0) (row u (n - 1))) (row u) i) in
+      let r_is' = r_is ∙ sym (until_inside (outside (row u (n - 1)) (row u 0)) (row u) n (suc (suc i)) lt) in
+      cc (x_is, y_is, p_is', q_is, r_is')
+
+mod _ (minus plus : (back fwd : Float) → (a b c : List Float) → List Float) (outside : (near far : List Float) → List Float)
+    (back fwd : ℕ → Float) (n : ℕ) (u : List (List Float)) where
+
+  -- The left side of a face that is not the first, and the right side of a face that is not the last
+  pub left_inside : (i j : ℕ) → j ≡ suc i → line_left minus plus outside back fwd n u j ≡ trace plus outside back fwd n u i
+  left_inside i j is = ap (line_left minus plus outside back fwd n u) is ∙ before_next _ (trace plus outside back fwd n u) i
+
+  pub right_inside : (i : ℕ) → i <ℕ n → line_right minus plus outside back fwd n u i ≡ trace minus outside back fwd n u i
+  right_inside i lt = until_inside _ (trace minus outside back fwd n u) n i lt

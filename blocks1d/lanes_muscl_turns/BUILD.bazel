@@ -1,0 +1,204 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library")
+
+rattle_library(
+    name = "blocks1d_lanes_muscl_turns",
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "//blocks1d/hll:blocks1d_hll",
+        "//blocks1d/lanes_gas_turns:blocks1d_lanes_gas_turns",
+        "//blocks1d/lanes_turns:blocks1d_lanes_turns",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "wave_muscl_scalar",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "wave_muscl_scalar/main.rt",
+    specs = [],
+    srcs = ["wave_muscl_scalar/main.rt"],
+    deps = [
+        ":blocks1d_lanes_muscl_turns",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "wave_muscl_four",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "wave_muscl_four/main.rt",
+    specs = [],
+    srcs = ["wave_muscl_four/main.rt"],
+    deps = [
+        ":blocks1d_lanes_muscl_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "wave_muscl_scalar_80",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "wave_muscl_scalar_80/main.rt",
+    specs = [],
+    srcs = ["wave_muscl_scalar_80/main.rt"],
+    deps = [
+        ":blocks1d_lanes_muscl_turns",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "wave_muscl_four_80",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "wave_muscl_four_80/main.rt",
+    specs = [],
+    srcs = ["wave_muscl_four_80/main.rt"],
+    deps = [
+        ":blocks1d_lanes_muscl_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_hll_scalar",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_hll_scalar/main.rt",
+    specs = [],
+    srcs = ["gas_hll_scalar/main.rt"],
+    deps = [
+        ":blocks1d_lanes_muscl_turns",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_hll_four",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_hll_four/main.rt",
+    specs = [],
+    srcs = ["gas_hll_four/main.rt"],
+    deps = [
+        ":blocks1d_lanes_muscl_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_hll_scalar_80",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_hll_scalar_80/main.rt",
+    specs = [],
+    srcs = ["gas_hll_scalar_80/main.rt"],
+    deps = [
+        ":blocks1d_lanes_muscl_turns",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_hll_four_80",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_hll_four_80/main.rt",
+    specs = [],
+    srcs = ["gas_hll_four_80/main.rt"],
+    deps = [
+        ":blocks1d_lanes_muscl_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_muscl_scalar",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_muscl_scalar/main.rt",
+    specs = [],
+    srcs = ["gas_muscl_scalar/main.rt"],
+    deps = [
+        ":blocks1d_lanes_muscl_turns",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_muscl_four",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_muscl_four/main.rt",
+    specs = [],
+    srcs = ["gas_muscl_four/main.rt"],
+    deps = [
+        ":blocks1d_lanes_muscl_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_muscl_scalar_80",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_muscl_scalar_80/main.rt",
+    specs = [],
+    srcs = ["gas_muscl_scalar_80/main.rt"],
+    deps = [
+        ":blocks1d_lanes_muscl_turns",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_muscl_four_80",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_muscl_four_80/main.rt",
+    specs = [],
+    srcs = ["gas_muscl_four_80/main.rt"],
+    deps = [
+        ":blocks1d_lanes_muscl_turns",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl:blocks1d_lanes_muscl",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)

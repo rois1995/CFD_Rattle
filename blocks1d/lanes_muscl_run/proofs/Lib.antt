@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.Path use refl
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box
+from Rattle.blocks1d_lanes_muscl_run.crate.needs {𝓁} use
+    all_cases-both-requires-goal, all_cases-both-2-requires-goal, all_cases-both-3-requires-goal,
+    all_cases-both-4-requires-goal, all_cases-both-5-requires-goal, all_cases-both-6-requires-goal,
+    all_cases-both-7-requires-goal, all_cases-both-8-requires-goal
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub all_cases-both-requires : all_cases-both-requires-goal
+all_cases-both-requires generics known = in_box _ refl refl
+
+pub all_cases-both-2-requires : all_cases-both-2-requires-goal
+all_cases-both-2-requires generics known = in_box _ refl refl
+
+pub all_cases-both-3-requires : all_cases-both-3-requires-goal
+all_cases-both-3-requires generics known = in_box _ refl refl
+
+pub all_cases-both-4-requires : all_cases-both-4-requires-goal
+all_cases-both-4-requires generics known = in_box _ refl refl
+
+pub all_cases-both-5-requires : all_cases-both-5-requires-goal
+all_cases-both-5-requires generics known = in_box _ refl refl
+
+pub all_cases-both-6-requires : all_cases-both-6-requires-goal
+all_cases-both-6-requires generics known = in_box _ refl refl
+
+pub all_cases-both-7-requires : all_cases-both-7-requires-goal
+all_cases-both-7-requires generics known = in_box _ refl refl
+
+pub all_cases-both-8-requires : all_cases-both-8-requires-goal
+all_cases-both-8-requires generics known = in_box _ refl refl

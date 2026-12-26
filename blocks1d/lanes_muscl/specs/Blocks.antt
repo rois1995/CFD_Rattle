@@ -1,0 +1,31 @@
+-- Phase 1C: what the lanes and the columns of a reconstruction hold.
+from Prim.Native.Nat use ◌<◌ as ◌<ℕ◌, ◌^◌
+from native.List use get_elem?
+from std.Option use some
+from std.Path use ◌≡◌
+from Rattle.blocks1d_scheme.specs.Blocks use top_side
+pub from Rattle.blocks1d_lanes.specs use CellIs, ColumnHolds, ColumnIs, Divides, LaneIs
+pub from Rattle.blocks1d_scheme.specs use
+    AllGood, EachIs, EachSize, FacesAre, Float, List, Size, at, line_left, line_right, minmod_ieee, muscl_minus, muscl_plus, row, trace, ℕ
+pub from Rattle.blocks1d_unlimited.specs use free_minus, free_plus
+
+-- Lane k of the c numbers xs is finite and between -1024 and 1024.
+abbrev pub LaneSmall : {V : Type 0} → (lane : V → ℕ → Float) → (c : ℕ) → (xs : List V) → (k : ℕ) → Type 0
+LaneSmall {V} lane c xs k = (j : ℕ) (x : V) → j <ℕ c → get_elem? xs j ≡ some x → Size 1024 (lane x k)
+
+-- The same for entry j of the c columns xs
+abbrev pub ColumnSmall : (c : ℕ) → (xs : List (List Float)) → (j : ℕ) → Type 0
+ColumnSmall c xs j = (d : ℕ) → d <ℕ c → Size 1024 (at (row xs d) j)
+
+-- The first m faces, between the states l and r, are in f, and w is the largest of 0 and their speeds, compared one after the other.
+abbrev pub Done : (c : ℕ) → (face : List Float → List Float → ℕ → Float) → (speed : List Float → List Float → Float)
+    → (l r : ℕ → List Float) → (m : ℕ) → (f : List (List Float)) → (w : Float) → Type 0
+Done c face speed l r m f w =
+    FacesAre c face l r m f × ((i : ℕ) → i <ℕ m → Size (2 ^ 42) (speed (l i) (r i))) × Size (2 ^ 42) w × (w ≡ top_side speed l r m)
+
+-- The same for the faces of a line of n cells
+abbrev pub Upto : (c : ℕ) → (face : List Float → List Float → ℕ → Float) → (speed : List Float → List Float → Float)
+    → (minus plus : (back fwd : Float) → (a b c : List Float) → List Float) → (outside : (near far : List Float) → List Float)
+    → (back fwd : ℕ → Float) → (n : ℕ) → (u : List (List Float)) → (m : ℕ) → (f : List (List Float)) → (w : Float) → Type 0
+Upto c face speed minus plus outside back fwd n u =
+    Done c face speed (line_left minus plus outside back fwd n u) (line_right minus plus outside back fwd n u)

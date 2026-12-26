@@ -1,0 +1,489 @@
+//! Phase 1C: the solver with values at the faces that differ from the cell (MUSCL), with W lanes. Written once for every
+//! reconstruction with lanes, every flux with lanes, every boundary, every mesh and every number of cells. It gives the f64
+//! numbers of the scalar solver, so the solver keeps its contract.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::marker::PhantomData;
+
+use blocks1d_core::FluxBlock;
+use blocks1d_lanes::{Choose, Given, LaneFlux, Loops, Wide, divides, fetch, fill, gather, greater_of, largest, lesser_of, put, scatter, test_all};
+use blocks1d_scheme::{Ends, Mesh, Minmod, Reconstruction, Scheme, Speeds, larger, sides_of};
+use blocks1d_unlimited::Unlimited;
+
+ghost { from std.Bool use true };
+ghost { from Prim.Native.Nat use suc };
+
+// ---- The reconstruction with lanes. `V-Lanes.lane x k` is the number in lane k of x.
+
+/// The values of W cells at their left (`minus`) and right (`plus`) faces, as `Traces` of blocks1d/scheme.
+#[derive(Clone, Copy)]
+pub struct LaneSides<const C: usize, V> {
+    pub minus: [V; C],
+    pub plus: [V; C],
+}
+
+/// A reconstruction for W cells at a time: lane k holds the numbers of the scalar block for the cells in lane k of a, b and c.
+pub trait LaneRec<const C: usize, const W: usize, V: Wide<W>>: Reconstruction<C> {
+    fn sides(&self, back: V, fwd: V, a: &[V; C], b: &[V; C], c: &[V; C]) -> LaneSides<C, V>
+        requires {
+            (k : specs.ℕ) → k < W
+              → specs.Size 1024 (V-Lanes.lane back k) × specs.Size 1024 (V-Lanes.lane fwd k)
+                × specs.LaneSmall V-Lanes.lane C a.now k × specs.LaneSmall V-Lanes.lane C b.now k × specs.LaneSmall V-Lanes.lane C c.now k
+        }
+        ensures {
+            (k : specs.ℕ) (p q r : specs.List specs.Float) → k < W
+              → specs.LaneIs V-Lanes.lane C a.now k (specs.at p) → specs.LaneIs V-Lanes.lane C b.now k (specs.at q)
+              → specs.LaneIs V-Lanes.lane C c.now k (specs.at r)
+              → specs.LaneIs V-Lanes.lane C result.minus k
+                  (specs.at (Self-Reconstruction.minus_ieee self.now (V-Lanes.lane back k) (V-Lanes.lane fwd k) p q r))
+                × specs.LaneIs V-Lanes.lane C result.plus k
+                  (specs.at (Self-Reconstruction.plus_ieee self.now (V-Lanes.lane back k) (V-Lanes.lane fwd k) p q r))
+        };
+}
+
+/// The two values of one component of W cells.
+#[derive(Clone, Copy)]
+pub struct Pair<V> {
+    pub minus: V,
+    pub plus: V,
+}
+
+/// `minmod_f64` of blocks1d/scheme in every lane.
+#[inline]
+#[total]
+pub fn minmod_lanes<const W: usize, V: Choose<W>>(a: V, b: V) -> V
+    requires { (k : specs.ℕ) → k < W → specs.Size (2 ^ 24) (V-Lanes.lane a k) × specs.Size (2 ^ 24) (V-Lanes.lane b k) }
+    ensures { (k : specs.ℕ) → k < W → V-Lanes.lane result k ≡ specs.minmod_ieee (V-Lanes.lane a k) (V-Lanes.lane b k) }
+{
+    let zero = V::all(0.0);
+    let up = greater_of::<W, V>(zero, lesser_of::<W, V>(a, b));
+    let down = lesser_of::<W, V>(zero, greater_of::<W, V>(a, b));
+    up.plus(down)
+}
+
+/// `muscl_f64` of blocks1d/scheme in every lane.
+#[inline]
+#[total]
+pub fn muscl_lanes<const W: usize, V: Choose<W>>(back: V, fwd: V, a: V, b: V, c: V) -> Pair<V>
+    requires {
+        (k : specs.ℕ) → k < W
+          → specs.Size 1024 (V-Lanes.lane back k) × specs.Size 1024 (V-Lanes.lane fwd k)
+            × specs.Size 1024 (V-Lanes.lane a k) × specs.Size 1024 (V-Lanes.lane b k) × specs.Size 1024 (V-Lanes.lane c k)
+    }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → (V-Lanes.lane result.minus k
+              ≡ specs.muscl_minus (V-Lanes.lane back k) (V-Lanes.lane fwd k) (V-Lanes.lane a k) (V-Lanes.lane b k) (V-Lanes.lane c k))
+            × (V-Lanes.lane result.plus k
+              ≡ specs.muscl_plus (V-Lanes.lane back k) (V-Lanes.lane fwd k) (V-Lanes.lane a k) (V-Lanes.lane b k) (V-Lanes.lane c k))
+    }
+{
+    let low = back.times(b.minus(a));
+    let high = fwd.times(c.minus(b));
+    let half = minmod_lanes::<W, V>(low, high).times(V::all(0.5));
+    Pair { minus: b.minus(half), plus: b.plus(half) }
+}
+
+/// `unlimited_f64` of blocks1d/unlimited in every lane.
+#[inline]
+#[total]
+pub fn free_lanes<const W: usize, V: Wide<W>>(back: V, fwd: V, a: V, b: V, c: V) -> Pair<V>
+    requires {
+        (k : specs.ℕ) → k < W
+          → specs.Size 1024 (V-Lanes.lane back k) × specs.Size 1024 (V-Lanes.lane fwd k)
+            × specs.Size 1024 (V-Lanes.lane a k) × specs.Size 1024 (V-Lanes.lane b k) × specs.Size 1024 (V-Lanes.lane c k)
+    }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → (V-Lanes.lane result.minus k
+              ≡ specs.free_minus (V-Lanes.lane back k) (V-Lanes.lane fwd k) (V-Lanes.lane a k) (V-Lanes.lane b k) (V-Lanes.lane c k))
+            × (V-Lanes.lane result.plus k
+              ≡ specs.free_plus (V-Lanes.lane back k) (V-Lanes.lane fwd k) (V-Lanes.lane a k) (V-Lanes.lane b k) (V-Lanes.lane c k))
+    }
+{
+    let low = back.times(b.minus(a));
+    let high = fwd.times(c.minus(b));
+    let mean = low.plus(high).times(V::all(0.5));
+    let half = mean.times(V::all(0.5));
+    Pair { minus: b.minus(half), plus: b.plus(half) }
+}
+
+impl<const C: usize, const W: usize, V: Choose<W>> LaneRec<C, W, V> for Minmod {
+    #[inline]
+    #[total]
+    fn sides(&self, back: V, fwd: V, a: &[V; C], b: &[V; C], c: &[V; C]) -> LaneSides<C, V> {
+        let mut minus = *b;
+        let mut plus = *b;
+        for d in 0..C {
+            let it = muscl_lanes::<W, V>(back, fwd, a[d], b[d], c[d]);
+            minus[d] = it.minus;
+            plus[d] = it.plus;
+        }
+        LaneSides { minus, plus }
+    }
+}
+
+impl<const C: usize, const W: usize, V: Wide<W>> LaneRec<C, W, V> for Unlimited {
+    #[inline]
+    #[total]
+    fn sides(&self, back: V, fwd: V, a: &[V; C], b: &[V; C], c: &[V; C]) -> LaneSides<C, V> {
+        let mut minus = *b;
+        let mut plus = *b;
+        for d in 0..C {
+            let it = free_lanes::<W, V>(back, fwd, a[d], b[d], c[d]);
+            minus[d] = it.minus;
+            plus[d] = it.plus;
+        }
+        LaneSides { minus, plus }
+    }
+}
+
+// ---- A block of cells with both neighbours inside. Entry j of the columns belongs to cell i + j.
+
+/// The factors of the mesh for the cells i .. i + count - 1, one cell at a time.
+#[inline]
+#[total]
+pub fn factors_of<M: Mesh>(mesh: &M, n: usize, i: usize, count: usize, back: &mut [f64; 72], fwd: &mut [f64; 72])
+    requires { M-Mesh.good mesh.now n × (i + count ≤ n) × (count ≤ 72) }
+    ensures {
+        (j : specs.ℕ) → j < count
+          → (specs.Size 1024 (specs.at back.new j) × (specs.at back.new j ≡ M-Mesh.back mesh.now n (i + j)))
+            × (specs.Size 1024 (specs.at fwd.new j) × (specs.at fwd.new j ≡ M-Mesh.fwd mesh.now n (i + j)))
+    }
+{
+    for j in 0..count {
+        let (low, high) = mesh.factors(n, i + j);
+        back[j] = low;
+        fwd[j] = high;
+    }
+}
+
+/// The values at the faces of groups * W cells. Column entry j of u is the left neighbour of cell j, so cell j is entry j + 1.
+#[inline]
+#[total]
+pub fn sides_all<const C: usize, const W: usize, V: Wide<W>, R: LaneRec<C, W, V>>(
+    rec: &R, u: &[[f64; 72]; C], back: &[f64; 72], fwd: &[f64; 72], groups: usize, minus: &mut [[f64; 72]; C], plus: &mut [[f64; 72]; C],
+)
+    requires {
+        (groups * W ≤ 64)
+          × ((j : specs.ℕ) → j < groups * W + 2 → specs.ColumnSmall C u.now j)
+          × ((j : specs.ℕ) → j < groups * W → specs.Size 1024 (specs.at back.now j) × specs.Size 1024 (specs.at fwd.now j))
+    }
+    ensures {
+        (j : specs.ℕ) (p q r : specs.List specs.Float) → j < groups * W
+          → specs.ColumnIs C u.now j (specs.at p) → specs.ColumnIs C u.now (suc j) (specs.at q) → specs.ColumnIs C u.now (suc (suc j)) (specs.at r)
+          → specs.ColumnIs C minus.new j (specs.at (R-Reconstruction.minus_ieee rec.now (specs.at back.now j) (specs.at fwd.now j) p q r))
+            × specs.ColumnIs C plus.new j (specs.at (R-Reconstruction.plus_ieee rec.now (specs.at back.now j) (specs.at fwd.now j) p q r))
+    }
+{
+    for b in 0..groups {
+        let i = b * W;
+        let left = fetch::<C, 72, W, V>(u, i);
+        let here = fetch::<C, 72, W, V>(u, i + 1);
+        let right = fetch::<C, 72, W, V>(u, i + 2);
+        let it = rec.sides(V::take::<72>(back, i), V::take::<72>(fwd, i), &left, &here, &right);
+        put::<C, 72, W, V>(&it.minus, minus, i);
+        put::<C, 72, W, V>(&it.plus, plus, i);
+    }
+}
+
+/// The values at the faces of the cells i .. i + groups * W - 1. `true` only if all of them are in the domain of the flux.
+/// `cu`, `back` and `fwd` are memory.
+#[inline]
+#[total]
+pub fn states<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>, R: LaneRec<C, W, V>, E: Ends<C>, M: Mesh>(
+    space: &Scheme<F, R, E, M>, u: &[[f64; C]], i: usize, groups: usize, cu: &mut [[f64; 72]; C], back: &mut [f64; 72],
+    fwd: &mut [f64; 72], minus: &mut [[f64; 72]; C], plus: &mut [[f64; 72]; C],
+) -> bool
+    requires {
+        specs.Divides W × (groups * W ≤ 64) × (1 ≤ i) × (i + groups * W < length u.now)
+          × M-Mesh.good space.now.mesh (length u.now) × specs.AllGood (length u.now) (F-FluxBlock.good space.now.flux) u.now
+    }
+    ensures {
+        ((j : specs.ℕ) → j < groups * W
+          → specs.ColumnIs C minus.new j
+              (specs.at (specs.trace (R-Reconstruction.minus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+                (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now (i + j)))
+            × specs.ColumnIs C plus.new j
+              (specs.at (specs.trace (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+                (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now (i + j))))
+          × (result ≡ true → (j : specs.ℕ) → j < groups * W
+            → F-FluxBlock.good space.now.flux
+                (specs.trace (R-Reconstruction.minus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+                  (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now (i + j))
+              × F-FluxBlock.good space.now.flux
+                (specs.trace (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+                  (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now (i + j)))
+    }
+{
+    gather::<C>(u, i - 1, groups * W + 2, cu);
+    factors_of::<M>(&space.mesh, u.len(), i, groups * W, back, fwd);
+    sides_all::<C, W, V, R>(&space.rec, cu, back, fwd, groups, minus, plus);
+    let low = test_all::<C, S, W, V, F>(&space.flux, minus, groups);
+    let high = test_all::<C, S, W, V, F>(&space.flux, plus, groups);
+    low && high
+}
+
+/// The groups * W faces of a block. Face j has the cell j of the first three arrays at its left and the cell j + 1 of the
+/// other three at its right.
+#[inline]
+#[total]
+pub fn join_sides<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>>(
+    flux: &F, ul: &[[f64; 72]; C], fl: &[[f64; 72]; C], sl: &[[f64; 72]; S], ur: &[[f64; 72]; C], fr: &[[f64; 72]; C],
+    sr: &[[f64; 72]; S], groups: usize, face: &mut [[f64; 64]; C], wave: &mut [f64; 64],
+)
+    requires {
+        specs.Divides W × (groups * W ≤ 64)
+          × ((j : specs.ℕ) → j < groups * W
+            → (v : specs.List specs.Float)
+              × specs.CellIs C S (F-FluxBlock.good flux.now) (F-LaneFlux.gives flux.now) (F-LaneFlux.signals flux.now) ul.now fl.now sl.now j v)
+          × ((j : specs.ℕ) → j < groups * W
+            → (v : specs.List specs.Float)
+              × specs.CellIs C S (F-FluxBlock.good flux.now) (F-LaneFlux.gives flux.now) (F-LaneFlux.signals flux.now) ur.now fr.now sr.now (suc j) v)
+    }
+    ensures {
+        (j : specs.ℕ) (p q : specs.List specs.Float) → j < groups * W
+          → specs.CellIs C S (F-FluxBlock.good flux.now) (F-LaneFlux.gives flux.now) (F-LaneFlux.signals flux.now) ul.now fl.now sl.now j p
+          → specs.CellIs C S (F-FluxBlock.good flux.now) (F-LaneFlux.gives flux.now) (F-LaneFlux.signals flux.now) ur.now fr.now sr.now (suc j) q
+          → specs.ColumnHolds (2 ^ 60) C face.new j (F-FluxBlock.face_ieee flux.now p q)
+            × specs.Size (2 ^ 42) (specs.at wave.new j) × (specs.at wave.new j ≡ F-FluxBlock.speed_ieee flux.now p q)
+    }
+{
+    for b in 0..groups {
+        let i = b * W;
+        let a = Given { flux: fetch::<C, 72, W, V>(fl, i), signals: fetch::<S, 72, W, V>(sl, i) };
+        let b = Given { flux: fetch::<C, 72, W, V>(fr, i + 1), signals: fetch::<S, 72, W, V>(sr, i + 1) };
+        let it = flux.join(&fetch::<C, 72, W, V>(ul, i), &fetch::<C, 72, W, V>(ur, i + 1), &a, &b);
+        put::<C, 64, W, V>(&it.flux, face, i);
+        it.wave.store::<64>(wave, i);
+    }
+}
+
+// ---- The faces of a line. `specs.Upto … m f w`: the first m faces are in f, and w is the largest of 0 and their speeds.
+
+#[inline]
+#[total]
+pub fn fewer(a: usize, b: usize) -> usize
+    ensures { (result ≤ a) × (result ≤ b) × ((c : specs.ℕ) → c ≤ a → c ≤ b → c ≤ result) }
+{
+    if a < b { a } else { b }
+}
+
+/// The faces from .. to - 1, one at a time. Each of them is between two cells of the line.
+#[total]
+pub fn few_faces<const C: usize, F: FluxBlock<C>, R: Reconstruction<C>, E: Ends<C>, M: Mesh>(
+    space: &Scheme<F, R, E, M>, u: &[[f64; C]], from: usize, to: usize, start: f64, f: &mut [[f64; C]],
+) -> Speeds
+    requires {
+        M-Mesh.good space.now.mesh (length u.now) × specs.AllGood (length u.now) (F-FluxBlock.good space.now.flux) u.now
+          × (length f.old ≡ suc (length u.now)) × (1 ≤ from) × (from ≤ to) × (to ≤ length u.now)
+          × specs.Upto C (F-FluxBlock.face_ieee space.now.flux) (F-FluxBlock.speed_ieee space.now.flux)
+              (R-Reconstruction.minus_ieee space.now.rec) (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+              (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now from f.old start
+    }
+    ensures {
+        result.ok ≡ true
+          → specs.Upto C (F-FluxBlock.face_ieee space.now.flux) (F-FluxBlock.speed_ieee space.now.flux)
+              (R-Reconstruction.minus_ieee space.now.rec) (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+              (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now to f.new result.wave
+    }
+{
+    let first = sides_of::<C, F, R, E, M>(space, u, from - 1);
+    if !first.ok {
+        return Speeds { ok: false, wave: 0.0 };
+    }
+    let mut left = first.plus;
+    let mut wave = start;
+    for i in from..to {
+        let t = sides_of::<C, F, R, E, M>(space, u, i);
+        if !t.ok {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let g = space.flux.face(&left, &t.minus);
+        f[i] = g.flux;
+        wave = larger(wave, g.wave);
+        left = t.plus;
+    }
+    Speeds { ok: true, wave }
+}
+
+/// Memory for one block; the caller makes it once for all blocks.
+#[derive(Clone, Copy)]
+pub struct Room<const C: usize, const S: usize> {
+    pub cells: [[f64; 72]; C],
+    pub back: [f64; 72],
+    pub fwd: [f64; 72],
+    pub minus: [[f64; 72]; C],
+    pub plus: [[f64; 72]; C],
+    pub plus_flux: [[f64; 72]; C],
+    pub plus_signals: [[f64; 72]; S],
+    pub minus_flux: [[f64; 72]; C],
+    pub minus_signals: [[f64; 72]; S],
+    pub face: [[f64; 64]; C],
+    pub speeds: [f64; 64],
+}
+
+/// The faces at .. at + groups * W - 1, W at a time. All cells that are read are inside.
+#[inline]
+#[total]
+pub fn some_faces<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>, R: LaneRec<C, W, V>, E: Ends<C>, M: Mesh>(
+    space: &Scheme<F, R, E, M>, u: &[[f64; C]], at: usize, groups: usize, start: f64, room: &mut Room<C, S>, f: &mut [[f64; C]],
+) -> Speeds
+    requires {
+        (M-Mesh.good space.now.mesh (length u.now) × specs.AllGood (length u.now) (F-FluxBlock.good space.now.flux) u.now)
+          × (length f.old ≡ suc (length u.now)) × specs.Divides W × (groups * W + W ≤ 64) × (2 ≤ at) × (at + (groups * W + W) ≤ length u.now)
+          × specs.Upto C (F-FluxBlock.face_ieee space.now.flux) (F-FluxBlock.speed_ieee space.now.flux)
+              (R-Reconstruction.minus_ieee space.now.rec) (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+              (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now at f.old start
+    }
+    ensures {
+        result.ok ≡ true
+          → specs.Upto C (F-FluxBlock.face_ieee space.now.flux) (F-FluxBlock.speed_ieee space.now.flux)
+              (R-Reconstruction.minus_ieee space.now.rec) (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+              (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now (at + groups * W) f.new result.wave
+    }
+{
+    let inside = states::<C, S, W, V, F, R, E, M>(
+        space, u, at - 1, groups + 1, &mut room.cells, &mut room.back, &mut room.fwd, &mut room.minus, &mut room.plus,
+    );
+    if !inside {
+        return Speeds { ok: false, wave: 0.0 };
+    }
+    fill::<C, S, W, V, F>(&space.flux, &room.plus, groups, &mut room.plus_flux, &mut room.plus_signals);
+    fill::<C, S, W, V, F>(&space.flux, &room.minus, groups, &mut room.minus_flux, &mut room.minus_signals);
+    join_sides::<C, S, W, V, F>(
+        &space.flux, &room.plus, &room.plus_flux, &room.plus_signals, &room.minus, &room.minus_flux, &room.minus_signals, groups,
+        &mut room.face, &mut room.speeds,
+    );
+    scatter::<C>(&room.face, groups * W, f, at);
+    Speeds { ok: true, wave: largest::<W, V>(&room.speeds, groups) }
+}
+
+/// All faces between two cells: the first one alone, then blocks, then the rest one at a time. The blocks need W cells more than
+/// they have faces, so at most 2 W faces are left.
+#[total]
+pub fn inner_faces<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>, R: LaneRec<C, W, V>, E: Ends<C>, M: Mesh>(
+    space: &Scheme<F, R, E, M>, u: &[[f64; C]], start: f64, f: &mut [[f64; C]],
+) -> Speeds
+    requires {
+        (M-Mesh.good space.now.mesh (length u.now) × specs.AllGood (length u.now) (F-FluxBlock.good space.now.flux) u.now)
+          × (length f.old ≡ suc (length u.now)) × (1 ≤ length u.now)
+          × specs.Upto C (F-FluxBlock.face_ieee space.now.flux) (F-FluxBlock.speed_ieee space.now.flux)
+              (R-Reconstruction.minus_ieee space.now.rec) (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+              (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now 1 f.old start
+    }
+    ensures {
+        result.ok ≡ true
+          → specs.Upto C (F-FluxBlock.face_ieee space.now.flux) (F-FluxBlock.speed_ieee space.now.flux)
+              (R-Reconstruction.minus_ieee space.now.rec) (R-Reconstruction.plus_ieee space.now.rec) (E-Ends.outside space.now.ends)
+              (M-Mesh.back space.now.mesh (length u.now)) (M-Mesh.fwd space.now.mesh (length u.now)) (length u.now) u.now (length u.now) f.new result.wave
+    }
+{
+    let n = u.len();
+    let mut at = fewer(n, 2);
+    let first = few_faces::<C, F, R, E, M>(space, u, 1, at, start, f);
+    if !first.ok {
+        return Speeds { ok: false, wave: 0.0 };
+    }
+    let mut wave = first.wave;
+    if divides(W) {
+        let mut room = Room {
+            cells: [[0.0; 72]; C],
+            back: [0.0; 72],
+            fwd: [0.0; 72],
+            minus: [[0.0; 72]; C],
+            plus: [[0.0; 72]; C],
+            plus_flux: [[0.0; 72]; C],
+            plus_signals: [[0.0; 72]; S],
+            minus_flux: [[0.0; 72]; C],
+            minus_signals: [[0.0; 72]; S],
+            face: [[0.0; 64]; C],
+            speeds: [0.0; 64],
+        };
+        for round in 0..n / 32 + 1 {
+            // As many groups of cells as a block can hold; it has one group less of faces
+            let groups = fewer((n - at) / W, 64 / W);
+            if at >= 2 && groups >= 2 {
+                let it = some_faces::<C, S, W, V, F, R, E, M>(space, u, at, groups - 1, wave, &mut room, f);
+                if !it.ok {
+                    return Speeds { ok: false, wave: 0.0 };
+                }
+                wave = it.wave;
+                at += (groups - 1) * W;
+            }
+        }
+    }
+    few_faces::<C, F, R, E, M>(space, u, at, n, wave, f)
+}
+
+/// The loops of the solver with W lanes of the type V. The two ends and at most 2 W + 1 other faces are done one at a time.
+#[derive(Clone, Copy)]
+pub struct SideBlocks<const S: usize, const W: usize, V> {
+    pub lanes: PhantomData<V>,
+}
+
+impl<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>, R: LaneRec<C, W, V>, E: Ends<C>, M: Mesh>
+    Loops<C, Scheme<F, R, E, M>> for SideBlocks<S, W, V>
+{
+    #[total]
+    fn check(&self, space: &Scheme<F, R, E, M>, u: &[[f64; C]]) -> bool {
+        let n = u.len();
+        let mut ok = space.mesh.check(n);
+        let mut at = 0;
+        if divides(W) {
+            let mut cells = [[0.0; 72]; C];
+            for round in 0..n / 64 + 1 {
+                let groups = fewer((n - at) / W, 64 / W);
+                gather::<C>(u, at, groups * W, &mut cells);
+                if !test_all::<C, S, W, V, F>(&space.flux, &cells, groups) {
+                    ok = false;
+                }
+                at += groups * W;
+            }
+        }
+        for i in at..n {
+            if !space.flux.check(&u[i]) {
+                ok = false;
+            }
+        }
+        ok
+    }
+
+    #[total]
+    fn faces(&self, space: &Scheme<F, R, E, M>, u: &[[f64; C]], f: &mut [[f64; C]]) -> Speeds {
+        let n = u.len();
+        if n == 0 {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        // The two ends, as `Scheme` of blocks1d/scheme
+        let first = sides_of::<C, F, R, E, M>(space, u, 0);
+        let last = sides_of::<C, F, R, E, M>(space, u, n - 1);
+        let still_first = space.rec.traces(1.0, 1.0, &u[0], &u[0], &u[0]);
+        let still_last = space.rec.traces(1.0, 1.0, &u[n - 1], &u[n - 1], &u[n - 1]);
+        let start = space.ends.outside(&still_first.plus, &last.plus);
+        let end = space.ends.outside(&still_last.minus, &first.minus);
+        if !first.ok {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        if !last.ok {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        if !space.flux.check(&start) {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        if !space.flux.check(&end) {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let g = space.flux.face(&start, &first.minus);
+        f[0] = g.flux;
+        let inner = inner_faces::<C, S, W, V, F, R, E, M>(space, u, larger(0.0, g.wave), f);
+        if !inner.ok {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let g = space.flux.face(&last.plus, &end);
+        f[n] = g.flux;
+        Speeds { ok: true, wave: larger(inner.wave, g.wave) }
+    }
+}

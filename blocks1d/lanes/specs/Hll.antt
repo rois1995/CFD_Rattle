@@ -1,0 +1,23 @@
+-- Phase 1C: selections in one lane, and the names of the HLL flux.
+from Prim.Native.Nat use suc, zero, ℕ
+from RattleFloats.Ieee use binary64, fits
+from RattleFloats.Support.Numbers use T
+use RattleIeee.Compare as Compare
+from std.Bool use cond
+pub from Rattle.blocks1d_hll.specs use hll_ieee, hll_speed, left_end, max_ieee, min_ieee, neg_ieee, not_less, right_end
+from Rattle.blocks1d_scheme.specs use Float
+
+abbrev pub if_less : (a b x y : Float) → Float
+if_less a b x y = cond (Compare.lt a b) x y
+
+abbrev pub if_at_most : (a b x y : Float) → Float
+if_at_most a b x y = cond (Compare.le a b) x y
+
+-- One of the numbers that 64 bits can hold
+abbrev pub Spelled : Float → Type 0
+Spelled x = T (fits binary64 x)
+
+-- The signals of a cell: 0 is the slowest, 1 is the fastest
+unfoldable pub pair_of : (slow fast : Float) → ℕ → Float
+pair_of slow fast zero = slow
+pair_of slow fast (suc _) = fast

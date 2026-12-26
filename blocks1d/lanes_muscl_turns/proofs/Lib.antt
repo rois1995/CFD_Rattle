@@ -1,0 +1,10 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.Path use refl
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box
+from Rattle.blocks1d_lanes_muscl_turns.crate.needs {𝓁} use
+    work-run-done-requires-goal
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub work-run-done-requires : work-run-done-requires-goal
+work-run-done-requires generics known = (grind_qf, grind_qf, grind_qf, in_box _ refl refl)

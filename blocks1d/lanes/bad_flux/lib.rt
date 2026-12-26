@@ -9,9 +9,11 @@ use std::marker::PhantomData;
 use core::simd::Simd;
 use core::simd::cmp::SimdPartialOrd;
 use core::simd::StdFloat;
+use core::simd::Select;
 
 use blocks1d_core::{Burgers, FluxBlock, ModelBlock, Rusanov};
 use blocks1d_gas::Gas;
+use blocks1d_hll::{Hll, Signals};
 use blocks1d_scheme::{Constant, Ends, Mesh, Scheme, Space, Speeds, larger};
 use blocks1d_simd::{Lanes, burgers_flux, rusanov};
 
@@ -639,5 +641,189 @@ impl<const W: usize, V: Roots<W>> LaneModel<3, W, V> for Gas {
         let en = sum.times(vel);
         let size = vel.size();
         LaneCell { flux: [m, mom, mom], wave: size.plus(sound) }
+    }
+}
+
+// ---- Selections, and the flux of blocks1d/hll
+
+/// A choice in every lane between two numbers, and the other sign. Nothing is rounded here, so no result has to be finite.
+pub trait Choose<const W: usize>: Roots<W> {
+    /// `yes` where self < other, else `no`. The two numbers that are compared are true f64 numbers.
+    fn where_less(self, other: Self, yes: Self, no: Self) -> Self
+        ensures {
+            (k : specs.ℕ) → k < W
+              → (Self-Lanes.lane result k ≡ specs.if_less (Self-Lanes.lane self k) (Self-Lanes.lane other k) (Self-Lanes.lane yes k) (Self-Lanes.lane no k))
+                × specs.Spelled (Self-Lanes.lane self k) × specs.Spelled (Self-Lanes.lane other k)
+        };
+
+    /// `yes` where self <= other, else `no`.
+    fn where_at_most(self, other: Self, yes: Self, no: Self) -> Self
+        ensures {
+            (k : specs.ℕ) → k < W
+              → Self-Lanes.lane result k ≡ specs.if_at_most (Self-Lanes.lane self k) (Self-Lanes.lane other k) (Self-Lanes.lane yes k) (Self-Lanes.lane no k)
+        };
+
+    fn flip(self) -> Self
+        ensures { (k : specs.ℕ) → k < W → Self-Lanes.lane result k ≡ specs.neg_ieee (Self-Lanes.lane self k) };
+}
+
+impl Choose<1> for f64 {
+    #[inline]
+    #[total]
+    fn where_less(self, other: f64, yes: f64, no: f64) -> f64 {
+        if self < other { yes } else { no }
+    }
+
+    #[inline]
+    #[total]
+    fn where_at_most(self, other: f64, yes: f64, no: f64) -> f64 {
+        if self <= other { yes } else { no }
+    }
+
+    #[inline]
+    #[total]
+    fn flip(self) -> f64 {
+        -self
+    }
+}
+
+impl Choose<4> for Simd<f64, 4> {
+    #[inline]
+    #[total]
+    fn where_less(self, other: Simd<f64, 4>, yes: Simd<f64, 4>, no: Simd<f64, 4>) -> Simd<f64, 4> {
+        self.simd_lt(other).select(yes, no)
+    }
+
+    #[inline]
+    #[total]
+    fn where_at_most(self, other: Simd<f64, 4>, yes: Simd<f64, 4>, no: Simd<f64, 4>) -> Simd<f64, 4> {
+        self.simd_le(other).select(yes, no)
+    }
+
+    #[inline]
+    #[total]
+    fn flip(self) -> Simd<f64, 4> {
+        -self
+    }
+}
+
+/// The larger number in every lane, as `largest` of blocks1d/hll and `max_f64` of blocks1d/scheme.
+#[inline]
+#[total]
+pub fn greater_of<const W: usize, V: Choose<W>>(a: V, b: V) -> V
+    ensures { (k : specs.ℕ) → k < W → V-Lanes.lane result k ≡ specs.max_ieee (V-Lanes.lane a k) (V-Lanes.lane b k) }
+{
+    a.where_at_most(b, b, a)
+}
+
+/// The smaller number in every lane, as `smallest` of blocks1d/hll and `min_f64` of blocks1d/scheme.
+#[inline]
+#[total]
+pub fn lesser_of<const W: usize, V: Choose<W>>(a: V, b: V) -> V
+    ensures { (k : specs.ℕ) → k < W → V-Lanes.lane result k ≡ specs.min_ieee (V-Lanes.lane a k) (V-Lanes.lane b k) }
+{
+    greater_of::<W, V>(a.flip(), b.flip()).flip()
+}
+
+/// `hll_f64` of blocks1d/hll in every lane. The quotient is computed in all lanes, also where it is not used. There both
+/// ends are 0, so the divisor is replaced by 1 and the unused quotient is finite.
+#[inline]
+#[total]
+pub fn hll_lanes<const W: usize, V: Choose<W>>(sl: V, sr: V, f_l: V, f_r: V, u_l: V, u_r: V) -> V
+    requires {
+        (k : specs.ℕ) → k < W
+          → (specs.Size (2 ^ 42) (V-Lanes.lane sl k) × specs.not_less specs.zero_r (specs.real (V-Lanes.lane sl k)))
+            × (specs.Size (2 ^ 42) (V-Lanes.lane sr k) × specs.not_less (specs.real (V-Lanes.lane sr k)) specs.zero_r)
+            × specs.Size (2 ^ 42) (V-Lanes.lane f_l k) × specs.Size (2 ^ 42) (V-Lanes.lane f_r k)
+            × specs.Size 1024 (V-Lanes.lane u_l k) × specs.Size 1024 (V-Lanes.lane u_r k)
+    }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → specs.Size (2 ^ 60) (V-Lanes.lane result k)
+            × (V-Lanes.lane result k
+              ≡ specs.hll_ieee (V-Lanes.lane sl k) (V-Lanes.lane sr k) (V-Lanes.lane f_l k) (V-Lanes.lane f_r k)
+                (V-Lanes.lane u_l k) (V-Lanes.lane u_r k))
+    }
+{
+    let gap = sr.minus(sl);
+    let by = sl.where_less(sr, gap, V::all(1.0));
+    let left = sr.times(f_l);
+    let right = sl.times(f_r);
+    let both = left.minus(right);
+    let ends = sl.times(sr);
+    let jump = u_r.minus(u_l);
+    let moved = ends.times(jump);
+    let top = both.plus(moved);
+    let mean = top.over(by);
+    sl.where_less(sr, mean, f_l)
+}
+
+/// A model with lanes that also gives the slowest and the fastest signal of W cells.
+pub trait LaneSignals<const C: usize, const W: usize, V: Wide<W>>: LaneModel<C, W, V> + Signals<C> {
+    fn ends(&self, u: &[V; C]) -> [V; 2]
+        requires {
+            (k : specs.ℕ) → k < W
+              → (v : specs.List specs.Float) × Self-ModelBlock.good self.now v × specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+        }
+        ensures {
+            (k : specs.ℕ) (v : specs.List specs.Float) → k < W
+              → Self-ModelBlock.good self.now v → specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+              → specs.LaneHolds (2 ^ 42) V-Lanes.lane 2 result k (specs.pair_of (Self-Signals.slow self.now v) (Self-Signals.fast self.now v))
+        };
+}
+
+impl<const W: usize, V: Wide<W>> LaneSignals<1, W, V> for Burgers {
+    #[inline]
+    #[total]
+    fn ends(&self, u: &[V; 1]) -> [V; 2] {
+        [u[0], u[0]]
+    }
+}
+
+impl<const W: usize, V: Roots<W>> LaneSignals<3, W, V> for Gas {
+    #[inline]
+    #[total]
+    fn ends(&self, u: &[V; 3]) -> [V; 2] {
+        let r = u[0];
+        let m = u[1];
+        let e = u[2];
+        let vel = m.over(r);
+        let p = gas_pressure::<W, V>(self.gamma, r, m, e);
+        let heat = V::all(self.gamma).times(p);
+        let ratio = heat.over(r);
+        let sound = ratio.root();
+        [vel.minus(sound), vel.plus(sound)]
+    }
+}
+
+/// HLL, once for every model with lanes that gives its signals. A cell gives two signals to its faces.
+impl<const C: usize, const W: usize, V: Choose<W>, M: LaneSignals<C, W, V>> LaneFlux<C, 2, W, V> for Hll<M> {
+    ghost gives = { λ it v. M-ModelBlock.flux_ieee it.model v };
+    ghost signals = { λ it v. specs.pair_of (M-Signals.slow it.model v) (M-Signals.fast it.model v) };
+
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; C]) -> bool {
+        self.model.tests(u)
+    }
+
+    #[inline]
+    #[total]
+    fn cells(&self, u: &[V; C]) -> Given<C, 2, V> {
+        let it = self.model.cells(u);
+        Given { flux: it.flux, signals: self.model.ends(u) }
+    }
+
+    #[inline]
+    #[total]
+    fn join(&self, l: &[V; C], r: &[V; C], a: &Given<C, 2, V>, b: &Given<C, 2, V>) -> LaneCell<C, V> {
+        let zero = V::all(0.0);
+        let sl = lesser_of::<W, V>(zero, lesser_of::<W, V>(a.signals[0], b.signals[0]));
+        let sr = greater_of::<W, V>(zero, greater_of::<W, V>(a.signals[1], b.signals[1]));
+        let mut flux = a.flux;
+        for c in 0..C {
+            flux[c] = hll_lanes::<W, V>(sl, sr, a.flux[c], b.flux[c], l[c], r[c]);
+        }
+        LaneCell { flux, wave: greater_of::<W, V>(sl.flip(), sr) }
     }
 }

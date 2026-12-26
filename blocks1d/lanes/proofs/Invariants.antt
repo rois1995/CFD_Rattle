@@ -12,6 +12,8 @@ from Rattle.blocks1d_lanes.specs use
 from Rattle.blocks1d_core.specs use rusanov_ieee
 from Rattle.blocks1d_lanes.specs.Blocks use top_run
 from Rattle.blocks1d_lanes.specs.Lemmas.Top use LaneTops
+from Rattle.blocks1d_lanes.specs use hll_ieee, left_end, right_end
+from Rattle.blocks1d_lanes.specs.Hll use pair_of
 
 abbrev pub impl-LaneFlux-C-1-W-V-for-Rusanov-M-join : (generics : _) → given.impl-LaneFlux-C-1-W-V-for-Rusanov-M-join-given generics
 impl-LaneFlux-C-1-W-V-for-Rusanov-M-join generics = record {
@@ -142,4 +144,21 @@ impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces generics = record {
         × SpeedsAre (generics.F-FluxBlock.speed_ieee now.space.now.flux) l r now.i
         × Size (2 ^ 42) now.wave
         × (now.wave ≡ top_side (generics.F-FluxBlock.speed_ieee now.space.now.flux) l r now.i);
+}
+
+abbrev pub impl-LaneFlux-C-2-W-V-for-Hll-M-join : (generics : _) → given.impl-LaneFlux-C-2-W-V-for-Hll-M-join-given generics
+impl-LaneFlux-C-2-W-V-for-Hll-M-join generics = record {
+  loop-c = λ now.
+      let lane = generics.V-Lanes.lane in
+      let it = now.self.now.model in
+      let good = generics.M-ModelBlock.good it in
+      let flux = generics.M-ModelBlock.flux_ieee it in
+      let slow = generics.M-Signals.slow it in
+      let fast = generics.M-Signals.fast it in
+      (now.c ≤ generics.C)
+        × ((k : ℕ) (p q : List Float) → k < generics.W
+          → SideIs lane generics.C 2 good flux (λ v. pair_of (slow v) (fast v)) now.l.now now.a.now.flux now.a.now.signals k p
+          → SideIs lane generics.C 2 good flux (λ v. pair_of (slow v) (fast v)) now.r.now now.b.now.flux now.b.now.signals k q
+          → LaneHolds (2 ^ 60) lane now.c now.flux k
+              (λ d. hll_ieee (left_end (slow p) (slow q)) (right_end (fast p) (fast q)) (flux p d) (flux q d) (at p d) (at q d)));
 }

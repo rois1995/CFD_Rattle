@@ -1,0 +1,14 @@
+#![targets("x86_64-linux")]
+
+use std::hint::black_box;
+
+use blocks1d_lanes_muscl_turns::{gas_muscl, gas_start, work};
+use blocks1d_scheme::SspRk2;
+
+/// The expected number was computed outside Rattle (numpy). `black_box` hides the size from the compiler.
+#[total]
+fn main() -> u8 {
+    let space = gas_muscl();
+    let start = gas_start(black_box(4096));
+    if work(&space, &SspRk2 {}, &start, 2.0) == 12755612279240186743 { 0 } else { 1 }
+}

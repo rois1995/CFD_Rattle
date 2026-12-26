@@ -1,0 +1,357 @@
+-- W lanes: selections, the signals of a model, and the HLL flux.
+from RattleGenerated.Prelude use ThisTarget
+mod Hll {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use IsFinite
+use RattleIeee.Compare as Compare
+use Rattle.core.specs.Numbers.Simd as Simd
+from RattleLanguage.Target use address_space
+from native.List use get_elem?, length
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from std.Bool use Bool, cond
+from std.List use List, [], ◌∷◌
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of, sized_of, wider
+from Rattle.blocks1d_euler.specs use StateBox, pressure_ieee
+from Rattle.blocks1d_gas.specs use gas_fast, gas_slow
+from Rattle.blocks1d_gas.specs.Lemmas.Sound use signals_sized
+from Rattle.blocks1d_hll.specs.Lemmas.Ends use flip, left_side, max_sized, right_side, zero_in
+from Rattle.blocks1d_lanes.crate.needs {𝓁} use
+    impl-Choose-4-for-Simd-f64-4-where_less-returns-goal, impl-Choose-4-for-Simd-f64-4-where_at_most-returns-goal,
+    hll_lanes-minus-gap-requires-goal, hll_lanes-times-left-requires-goal, hll_lanes-times-right-requires-goal,
+    hll_lanes-minus-both-requires-goal, hll_lanes-times-ends-requires-goal, hll_lanes-minus-jump-requires-goal,
+    hll_lanes-times-moved-requires-goal, hll_lanes-plus-top-requires-goal, hll_lanes-over-mean-requires-goal, hll_lanes-returns-goal,
+    impl-LaneSignals-1-W-V-for-Burgers-ends-returns-goal,
+    impl-LaneSignals-3-W-V-for-Gas-ends-over-vel-requires-goal, impl-LaneSignals-3-W-V-for-Gas-ends-gas_pressure-p-requires-goal,
+    impl-LaneSignals-3-W-V-for-Gas-ends-times-heat-requires-goal, impl-LaneSignals-3-W-V-for-Gas-ends-over-ratio-requires-goal,
+    impl-LaneSignals-3-W-V-for-Gas-ends-root-sound-requires-goal, impl-LaneSignals-3-W-V-for-Gas-ends-minus-requires-goal,
+    impl-LaneSignals-3-W-V-for-Gas-ends-plus-requires-goal, impl-LaneSignals-3-W-V-for-Gas-ends-returns-goal,
+    impl-LaneFlux-C-2-W-V-for-Hll-M-join-hll_lanes-flux-requires-goal,
+    impl-LaneFlux-C-2-W-V-for-Hll-M-join-loop-c-preserved-goal, impl-LaneFlux-C-2-W-V-for-Hll-M-join-returns-goal
+from Rattle.blocks1d_lanes.specs use
+    LaneHolds, LaneIs, SideIs, Size, add_ieee, at, div_ieee, hll_ieee, if_at_most, if_less, left_end, max_ieee, min_ieee, mul_ieee, neg_ieee,
+    not_less, right_end, root_ieee, sub_ieee, zero_f, zero_r
+from Rattle.blocks1d_lanes.specs.Hll use pair_of
+from Rattle.blocks1d_lanes.specs.Lemmas.Gas use cell_steps
+from Rattle.blocks1d_lanes.specs.Lemmas.Hll use before_top, mean_in, top_in, top_of
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use set_lane
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- ---- Four lanes
+
+choose_four : (test : Float → Float → Bool) (a b x y r : List Float) (mask : List Bool)
+    → mask ≡ Simd.zip_with test a b → r ≡ Simd.select_lanes mask x y
+    → length a ≡ 4 → length b ≡ 4 → length x ≡ 4 → length y ≡ 4
+    → (k : ℕ) → k <ℕ 4 → at r k ≡ cond (test (at a k) (at b k)) (at x k) (at y k)
+unfolding std.List.zip_with Simd.select_lanes
+choose_four test (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) (x0 ∷ x1 ∷ x2 ∷ x3 ∷ []) (y0 ∷ y1 ∷ y2 ∷ y3 ∷ []) r mask m_is r_is _ _ _ _ k lt =
+    ap (λ xs. at xs k) (r_is ∙ ap (λ m. Simd.select_lanes m _ _) m_is) ∙ each k lt
+  where
+    each : (k : ℕ) → k <ℕ 4
+        → at (Simd.select_lanes (Simd.zip_with test (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) (b0 ∷ b1 ∷ b2 ∷ b3 ∷ [])) (x0 ∷ x1 ∷ x2 ∷ x3 ∷ []) (y0 ∷ y1 ∷ y2 ∷ y3 ∷ [])) k
+          ≡ cond (test (at (a0 ∷ a1 ∷ a2 ∷ a3 ∷ []) k) (at (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) k)) (at (x0 ∷ x1 ∷ x2 ∷ x3 ∷ []) k) (at (y0 ∷ y1 ∷ y2 ∷ y3 ∷ []) k)
+    each zero _ = refl
+    each (suc zero) _ = refl
+    each (suc (suc zero)) _ = refl
+    each (suc (suc (suc zero))) _ = refl
+    each (suc (suc (suc (suc _)))) lt = absurd (omega only lt)
+choose_four _ _ _ _ _ _ _ _ _ la lb lx ly _ _ = absurd (omega only (la, lb, lx, ly))
+
+pub impl-Choose-4-for-Simd-f64-4-where_less-returns : impl-Choose-4-for-Simd-f64-4-where_less-returns-goal
+impl-Choose-4-for-Simd-f64-4-where_less-returns known k lt =
+    ( choose_four Compare.lt known.args.self known.args.other known.args.yes known.args.no known.select.result _ known.simd_lt.ensures.value
+        known.select.ensures.value known.ranges.self-length known.ranges.other-length known.ranges.yes-length known.ranges.no-length k lt,
+      (known.ranges.self-lanes k lt).0, (known.ranges.other-lanes k lt).0 )
+
+pub impl-Choose-4-for-Simd-f64-4-where_at_most-returns : impl-Choose-4-for-Simd-f64-4-where_at_most-returns-goal
+impl-Choose-4-for-Simd-f64-4-where_at_most-returns known k lt =
+    choose_four Compare.le known.args.self known.args.other known.args.yes known.args.no known.select.result _ known.simd_le.ensures.value
+      known.select.ensures.value known.ranges.self-length known.ranges.other-length known.ranges.yes-length known.ranges.no-length k lt
+
+-- ---- The formula
+
+is_finite : {x y : Float} → x ≡ y → IsFinite y → IsFinite x
+is_finite same y_fin = subst IsFinite (sym same) y_fin
+
+chosen : (a b : Float) {x x' y y' r : Float} → r ≡ if_less a b x y → x ≡ x' → y ≡ y' → r ≡ if_less a b x' y'
+chosen a b is x_is y_is = is ∙ ap₂ (if_less a b) x_is y_is
+
+pub hll_lanes-minus-gap-requires : hll_lanes-minus-gap-requires-goal
+hll_lanes-minus-gap-requires generics known k lt = (before_top _ _ _ _ _ _ (known.requires k lt)).0
+
+pub hll_lanes-times-left-requires : hll_lanes-times-left-requires-goal
+hll_lanes-times-left-requires generics known k lt = (before_top _ _ _ _ _ _ (known.requires k lt)).1
+
+pub hll_lanes-times-right-requires : hll_lanes-times-right-requires-goal
+hll_lanes-times-right-requires generics known k lt = (before_top _ _ _ _ _ _ (known.requires k lt)).2
+
+pub hll_lanes-minus-both-requires : hll_lanes-minus-both-requires-goal
+hll_lanes-minus-both-requires generics known k lt =
+    is_finite (ap₂ sub_ieee (known.times-left.ensures.value k lt) (known.times-right.ensures.value k lt)) (before_top _ _ _ _ _ _ (known.requires k lt)).3
+
+pub hll_lanes-times-ends-requires : hll_lanes-times-ends-requires-goal
+hll_lanes-times-ends-requires generics known k lt = (before_top _ _ _ _ _ _ (known.requires k lt)).4
+
+pub hll_lanes-minus-jump-requires : hll_lanes-minus-jump-requires-goal
+hll_lanes-minus-jump-requires generics known k lt = (before_top _ _ _ _ _ _ (known.requires k lt)).5
+
+pub hll_lanes-times-moved-requires : hll_lanes-times-moved-requires-goal
+hll_lanes-times-moved-requires generics known k lt =
+    is_finite (ap₂ mul_ieee (known.times-ends.ensures.value k lt) (known.minus-jump.ensures.value k lt)) (before_top _ _ _ _ _ _ (known.requires k lt)).6
+
+pub hll_lanes-plus-top-requires : hll_lanes-plus-top-requires-goal
+hll_lanes-plus-top-requires generics known k lt =
+    let both = known.minus-both.ensures.value k lt ∙ ap₂ sub_ieee (known.times-left.ensures.value k lt) (known.times-right.ensures.value k lt) in
+    let moved = known.times-moved.ensures.value k lt ∙ ap₂ mul_ieee (known.times-ends.ensures.value k lt) (known.minus-jump.ensures.value k lt) in
+    is_finite (ap₂ add_ieee both moved) (top_in _ _ _ _ _ _ (known.requires k lt)).0
+
+pub hll_lanes-over-mean-requires : hll_lanes-over-mean-requires-goal
+hll_lanes-over-mean-requires generics known k lt =
+    let both = known.minus-both.ensures.value k lt ∙ ap₂ sub_ieee (known.times-left.ensures.value k lt) (known.times-right.ensures.value k lt) in
+    let moved = known.times-moved.ensures.value k lt ∙ ap₂ mul_ieee (known.times-ends.ensures.value k lt) (known.minus-jump.ensures.value k lt) in
+    let top = known.plus-top.ensures.value k lt ∙ ap₂ add_ieee both moved in
+    let (by, l_fit, r_fit) = known.where_less-by.ensures.value k lt in
+    let by_is = chosen (generics.V-Lanes.lane known.args.sl k) (generics.V-Lanes.lane known.args.sr k) by (known.minus-gap.ensures.value k lt) (known.all.ensures.value k lt) in
+    is_finite (ap₂ div_ieee top by_is) (mean_in _ _ _ _ _ _ l_fit r_fit (known.requires k lt)).0
+
+pub hll_lanes-returns : hll_lanes-returns-goal
+hll_lanes-returns generics known k lt =
+    let both = known.minus-both.ensures.value k lt ∙ ap₂ sub_ieee (known.times-left.ensures.value k lt) (known.times-right.ensures.value k lt) in
+    let moved = known.times-moved.ensures.value k lt ∙ ap₂ mul_ieee (known.times-ends.ensures.value k lt) (known.minus-jump.ensures.value k lt) in
+    let top = known.plus-top.ensures.value k lt ∙ ap₂ add_ieee both moved in
+    let (by, l_fit, r_fit) = known.where_less-by.ensures.value k lt in
+    let by_is = chosen (generics.V-Lanes.lane known.args.sl k) (generics.V-Lanes.lane known.args.sr k) by (known.minus-gap.ensures.value k lt) (known.all.ensures.value k lt) in
+    let mean = known.over-mean.ensures.value k lt ∙ ap₂ div_ieee top by_is in
+    let (_, small, same) = mean_in _ _ _ _ _ _ l_fit r_fit (known.requires k lt) in
+    let is = chosen (generics.V-Lanes.lane known.args.sl k) (generics.V-Lanes.lane known.args.sr k) (known.where_less.ensures.value k lt).0 mean (refl {a = generics.V-Lanes.lane known.args.f_l k}) ∙ same in
+    (subst (Size (2 ^ 60)) (sym is) small, is)
+
+-- ---- The signals
+
+pub two : {A : Type 0} (Q : ℕ → A → Type 0) (a b : A) → Q 0 a → Q 1 b
+    → (j : ℕ) (x : A) → j <ℕ 2 → get_elem? (a ∷ b ∷ []) j ≡ some x → Q j x
+two Q a b qa qb zero x _ seen = subst (Q 0) {x = a} {y = x} (grind seen) qa
+two Q a b qa qb (suc zero) x _ seen = subst (Q 1) {x = b} {y = x} (grind seen) qb
+two Q a b qa qb (suc (suc j)) x j_in _ = absurd (omega j_in)
+
+held : {x y : Float} → x ≡ y → Size (2 ^ 42) y → Size (2 ^ 42) x × (x ≡ y)
+held is y_in = (subst (Size (2 ^ 42)) (sym is) y_in, is)
+
+pub impl-LaneSignals-1-W-V-for-Burgers-ends-returns : impl-LaneSignals-1-W-V-for-Burgers-ends-returns-goal
+unfolding pair_of
+impl-LaneSignals-1-W-V-for-Burgers-ends-returns generics known k v lt good is =
+    let cell = is 0 _ omega known.element-u.is in
+    let small = size_of (2 ^ 42) _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (sized_of 1024 _ (good 0 omega))) in
+    two (λ j x. Size (2 ^ 42) (generics.V-Lanes.lane x k) × (generics.V-Lanes.lane x k ≡ pair_of (at v 0) (at v 0) j)) _ _
+      (held cell small) (held cell small)
+
+box_same : {r m e r' m' e' : Float} → r ≡ r' → m ≡ m' → e ≡ e' → StateBox r' m' e' → StateBox r m e
+box_same {r = r} {m = m} {m' = m'} {e' = e'} r_is m_is e_is here =
+    subst (λ z. StateBox r m z) (sym e_is) (subst (λ z. StateBox r z e') (sym m_is) (subst (λ z. StateBox z m' e') (sym r_is) here))
+
+pressure_same : (gamma : Float) {r m e r' m' e' : Float} → r ≡ r' → m ≡ m' → e ≡ e'
+    → pressure_ieee gamma r m e ≡ pressure_ieee gamma r' m' e'
+pressure_same gamma r_is m_is e_is = cc (r_is, m_is, e_is)
+
+pub impl-LaneSignals-3-W-V-for-Gas-ends-over-vel-requires : impl-LaneSignals-3-W-V-for-Gas-ends-over-vel-requires-goal
+impl-LaneSignals-3-W-V-for-Gas-ends-over-vel-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    is_finite (ap₂ div_ieee m_is r_is) (cell_steps _ _ _ _ good.0 good.1).0
+
+pub impl-LaneSignals-3-W-V-for-Gas-ends-gas_pressure-p-requires : impl-LaneSignals-3-W-V-for-Gas-ends-gas_pressure-p-requires-goal
+impl-LaneSignals-3-W-V-for-Gas-ends-gas_pressure-p-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    ( good.0,
+      box_same r_is m_is e_is good.1.0 )
+
+pub impl-LaneSignals-3-W-V-for-Gas-ends-times-heat-requires : impl-LaneSignals-3-W-V-for-Gas-ends-times-heat-requires-goal
+impl-LaneSignals-3-W-V-for-Gas-ends-times-heat-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let p_is = known.gas_pressure-p.ensures.value k lt ∙ pressure_same known.args.self.now.gamma r_is m_is e_is in
+    is_finite (ap₂ mul_ieee (known.all.ensures.value k lt) p_is) (cell_steps _ _ _ _ good.0 good.1).1
+
+pub impl-LaneSignals-3-W-V-for-Gas-ends-over-ratio-requires : impl-LaneSignals-3-W-V-for-Gas-ends-over-ratio-requires-goal
+impl-LaneSignals-3-W-V-for-Gas-ends-over-ratio-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let p_is = known.gas_pressure-p.ensures.value k lt ∙ pressure_same known.args.self.now.gamma r_is m_is e_is in
+    let heat_is = known.times-heat.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) p_is in
+    is_finite (ap₂ div_ieee heat_is r_is) (cell_steps _ _ _ _ good.0 good.1).2
+
+pub impl-LaneSignals-3-W-V-for-Gas-ends-root-sound-requires : impl-LaneSignals-3-W-V-for-Gas-ends-root-sound-requires-goal
+impl-LaneSignals-3-W-V-for-Gas-ends-root-sound-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let p_is = known.gas_pressure-p.ensures.value k lt ∙ pressure_same known.args.self.now.gamma r_is m_is e_is in
+    let heat_is = known.times-heat.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) p_is in
+    let ratio_is = known.over-ratio.ensures.value k lt ∙ ap₂ div_ieee heat_is r_is in
+    is_finite (ap root_ieee ratio_is) (cell_steps _ _ _ _ good.0 good.1).3
+
+pub impl-LaneSignals-3-W-V-for-Gas-ends-minus-requires : impl-LaneSignals-3-W-V-for-Gas-ends-minus-requires-goal
+impl-LaneSignals-3-W-V-for-Gas-ends-minus-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let u_is = known.over-vel.ensures.value k lt ∙ ap₂ div_ieee m_is r_is in
+    let p_is = known.gas_pressure-p.ensures.value k lt ∙ pressure_same known.args.self.now.gamma r_is m_is e_is in
+    let heat_is = known.times-heat.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) p_is in
+    let ratio_is = known.over-ratio.ensures.value k lt ∙ ap₂ div_ieee heat_is r_is in
+    let sound_is = known.root-sound.ensures.value k lt ∙ ap root_ieee ratio_is in
+    is_finite (ap₂ sub_ieee u_is sound_is) (signals_sized _ _ _ _ good.0 good.1).0.0
+
+pub impl-LaneSignals-3-W-V-for-Gas-ends-plus-requires : impl-LaneSignals-3-W-V-for-Gas-ends-plus-requires-goal
+impl-LaneSignals-3-W-V-for-Gas-ends-plus-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let u_is = known.over-vel.ensures.value k lt ∙ ap₂ div_ieee m_is r_is in
+    let p_is = known.gas_pressure-p.ensures.value k lt ∙ pressure_same known.args.self.now.gamma r_is m_is e_is in
+    let heat_is = known.times-heat.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) p_is in
+    let ratio_is = known.over-ratio.ensures.value k lt ∙ ap₂ div_ieee heat_is r_is in
+    let sound_is = known.root-sound.ensures.value k lt ∙ ap root_ieee ratio_is in
+    is_finite (ap₂ add_ieee u_is sound_is) (signals_sized _ _ _ _ good.0 good.1).1.0
+
+pub impl-LaneSignals-3-W-V-for-Gas-ends-returns : impl-LaneSignals-3-W-V-for-Gas-ends-returns-goal
+unfolding pair_of
+impl-LaneSignals-3-W-V-for-Gas-ends-returns generics known k v lt good is =
+    let r_is = is 0 _ omega known.element-u.is in
+    let m_is = is 1 _ omega known.element-u-2.is in
+    let e_is = is 2 _ omega known.element-u-3.is in
+    let u_is = known.over-vel.ensures.value k lt ∙ ap₂ div_ieee m_is r_is in
+    let p_is = known.gas_pressure-p.ensures.value k lt ∙ pressure_same known.args.self.now.gamma r_is m_is e_is in
+    let heat_is = known.times-heat.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) p_is in
+    let ratio_is = known.over-ratio.ensures.value k lt ∙ ap₂ div_ieee heat_is r_is in
+    let sound_is = known.root-sound.ensures.value k lt ∙ ap root_ieee ratio_is in
+    let (slow_in, fast_in) = signals_sized _ _ _ _ good.0 good.1 in
+    let gamma = known.args.self.now.gamma in
+    two (λ j x. Size (2 ^ 42) (generics.V-Lanes.lane x k) × (generics.V-Lanes.lane x k ≡ pair_of (gas_slow gamma v) (gas_fast gamma v) j)) _ _
+      (held (known.minus.ensures.value k lt ∙ ap₂ sub_ieee u_is sound_is) (size_of _ _ slow_in))
+      (held (known.plus.ensures.value k lt ∙ ap₂ add_ieee u_is sound_is) (size_of _ _ fast_in))
+
+-- ---- The faces
+
+-- The two ends of the fan in lane k
+ends_in : (sl sr a b c d : Float) → Size (2 ^ 42) a → Size (2 ^ 42) b → Size (2 ^ 42) c → Size (2 ^ 42) d
+    → sl ≡ left_end a b → sr ≡ right_end c d
+    → (Size (2 ^ 42) sl × not_less zero_r (real sl)) × (Size (2 ^ 42) sr × not_less (real sr) zero_r)
+ends_in sl sr a b c d a_in b_in c_in d_in l_is r_is =
+    let least = lesser_in a b a_in b_in in
+    let most = greater_in c d c_in d_in in
+    ( subst (λ z. Size (2 ^ 42) z × not_less zero_r (real z)) (sym l_is) (lesser_in _ _ zero_size least, left_side _ least),
+      subst (λ z. Size (2 ^ 42) z × not_less (real z) zero_r) (sym r_is) (greater_in _ _ zero_size most, right_side _ most) )
+  where
+    greater_in : (a b : Float) → Size (2 ^ 42) a → Size (2 ^ 42) b → Size (2 ^ 42) (max_ieee a b)
+    greater_in a b a_in b_in = size_of _ _ (max_sized (2 ^ 42) a b (sized_of _ _ a_in) (sized_of _ _ b_in))
+
+    lesser_in : (a b : Float) → Size (2 ^ 42) a → Size (2 ^ 42) b → Size (2 ^ 42) (min_ieee a b)
+    lesser_in a b a_in b_in = flip _ _ (greater_in _ _ (flip _ _ a_in) (flip _ _ b_in))
+
+    zero_size : Size (2 ^ 42) zero_f
+    zero_size = size_of _ _ zero_in
+
+-- The two ends of a face in lane k, from the signals of its cells
+ends_sl : (zero a b m r x y : Float) → zero ≡ zero_f → m ≡ min_ieee a b → r ≡ min_ieee zero m → a ≡ x → b ≡ y → r ≡ left_end x y
+ends_sl _ _ _ _ _ _ _ z_is m_is r_is a_is b_is = r_is ∙ ap₂ min_ieee z_is (m_is ∙ ap₂ min_ieee a_is b_is)
+
+ends_sr : (zero a b m r x y : Float) → zero ≡ zero_f → m ≡ max_ieee a b → r ≡ max_ieee zero m → a ≡ x → b ≡ y → r ≡ right_end x y
+ends_sr _ _ _ _ _ _ _ z_is m_is r_is a_is b_is = r_is ∙ ap₂ max_ieee z_is (m_is ∙ ap₂ max_ieee a_is b_is)
+
+size_as : {x y : Float} → Size (2 ^ 42) x × (x ≡ y) → Size (2 ^ 42) y
+size_as (small, is) = subst (Size (2 ^ 42)) is small
+
+face_same : (sl sl' sr sr' f f' g g' l l' r r' : Float) → sl ≡ sl' → sr ≡ sr' → f ≡ f' → g ≡ g' → l ≡ l' → r ≡ r'
+    → hll_ieee sl sr f g l r ≡ hll_ieee sl' sr' f' g' l' r'
+face_same sl sl' sr sr' f f' g g' l l' r r' a b c d e h =
+    ap₂ (λ x y. hll_ieee x y f g l r) a b ∙ ap₂ (λ x y. hll_ieee sl' sr' x y l r) c d ∙ ap₂ (λ x y. hll_ieee sl' sr' f' g' x y) e h
+
+pub impl-LaneFlux-C-2-W-V-for-Hll-M-join-hll_lanes-flux-requires : impl-LaneFlux-C-2-W-V-for-Hll-M-join-hll_lanes-flux-requires-goal
+unfolding pair_of
+impl-LaneFlux-C-2-W-V-for-Hll-M-join-hll_lanes-flux-requires generics known k lt =
+    let c = known.loop-c.c in
+    let c_in = known.loop-c-test.is in
+    let (p, q, (p_good, p_is, p_flux, p_two), (q_good, q_is, q_flux, q_two)) = known.requires k lt in
+    let small = generics.M-ModelBlock.small known.args.self.now.model in
+    let it = known.args.self.now.model in
+    let slow = generics.M-Signals.slow it in
+    let fast = generics.M-Signals.fast it in
+    let sl_is = ends_sl _ _ _ _ _ _ _ (known.all-zero.ensures.value k lt) (known.lesser_of.ensures.value k lt) (known.lesser_of-sl.ensures.value k lt)
+          (p_two 0 _ omega known.element-a-signals.is).1 (q_two 0 _ omega known.element-b-signals.is).1 in
+    let sr_is = ends_sr _ _ _ _ _ _ _ (known.all-zero.ensures.value k lt) (known.greater_of.ensures.value k lt) (known.greater_of-sr.ensures.value k lt)
+          (p_two 1 _ omega known.element-a-signals-2.is).1 (q_two 1 _ omega known.element-b-signals-2.is).1 in
+    let (sl_in, sr_in) = ends_in _ _ (slow p) (slow q) (fast p) (fast q) (size_as (p_two 0 _ omega known.element-a-signals.is)) (size_as (q_two 0 _ omega known.element-b-signals.is))
+          (size_as (p_two 1 _ omega known.element-a-signals-2.is)) (size_as (q_two 1 _ omega known.element-b-signals-2.is)) sl_is sr_is in
+    ( sl_in, sr_in, (p_flux c _ c_in known.element-a-flux.is).0, (q_flux c _ c_in known.element-b-flux.is).0,
+      subst (Size 1024) (sym (p_is c _ c_in known.element-l.is)) (small p p_good c c_in),
+      subst (Size 1024) (sym (q_is c _ c_in known.element-r.is)) (small q q_good c c_in) )
+
+pub impl-LaneFlux-C-2-W-V-for-Hll-M-join-loop-c-preserved : impl-LaneFlux-C-2-W-V-for-Hll-M-join-loop-c-preserved-goal
+unfolding pair_of
+impl-LaneFlux-C-2-W-V-for-Hll-M-join-loop-c-preserved generics known =
+    let c = known.loop-c.c in
+    let c_in = known.loop-c-test.is in
+    let next_c = count_up c generics.C (address_space known.target) c_in known.ranges.generics-C in
+    ( omega (next_c, c_in),
+      λ k p q lt left right j x j_in seen.
+        let (_, p_is, p_flux, p_two) = left in
+        let (_, q_is, q_flux, q_two) = right in
+        let (made_in, made_is) = known.hll_lanes-flux.ensures.value k lt in
+        let sl_is = ends_sl _ _ _ _ _ _ _ (known.all-zero.ensures.value k lt) (known.lesser_of.ensures.value k lt) (known.lesser_of-sl.ensures.value k lt)
+              (p_two 0 _ omega known.element-a-signals.is).1 (q_two 0 _ omega known.element-b-signals.is).1 in
+        let sr_is = ends_sr _ _ _ _ _ _ _ (known.all-zero.ensures.value k lt) (known.greater_of.ensures.value k lt) (known.greater_of-sr.ensures.value k lt)
+              (p_two 1 _ omega known.element-a-signals-2.is).1 (q_two 1 _ omega known.element-b-signals-2.is).1 in
+        set_lane
+          (λ d y. Size (2 ^ 60) (generics.V-Lanes.lane y k) × (generics.V-Lanes.lane y k ≡ face p q d))
+          known.loop-c.flux c known.hll_lanes-flux.result
+          ( made_in,
+            made_is ∙ face_same _ _ _ _ _ _ _ _ _ _ _ _ sl_is sr_is (p_flux c _ c_in known.element-a-flux.is).1 (q_flux c _ c_in known.element-b-flux.is).1
+              (p_is c _ c_in known.element-l.is) (q_is c _ c_in known.element-r.is) )
+          (known.loop-c.invariant.1 k p q lt left right) j x (omega (j_in, next_c)) seen )
+  where
+    face : List Float → List Float → ℕ → Float
+    face p q d =
+        let it = known.args.self.now.model in
+        hll_ieee (left_end (generics.M-Signals.slow it p) (generics.M-Signals.slow it q))
+          (right_end (generics.M-Signals.fast it p) (generics.M-Signals.fast it q))
+          (generics.M-ModelBlock.flux_ieee it p d) (generics.M-ModelBlock.flux_ieee it q d) (at p d) (at q d)
+
+pub impl-LaneFlux-C-2-W-V-for-Hll-M-join-returns : impl-LaneFlux-C-2-W-V-for-Hll-M-join-returns-goal
+unfolding pair_of
+impl-LaneFlux-C-2-W-V-for-Hll-M-join-returns generics known k p q lt left right =
+    let end_c : known.loop-c.c ≡ generics.C = omega (known.loop-c.invariant.0, known.loop-c-test.is) in
+    let (_, _, _, p_two) = left in
+    let (_, _, _, q_two) = right in
+    let it = known.args.self.now.model in
+    let slow = generics.M-Signals.slow it in
+    let fast = generics.M-Signals.fast it in
+    let sl_is = ends_sl _ _ _ _ _ _ _ (known.all-zero.ensures.value k lt) (known.lesser_of.ensures.value k lt) (known.lesser_of-sl.ensures.value k lt)
+          (p_two 0 _ omega known.element-a-signals.is).1 (q_two 0 _ omega known.element-b-signals.is).1 in
+    let sr_is = ends_sr _ _ _ _ _ _ _ (known.all-zero.ensures.value k lt) (known.greater_of.ensures.value k lt) (known.greater_of-sr.ensures.value k lt)
+          (p_two 1 _ omega known.element-a-signals-2.is).1 (q_two 1 _ omega known.element-b-signals-2.is).1 in
+    let (sl_in, sr_in) = ends_in _ _ (slow p) (slow q) (fast p) (fast q) (size_as (p_two 0 _ omega known.element-a-signals.is)) (size_as (q_two 0 _ omega known.element-b-signals.is))
+          (size_as (p_two 1 _ omega known.element-a-signals-2.is)) (size_as (q_two 1 _ omega known.element-b-signals-2.is)) sl_is sr_is in
+    let wave_is = known.greater_of-2.ensures.value k lt ∙ ap₂ max_ieee (known.flip.ensures.value k lt) refl in
+    let small = size_of (2 ^ 42) _ (max_sized (2 ^ 42) _ _ (sized_of (2 ^ 42) _ (flip _ _ sl_in.0)) (sized_of (2 ^ 42) _ sr_in.0)) in
+    ( λ j x j_in seen. known.loop-c.invariant.1 k p q lt left right j x (omega (j_in, end_c)) seen,
+      subst (Size (2 ^ 42)) (sym wave_is) small,
+      wave_is ∙ ap₂ (λ a b. max_ieee (neg_ieee a) b) sl_is sr_is )

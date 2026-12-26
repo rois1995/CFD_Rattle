@@ -1,0 +1,14 @@
+#![targets("x86_64-linux")]
+
+use std::hint::black_box;
+
+use blocks1d_lanes_muscl_turns::{turns, wave_muscl, wave_start};
+use blocks1d_scheme::SspRk2;
+
+/// The expected number was computed outside Rattle (numpy). `black_box` hides the size from the compiler.
+#[total]
+fn main() -> u8 {
+    let space = wave_muscl();
+    let start = wave_start(black_box(80));
+    if turns(&space, &SspRk2 {}, &start, 5.0, 50) == 2578518525913699940 { 0 } else { 1 }
+}

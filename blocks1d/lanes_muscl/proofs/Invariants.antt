@@ -1,0 +1,105 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌*◌, ◌<◌, ◌≤◌, ◌^◌
+from native.List use length
+from std.Bool use true
+from std.Path use ◌≡◌
+use Rattle.blocks1d_lanes_muscl.crate.given {𝓁} as given
+from Rattle.blocks1d_lanes_muscl.specs use
+    AllGood, CellIs, ColumnHolds, ColumnIs, Float, LaneIs, List, Size, Upto, at, free_minus, free_plus, line_left, muscl_minus, muscl_plus
+
+abbrev pub impl-LaneRec-C-W-V-for-Minmod-sides : (generics : _) → given.impl-LaneRec-C-W-V-for-Minmod-sides-given generics
+impl-LaneRec-C-W-V-for-Minmod-sides generics = record {
+  loop-d = λ now.
+      let lane = generics.V-Lanes.lane in
+      (now.d ≤ generics.C)
+        × ((k : ℕ) (p q r : List Float) → k < generics.W
+          → LaneIs lane generics.C now.a.now k (at p) → LaneIs lane generics.C now.b.now k (at q) → LaneIs lane generics.C now.c.now k (at r)
+          → LaneIs lane now.d now.minus k (λ j. muscl_minus (lane now.back k) (lane now.fwd k) (at p j) (at q j) (at r j))
+            × LaneIs lane now.d now.plus k (λ j. muscl_plus (lane now.back k) (lane now.fwd k) (at p j) (at q j) (at r j)));
+}
+
+abbrev pub impl-LaneRec-C-W-V-for-Unlimited-sides : (generics : _) → given.impl-LaneRec-C-W-V-for-Unlimited-sides-given generics
+impl-LaneRec-C-W-V-for-Unlimited-sides generics = record {
+  loop-d = λ now.
+      let lane = generics.V-Lanes.lane in
+      (now.d ≤ generics.C)
+        × ((k : ℕ) (p q r : List Float) → k < generics.W
+          → LaneIs lane generics.C now.a.now k (at p) → LaneIs lane generics.C now.b.now k (at q) → LaneIs lane generics.C now.c.now k (at r)
+          → LaneIs lane now.d now.minus k (λ j. free_minus (lane now.back k) (lane now.fwd k) (at p j) (at q j) (at r j))
+            × LaneIs lane now.d now.plus k (λ j. free_plus (lane now.back k) (lane now.fwd k) (at p j) (at q j) (at r j)));
+}
+
+abbrev pub factors_of : (generics : _) → given.factors_of-given generics
+factors_of generics = record {
+  loop-j = λ now.
+      (now.j ≤ now.count)
+        × ((m : ℕ) → m < now.j → Size 1024 (at now.back.old m) × (at now.back.old m ≡ generics.M-Mesh.back now.mesh.now now.n (now.i + m)))
+        × ((m : ℕ) → m < now.j → Size 1024 (at now.fwd.old m) × (at now.fwd.old m ≡ generics.M-Mesh.fwd now.mesh.now now.n (now.i + m)));
+}
+
+abbrev pub sides_all : (generics : _) → given.sides_all-given generics
+sides_all generics = record {
+  loop-b = λ now.
+      (now.b ≤ now.groups)
+        × ((j : ℕ) (p q r : List Float) → j < now.b * generics.W
+          → ColumnIs generics.C now.u.now j (at p) → ColumnIs generics.C now.u.now (suc j) (at q)
+          → ColumnIs generics.C now.u.now (suc (suc j)) (at r)
+          → ColumnIs generics.C now.minus.old j
+              (at (generics.R-Reconstruction.minus_ieee now.rec.now (at now.back.now j) (at now.fwd.now j) p q r))
+            × ColumnIs generics.C now.plus.old j
+              (at (generics.R-Reconstruction.plus_ieee now.rec.now (at now.back.now j) (at now.fwd.now j) p q r)));
+}
+
+abbrev pub join_sides : (generics : _) → given.join_sides-given generics
+join_sides generics = record {
+  loop-b = λ now.
+      let Cell = CellIs generics.C generics.S (generics.F-FluxBlock.good now.flux.now) (generics.F-LaneFlux.gives now.flux.now)
+                (generics.F-LaneFlux.signals now.flux.now) in
+      (now.b ≤ now.groups)
+        × ((j : ℕ) (p q : List Float) → j < now.b * generics.W
+          → Cell now.ul.now now.fl.now now.sl.now j p → Cell now.ur.now now.fr.now now.sr.now (suc j) q
+          → ColumnHolds (2 ^ 60) generics.C now.face.old j (generics.F-FluxBlock.face_ieee now.flux.now p q)
+            × Size (2 ^ 42) (at now.wave.old j) × (at now.wave.old j ≡ generics.F-FluxBlock.speed_ieee now.flux.now p q));
+}
+
+abbrev pub few_faces : (generics : _) → given.few_faces-given generics
+few_faces generics = record {
+  loop-i = λ now.
+      let it = now.space.now in
+      let n = length now.u.now in
+      let minus = generics.R-Reconstruction.minus_ieee it.rec in
+      let plus = generics.R-Reconstruction.plus_ieee it.rec in
+      let outside = generics.E-Ends.outside it.ends in
+      let back = generics.M-Mesh.back it.mesh n in
+      let fwd = generics.M-Mesh.fwd it.mesh n in
+      (now.from ≤ now.i) × (now.i ≤ now.to) × generics.F-FluxBlock.good it.flux now.left
+        × (now.left ≡ line_left minus plus outside back fwd n now.u.now now.i)
+        × Upto generics.C (generics.F-FluxBlock.face_ieee it.flux) (generics.F-FluxBlock.speed_ieee it.flux) minus plus outside back fwd n now.u.now
+            now.i now.f.old now.wave;
+}
+
+abbrev pub inner_faces : (generics : _) → given.inner_faces-given generics
+inner_faces generics = record {
+  loop-round = λ now.
+      let it = now.space.now in
+      let n = length now.u.now in
+      (1 ≤ now.at) × (now.at ≤ n)
+        × Upto generics.C (generics.F-FluxBlock.face_ieee it.flux) (generics.F-FluxBlock.speed_ieee it.flux)
+            (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+            (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n now.u.now now.at now.f.old now.wave;
+}
+
+abbrev pub impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-check : (generics : _) → given.impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-check-given generics
+impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-check generics = record {
+  loop-round = λ now.
+      (now.at ≤ length now.u.now)
+        × (now.ok ≡ true
+          → generics.M-Mesh.good now.space.now.mesh (length now.u.now)
+            × AllGood now.at (generics.F-FluxBlock.good now.space.now.flux) now.u.now);
+  loop-i = λ now.
+      (now.i ≤ length now.u.now)
+        × (now.ok ≡ true
+          → generics.M-Mesh.good now.space.now.mesh (length now.u.now)
+            × AllGood now.i (generics.F-FluxBlock.good now.space.now.flux) now.u.now);
+}

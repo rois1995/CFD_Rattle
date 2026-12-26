@@ -1,0 +1,208 @@
+//! The pieces of phase 1E with 4 lanes and with 1 lane against the scalar solver, from the same start: equal numbers, bit by
+//! bit. HLL, MUSCL with minmod and without a limiter, SSP-RK2 and SSP-RK3, outflow, cells of different widths.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::hint::black_box;
+use std::marker::PhantomData;
+use std::simd::Simd;
+
+use blocks1d_core::{Burgers, FixedStep, Rusanov, TimeRule};
+use blocks1d_gas::{CflRule, Gas};
+use blocks1d_hll::Hll;
+use blocks1d_lanes::{Blocks, Choose, Fast, Loops};
+use blocks1d_lanes_gas_turns::spread;
+use blocks1d_lanes_muscl::SideBlocks;
+use blocks1d_lanes_muscl_turns::{bits_of, gas_start, wave_start};
+use blocks1d_scheme::{Constant, ForwardEuler, Method, Minmod, Outflow, Periodic, Scheme, Space, Spaced, SspRk2, SspRk3, Uniform, Widths, run};
+use blocks1d_unlimited::{Adaptive, Unlimited, least_width};
+
+/// Runs the space with its own loops and with the loops `loops`, from the same start. 0 if a run does not reach the end or if one
+/// bit of the two end states, the two times or the two numbers of steps is not the same.
+#[total]
+pub fn both<const C: usize, S: Space<C>, L: Loops<C, S>, K: Method, R: TimeRule>(
+    fast: &Fast<S, L>, method: &K, rule: &R, t0: f64, start: &[[f64; C]],
+) -> u64
+    requires { R-TimeRule.good_time rule.now t0 }
+{
+    let n = start.len();
+    if n == 0 || n > 5000 {
+        return 0;
+    }
+    let mut u = vec![[0.0; C]; n];
+    let mut v = vec![[0.0; C]; n];
+    let mut w = vec![[0.0; C]; n];
+    let mut f = vec![[0.0; C]; n + 1];
+    let mut e = vec![[0.0; C]; n];
+    u.copy_from_slice(start);
+    v.copy_from_slice(start);
+    let a = run::<C, S, K, R>(&fast.space, method, rule, t0, &mut u, &mut w, &mut f, &mut e, 1000);
+    let b = run::<C, Fast<S, L>, K, R>(fast, method, rule, t0, &mut v, &mut w, &mut f, &mut e, 1000);
+    if !a.ok || !b.ok || a.steps != b.steps || a.t.to_bits() != b.t.to_bits() {
+        return 0;
+    }
+    for i in 0..n {
+        for c in 0..C {
+            if u[i][c].to_bits() != v[i][c].to_bits() {
+                return 0;
+            }
+        }
+    }
+    bits_of::<C>(&v)
+}
+
+/// Widths between 1/128 and 1/64, in no order
+#[total]
+pub fn widths(n: usize) -> Vec<f64> {
+    let mut w = Vec::new();
+    for i in 0..n {
+        w.push(f64::from_bits(spread(4575657221408423936, i, 5281)));
+    }
+    w
+}
+
+/// All cases of one number of lanes. The expected numbers were computed outside Rattle (numpy).
+#[total]
+pub fn all_cases<const W: usize, V: Choose<W>>(sizes: &[usize; 21]) -> bool {
+    // Burgers: Rusanov, minmod, periodic, equal widths, SSP-RK3
+    let wave_minmod = [
+        4602678819172646944, 5129663262451420617, 16518730957101609840, 7397582697689931725,
+        103702401479337318, 17211981717164508730, 3476123888347040752, 3332399221310645460,
+        1336573798628911935, 3276496321036659158, 2823307711283931518, 17990080828411764307,
+        9312035017850930131, 3116747525145457254, 17625316725202775944, 8823349310978847725,
+        6424538311167538111, 12500307701335365108, 9516122315613296582, 11281301216345106517,
+        893182314437591619,
+    ];
+    // Burgers: Rusanov, no limiter, periodic, different widths, forward Euler
+    let wave_free = [
+        4602678819172646944, 5012531801928466269, 14860026038984425911, 9810784446359281087,
+        1786684985202209765, 16630377059531413802, 16087429793451045440, 3220431775515217367,
+        4417606177101092294, 3800266254013635939, 3347303213074080560, 2237852861892559041,
+        12971554130094834757, 13421494105498667204, 11222906384641052148, 5042818418119395445,
+        15048755005584718559, 7894353588826597326, 17913340241121492242, 16366538109368054365,
+        11540758994755914034,
+    ];
+    // Burgers: Rusanov, first order, outflow, equal widths, SSP-RK2
+    let wave_first = [
+        4602678819172646944, 4898489449958665802, 8584392373708809409, 3556135412349927590,
+        8135920027302710829, 8295988474256743624, 1037929557121432927, 10754874049579930959,
+        13050878275807592392, 7709488871166721862, 13741789807517428246, 15021977728507447700,
+        17758945866754790328, 13976793921415032254, 10656418283885511149, 15163480354119884472,
+        14362072352930906270, 7746868370380682267, 15964621057487972058, 15056598330222109601,
+        4944901548852658492,
+    ];
+    // Burgers: HLL, minmod, outflow, different widths, SSP-RK2
+    let wave_hll = [
+        4602678819172646944, 4816761304902410057, 12627862551593714238, 15965270382159608446,
+        6131485903211664568, 16359919430019090444, 3537112079062031878, 6135838134082615678,
+        5113199618001471540, 9052236373306801542, 11473702791354734624, 8568753347790482515,
+        7311246277858789817, 15026351205755107100, 13307090673594235361, 4437373980751280130,
+        7517679552206533255, 17105848764115552343, 15642046731748550162, 16833475538377699047,
+        16919774128066049087,
+    ];
+    // Gas: HLL, minmod, outflow, SSP-RK2
+    let gas_minmod = [
+        8935141660703097080, 286718726285638844, 1311207360460891877, 3608953923862768739, 8137597947663623851,
+        7635456485533093728, 5830984528431438374, 4144119503779465257, 62492638099034776, 67640402780152055,
+        2284016091061034531, 11310005210333232712, 17727256571674337874, 1232226437820500008,
+        15441626061300403411, 5196858797386321769, 4300970857069506272, 10424246576849547831,
+        15258280663338031957, 5361640332888713957, 1769935087785321049,
+    ];
+    // Gas: HLL, first order, periodic, forward Euler
+    let gas_first = [
+        8935141660703097080, 6922551330455500698, 8895147053097351582, 14070267601424688840, 81659801236607759,
+        1594773162339169000, 16520186160692042538, 13569267820620003766, 5902402438548465782,
+        10544978700410509270, 1456740550743064077, 4442914987233433491, 17172720558964096998,
+        5368016098324242609, 15498138865190997941, 13199536246761405751, 4591540798415204461,
+        14238260746830419667, 961183339237612039, 11623415437488002915, 16685322932971113644,
+    ];
+    // Gas: Rusanov, no limiter, periodic, SSP-RK2
+    let gas_free = [
+        8935141660703097080, 10961238516226933516, 13297848492971255090, 12774888491996190174,
+        11938836522390496068, 2357548121432378686, 15376208524053914214, 15021557864083754910,
+        17400279538782058285, 3180353445140841209, 8335692824649650219, 2910612935619352640,
+        10505330777968575743, 6583781185854323696, 3460755971766034295, 5040423630077818721,
+        5937525898761959707, 1928451375386878152, 5880075031019937458, 7428347581131047834,
+        16117105744437165552,
+    ];
+    // Gas: HLL, minmod, periodic, different widths, SSP-RK3
+    let gas_widths = [
+        8935141660703097080, 12832332695398438135, 4369142873845150467, 8357326957499601649,
+        13075403881123882713, 1913662247564122323, 959755722203892250, 13365006597353417044,
+        13421111503695993864, 2087212676115430932, 12281746131704524343, 15118120833976312552,
+        188096892776769131, 8927085305610020398, 17296198225383406933, 7543932274245036650,
+        10685166000955241651, 8070678285102729019, 16262089850101031317, 18225987477006563433,
+        14674922419472093119,
+    ];
+    let air = Gas { gamma: 1.4 };
+    let one = PhantomData;
+    let even = Spaced { dx: 0.0125 };
+    let small = FixedStep { lam: 0.001953125, dt: 0.001953125, end: 0.0625 };
+    let cfl = CflRule { dx: 0.0125, cfl: 0.4, end: 0.125 };
+    let mut ok = true;
+    for c in 0..21 {
+        let n = sizes[c];
+        if n > 5000 {
+            return false;
+        }
+        let w = widths(n);
+        let wave = wave_start(n);
+        let gas = gas_start(n);
+        let by_width = Adaptive { least: least_width(&w), cfl: 0.3, end: 0.125 };
+        let space = Scheme { flux: Rusanov { model: Burgers {} }, rec: Minmod {}, ends: Periodic {}, mesh: even };
+        let fast = Fast { space, loops: SideBlocks::<1, W, V> { lanes: one } };
+        if both::<1, Scheme<Rusanov<Burgers>, Minmod, Periodic, Spaced>, SideBlocks<1, W, V>, SspRk3, FixedStep>(&fast, &SspRk3 {}, &small, 0.0, &wave) != wave_minmod[c] {
+            ok = false;
+        }
+        let space = Scheme { flux: Rusanov { model: Burgers {} }, rec: Unlimited {}, ends: Periodic {}, mesh: Widths { w: &w } };
+        let fast = Fast { space, loops: SideBlocks::<1, W, V> { lanes: one } };
+        if both::<1, Scheme<Rusanov<Burgers>, Unlimited, Periodic, Widths>, SideBlocks<1, W, V>, ForwardEuler, Adaptive>(&fast, &ForwardEuler {}, &by_width, 0.0, &wave) != wave_free[c] {
+            ok = false;
+        }
+        let space = Scheme { flux: Rusanov { model: Burgers {} }, rec: Constant {}, ends: Outflow {}, mesh: even };
+        let fast = Fast { space, loops: Blocks::<1, W, V> { lanes: one } };
+        if both::<1, Scheme<Rusanov<Burgers>, Constant, Outflow, Spaced>, Blocks<1, W, V>, SspRk2, FixedStep>(&fast, &SspRk2 {}, &small, 0.0, &wave) != wave_first[c] {
+            ok = false;
+        }
+        let space = Scheme { flux: Hll { model: Burgers {} }, rec: Minmod {}, ends: Outflow {}, mesh: Widths { w: &w } };
+        let fast = Fast { space, loops: SideBlocks::<2, W, V> { lanes: one } };
+        if both::<1, Scheme<Hll<Burgers>, Minmod, Outflow, Widths>, SideBlocks<2, W, V>, SspRk2, Adaptive>(&fast, &SspRk2 {}, &by_width, 0.0, &wave) != wave_hll[c] {
+            ok = false;
+        }
+        let space = Scheme { flux: Hll { model: air }, rec: Minmod {}, ends: Outflow {}, mesh: Uniform {} };
+        let fast = Fast { space, loops: SideBlocks::<2, W, V> { lanes: one } };
+        if both::<3, Scheme<Hll<Gas>, Minmod, Outflow, Uniform>, SideBlocks<2, W, V>, SspRk2, CflRule>(&fast, &SspRk2 {}, &cfl, 0.0, &gas) != gas_minmod[c] {
+            ok = false;
+        }
+        let space = Scheme { flux: Hll { model: air }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} };
+        let fast = Fast { space, loops: Blocks::<2, W, V> { lanes: one } };
+        if both::<3, Scheme<Hll<Gas>, Constant, Periodic, Uniform>, Blocks<2, W, V>, ForwardEuler, CflRule>(&fast, &ForwardEuler {}, &cfl, 0.0, &gas) != gas_first[c] {
+            ok = false;
+        }
+        let space = Scheme { flux: Rusanov { model: air }, rec: Unlimited {}, ends: Periodic {}, mesh: Uniform {} };
+        let fast = Fast { space, loops: SideBlocks::<1, W, V> { lanes: one } };
+        if both::<3, Scheme<Rusanov<Gas>, Unlimited, Periodic, Uniform>, SideBlocks<1, W, V>, SspRk2, CflRule>(&fast, &SspRk2 {}, &cfl, 0.0, &gas) != gas_free[c] {
+            ok = false;
+        }
+        let space = Scheme { flux: Hll { model: air }, rec: Minmod {}, ends: Periodic {}, mesh: Widths { w: &w } };
+        let fast = Fast { space, loops: SideBlocks::<2, W, V> { lanes: one } };
+        if both::<3, Scheme<Hll<Gas>, Minmod, Periodic, Widths>, SideBlocks<2, W, V>, SspRk3, Adaptive>(&fast, &SspRk3 {}, &by_width, 0.0, &gas) != gas_widths[c] {
+            ok = false;
+        }
+    }
+    ok
+}
+
+/// `black_box` hides the sizes from the compiler.
+#[total]
+fn main() -> u8 {
+    let sizes: [usize; 21] = black_box([1, 2, 3, 4, 5, 6, 7, 8, 9, 63, 64, 65, 66, 67, 68, 69, 80, 130, 133, 260, 1000]);
+    if !all_cases::<4, Simd<f64, 4>>(&sizes) {
+        1
+    } else if !all_cases::<1, f64>(&sizes) {
+        2
+    } else {
+        0
+    }
+}

@@ -1,0 +1,231 @@
+-- The faces between two cells of a line: one at a time, or a block at a time.
+from RattleGenerated.Prelude use ThisTarget
+mod Faces {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌*◌, ◌%◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float
+from RattleLanguage.Target use address_space
+from native.List use length, set
+from std.Bool use true
+from std.List use List
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up
+from Rattle.blocks1d_lanes.specs use CellIs, ColumnHolds, ColumnIs, Size, at, row
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use group_next
+from Rattle.blocks1d_lanes.specs.Lemmas.Top use run_ext
+from Rattle.blocks1d_lanes_muscl.crate.needs {𝓁} use
+    few_faces-loop-i-init-goal, few_faces-loop-i-preserved-goal, some_faces-fill-requires-goal, some_faces-fill-2-requires-goal,
+    some_faces-join_sides-requires-goal, some_faces-largest-requires-goal, some_faces-returns-goal
+from Rattle.blocks1d_lanes_muscl.specs use Upto, line_left, line_right, trace
+from Rattle.blocks1d_lanes_muscl.specs.Lemmas.Places use left_inside, right_inside
+from Rattle.blocks1d_lanes_muscl.specs.Lemmas.Upto use block_done, one_done
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- ---- One at a time
+
+pub few_faces-loop-i-init : few_faces-loop-i-init-goal
+few_faces-loop-i-init generics known =
+    let it = known.args.space.now in
+    let u = known.args.u.now in
+    let n = length u in
+    let (_, _, _, one, le, top, done) = known.requires in
+    let (_, plus_is, both) = known.sides_of-first.ensures.value in
+    ( omega tt, le, (both known.if-not-ok.is).1,
+      plus_is ∙ sym (left_inside (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+            (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n u (known.args.from - 1) known.args.from (omega one)), done )
+
+pub few_faces-loop-i-preserved : few_faces-loop-i-preserved-goal
+few_faces-loop-i-preserved generics known =
+    let it = known.args.space.now in
+    let u = known.args.u.now in
+    let n = length u in
+    let i = known.loop-i.i in
+    let i_in = known.loop-i-test.is in
+    let (_, _, len_f, _, _, top, _) = known.requires in
+    let next_i = count_up i known.args.to (address_space known.target) i_in known.ranges.to in
+    let (low, _, _, left_is, done) = known.loop-i.invariant in
+    let (minus_is, plus_is, both) = known.sides_of-t.ensures.value in
+    let (made, (speed_in, speed_is)) = known.face-g.ensures.value in
+    let (top_in, top_is) = known.larger-wave.ensures.value in
+    let inside : i <ℕ n = omega (i_in, top) in
+    let more =
+          one_done generics.C (generics.F-FluxBlock.face_ieee it.flux) (generics.F-FluxBlock.speed_ieee it.flux)
+            (line_left (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+              (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n u)
+            (line_right (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+              (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n u)
+            known.loop-i.f i known.loop-i.left known.sides_of-t.result.minus known.face-g.result.flux known.face-g.result.wave known.loop-i.wave
+            known.larger-wave.result left_is (minus_is ∙ sym (right_inside (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+            (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n u i inside))
+            (omega (inside, len_f, known.loop-i.f-keeps_length)) made speed_in speed_is top_in top_is done in
+    ( omega (low, next_i), omega (i_in, next_i), (both known.if-not-ok-2.is).1,
+      plus_is ∙ sym (left_inside (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+            (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n u i ((i + 1) % address_space known.target) next_i),
+      subst
+        (λ z. Upto generics.C (generics.F-FluxBlock.face_ieee it.flux) (generics.F-FluxBlock.speed_ieee it.flux)
+          (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+          (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n u z (set known.loop-i.f i known.face-g.result.flux) known.larger-wave.result) (sym next_i) more )
+
+-- ---- A block
+
+-- The first m cells of a block, with what they give to their faces
+cells_held : (c s : ℕ) (good : List Float → Type 0) (gives signals : List Float → ℕ → Float) (cu cf cg : List (List Float))
+    (cell : ℕ → List Float) (m : ℕ)
+    → ((j : ℕ) → j <ℕ m → good (cell j)) → ((j : ℕ) → j <ℕ m → ColumnIs c cu j (at (cell j)))
+    → ((j : ℕ) (v : List Float) → j <ℕ m → good v → ColumnIs c cu j (at v)
+      → ColumnHolds (2 ^ 42) c cf j (gives v) × ColumnHolds (2 ^ 42) s cg j (signals v))
+    → (j : ℕ) → j <ℕ m → CellIs c s good gives signals cu cf cg j (cell j)
+cells_held c s good gives signals cu cf cg cell m all cols given j lt =
+    let (flux, signal) = given j (cell j) lt (all j lt) (cols j lt) in (all j lt, cols j lt, flux, signal)
+
+pub some_faces-fill-requires : some_faces-fill-requires-goal
+some_faces-fill-requires generics known =
+    let it = known.args.space.now in
+    let u = known.args.u.now in
+    let n = length u in
+    let at' = known.args.at in
+    let W = generics.W in
+    let m = known.args.groups * W in
+    let ((mesh, good), len_f, divides, most, two, inside, done) = known.requires in
+    let outside = generics.E-Ends.outside it.ends in
+    let back = generics.M-Mesh.back it.mesh n in
+    let fwd = generics.M-Mesh.fwd it.mesh n in
+    let left : ℕ → List Float = λ j. trace (generics.R-Reconstruction.plus_ieee it.rec) outside back fwd n u (at' - 1 + j) in
+    let right : ℕ → List Float = λ j. trace (generics.R-Reconstruction.minus_ieee it.rec) outside back fwd n u (at' - 1 + j) in
+    let size : (known.args.groups + 1) * W ≡ m + W = group_next (known.args.groups + 1) known.args.groups W (omega tt) in
+    let (columns, tested) = known.states-inside.ensures.value in
+    let goods = tested known.if-not-inside.is in
+    (divides, omega most, λ j lt. (left j, (goods j (omega (lt, size))).1, (columns j (omega (lt, size))).1))
+
+pub some_faces-fill-2-requires : some_faces-fill-2-requires-goal
+some_faces-fill-2-requires generics known =
+    let it = known.args.space.now in
+    let u = known.args.u.now in
+    let n = length u in
+    let at' = known.args.at in
+    let W = generics.W in
+    let m = known.args.groups * W in
+    let ((mesh, good), len_f, divides, most, two, inside, done) = known.requires in
+    let outside = generics.E-Ends.outside it.ends in
+    let back = generics.M-Mesh.back it.mesh n in
+    let fwd = generics.M-Mesh.fwd it.mesh n in
+    let left : ℕ → List Float = λ j. trace (generics.R-Reconstruction.plus_ieee it.rec) outside back fwd n u (at' - 1 + j) in
+    let right : ℕ → List Float = λ j. trace (generics.R-Reconstruction.minus_ieee it.rec) outside back fwd n u (at' - 1 + j) in
+    let size : (known.args.groups + 1) * W ≡ m + W = group_next (known.args.groups + 1) known.args.groups W (omega tt) in
+    let (columns, tested) = known.states-inside.ensures.value in
+    let goods = tested known.if-not-inside.is in
+    (divides, omega most, λ j lt. (right j, (goods j (omega (lt, size))).0, (columns j (omega (lt, size))).0))
+
+pub some_faces-join_sides-requires : some_faces-join_sides-requires-goal
+some_faces-join_sides-requires generics known =
+    let it = known.args.space.now in
+    let u = known.args.u.now in
+    let n = length u in
+    let at' = known.args.at in
+    let W = generics.W in
+    let m = known.args.groups * W in
+    let ((mesh, good), len_f, divides, most, two, inside, done) = known.requires in
+    let outside = generics.E-Ends.outside it.ends in
+    let back = generics.M-Mesh.back it.mesh n in
+    let fwd = generics.M-Mesh.fwd it.mesh n in
+    let left : ℕ → List Float = λ j. trace (generics.R-Reconstruction.plus_ieee it.rec) outside back fwd n u (at' - 1 + j) in
+    let right : ℕ → List Float = λ j. trace (generics.R-Reconstruction.minus_ieee it.rec) outside back fwd n u (at' - 1 + j) in
+    let size : (known.args.groups + 1) * W ≡ m + W = group_next (known.args.groups + 1) known.args.groups W (omega tt) in
+    let (columns, tested) = known.states-inside.ensures.value in
+    let goods = tested known.if-not-inside.is in
+    let lefts =
+          cells_held generics.C generics.S (generics.F-FluxBlock.good it.flux) (generics.F-LaneFlux.gives it.flux) (generics.F-LaneFlux.signals it.flux)
+            known.borrow-states-5.new known.borrow-fill.new known.borrow-fill-2.new left (m + W)
+            (λ j lt. (goods j (omega (lt, size))).1) (λ j lt. (columns j (omega (lt, size))).1) known.fill.ensures.value in
+    let rights =
+          cells_held generics.C generics.S (generics.F-FluxBlock.good it.flux) (generics.F-LaneFlux.gives it.flux) (generics.F-LaneFlux.signals it.flux)
+            known.borrow-states-4.new known.borrow-fill-3.new known.borrow-fill-4.new right (m + W)
+            (λ j lt. (goods j (omega (lt, size))).0) (λ j lt. (columns j (omega (lt, size))).0) known.fill-2.ensures.value in
+    ( divides, omega most, λ j lt. (left j, lefts j (omega lt)), λ j lt. (right (suc j), rights (suc j) (omega (lt, divides.0))) )
+
+pub some_faces-largest-requires : some_faces-largest-requires-goal
+some_faces-largest-requires generics known =
+    let it = known.args.space.now in
+    let u = known.args.u.now in
+    let n = length u in
+    let at' = known.args.at in
+    let W = generics.W in
+    let m = known.args.groups * W in
+    let ((mesh, good), len_f, divides, most, two, inside, done) = known.requires in
+    let outside = generics.E-Ends.outside it.ends in
+    let back = generics.M-Mesh.back it.mesh n in
+    let fwd = generics.M-Mesh.fwd it.mesh n in
+    let left : ℕ → List Float = λ j. trace (generics.R-Reconstruction.plus_ieee it.rec) outside back fwd n u (at' - 1 + j) in
+    let right : ℕ → List Float = λ j. trace (generics.R-Reconstruction.minus_ieee it.rec) outside back fwd n u (at' - 1 + j) in
+    let size : (known.args.groups + 1) * W ≡ m + W = group_next (known.args.groups + 1) known.args.groups W (omega tt) in
+    let (columns, tested) = known.states-inside.ensures.value in
+    let goods = tested known.if-not-inside.is in
+    let lefts =
+          cells_held generics.C generics.S (generics.F-FluxBlock.good it.flux) (generics.F-LaneFlux.gives it.flux) (generics.F-LaneFlux.signals it.flux)
+            known.borrow-states-5.new known.borrow-fill.new known.borrow-fill-2.new left (m + W)
+            (λ j lt. (goods j (omega (lt, size))).1) (λ j lt. (columns j (omega (lt, size))).1) known.fill.ensures.value in
+    let rights =
+          cells_held generics.C generics.S (generics.F-FluxBlock.good it.flux) (generics.F-LaneFlux.gives it.flux) (generics.F-LaneFlux.signals it.flux)
+            known.borrow-states-4.new known.borrow-fill-3.new known.borrow-fill-4.new right (m + W)
+            (λ j lt. (goods j (omega (lt, size))).0) (λ j lt. (columns j (omega (lt, size))).0) known.fill-2.ensures.value in
+    let joined : (j : ℕ) → j <ℕ m
+              → ColumnHolds (2 ^ 60) generics.C known.borrow-join_sides.new j (generics.F-FluxBlock.face_ieee it.flux (left j) (right (suc j)))
+                × Size (2 ^ 42) (at known.borrow-join_sides-2.new j)
+                × (at known.borrow-join_sides-2.new j ≡ generics.F-FluxBlock.speed_ieee it.flux (left j) (right (suc j))) =
+          λ j lt. known.join_sides.ensures.value j (left j) (right (suc j)) lt (lefts j (omega lt)) (rights (suc j) (omega (lt, divides.0))) in
+    (divides, omega most, λ j lt. (joined j lt).1)
+
+pub some_faces-returns : some_faces-returns-goal
+some_faces-returns generics known _ =
+    let it = known.args.space.now in
+    let u = known.args.u.now in
+    let n = length u in
+    let at' = known.args.at in
+    let W = generics.W in
+    let m = known.args.groups * W in
+    let ((mesh, good), len_f, divides, most, two, inside, done) = known.requires in
+    let outside = generics.E-Ends.outside it.ends in
+    let back = generics.M-Mesh.back it.mesh n in
+    let fwd = generics.M-Mesh.fwd it.mesh n in
+    let left : ℕ → List Float = λ j. trace (generics.R-Reconstruction.plus_ieee it.rec) outside back fwd n u (at' - 1 + j) in
+    let right : ℕ → List Float = λ j. trace (generics.R-Reconstruction.minus_ieee it.rec) outside back fwd n u (at' - 1 + j) in
+    let size : (known.args.groups + 1) * W ≡ m + W = group_next (known.args.groups + 1) known.args.groups W (omega tt) in
+    let (columns, tested) = known.states-inside.ensures.value in
+    let goods = tested known.if-not-inside.is in
+    let lefts =
+          cells_held generics.C generics.S (generics.F-FluxBlock.good it.flux) (generics.F-LaneFlux.gives it.flux) (generics.F-LaneFlux.signals it.flux)
+            known.borrow-states-5.new known.borrow-fill.new known.borrow-fill-2.new left (m + W)
+            (λ j lt. (goods j (omega (lt, size))).1) (λ j lt. (columns j (omega (lt, size))).1) known.fill.ensures.value in
+    let rights =
+          cells_held generics.C generics.S (generics.F-FluxBlock.good it.flux) (generics.F-LaneFlux.gives it.flux) (generics.F-LaneFlux.signals it.flux)
+            known.borrow-states-4.new known.borrow-fill-3.new known.borrow-fill-4.new right (m + W)
+            (λ j lt. (goods j (omega (lt, size))).0) (λ j lt. (columns j (omega (lt, size))).0) known.fill-2.ensures.value in
+    let joined : (j : ℕ) → j <ℕ m
+              → ColumnHolds (2 ^ 60) generics.C known.borrow-join_sides.new j (generics.F-FluxBlock.face_ieee it.flux (left j) (right (suc j)))
+                × Size (2 ^ 42) (at known.borrow-join_sides-2.new j)
+                × (at known.borrow-join_sides-2.new j ≡ generics.F-FluxBlock.speed_ieee it.flux (left j) (right (suc j))) =
+          λ j lt. known.join_sides.ensures.value j (left j) (right (suc j)) lt (lefts j (omega lt)) (rights (suc j) (omega (lt, divides.0))) in
+    let face = generics.F-FluxBlock.face_ieee it.flux in
+    let speed = generics.F-FluxBlock.speed_ieee it.flux in
+    let minus = generics.R-Reconstruction.minus_ieee it.rec in
+    let plus = generics.R-Reconstruction.plus_ieee it.rec in
+    let l = line_left minus plus outside back fwd n u in
+    let r = line_right minus plus outside back fwd n u in
+    let l_is : (j : ℕ) → l (at' + j) ≡ left j = λ j. left_inside minus plus outside back fwd n u (at' - 1 + j) (at' + j) (omega two) in
+    let r_is : (j : ℕ) → j <ℕ m → r (at' + j) ≡ right (suc j) =
+          λ j lt.
+            right_inside minus plus outside back fwd n u (at' + j) (omega (lt, inside))
+              ∙ ap (trace minus outside back fwd n u) {x = at' + j} {y = at' - 1 + suc j} (omega two) in
+    let speed_is : (j : ℕ) → j <ℕ m → at known.borrow-join_sides-2.new j ≡ speed (l (at' + j)) (r (at' + j)) =
+          λ j lt. (joined j lt).2 ∙ sym (ap₂ speed (l_is j) (r_is j lt)) in
+    let (rows, before) = known.scatter.ensures.value in
+    let (most_in, most_is) = known.largest.ensures.value in
+    let (top_in, top_is) = known.larger.ensures.value in
+    block_done generics.C face speed l r known.args.f.old known.args.f.new at' m known.args.start known.largest.result known.larger.result
+      (λ j lt c c_in.
+        let (small, is) = (joined j lt).0 c c_in in
+        let same : at (row known.args.f.new (at' + j)) c ≡ at (row known.borrow-join_sides.new c) j =
+              ap (λ z. at (row z (at' + j)) c) known.end-f ∙ sym (rows j lt c c_in) in
+        (subst (Size (2 ^ 60)) (sym same) small, same ∙ is ∙ sym (ap₂ (λ x y. face x y c) (l_is j) (r_is j lt))))
+      (λ j lt. ap (λ z. row z j) known.end-f ∙ before j lt)
+      (λ j lt. subst (Size (2 ^ 42)) (speed_is j lt) (joined j lt).1)
+      (most_is ∙ run_ext _ _ m speed_is) top_in top_is done

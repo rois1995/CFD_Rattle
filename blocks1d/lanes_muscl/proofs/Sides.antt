@@ -1,0 +1,227 @@
+-- The two reconstructions with lanes: lane k holds the numbers of the scalar formulas.
+from RattleGenerated.Prelude use ThisTarget
+mod Sides {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ℕ, ◌<◌ as ◌<ℕ◌, ◌≤◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Value use IsFinite
+use RattleIeee.Arithmetic as Ieee
+from RattleLanguage.Target use address_space
+from native.List use get_elem?
+from std.List use List
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use set_lane
+from Rattle.blocks1d_lanes_muscl.crate.needs {𝓁} use
+    minmod_lanes-plus-requires-goal, muscl_lanes-minus-requires-goal, muscl_lanes-times-low-requires-goal,
+    muscl_lanes-minus-2-requires-goal, muscl_lanes-times-high-requires-goal, muscl_lanes-minmod_lanes-requires-goal,
+    muscl_lanes-times-half-requires-goal, muscl_lanes-minus-3-requires-goal, muscl_lanes-plus-requires-goal,
+    free_lanes-minus-requires-goal, free_lanes-times-low-requires-goal, free_lanes-minus-2-requires-goal,
+    free_lanes-times-high-requires-goal, free_lanes-plus-requires-goal, free_lanes-times-mean-requires-goal,
+    free_lanes-times-half-requires-goal, free_lanes-minus-3-requires-goal, free_lanes-plus-2-requires-goal,
+    impl-LaneRec-C-W-V-for-Minmod-sides-muscl_lanes-it-requires-goal, impl-LaneRec-C-W-V-for-Minmod-sides-loop-d-preserved-goal,
+    impl-LaneRec-C-W-V-for-Minmod-sides-returns-goal, impl-LaneRec-C-W-V-for-Unlimited-sides-free_lanes-it-requires-goal,
+    impl-LaneRec-C-W-V-for-Unlimited-sides-loop-d-preserved-goal, impl-LaneRec-C-W-V-for-Unlimited-sides-returns-goal
+from Rattle.blocks1d_lanes_muscl.specs use LaneIs, Size, at, free_minus, free_plus, muscl_minus, muscl_plus
+from Rattle.blocks1d_lanes_muscl.specs.Lemmas.Slope use Five, both_small, free_steps, minmod_sized, muscl_steps, two_gaps
+from Rattle.blocks1d_scheme.specs use half_f, max_ieee, min_ieee, minmod_ieee, zero_f
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use tab_at
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+is_finite : {x y : Float} → x ≡ y → IsFinite y → IsFinite x
+is_finite same y_fin = subst IsFinite (sym same) y_fin
+
+-- An operation on equal operands
+twice : (h : Float → Float → Float) {r a a' b b' : Float} → r ≡ h a b → a ≡ a' → b ≡ b' → r ≡ h a' b'
+twice h is a_is b_is = is ∙ ap₂ h a_is b_is
+
+-- ---- minmod
+
+pub minmod_lanes-plus-requires : minmod_lanes-plus-requires-goal
+minmod_lanes-plus-requires generics known k lt =
+    let zero = known.all-zero.ensures.value k lt in
+    let up = twice max_ieee (known.greater_of-up.ensures.value k lt) zero (known.lesser_of.ensures.value k lt) in
+    let down = twice min_ieee (known.lesser_of-down.ensures.value k lt) zero (known.greater_of.ensures.value k lt) in
+    let (a_in, b_in) = known.requires k lt in
+    is_finite (ap₂ (λ x y. Ieee.add binary64 x y) up down) (minmod_sized _ _ a_in b_in).0
+
+-- ---- One component, with minmod
+
+pub muscl_lanes-minus-requires : muscl_lanes-minus-requires-goal
+muscl_lanes-minus-requires generics known k lt =
+    (two_gaps _ _ _ _ _ (known.requires k lt)).0
+
+pub muscl_lanes-times-low-requires : muscl_lanes-times-low-requires-goal
+muscl_lanes-times-low-requires generics known k lt =
+    is_finite (ap (Ieee.mul binary64 _) (known.minus.ensures.value k lt)) (two_gaps _ _ _ _ _ (known.requires k lt)).1
+
+pub muscl_lanes-minus-2-requires : muscl_lanes-minus-2-requires-goal
+muscl_lanes-minus-2-requires generics known k lt =
+    (two_gaps _ _ _ _ _ (known.requires k lt)).2
+
+pub muscl_lanes-times-high-requires : muscl_lanes-times-high-requires-goal
+muscl_lanes-times-high-requires generics known k lt =
+    is_finite (ap (Ieee.mul binary64 _) (known.minus-2.ensures.value k lt)) (two_gaps _ _ _ _ _ (known.requires k lt)).3
+
+pub muscl_lanes-minmod_lanes-requires : muscl_lanes-minmod_lanes-requires-goal
+muscl_lanes-minmod_lanes-requires generics known k lt =
+    let low = known.times-low.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus.ensures.value k lt) in
+    let high = known.times-high.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus-2.ensures.value k lt) in
+    let (low_in, high_in) = both_small _ _ _ _ _ (known.requires k lt) in
+    (subst (Size (2 ^ 24)) (sym low) low_in, subst (Size (2 ^ 24)) (sym high) high_in)
+
+pub muscl_lanes-times-half-requires : muscl_lanes-times-half-requires-goal
+muscl_lanes-times-half-requires generics known k lt =
+    let low = known.times-low.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus.ensures.value k lt) in
+    let high = known.times-high.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus-2.ensures.value k lt) in
+    let slope = known.minmod_lanes.ensures.value k lt ∙ ap₂ minmod_ieee low high in
+    is_finite (ap₂ (λ x y. Ieee.mul binary64 x y) slope (known.all.ensures.value k lt)) (muscl_steps _ _ _ _ _ (known.requires k lt)).0
+
+pub muscl_lanes-minus-3-requires : muscl_lanes-minus-3-requires-goal
+muscl_lanes-minus-3-requires generics known k lt =
+    let low = known.times-low.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus.ensures.value k lt) in
+    let high = known.times-high.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus-2.ensures.value k lt) in
+    let slope = known.minmod_lanes.ensures.value k lt ∙ ap₂ minmod_ieee low high in
+    let half = known.times-half.ensures.value k lt ∙ ap₂ (λ x y. Ieee.mul binary64 x y) slope (known.all.ensures.value k lt) in
+    is_finite (ap (Ieee.sub binary64 _) half) (muscl_steps _ _ _ _ _ (known.requires k lt)).1
+
+pub muscl_lanes-plus-requires : muscl_lanes-plus-requires-goal
+muscl_lanes-plus-requires generics known k lt =
+    let low = known.times-low.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus.ensures.value k lt) in
+    let high = known.times-high.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus-2.ensures.value k lt) in
+    let slope = known.minmod_lanes.ensures.value k lt ∙ ap₂ minmod_ieee low high in
+    let half = known.times-half.ensures.value k lt ∙ ap₂ (λ x y. Ieee.mul binary64 x y) slope (known.all.ensures.value k lt) in
+    is_finite (ap (Ieee.add binary64 _) half) (muscl_steps _ _ _ _ _ (known.requires k lt)).2
+
+-- ---- One component, without a limiter
+
+pub free_lanes-minus-requires : free_lanes-minus-requires-goal
+free_lanes-minus-requires generics known k lt =
+    (two_gaps _ _ _ _ _ (known.requires k lt)).0
+
+pub free_lanes-times-low-requires : free_lanes-times-low-requires-goal
+free_lanes-times-low-requires generics known k lt =
+    is_finite (ap (Ieee.mul binary64 _) (known.minus.ensures.value k lt)) (two_gaps _ _ _ _ _ (known.requires k lt)).1
+
+pub free_lanes-minus-2-requires : free_lanes-minus-2-requires-goal
+free_lanes-minus-2-requires generics known k lt =
+    (two_gaps _ _ _ _ _ (known.requires k lt)).2
+
+pub free_lanes-times-high-requires : free_lanes-times-high-requires-goal
+free_lanes-times-high-requires generics known k lt =
+    is_finite (ap (Ieee.mul binary64 _) (known.minus-2.ensures.value k lt)) (two_gaps _ _ _ _ _ (known.requires k lt)).3
+
+pub free_lanes-plus-requires : free_lanes-plus-requires-goal
+free_lanes-plus-requires generics known k lt =
+    let low = known.times-low.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus.ensures.value k lt) in
+    let high = known.times-high.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus-2.ensures.value k lt) in
+    is_finite (ap₂ (λ x y. Ieee.add binary64 x y) low high) (free_steps _ _ _ _ _ (known.requires k lt)).0
+
+pub free_lanes-times-mean-requires : free_lanes-times-mean-requires-goal
+free_lanes-times-mean-requires generics known k lt =
+    let low = known.times-low.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus.ensures.value k lt) in
+    let high = known.times-high.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus-2.ensures.value k lt) in
+    let sum = known.plus.ensures.value k lt ∙ ap₂ (λ x y. Ieee.add binary64 x y) low high in
+    is_finite (ap₂ (λ x y. Ieee.mul binary64 x y) sum (known.all.ensures.value k lt)) (free_steps _ _ _ _ _ (known.requires k lt)).1
+
+pub free_lanes-times-half-requires : free_lanes-times-half-requires-goal
+free_lanes-times-half-requires generics known k lt =
+    let low = known.times-low.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus.ensures.value k lt) in
+    let high = known.times-high.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus-2.ensures.value k lt) in
+    let sum = known.plus.ensures.value k lt ∙ ap₂ (λ x y. Ieee.add binary64 x y) low high in
+    let mean = known.times-mean.ensures.value k lt ∙ ap₂ (λ x y. Ieee.mul binary64 x y) sum (known.all.ensures.value k lt) in
+    is_finite (ap₂ (λ x y. Ieee.mul binary64 x y) mean (known.all-2.ensures.value k lt)) (free_steps _ _ _ _ _ (known.requires k lt)).2
+
+pub free_lanes-minus-3-requires : free_lanes-minus-3-requires-goal
+free_lanes-minus-3-requires generics known k lt =
+    let low = known.times-low.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus.ensures.value k lt) in
+    let high = known.times-high.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus-2.ensures.value k lt) in
+    let sum = known.plus.ensures.value k lt ∙ ap₂ (λ x y. Ieee.add binary64 x y) low high in
+    let mean = known.times-mean.ensures.value k lt ∙ ap₂ (λ x y. Ieee.mul binary64 x y) sum (known.all.ensures.value k lt) in
+    let half = known.times-half.ensures.value k lt ∙ ap₂ (λ x y. Ieee.mul binary64 x y) mean (known.all-2.ensures.value k lt) in
+    is_finite (ap (Ieee.sub binary64 _) half) (free_steps _ _ _ _ _ (known.requires k lt)).3
+
+pub free_lanes-plus-2-requires : free_lanes-plus-2-requires-goal
+free_lanes-plus-2-requires generics known k lt =
+    let low = known.times-low.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus.ensures.value k lt) in
+    let high = known.times-high.ensures.value k lt ∙ ap (Ieee.mul binary64 _) (known.minus-2.ensures.value k lt) in
+    let sum = known.plus.ensures.value k lt ∙ ap₂ (λ x y. Ieee.add binary64 x y) low high in
+    let mean = known.times-mean.ensures.value k lt ∙ ap₂ (λ x y. Ieee.mul binary64 x y) sum (known.all.ensures.value k lt) in
+    let half = known.times-half.ensures.value k lt ∙ ap₂ (λ x y. Ieee.mul binary64 x y) mean (known.all-2.ensures.value k lt) in
+    is_finite (ap (Ieee.add binary64 _) half) (free_steps _ _ _ _ _ (known.requires k lt)).4
+
+-- ---- All components
+
+three : (h : Float → Float → Float → Float) {a a' b b' c c' : Float} → a ≡ a' → b ≡ b' → c ≡ c' → h a b c ≡ h a' b' c'
+three h {a = a} {a' = a'} {b = b} {b' = b'} {c = c} {c' = c'} p q r =
+    ap (λ z. h z b c) p ∙ ap (λ z. h a' z c) q ∙ ap (λ z. h a' b' z) r
+
+pub impl-LaneRec-C-W-V-for-Minmod-sides-muscl_lanes-it-requires : impl-LaneRec-C-W-V-for-Minmod-sides-muscl_lanes-it-requires-goal
+impl-LaneRec-C-W-V-for-Minmod-sides-muscl_lanes-it-requires generics known k lt =
+    let d = known.loop-d.d in
+    let d_in = known.loop-d-test.is in
+    let (back_in, fwd_in, a_in, b_in, c_in) = known.requires k lt in
+    (back_in, fwd_in, a_in d _ d_in known.element-a.is, b_in d _ d_in known.element-b.is, c_in d _ d_in known.element-c.is)
+
+pub impl-LaneRec-C-W-V-for-Minmod-sides-loop-d-preserved : impl-LaneRec-C-W-V-for-Minmod-sides-loop-d-preserved-goal
+impl-LaneRec-C-W-V-for-Minmod-sides-loop-d-preserved generics known =
+    let d = known.loop-d.d in
+    let d_in = known.loop-d-test.is in
+    let next_d = count_up d generics.C (address_space known.target) d_in known.ranges.generics-C in
+    ( omega (next_d, d_in),
+      λ k p q r lt a_is b_is c_is.
+        let back = generics.V-Lanes.lane known.args.back k in
+        let fwd = generics.V-Lanes.lane known.args.fwd k in
+        let (old_minus, old_plus) = known.loop-d.invariant.1 k p q r lt a_is b_is c_is in
+        let (minus_is, plus_is) = known.muscl_lanes-it.ensures.value k lt in
+        let a_d = a_is d _ d_in known.element-a.is in
+        let b_d = b_is d _ d_in known.element-b.is in
+        let c_d = c_is d _ d_in known.element-c.is in
+        ( λ j x j_in seen.
+            set_lane (λ d y. generics.V-Lanes.lane y k ≡ muscl_minus back fwd (at p d) (at q d) (at r d)) known.loop-d.minus d _
+              (minus_is ∙ three (muscl_minus back fwd) a_d b_d c_d) old_minus j x (omega (j_in, next_d)) seen,
+          λ j x j_in seen.
+            set_lane (λ d y. generics.V-Lanes.lane y k ≡ muscl_plus back fwd (at p d) (at q d) (at r d)) known.loop-d.plus d _
+              (plus_is ∙ three (muscl_plus back fwd) a_d b_d c_d) old_plus j x (omega (j_in, next_d)) seen ) )
+
+pub impl-LaneRec-C-W-V-for-Minmod-sides-returns : impl-LaneRec-C-W-V-for-Minmod-sides-returns-goal
+impl-LaneRec-C-W-V-for-Minmod-sides-returns generics known k p q r lt a_is b_is c_is =
+    let (top, all) = known.loop-d.invariant in
+    let (minus, plus) = all k p q r lt a_is b_is c_is in
+    ( λ j x j_in seen. minus j x (omega (j_in, top, known.loop-d-test.is)) seen ∙ sym (tab_at generics.C _ j j_in),
+      λ j x j_in seen. plus j x (omega (j_in, top, known.loop-d-test.is)) seen ∙ sym (tab_at generics.C _ j j_in) )
+
+pub impl-LaneRec-C-W-V-for-Unlimited-sides-free_lanes-it-requires : impl-LaneRec-C-W-V-for-Unlimited-sides-free_lanes-it-requires-goal
+impl-LaneRec-C-W-V-for-Unlimited-sides-free_lanes-it-requires generics known k lt =
+    let d = known.loop-d.d in
+    let d_in = known.loop-d-test.is in
+    let (back_in, fwd_in, a_in, b_in, c_in) = known.requires k lt in
+    (back_in, fwd_in, a_in d _ d_in known.element-a.is, b_in d _ d_in known.element-b.is, c_in d _ d_in known.element-c.is)
+
+pub impl-LaneRec-C-W-V-for-Unlimited-sides-loop-d-preserved : impl-LaneRec-C-W-V-for-Unlimited-sides-loop-d-preserved-goal
+impl-LaneRec-C-W-V-for-Unlimited-sides-loop-d-preserved generics known =
+    let d = known.loop-d.d in
+    let d_in = known.loop-d-test.is in
+    let next_d = count_up d generics.C (address_space known.target) d_in known.ranges.generics-C in
+    ( omega (next_d, d_in),
+      λ k p q r lt a_is b_is c_is.
+        let back = generics.V-Lanes.lane known.args.back k in
+        let fwd = generics.V-Lanes.lane known.args.fwd k in
+        let (old_minus, old_plus) = known.loop-d.invariant.1 k p q r lt a_is b_is c_is in
+        let (minus_is, plus_is) = known.free_lanes-it.ensures.value k lt in
+        let a_d = a_is d _ d_in known.element-a.is in
+        let b_d = b_is d _ d_in known.element-b.is in
+        let c_d = c_is d _ d_in known.element-c.is in
+        ( λ j x j_in seen.
+            set_lane (λ d y. generics.V-Lanes.lane y k ≡ free_minus back fwd (at p d) (at q d) (at r d)) known.loop-d.minus d _
+              (minus_is ∙ three (free_minus back fwd) a_d b_d c_d) old_minus j x (omega (j_in, next_d)) seen,
+          λ j x j_in seen.
+            set_lane (λ d y. generics.V-Lanes.lane y k ≡ free_plus back fwd (at p d) (at q d) (at r d)) known.loop-d.plus d _
+              (plus_is ∙ three (free_plus back fwd) a_d b_d c_d) old_plus j x (omega (j_in, next_d)) seen ) )
+
+pub impl-LaneRec-C-W-V-for-Unlimited-sides-returns : impl-LaneRec-C-W-V-for-Unlimited-sides-returns-goal
+impl-LaneRec-C-W-V-for-Unlimited-sides-returns generics known k p q r lt a_is b_is c_is =
+    let (top, all) = known.loop-d.invariant in
+    let (minus, plus) = all k p q r lt a_is b_is c_is in
+    ( λ j x j_in seen. minus j x (omega (j_in, top, known.loop-d-test.is)) seen ∙ sym (tab_at generics.C _ j j_in),
+      λ j x j_in seen. plus j x (omega (j_in, top, known.loop-d-test.is)) seen ∙ sym (tab_at generics.C _ j j_in) )

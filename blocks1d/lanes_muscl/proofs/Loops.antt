@@ -1,0 +1,168 @@
+-- The loops of the solver: the test, and the n + 1 faces.
+from RattleGenerated.Prelude use ThisTarget
+mod Loops {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌%◌, ◌<◌ as ◌<ℕ◌, ◌≤◌, ◌^◌
+from RattleFloats.Ieee use Float
+from RattleLanguage.Target use address_space
+from native.List use length, length-set, set
+use native.Nat as Nat
+from std.Bool use true, true≢false
+from std.List use List
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, upto
+from Rattle.blocks1d_lanes.specs use EachSize, Size, at, row
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use next_group, row_seen, whole_groups
+from Rattle.blocks1d_lanes_muscl.crate.needs {𝓁} use
+    impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-check-loop-round-preserved-goal,
+    impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-check-loop-i-preserved-goal,
+    impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-traces-still_first-requires-goal,
+    impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-traces-still_last-requires-goal,
+    impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-larger-requires-goal,
+    impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-inner_faces-inner-requires-goal,
+    impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-returns-goal
+from Rattle.blocks1d_lanes_muscl.specs use FacesAre, line_left, line_right, trace
+from Rattle.blocks1d_lanes_muscl.specs.Lemmas.Places use left_inside
+from Rattle.blocks1d_lanes_muscl.specs.Lemmas.Upto use none_done, one_done, zero_small
+from Rattle.blocks1d_scheme.specs use still
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use before_first, before_next, until_end, until_inside
+from Rattle.blocks1d_scheme.specs.Lemmas.Zeros use one_size
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+
+-- g groups of W are inside r entries.
+room : (g r W : ℕ) → 1 ≤ W → g ≤ r / W → g * W ≤ r
+room g r W one le = omega (Nat.mul-le-mul_right W le, (whole_groups r W one).0)
+
+-- ---- The test
+
+pub impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-check-loop-round-preserved : impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-check-loop-round-preserved-goal
+impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-check-loop-round-preserved generics known =
+    let W = generics.W in
+    let u = known.args.u.now in
+    let n = length u in
+    let at = known.loop-round.at in
+    let good = generics.F-FluxBlock.good known.args.space.now.flux in
+    let (one, _, all) = known.divides.ensures.value known.if-divides.is in
+    let (some, few, _) = known.fewer-groups.ensures.value in
+    let m = known.fewer-groups.result * W in
+    let fits : m ≤ n - at = room known.fewer-groups.result (n - at) W one (subst (λ z. known.fewer-groups.result ≤ (z - at) / W) known.len-n.ensures.value some) in
+    let (at_in, old) = known.loop-round.invariant in
+    ( omega (fits, at_in),
+      λ passed.
+        elim known.if-not-test_all.branch [
+        | inl w ↦ absurd (true≢false (sym passed ∙ w.ok-is))
+        | inr w ↦
+            let (mesh, cells) = old (sym w.ok-is ∙ passed) in
+            ( mesh,
+              λ k lt.
+                next_group (λ k. good (row u k)) at m cells
+                  (λ j j_in. known.test_all.ensures.value w.if-not-test_all.is j (row u (at + j)) j_in (known.gather.ensures.value j j_in)) k (omega (lt, fits, at_in)) )
+        ] )
+
+pub impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-check-loop-i-preserved : impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-check-loop-i-preserved-goal
+impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-check-loop-i-preserved generics known =
+    let i = known.loop-i.i in
+    let u = known.args.u.now in
+    let inside : i <ℕ length u = omega (known.loop-i-test.is, known.len-n.ensures.value) in
+    let good = generics.F-FluxBlock.good known.args.space.now.flux in
+    let next_i = count_up i (length u) (address_space known.target) inside known.ranges.u-length in
+    ( omega (next_i, inside),
+      λ passed.
+        elim known.if-not-check.branch [
+        | inl w ↦ absurd (true≢false (sym passed ∙ w.ok-is))
+        | inr w ↦
+            let (mesh, old) = known.loop-i.invariant.1 (sym w.ok-is ∙ passed) in
+            ( mesh,
+              λ k lt.
+                upto (λ k. good (row u k)) i
+                  (subst good (sym (row_seen u i known.element-u.is)) (known.check.ensures.value w.if-not-check.is)) old k (omega (lt, next_i)) )
+        ] )
+
+-- ---- The faces
+
+pub impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-traces-still_first-requires : impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-traces-still_first-requires-goal
+impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-traces-still_first-requires generics known =
+    let inside : 0 <ℕ length known.args.u.now = omega (known.if-n-eq0.is, known.len-n.ensures.value) in
+    let small : EachSize 1024 generics.C known.element-u.value =
+          generics.F-FluxBlock.small known.args.space.now.flux _
+            (subst (generics.F-FluxBlock.good known.args.space.now.flux) (row_seen known.args.u.now 0 known.element-u.is) (known.requires.0.1 _ inside)) in
+    (one_size, one_size, small, small, small)
+
+pub impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-traces-still_last-requires : impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-traces-still_last-requires-goal
+impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-traces-still_last-requires generics known =
+    let inside : known.len-n.result - 1 <ℕ length known.args.u.now = omega (known.if-n-eq0.is, known.len-n.ensures.value) in
+    let small : EachSize 1024 generics.C known.element-u-2.value =
+          generics.F-FluxBlock.small known.args.space.now.flux _
+            (subst (generics.F-FluxBlock.good known.args.space.now.flux) (row_seen known.args.u.now (known.len-n.result - 1) known.element-u-2.is) (known.requires.0.1 _ inside)) in
+    (one_size, one_size, small, small, small)
+
+pub impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-larger-requires : impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-larger-requires-goal
+impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-larger-requires generics known = (zero_small, known.face-g.ensures.value.1.0)
+
+-- The first face
+pub impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-inner_faces-inner-requires : impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-inner_faces-inner-requires-goal
+impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-inner_faces-inner-requires generics known =
+    let it = known.args.space.now in
+    let u = known.args.u.now in
+    let n = length u in
+    let n_is = known.len-n.ensures.value in
+    let any : 0 <ℕ n = omega (known.if-n-eq0.is, n_is) in
+    let outside = generics.E-Ends.outside it.ends in
+    let plus = generics.R-Reconstruction.plus_ieee it.rec in
+    let back = generics.M-Mesh.back it.mesh n in
+    let fwd = generics.M-Mesh.fwd it.mesh n in
+    let first_is = sym (row_seen u 0 known.element-u.is) in
+    let near = known.traces-still_first.ensures.value.1 ∙ ap (still plus) first_is in
+    let far = known.sides_of-last.ensures.value.1 ∙ ap (λ z. trace plus outside back fwd n u (z - 1)) n_is in
+    let (made, (speed_in, speed_is)) = known.face-g.ensures.value in
+    let (top_in, top_is) = known.larger.ensures.value in
+    ( known.requires.0, length-set known.args.f.old 0 _ ∙ known.requires.1, omega any,
+      one_done generics.C (generics.F-FluxBlock.face_ieee it.flux) (generics.F-FluxBlock.speed_ieee it.flux)
+        (line_left (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+        (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n u)
+        (line_right (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+        (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n u)
+        known.args.f.old 0 _ _ _ _ _ _ (known.outside-start.ensures.value ∙ ap₂ outside near far ∙ sym (before_first _ (trace plus outside back fwd n u)))
+        (known.sides_of-first.ensures.value.0 ∙ sym (until_inside _ (trace (generics.R-Reconstruction.minus_ieee it.rec) outside back fwd n u) n 0 any))
+        (omega known.requires.1) made speed_in speed_is top_in top_is (none_done generics.C (generics.F-FluxBlock.face_ieee it.flux) (generics.F-FluxBlock.speed_ieee it.flux)
+          (line_left (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+          (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n u)
+          (line_right (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+          (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n u)
+          known.args.f.old) )
+
+pub impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-returns : impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-returns-goal
+impl-Loops-C-Scheme-F-R-E-M-for-SideBlocks-S-W-V-faces-returns generics known _ =
+    let it = known.args.space.now in
+    let u = known.args.u.now in
+    let n = length u in
+    let n_is = known.len-n.ensures.value in
+    let any : 0 <ℕ n = omega (known.if-n-eq0.is, n_is) in
+    let outside = generics.E-Ends.outside it.ends in
+    let minus = generics.R-Reconstruction.minus_ieee it.rec in
+    let plus = generics.R-Reconstruction.plus_ieee it.rec in
+    let back = generics.M-Mesh.back it.mesh n in
+    let fwd = generics.M-Mesh.fwd it.mesh n in
+    let last_is = sym (row_seen u _ known.element-u-2.is) ∙ ap (λ z. row u (z - 1)) n_is in
+    let left_is = known.sides_of-last.ensures.value.1 ∙ ap (λ z. trace plus outside back fwd n u (z - 1)) n_is
+          ∙ sym (left_inside minus plus outside back fwd n u (n - 1) n (omega any)) in
+    let right_is =
+          known.outside-end.ensures.value
+            ∙ ap₂ outside (known.traces-still_last.ensures.value.0 ∙ ap (still minus) last_is) known.sides_of-first.ensures.value.0
+            ∙ sym (until_end _ (trace minus outside back fwd n u) n) in
+    let (made, (speed_in, speed_is)) = known.face-g-2.ensures.value in
+    let (top_in, top_is) = known.larger-2.ensures.value in
+    let (faces, _, wave_in, wave_is) =
+          one_done generics.C (generics.F-FluxBlock.face_ieee it.flux) (generics.F-FluxBlock.speed_ieee it.flux)
+            (line_left (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+              (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n u) (line_right (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+              (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n u)
+            known.borrow-inner_faces.new n _ _ _ _ _ _ left_is right_is
+            (omega (known.borrow-inner_faces.length, length-set known.args.f.old 0 known.face-g.result.flux, known.requires.1)) made speed_in speed_is top_in top_is
+            (known.inner_faces-inner.ensures.value known.if-not-ok-3.is) in
+    let end_f : known.args.f.new ≡ set known.borrow-inner_faces.new n known.face-g-2.result.flux =
+          known.end-f ∙ ap (λ z. set known.borrow-inner_faces.new z known.face-g-2.result.flux) n_is in
+    (subst (FacesAre generics.C (generics.F-FluxBlock.face_ieee it.flux) (line_left (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+              (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n u) (line_right (generics.R-Reconstruction.minus_ieee it.rec) (generics.R-Reconstruction.plus_ieee it.rec) (generics.E-Ends.outside it.ends)
+              (generics.M-Mesh.back it.mesh n) (generics.M-Mesh.fwd it.mesh n) n u) (suc n)) (sym end_f) faces, wave_in, wave_is)
