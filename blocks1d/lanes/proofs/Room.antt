@@ -1,0 +1,304 @@
+-- A block of faces, W at a time. No proof here knows a flux.
+from RattleGenerated.Prelude use ThisTarget
+mod Room {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌/◌, ◌%◌, ◌<◌ as ◌<ℕ◌, ◌≤◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64, fits
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use IsFinite, val
+from RattleLanguage.Target use address_space
+from native.List use get_elem?, get_elem?-eq-get_or, length, set
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from std.Bool use false, true, true≢false
+from std.List use List
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of
+from Rattle.blocks1d_lanes.crate.needs {𝓁} use
+    test_all-loop-b-preserved-goal, fill-cells-it-requires-goal, fill-loop-b-preserved-goal, join_all-join-it-requires-goal,
+    join_all-loop-b-preserved-goal, largest-loop-b-preserved-goal, largest-loop-k-init-goal, largest-larger-most-requires-goal,
+    largest-loop-k-preserved-goal, largest-returns-goal, block-fill-requires-goal, block-join_all-requires-goal,
+    block-largest-requires-goal, block-returns-goal
+from Rattle.blocks1d_lanes.specs use CellIs, ColumnHolds, ColumnIs, LaneHolds, LaneIs, SideIs, Size, at, larger_ieee, row, zero_f
+from Rattle.blocks1d_lanes.specs.Blocks use top_run
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use
+    at_seen, column_held, column_kept, group_in, group_next, group_whole, lane_held, lane_of, next_group
+from Rattle.blocks1d_lanes.specs.Lemmas.Top use LaneTops, among_size, run_ext, tops_done, tops_more
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub zero_small : Size (2 ^ 42) zero_f
+unfolding val
+zero_small =
+    size_of (2 ^ 42) zero_f (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+pub test_all-loop-b-preserved : test_all-loop-b-preserved-goal
+test_all-loop-b-preserved generics known =
+    let W = generics.W in
+    let b = known.loop-b.b in
+    let b_in = known.loop-b-test.is in
+    let next_b = count_up b known.args.groups (address_space known.target) b_in known.ranges.groups in
+    let good = generics.F-FluxBlock.good known.args.flux.now in
+    ( omega (next_b, b_in),
+      λ passed j v lt.
+        elim known.if-not-tests.branch [
+        | inl w ↦ absurd (true≢false (sym passed ∙ w.ok-is))
+        | inr w ↦
+            next_group (λ j. ColumnIs generics.C known.args.u.now j (at v) → good v) (b * W) W
+              (λ j lt. known.loop-b.invariant.1 (sym w.ok-is ∙ passed) j v lt)
+              (λ k lt col. known.tests.ensures.value w.if-not-tests.is k v lt
+                (lane_of generics.V-Lanes.lane generics.C known.fetch.result k known.args.u.now (b * W + k) (at v) (known.fetch.ensures.value k lt) col))
+              j (subst (λ z. j <ℕ z) (group_next _ b W next_b) lt)
+        ] )
+
+pub fill-cells-it-requires : fill-cells-it-requires-goal
+fill-cells-it-requires generics known k lt =
+    let W = generics.W in
+    let (_, _, cells) = known.requires in
+    let q = known.args.groups in
+    let inside : known.i.result + k <ℕ q * W + W = omega (group_whole known.loop-b.b q W (omega known.loop-b-test.is), known.i.is, lt) in
+    let (v, good, col) = cells (known.i.result + k) inside in
+    (v, good, lane_of generics.V-Lanes.lane generics.C known.fetch.result k known.args.u.now _ (at v) (known.fetch.ensures.value k lt) col)
+
+pub fill-loop-b-preserved : fill-loop-b-preserved-goal
+fill-loop-b-preserved generics known =
+    let W = generics.W in
+    let b = known.loop-b.b in
+    let i = known.i.result in
+    let b_in = known.loop-b-test.is in
+    let next_b = count_up b (known.args.groups + 1) (address_space known.target) b_in known.ranges-loop-b.b-end in
+    let (here_f, there_f) = known.put.ensures.value in
+    let (here_s, there_s) = known.put-2.ensures.value in
+    let lane = generics.V-Lanes.lane in
+    ( omega (next_b, b_in),
+      λ j v lt good.
+        let gives = generics.F-LaneFlux.gives known.args.flux.now v in
+        let signals = generics.F-LaneFlux.signals known.args.flux.now v in
+        next_group
+          (λ j. ColumnIs generics.C known.args.u.now j (at v)
+            → ColumnHolds (2 ^ 42) generics.C known.borrow-put.new j gives × ColumnHolds (2 ^ 42) generics.S known.borrow-put-2.new j signals)
+          i W
+          (λ j lt col.
+            let (f_is, s_is) = known.loop-b.invariant.1 j v (subst (λ z. j <ℕ z) known.i.is lt) good col in
+            ( column_kept (2 ^ 42) generics.C known.loop-b.f known.borrow-put.new j gives (λ d d_in. there_f d j d_in lt) f_is,
+              column_kept (2 ^ 42) generics.S known.loop-b.s known.borrow-put-2.new j signals (λ d d_in. there_s d j d_in lt) s_is ))
+          (λ k lt col.
+            let (f_is, s_is) = known.cells-it.ensures.value k v lt good
+                  (lane_of lane generics.C known.fetch.result k known.args.u.now (i + k) (at v) (known.fetch.ensures.value k lt) col) in
+            ( column_held lane generics.C known.cells-it.result.flux k known.borrow-put.new (i + k) (2 ^ 42) gives
+                known.cells-it.range-flux-length (here_f k lt) f_is,
+              column_held lane generics.S known.cells-it.result.signals k known.borrow-put-2.new (i + k) (2 ^ 42) signals
+                known.cells-it.range-signals-length (here_s k lt) s_is ))
+          j (subst (λ z. j <ℕ z) (group_next _ b W next_b ∙ ap (λ z. z + W) (sym known.i.is)) lt) )
+
+-- The entries j of the columns are the lanes k.
+side_of : {V : Type 0} (lane : V → ℕ → Float) (c s : ℕ) (good : List Float → Type 0) (gives signals : List Float → ℕ → Float)
+    (u f g : List V) (cu cf cg : List (List Float)) (k j : ℕ) (v : List Float)
+    → LaneIs lane c u k (λ d. at (row cu d) j) → LaneIs lane c f k (λ d. at (row cf d) j) → LaneIs lane s g k (λ d. at (row cg d) j)
+    → CellIs c s good gives signals cu cf cg j v → SideIs lane c s good gives signals u f g k v
+side_of lane c s good gives signals u f g cu cf cg k j v u_is f_is g_is (v_good, cell, flux, signal) =
+    ( v_good, lane_of lane c u k cu j (at v) u_is cell, lane_held lane c f k cf j (2 ^ 42) (gives v) f_is flux,
+      lane_held lane s g k cg j (2 ^ 42) (signals v) g_is signal )
+
+-- The same for entry i + 1 + k, the right neighbour
+right_place : {V : Type 0} (lane : V → ℕ → Float) (c : ℕ) (xs : List V) (m : List (List Float)) (i k : ℕ)
+    → LaneIs lane c xs k (λ d. at (row m d) (i + 1 + k)) → LaneIs lane c xs k (λ d. at (row m d) (suc (i + k)))
+right_place lane c xs m i k is d x d_in seen = is d x d_in seen ∙ ap (at (row m d)) (omega tt)
+
+pub join_all-join-it-requires : join_all-join-it-requires-goal
+join_all-join-it-requires generics known k lt =
+    let W = generics.W in
+    let i = known.i.result in
+    let lane = generics.V-Lanes.lane in
+    let (_, _, cells) = known.requires in
+    let inside : i + k <ℕ known.args.groups * W = omega (group_in known.loop-b.b known.args.groups W known.loop-b-test.is, known.i.is, lt) in
+    let (p, p_is) = cells (i + k) (omega inside) in
+    let (q, q_is) = cells (suc (i + k)) (omega inside) in
+    ( p, q,
+      side_of lane generics.C generics.S (generics.F-FluxBlock.good known.args.flux.now) (generics.F-LaneFlux.gives known.args.flux.now)
+        (generics.F-LaneFlux.signals known.args.flux.now) _ _ _ known.args.u.now known.args.f.now known.args.s.now k (i + k) p
+        (known.fetch-5.ensures.value k lt) (known.fetch.ensures.value k lt) (known.fetch-2.ensures.value k lt) p_is,
+      side_of lane generics.C generics.S (generics.F-FluxBlock.good known.args.flux.now) (generics.F-LaneFlux.gives known.args.flux.now)
+        (generics.F-LaneFlux.signals known.args.flux.now) _ _ _ known.args.u.now known.args.f.now known.args.s.now k (suc (i + k)) q
+        (right_place lane _ _ _ i k (known.fetch-6.ensures.value k lt)) (right_place lane _ _ _ i k (known.fetch-3.ensures.value k lt))
+        (right_place lane _ _ _ i k (known.fetch-4.ensures.value k lt)) q_is )
+
+pub join_all-loop-b-preserved : join_all-loop-b-preserved-goal
+join_all-loop-b-preserved generics known =
+    let W = generics.W in
+    let b = known.loop-b.b in
+    let i = known.i.result in
+    let b_in = known.loop-b-test.is in
+    let next_b = count_up b known.args.groups (address_space known.target) b_in known.ranges.groups in
+    let lane = generics.V-Lanes.lane in
+    let flux = known.args.flux.now in
+    let Cell = CellIs generics.C generics.S (generics.F-FluxBlock.good flux) (generics.F-LaneFlux.gives flux) (generics.F-LaneFlux.signals flux)
+          known.args.u.now known.args.f.now known.args.s.now in
+    let (here, there) = known.put.ensures.value in
+    let (here_w, there_w) = known.store.ensures.value in
+    ( omega (next_b, b_in),
+      λ j p q lt.
+        let face = generics.F-FluxBlock.face_ieee flux p q in
+        let speed = generics.F-FluxBlock.speed_ieee flux p q in
+        next_group
+          (λ j. Cell j p → Cell (suc j) q
+            → ColumnHolds (2 ^ 60) generics.C known.borrow-put.new j face
+              × Size (2 ^ 42) (at known.borrow-store.new j) × (at known.borrow-store.new j ≡ speed))
+          i W
+          (λ j lt p_is q_is.
+            let (face_is, wave_in, wave_is) = known.loop-b.invariant.1 j p q (subst (λ z. j <ℕ z) known.i.is lt) p_is q_is in
+            ( column_kept (2 ^ 60) generics.C known.loop-b.face known.borrow-put.new j face (λ d d_in. there d j d_in lt) face_is,
+              subst (Size (2 ^ 42)) (sym (there_w j lt)) wave_in, there_w j lt ∙ wave_is ))
+          (λ k lt p_is q_is.
+            let (face_is, wave_in, wave_is) = known.join-it.ensures.value k p q lt
+                  (side_of lane generics.C generics.S (generics.F-FluxBlock.good known.args.flux.now) (generics.F-LaneFlux.gives known.args.flux.now)
+        (generics.F-LaneFlux.signals known.args.flux.now) _ _ _ known.args.u.now known.args.f.now known.args.s.now k (i + k) p
+                    (known.fetch-5.ensures.value k lt) (known.fetch.ensures.value k lt) (known.fetch-2.ensures.value k lt) p_is)
+                  (side_of lane generics.C generics.S (generics.F-FluxBlock.good known.args.flux.now) (generics.F-LaneFlux.gives known.args.flux.now)
+        (generics.F-LaneFlux.signals known.args.flux.now) _ _ _ known.args.u.now known.args.f.now known.args.s.now k (suc (i + k)) q
+                    (right_place lane _ _ _ i k (known.fetch-6.ensures.value k lt)) (right_place lane _ _ _ i k (known.fetch-3.ensures.value k lt))
+                    (right_place lane _ _ _ i k (known.fetch-4.ensures.value k lt)) q_is) in
+            ( column_held lane generics.C known.join-it.result.flux k known.borrow-put.new (i + k) (2 ^ 60) face
+                known.join-it.range-flux-length (here k lt) face_is,
+              subst (Size (2 ^ 42)) (sym (here_w k lt)) wave_in, here_w k lt ∙ wave_is ))
+          j (subst (λ z. j <ℕ z) (group_next _ b W next_b ∙ ap (λ z. z + W) (sym known.i.is)) lt) )
+
+-- ---- The largest speed
+
+pub largest-loop-b-preserved : largest-loop-b-preserved-goal
+largest-loop-b-preserved generics known =
+    let W = generics.W in
+    let b = known.loop-b.b in
+    let b_in = known.loop-b-test.is in
+    let next_b = count_up b known.args.groups (address_space known.target) b_in known.ranges.groups in
+    let lane = generics.V-Lanes.lane in
+    let (_, _, small) = known.requires in
+    let inside = group_in b known.args.groups W b_in in
+    let all = tops_more W (at known.args.xs.now) (b * W) (lane known.loop-b.top) (lane known.take.result) (lane known.larger-top.result)
+          (λ j lt. (small j (omega (lt, inside))).0) known.take.ensures.value known.larger-top.ensures.value known.loop-b.invariant.1 in
+    (omega (next_b, b_in), subst (λ z. LaneTops W (at known.args.xs.now) z (lane known.larger-top.result)) (sym (group_next _ b W next_b)) all)
+
+pub largest-loop-k-init : largest-loop-k-init-goal
+unfolding top_run
+largest-loop-k-init generics known = (omega tt, zero_small, refl)
+
+pub largest-larger-most-requires : largest-larger-most-requires-goal
+largest-larger-most-requires generics known =
+    let W = generics.W in
+    let k = known.loop-k.k in
+    let k_in = known.loop-k-test.is in
+    let (_, _, small) = known.requires in
+    let (b_in, tops) = known.loop-b.invariant in
+    let all : known.loop-b.b * W ≤ known.args.groups * W = group_whole known.loop-b.b known.args.groups W b_in in
+    let is : known.element-lanes.value ≡ generics.V-Lanes.lane known.loop-b.top k =
+          sym (at_seen known.borrow-store.new known.loop-k.k known.element-lanes.is) ∙ ap (at known.borrow-store.new) (omega tt) ∙ known.store.ensures.value.0 k k_in in
+    ( known.loop-k.invariant.1,
+      subst (Size (2 ^ 42)) (sym is)
+        (among_size (2 ^ 42) (at known.args.xs.now) (known.loop-b.b * W) _ zero_small (λ j lt. small j (omega (lt, all))) (tops.0 k k_in)) )
+
+pub largest-loop-k-preserved : largest-loop-k-preserved-goal
+unfolding top_run
+largest-loop-k-preserved generics known =
+    let k = known.loop-k.k in
+    let k_in = known.loop-k-test.is in
+    let next_k = count_up k generics.W (address_space known.target) k_in known.ranges.generics-W in
+    let (made_in, made_is) = known.larger-most.ensures.value in
+    ( omega (next_k, k_in), made_in,
+      made_is ∙ ap₂ larger_ieee known.loop-k.invariant.2 (sym (at_seen known.borrow-store.new known.loop-k.k known.element-lanes.is)) ∙ ap (top_run (at known.borrow-store.new)) (sym next_k) )
+
+pub largest-returns : largest-returns-goal
+largest-returns generics known =
+    let W = generics.W in
+    let xs = known.args.xs.now in
+    let (_, inside, small) = known.requires in
+    let m = known.args.groups * W in
+    let (k_in, most_in, most_is) = known.loop-k.invariant in
+    let (b_in, tops) = known.loop-b.invariant in
+    let b_is : known.loop-b.b ≡ known.args.groups = omega (b_in, known.loop-b-test.is) in
+    let k_is : known.loop-k.k ≡ W = omega (k_in, known.loop-k-test.is) in
+    let whole : known.loop-b.b * W ≡ m = ap (λ z. z * W) b_is in
+    let spelled : (j : ℕ) → j <ℕ m → T (fits binary64 (at xs j)) =
+          λ j lt. (known.ranges.xs-items j _ (get_elem?-eq-get_or xs zero_f (omega (lt, inside, known.ranges.xs-length)))).0 in
+    ( most_in,
+      most_is ∙ ap (top_run (at known.borrow-store.new)) k_is
+        ∙ run_ext (at known.borrow-store.new) (generics.V-Lanes.lane known.loop-b.top) W
+            (λ k lt. ap (at known.borrow-store.new) (omega tt) ∙ known.store.ensures.value.0 k lt)
+        ∙ tops_done W (at xs) m (generics.V-Lanes.lane known.loop-b.top) (λ j lt. (small j lt).0) spelled
+            (subst (λ z. LaneTops W (at xs) z (generics.V-Lanes.lane known.loop-b.top)) whole tops) )
+
+-- ---- The whole block
+
+pub block-fill-requires : block-fill-requires-goal
+block-fill-requires generics known =
+    let (divides, most, inside, _, good) = known.requires in
+    (divides, most, λ j lt. (row known.args.u.now (known.args.i + j), good _ (omega (inside, lt)), known.gather.ensures.value j lt))
+
+-- The first m cells of a block, with what they give to their faces
+cells_held : (c s : ℕ) (good : List Float → Type 0) (gives signals : List Float → ℕ → Float) (u cu cf cg : List (List Float)) (i m : ℕ)
+    → ((j : ℕ) → j <ℕ m → good (row u (i + j)))
+    → ((j : ℕ) → j <ℕ m → ColumnIs c cu j (at (row u (i + j))))
+    → ((j : ℕ) (v : List Float) → j <ℕ m → good v → ColumnIs c cu j (at v)
+      → ColumnHolds (2 ^ 42) c cf j (gives v) × ColumnHolds (2 ^ 42) s cg j (signals v))
+    → (j : ℕ) → j <ℕ m → CellIs c s good gives signals cu cf cg j (row u (i + j))
+cells_held c s good gives signals u cu cf cg i m all cols given j lt =
+    let (flux, signal) = given j (row u (i + j)) lt (all j lt) (cols j lt) in
+    (all j lt, cols j lt, flux, signal)
+
+pub block-join_all-requires : block-join_all-requires-goal
+block-join_all-requires generics known =
+    let u = known.args.u.now in
+    let i = known.args.i in
+    let flux = known.args.flux.now in
+    let (divides, most, inside, _, good) = known.requires in
+    ( divides, most,
+      λ j lt.
+        ( row u (i + j),
+          cells_held generics.C generics.S (generics.F-FluxBlock.good flux) (generics.F-LaneFlux.gives flux) (generics.F-LaneFlux.signals flux)
+            u known.borrow-gather.new known.borrow-fill-2.new known.borrow-fill.new i (known.args.groups * generics.W + generics.W) (λ j lt. good (i + j) (omega (inside, lt)))
+            known.gather.ensures.value known.fill.ensures.value j (omega (lt, divides.0)) ) )
+
+pub block-largest-requires : block-largest-requires-goal
+block-largest-requires generics known =
+    let u = known.args.u.now in
+    let i = known.args.i in
+    let flux = known.args.flux.now in
+    let (divides, most, inside, _, good) = known.requires in
+    let cell = cells_held generics.C generics.S (generics.F-FluxBlock.good flux) (generics.F-LaneFlux.gives flux) (generics.F-LaneFlux.signals flux)
+          u known.borrow-gather.new known.borrow-fill-2.new known.borrow-fill.new i (known.args.groups * generics.W + generics.W) (λ j lt. good (i + j) (omega (inside, lt)))
+          known.gather.ensures.value known.fill.ensures.value in
+    ( divides, most,
+      λ j lt.
+        (known.join_all.ensures.value j (row u (i + j)) (row u (i + suc j)) lt (cell j (omega (lt, divides.0))) (cell (suc j) (omega (lt, divides.0)))).1 )
+
+pub block-returns : block-returns-goal
+block-returns generics known =
+    let u = known.args.u.now in
+    let i = known.args.i in
+    let flux = known.args.flux.now in
+    let (divides, most, inside, _, good) = known.requires in
+    let Cell = CellIs generics.C generics.S (generics.F-FluxBlock.good flux) (generics.F-LaneFlux.gives flux) (generics.F-LaneFlux.signals flux)
+          known.borrow-gather.new known.borrow-fill-2.new known.borrow-fill.new in
+    let cell = cells_held generics.C generics.S (generics.F-FluxBlock.good flux) (generics.F-LaneFlux.gives flux) (generics.F-LaneFlux.signals flux)
+          u known.borrow-gather.new known.borrow-fill-2.new known.borrow-fill.new i (known.args.groups * generics.W + generics.W) (λ j lt. good (i + j) (omega (inside, lt)))
+          known.gather.ensures.value known.fill.ensures.value in
+    let face = known.join_all.ensures.value in
+    let next : (j : ℕ) → i + suc j ≡ suc (i + j) = λ j. omega tt in
+    let faces : (j : ℕ) → j <ℕ known.args.groups * generics.W
+              → ColumnHolds (2 ^ 60) generics.C known.borrow-join_all-2.new j (generics.F-FluxBlock.face_ieee flux (row u (i + j)) (row u (suc (i + j))))
+                × Size (2 ^ 42) (at known.borrow-join_all.new j)
+                × (at known.borrow-join_all.new j ≡ generics.F-FluxBlock.speed_ieee flux (row u (i + j)) (row u (suc (i + j)))) =
+          λ j lt. face j (row u (i + j)) (row u (suc (i + j))) lt (cell j (omega (lt, divides.0)))
+            (subst (λ z. Cell (suc j) (row u z)) (next j) (cell (suc j) (omega (lt, divides.0)))) in
+    let (rows, before) = known.scatter.ensures.value in
+    let (most_in, most_is) = known.largest.ensures.value in
+    ( λ j lt c c_in.
+        let (small, is) = (faces j lt).0 c c_in in
+        let same : at (row known.args.f.new (suc (i + j))) c ≡ at (row known.borrow-join_all-2.new c) j =
+              ap (λ z. at (row z (suc (i + j))) c) known.end-f
+                ∙ ap (λ z. at (row known.borrow-scatter.new z) c) {x = suc (i + j)} {y = i + 1 + j} (omega tt) ∙ sym (rows j lt c c_in) in
+        (subst (Size (2 ^ 60)) (sym same) small, same ∙ is),
+      λ j lt. ap (λ z. row z j) known.end-f ∙ before j (omega lt),
+      λ j lt. let (_, small, is) = faces j lt in subst (Size (2 ^ 42)) is small,
+      most_in,
+      most_is ∙ run_ext _ _ (known.args.groups * generics.W) (λ j lt. (faces j lt).2) )

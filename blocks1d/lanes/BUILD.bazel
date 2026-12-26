@@ -1,0 +1,200 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks1d_lanes",
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_lanes.bad_rest",
+    proofs = [
+        "proofs/Blocks.antt",
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Room.antt",
+    ],
+    root = "bad_rest/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Lanes.antt",
+        "specs/Lemmas/Top.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_rest/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_lanes.bad_last",
+    proofs = [
+        "proofs/Blocks.antt",
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Room.antt",
+    ],
+    root = "bad_last/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Lanes.antt",
+        "specs/Lemmas/Top.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_last/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_lanes.bad_ends",
+    proofs = [
+        "proofs/Blocks.antt",
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Room.antt",
+    ],
+    root = "bad_ends/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Lanes.antt",
+        "specs/Lemmas/Top.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_ends/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_lanes.bad_lane",
+    proofs = [
+        "proofs/Blocks.antt",
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Room.antt",
+    ],
+    root = "bad_lane/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Lanes.antt",
+        "specs/Lemmas/Top.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_lane/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_lanes.bad_test",
+    proofs = [
+        "proofs/Blocks.antt",
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Room.antt",
+    ],
+    root = "bad_test/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Lanes.antt",
+        "specs/Lemmas/Top.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_test/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_lanes.bad_cells",
+    proofs = [
+        "proofs/Blocks.antt",
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Room.antt",
+    ],
+    root = "bad_cells/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Lanes.antt",
+        "specs/Lemmas/Top.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_cells/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks1d_lanes.bad_component",
+    proofs = [
+        "proofs/Blocks.antt",
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Room.antt",
+    ],
+    root = "bad_component/lib.rt",
+    specs = [
+        "specs/Blocks.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Lanes.antt",
+        "specs/Lemmas/Top.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_component/lib.rt"],
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)

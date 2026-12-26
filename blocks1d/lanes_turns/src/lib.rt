@@ -1,0 +1,67 @@
+//! For the time of blocks1d/lanes: whole forward-Euler steps of Burgers on a ring, the same work for every solver.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_core::{Burgers, FixedStep, Rusanov};
+use blocks1d_scheme::{Constant, ForwardEuler, Periodic, Scheme, Space, Uniform, run};
+
+pub type Line = Scheme<Rusanov<Burgers>, Constant, Periodic, Uniform>;
+
+#[total]
+pub fn line() -> Line {
+    Scheme { flux: Rusanov { model: Burgers {} }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} }
+}
+
+/// Test data: 0.5 .. 0.993 in no order, with the other sign for every second cell.
+#[total]
+pub fn start(i: usize) -> f64 {
+    let r = (i as u64).wrapping_mul(7919) % 1009;
+    let size = 4602678819172646912_u64.wrapping_add(r.wrapping_mul(4398046511104));
+    f64::from_bits(if i % 2 == 0 { size } else { size ^ 9223372036854775808 })
+}
+
+/// A number made from the bits of the cells.
+#[total]
+pub fn bits(u: &[[f64; 1]]) -> u64 {
+    let mut hash = 1_u64;
+    for i in 0..u.len() {
+        hash = hash.rotate_left(5) ^ u[i][0].to_bits();
+    }
+    hash
+}
+
+/// 40960 steps, from the same start for every solver. 0 if the run does not reach the end.
+#[total]
+pub fn steps<S: Space<1>>(space: &S, u: &mut [[f64; 1]], w: &mut [[f64; 1]], f: &mut [[f64; 1]], e: &mut [[f64; 1]]) -> u64 {
+    let n = u.len();
+    if n > 5000 || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return 0;
+    }
+    for i in 0..n {
+        u[i] = [start(i)];
+    }
+    let rule = FixedStep { lam: 0.2, dt: 0.0009765625, end: 40.0 };
+    let end = run::<1, S, ForwardEuler, FixedStep>(space, &ForwardEuler {}, &rule, 0.0, u, w, f, e, 1000000);
+    if end.ok { bits(u) } else { 0 }
+}
+
+#[total]
+pub fn work<S: Space<1>>(space: &S, n: usize) -> u64 {
+    if n > 5000 {
+        return 0;
+    }
+    steps::<S>(space, &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n])
+}
+
+/// `work` again and again, for a small grid. 0 if two turns are not equal.
+#[total]
+pub fn turns<S: Space<1>>(space: &S, n: usize, count: u32) -> u64 {
+    let first = work::<S>(space, n);
+    for _ in 1..count {
+        if work::<S>(space, n) != first {
+            return 0;
+        }
+    }
+    first
+}

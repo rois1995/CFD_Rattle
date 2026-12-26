@@ -1,0 +1,432 @@
+-- The loops of the solver: blocks of 64 faces, one shorter block, then the rest one face at a time.
+from RattleGenerated.Prelude use ThisTarget
+mod Faces {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌%◌, ◌<◌ as ◌<ℕ◌, ◌≤◌, ◌^◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use val
+from RattleLanguage.Target use address_space
+from native.List use length, length-set, set
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from std.Bool use false, true, true≢false
+from std.List use List
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, upto, write_row
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of
+from Rattle.blocks1d_lanes.crate.needs {𝓁} use
+    impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-loop-b-preserved-goal,
+    impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-gather-then-fits-requires-goal,
+    impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-test_all-then-fits-requires-goal,
+    impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-loop-i-init-goal,
+    impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-loop-i-preserved-goal,
+    impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-larger-wave-requires-goal,
+    impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-b-init-goal,
+    impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-b-preserved-goal,
+    impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-face-g-2-requires-goal,
+    impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-block-most-then-n-requires-goal,
+    impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-i-init-goal,
+    impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-i-preserved-goal,
+    impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-face-g-3-requires-goal,
+    impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-returns-goal
+from Rattle.blocks1d_scheme.specs use FacesAre
+from Rattle.blocks1d_scheme.specs.Blocks use top_side
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use before_first, before_next, until_end, until_inside
+from Rattle.blocks1d_lanes.specs use Divides, EachIs, Size, SpeedsAre, at, larger_ieee, left_of, right_of, row, zero_f
+from Rattle.blocks1d_lanes.specs.Blocks use top_run
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use group_next, last_groups, next_group, row_seen, whole_groups
+from Rattle.blocks1d_lanes.specs.Lemmas.Top use run_ext, run_more, side_run
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- ---- The test
+
+pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-loop-b-preserved : impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-loop-b-preserved-goal
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-loop-b-preserved generics known =
+    let b = known.loop-b.b in
+    let b_in = known.loop-b-test.is in
+    let next_b = count_up b known.if-fits.blocks (address_space known.target) b_in known.ranges-if-fits.blocks in
+    let u = known.args.u.now in
+    let good = generics.F-FluxBlock.good known.args.space.now.flux in
+    ( omega (next_b, b_in),
+      λ passed.
+        elim known.if-not-test_all.branch [
+        | inl w ↦ absurd (true≢false (sym passed ∙ w.ok-is))
+        | inr w ↦
+            let (mesh, old) = known.loop-b.invariant.1 (sym w.ok-is ∙ passed) in
+            let on : known.divides-fits.result ≡ true =
+                  elim known.if-fits.branch [ inl w ↦ w.if-fits.is | inr w ↦ absurd (omega (b_in, w.blocks-is)) ] in
+            ( mesh,
+              λ k lt.
+                next_group (λ k. good (row u k)) (b * 64) 64 old
+                  (λ j j_in. known.test_all.ensures.value w.if-not-test_all.is j (row u (b * 64 + j)) (subst (λ z. j <ℕ z) (sym (known.divides-fits.ensures.value on).2) j_in) (known.gather.ensures.value j j_in))
+                  k (subst (λ z. k <ℕ z) (group_next _ b 64 next_b) lt) )
+        ] )
+
+-- The shorter block: at most 63 cells are left after the full blocks.
+pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-gather-then-fits-requires : impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-gather-then-fits-requires-goal
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-gather-then-fits-requires generics known =
+    let (one, _, _) = known.divides-fits.ensures.value known.if-fits-2.is in
+    let (low, _) = whole_groups (known.len-n.result - known.done.result) generics.W one in
+    let low' : known.groups.result * generics.W ≤ known.len-n.result - known.done.result = subst (λ z. z * generics.W ≤ known.len-n.result - known.done.result) (sym known.groups.is) low in
+    elim known.if-fits.branch [
+    | inl w ↦ omega (low', w.blocks-is, w.blocks.is, known.done.is, known.len-n.ensures.value)
+    | inr w ↦ absurd (true≢false (sym known.if-fits-2.is ∙ w.if-fits.is))
+    ]
+
+pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-test_all-then-fits-requires : impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-test_all-then-fits-requires-goal
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-test_all-then-fits-requires generics known =
+    let divides = known.divides-fits.ensures.value known.if-fits-2.is in
+    let (low, _) = whole_groups (known.len-n.result - known.done.result) generics.W divides.0 in
+    let low' : known.groups.result * generics.W ≤ known.len-n.result - known.done.result = subst (λ z. z * generics.W ≤ known.len-n.result - known.done.result) (sym known.groups.is) low in
+    ( divides,
+      elim known.if-fits.branch [
+      | inl w ↦ omega (low', w.blocks-is, w.blocks.is, known.done.is)
+      | inr w ↦ absurd (true≢false (sym known.if-fits-2.is ∙ w.if-fits.is))
+      ] )
+
+-- The rest starts at the first cell that is in no block.
+pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-loop-i-init : impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-loop-i-init-goal
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-loop-i-init generics known =
+    let u = known.args.u.now in
+    let n = length u in
+    let good = generics.F-FluxBlock.good known.args.space.now.flux in
+    let Mesh = generics.M-Mesh.good known.args.space.now.mesh n in
+    let (b_in, old) = known.loop-b.invariant in
+    let b_is : known.loop-b.b ≡ known.if-fits.blocks = omega (b_in, known.loop-b-test.is) in
+    let place : known.loop-b.b * 64 ≡ known.done.result = omega (b_is, known.done.is) in
+    let full : known.done.result ≤ n =
+          elim known.if-fits.branch [
+          | inl w ↦ omega (w.blocks-is, w.blocks.is, known.done.is, known.len-n.ensures.value)
+          | inr w ↦ omega (w.blocks-is, known.done.is)
+          ] in
+    elim known.if-fits-2.branch [
+    | inl w ↦
+        let (one, _, _) = known.divides-fits.ensures.value w.if-fits-2.is in
+        let (low, _) = whole_groups (known.len-n.result - known.done.result) generics.W one in
+        let size : w.groups.result * generics.W ≤ known.len-n.result - known.done.result = subst (λ z. z * generics.W ≤ known.len-n.result - known.done.result) (sym w.groups.is) low in
+        ( omega (size, full, w.done-is, w.done-2.is, known.len-n.ensures.value),
+          λ passed.
+            elim w.if-not-test_all-then-fits.branch [
+            | inl t ↦ absurd (true≢false (sym passed ∙ w.ok-is ∙ t.ok-is))
+            | inr t ↦
+                let (mesh, cells) = old (sym t.ok-is ∙ sym w.ok-is ∙ passed) in
+                ( mesh,
+                  λ k lt.
+                    next_group (λ k. good (row u k)) known.done.result (w.groups.result * generics.W)
+                      (λ k lt. cells k (omega (lt, place)))
+                      (λ j j_in. w.test_all-then-fits.ensures.value t.if-not-test_all-then-fits.is j (row u (known.done.result + j)) j_in (w.gather-then-fits.ensures.value j j_in))
+                      k (omega (lt, w.done-is, w.done-2.is)) )
+            ] )
+    | inr w ↦
+        ( omega (full, w.done-is),
+          λ passed.
+            let (mesh, cells) = old (sym w.ok-is ∙ passed) in
+            (mesh, λ k lt. cells k (omega (lt, place, w.done-is))) )
+    ]
+
+pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-loop-i-preserved : impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-loop-i-preserved-goal
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-loop-i-preserved generics known =
+    let i = known.loop-i.i in
+    let u = known.args.u.now in
+    let inside : i <ℕ length u = omega (known.loop-i-test.is, known.len-n.ensures.value) in
+    let good = generics.F-FluxBlock.good known.args.space.now.flux in
+    let next_i = count_up i (length u) (address_space known.target) inside known.ranges.u-length in
+    ( omega (next_i, inside),
+      λ passed.
+        elim known.if-not-check.branch [
+        | inl w ↦ absurd (true≢false (sym passed ∙ w.ok-is))
+        | inr w ↦
+            let (mesh, old) = known.loop-i.invariant.1 (sym w.ok-is ∙ passed) in
+            ( mesh,
+              λ k lt.
+                upto (λ k. good (row u k)) i
+                  (subst good (sym (row_seen u i known.element-u.is)) (known.check.ensures.value w.if-not-check.is)) old k (omega (lt, next_i)) )
+        ] )
+
+-- ---- The faces
+
+zero_small : Size (2 ^ 42) zero_f
+unfolding val
+zero_small =
+    size_of (2 ^ 42) zero_f (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+-- One more face
+next_face : (c : ℕ) (face : List Float → List Float → ℕ → Float) (speed : List Float → List Float → Float)
+    (l r : ℕ → List Float) (f : List (List Float)) (i : ℕ) (a b g : List Float) (gw w w' : Float)
+    → a ≡ l i → b ≡ r i → i <ℕ length f
+    → EachIs (2 ^ 60) c (face a b) g → Size (2 ^ 42) gw → gw ≡ speed a b
+    → FacesAre c face l r i f → SpeedsAre speed l r i → w ≡ top_side speed l r i → w' ≡ larger_ieee w gw
+    → FacesAre c face l r (suc i) (set f i g) × SpeedsAre speed l r (suc i) × (w' ≡ top_side speed l r (suc i))
+unfolding top_side
+next_face c face speed l r f i a b g gw w w' a_is b_is inside made gw_in gw_is old speeds top new =
+    let speed_is = gw_is ∙ ap₂ speed a_is b_is in
+    ( λ k lt.
+        write_row (λ k x. EachIs (2 ^ 60) c (face (l k) (r k)) x) f i g inside
+          (subst (λ z. EachIs (2 ^ 60) c (face (l i) z) g) b_is (subst (λ z. EachIs (2 ^ 60) c (face z b) g) a_is made))
+          old k lt,
+      λ k lt. upto (λ k. Size (2 ^ 42) (speed (l k) (r k))) i (subst (Size (2 ^ 42)) speed_is gw_in) speeds k lt,
+      new ∙ ap₂ larger_ieee top speed_is )
+
+-- m more faces
+more_faces : (c : ℕ) (face : List Float → List Float → ℕ → Float) (speed : List Float → List Float → Float)
+    (outside : (near far : List Float) → List Float) (n : ℕ) (u f f' : List (List Float)) (i m : ℕ) (w most w' : Float)
+    → i + m <ℕ n
+    → ((j : ℕ) → j <ℕ m → EachIs (2 ^ 60) c (face (row u (i + j)) (row u (suc (i + j)))) (row f' (suc (i + j))))
+    → ((j : ℕ) → j <ℕ suc i → row f' j ≡ row f j)
+    → ((j : ℕ) → j <ℕ m → Size (2 ^ 42) (speed (row u (i + j)) (row u (suc (i + j)))))
+    → most ≡ top_run (λ j. speed (row u (i + j)) (row u (suc (i + j)))) m
+    → FacesAre c face (left_of outside n u) (right_of outside n u) (suc i) f
+    → SpeedsAre speed (left_of outside n u) (right_of outside n u) (suc i)
+    → w ≡ top_side speed (left_of outside n u) (right_of outside n u) (suc i)
+    → w' ≡ larger_ieee w most
+    → FacesAre c face (left_of outside n u) (right_of outside n u) (suc i + m) f'
+      × SpeedsAre speed (left_of outside n u) (right_of outside n u) (suc i + m)
+      × (w' ≡ top_side speed (left_of outside n u) (right_of outside n u) (suc i + m))
+more_faces c face speed outside n u f f' i m w most w' inside made kept small most_is old speeds top new =
+    (faces, sizes,
+      new ∙ ap₂ larger_ieee (top ∙ side_run speed l r (suc i)) (most_is ∙ run_ext _ g' m (λ j lt. sym (here_speed j lt)))
+        ∙ run_more g (suc i) m (λ j lt. (sizes j lt).0) ∙ sym (side_run speed l r (suc i + m)))
+  where
+    l : ℕ → List Float
+    l = left_of outside n u
+
+    r : ℕ → List Float
+    r = right_of outside n u
+
+    g : ℕ → Float
+    g j = speed (l j) (r j)
+
+    g' : ℕ → Float
+    g' j = g (suc i + j)
+
+    place : (j : ℕ) → suc i + j ≡ suc (i + j)
+    place j = omega tt
+
+    l_is : (j : ℕ) → l (suc i + j) ≡ row u (i + j)
+    l_is j = ap l (place j) ∙ before_next _ (row u) (i + j)
+
+    r_is : (j : ℕ) → j <ℕ m → r (suc i + j) ≡ row u (suc (i + j))
+    r_is j lt = ap r (place j) ∙ until_inside _ (row u) n (suc (i + j)) (omega (lt, inside))
+
+    here_speed : (j : ℕ) → j <ℕ m → g' j ≡ speed (row u (i + j)) (row u (suc (i + j)))
+    here_speed j lt = ap₂ speed (l_is j) (r_is j lt)
+
+    faces : FacesAre c face l r (suc i + m) f'
+    faces =
+        next_group (λ k. EachIs (2 ^ 60) c (face (l k) (r k)) (row f' k)) (suc i) m
+          (λ k lt. subst (EachIs (2 ^ 60) c (face (l k) (r k))) (sym (kept k lt)) (old k lt))
+          (λ j lt.
+            subst (λ z. EachIs (2 ^ 60) c (face z (r (suc i + j))) (row f' (suc i + j))) (sym (l_is j))
+              (subst (λ z. EachIs (2 ^ 60) c (face (row u (i + j)) z) (row f' (suc i + j))) (sym (r_is j lt))
+                (subst (λ z. EachIs (2 ^ 60) c (face (row u (i + j)) (row u (suc (i + j)))) (row f' z)) (sym (place j)) (made j lt))))
+
+    sizes : SpeedsAre speed l r (suc i + m)
+    sizes =
+        next_group (λ k. Size (2 ^ 42) (speed (l k) (r k))) (suc i) m speeds
+          (λ j lt. subst (Size (2 ^ 42)) (sym (here_speed j lt)) (small j lt))
+
+pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-larger-wave-requires : impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-larger-wave-requires-goal
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-larger-wave-requires generics known =
+    (zero_small, known.face-g.ensures.value.1.0)
+
+pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-b-init : impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-b-init-goal
+unfolding top_side
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-b-init generics known =
+    let u = known.args.u.now in
+    let n = length u in
+    let outside = generics.E-Ends.outside known.args.space.now.ends in
+    let n_is : known.len-n.result ≡ n = known.len-n.ensures.value in
+    let any : 0 <ℕ n = omega (known.if-n-eq0.is, n_is) in
+    let first = sym (row_seen u 0 known.element-u.is) in
+    let last = sym (row_seen u (known.len-n.result - 1) known.element-u-2.is) ∙ ap (λ z. row u (z - 1)) n_is in
+    let (made, (speed_in, speed_is)) = known.face-g.ensures.value in
+    let (top_in, top_is) = known.larger-wave.ensures.value in
+    let (faces, speeds, top) =
+          next_face generics.C (generics.F-FluxBlock.face_ieee known.args.space.now.flux) (generics.F-FluxBlock.speed_ieee known.args.space.now.flux)
+            (left_of outside n u) (right_of outside n u) known.args.f.old 0 known.outside-start.result known.element-u.value known.face-g.result.flux
+            known.face-g.result.wave zero_f known.larger-wave.result
+            (known.outside-start.ensures.value ∙ ap₂ outside first last ∙ sym (before_first _ (row u)))
+            (first ∙ sym (until_inside _ (row u) n 0 any)) (omega (known.requires.1)) made speed_in speed_is
+            (λ k lt. absurd (omega lt)) (λ k lt. absurd (omega lt)) refl top_is in
+    (omega tt, faces, speeds, top_in, top)
+
+pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-b-preserved : impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-b-preserved-goal
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-b-preserved generics known =
+    let u = known.args.u.now in
+    let n = length u in
+    let b = known.loop-b.b in
+    let b_in = known.loop-b-test.is in
+    let next_b = count_up b known.after-if-fits.blocks (address_space known.target) b_in known.ranges-after-if-fits.blocks in
+    let outside = generics.E-Ends.outside known.args.space.now.ends in
+    let face = generics.F-FluxBlock.face_ieee known.args.space.now.flux in
+    let speed = generics.F-FluxBlock.speed_ieee known.args.space.now.flux in
+    let divides : Divides generics.W =
+          elim known.after-if-fits.branch [
+          | inl w ↦ known.divides-fits.ensures.value w.if-fits.is
+          | inr w ↦ absurd (omega (b_in, w.blocks-is))
+          ] in
+    let m = 64 / generics.W * generics.W in
+    let inside : b * 64 + m <ℕ n =
+          elim known.after-if-fits.branch [
+          | inl w ↦ omega (b_in, w.blocks-is, w.blocks.is, w.if-n.is, divides.0, divides.2, known.len-n.ensures.value)
+          | inr w ↦ absurd (omega (b_in, w.blocks-is))
+          ] in
+    let (_, old, speeds, _, wave_is) = known.loop-b.invariant in
+    let (made, kept, small, _, most_is) = known.block-most.ensures.value in
+    let (top_in, top_is) = known.larger-wave-2.ensures.value in
+    let (faces, sizes, top) =
+          more_faces generics.C face speed outside n u known.loop-b.f known.borrow-block-6.new (b * 64) m known.loop-b.wave known.block-most.result
+            known.larger-wave-2.result inside made kept small most_is old speeds wave_is top_is in
+    let size : suc (b * 64) + m ≡ suc (((b + 1) % address_space known.target) * 64) = omega (group_next _ b 64 next_b, divides.2) in
+    ( omega (next_b, b_in),
+      subst (λ z. FacesAre generics.C face (left_of outside n u) (right_of outside n u) z known.borrow-block-6.new) size faces,
+      subst (SpeedsAre speed (left_of outside n u) (right_of outside n u)) size sizes,
+      top_in, top ∙ ap (top_side speed (left_of outside n u) (right_of outside n u)) size )
+
+pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-face-g-2-requires : impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-face-g-2-requires-goal
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-face-g-2-requires generics known =
+    let u = known.args.u.now in
+    let i = known.loop-i.i in
+    let good = generics.F-FluxBlock.good known.args.space.now.flux in
+    let inside : i <ℕ length u = omega (known.loop-i-test.is, known.len-n.ensures.value) in
+    ( subst good (row_seen u (i - 1) known.element-u-3.is) (known.requires.0.1 (i - 1) (omega inside)),
+      subst good (row_seen u i known.element-u-4.is) (known.requires.0.1 i inside) )
+
+-- The shorter block: fewer than 64 + W cells are left after the full blocks.
+pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-block-most-then-n-requires : impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-block-most-then-n-requires-goal
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-block-most-then-n-requires generics known =
+    let divides = known.divides-fits.ensures.value known.if-fits-2.is in
+    let n_is = known.len-n.ensures.value in
+    let (low, _) = last_groups (known.len-n.result - known.done.result) generics.W known.groups.result divides.0 known.if-n-then-fits.is known.groups.is in
+    ( divides,
+      elim known.after-if-fits.branch [
+      | inl w ↦ omega (low, w.blocks-is, w.blocks.is, w.if-n.is, known.done.is)
+      | inr w ↦
+          elim w.not-then-fits.branch [
+          | inl t ↦ absurd (true≢false (sym known.if-fits-2.is ∙ t.if-fits.is))
+          | inr t ↦ omega (low, w.blocks-is, t.if-n.is, known.done.is)
+          ]
+      ],
+      omega (low, divides.0, known.if-n-then-fits.is, n_is),
+      known.loop-b.f-keeps_length ∙ length-set known.args.f.old 0 known.face-g.result.flux ∙ known.requires.1,
+      known.requires.0.1 )
+
+-- The rest starts at the first face that is in no block.
+pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-i-init : impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-i-init-goal
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-i-init generics known =
+    let u = known.args.u.now in
+    let n = length u in
+    let n_is = known.len-n.ensures.value in
+    let outside = generics.E-Ends.outside known.args.space.now.ends in
+    let face = generics.F-FluxBlock.face_ieee known.args.space.now.flux in
+    let speed = generics.F-FluxBlock.speed_ieee known.args.space.now.flux in
+    let l = left_of outside n u in
+    let r = right_of outside n u in
+    let done = known.done.result in
+    let after = known.after-if-fits-2 in
+    let State : List (List Float) → Float → ℕ → Type 0 =
+          λ f w z. (1 ≤ z) × (z ≤ n) × FacesAre generics.C face l r z f × SpeedsAre speed l r z × Size (2 ^ 42) w × (w ≡ top_side speed l r z) in
+    let (b_in, old, speeds, wave_in, wave_is) = known.loop-b.invariant in
+    let b_is : known.loop-b.b ≡ known.after-if-fits.blocks = omega (b_in, known.loop-b-test.is) in
+    let place : suc (known.loop-b.b * 64) ≡ suc done = omega (b_is, known.done.is) in
+    let full : suc done ≤ n =
+          elim known.after-if-fits.branch [
+          | inl w ↦ omega (w.blocks-is, w.blocks.is, w.if-n.is, known.done.is, n_is)
+          | inr w ↦ omega (w.blocks-is, known.if-n-eq0.is, known.done.is, n_is)
+          ] in
+    let blocks : State known.loop-b.f known.loop-b.wave (suc done) =
+          ( omega tt, full, subst (λ z. FacesAre generics.C face l r z known.loop-b.f) place old, subst (SpeedsAre speed l r) place speeds,
+            wave_in, wave_is ∙ ap (top_side speed l r) place ) in
+    let start : State after.f after.wave (suc after.done) =
+          elim after.branch [
+          | inl w ↦
+              let (one, _, _) = known.divides-fits.ensures.value w.if-fits-2.is in
+              let m = w.groups.result * generics.W in
+              let (low, _) = last_groups (known.len-n.result - done) generics.W w.groups.result one w.if-n-then-fits.is w.groups.is in
+              let inside : done + m <ℕ n = omega (low, one, w.if-n-then-fits.is, n_is) in
+              let (_, _, old, speeds, _, wave_is) = blocks in
+              let (made, kept, small, _, most_is) = w.block-most-then-n.ensures.value in
+              let (top_in, top_is) = w.larger-wave-then-n.ensures.value in
+              let (faces, sizes, top) =
+                    more_faces generics.C face speed outside n u known.loop-b.f w.borrow-block-then-n-6.new done m known.loop-b.wave
+                      w.block-most-then-n.result w.larger-wave-then-n.result inside made kept small most_is old speeds wave_is top_is in
+              subst (λ f. State f after.wave (suc after.done)) (sym w.f-is)
+                (subst (λ x. State w.borrow-block-then-n-6.new x (suc after.done)) (sym w.wave-is)
+                  (subst (State w.borrow-block-then-n-6.new w.larger-wave-then-n.result) {x = suc done + m} {y = suc after.done} (omega (w.done-is, w.done-2.is))
+                    (omega tt, omega inside, faces, sizes, top_in, top)))
+          | inr w ↦
+              subst (λ f. State f after.wave (suc after.done)) (sym w.f-is)
+                (subst (λ x. State known.loop-b.f x (suc after.done)) (sym w.wave-is)
+                  (subst (State known.loop-b.f known.loop-b.wave) (ap suc (sym w.done-is)) blocks))
+          ] in
+    subst (State after.f after.wave) {x = suc after.done} {y = after.done + 1} (omega tt) start
+
+-- The left side of a face that is not the first
+left_is : (outside : (near far : List Float) → List Float) (n : ℕ) (u : List (List Float)) (i : ℕ) → 1 ≤ i → left_of outside n u i ≡ row u (i - 1)
+left_is outside n u zero one = absurd (omega one)
+left_is outside n u (suc i) one = before_next _ (row u) i ∙ ap (row u) (omega tt)
+
+pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-i-preserved : impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-i-preserved-goal
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-i-preserved generics known =
+    let u = known.args.u.now in
+    let n = length u in
+    let i = known.loop-i.i in
+    let inside : i <ℕ n = omega (known.loop-i-test.is, known.len-n.ensures.value) in
+    let next_i = count_up i n (address_space known.target) inside known.ranges.u-length in
+    let outside = generics.E-Ends.outside known.args.space.now.ends in
+    let l = left_of outside n u in
+    let r = right_of outside n u in
+    let face = generics.F-FluxBlock.face_ieee known.args.space.now.flux in
+    let speed = generics.F-FluxBlock.speed_ieee known.args.space.now.flux in
+    let (one, _, old, speeds, _, wave_is) = known.loop-i.invariant in
+    let (made, (speed_in, speed_is)) = known.face-g-2.ensures.value in
+    let (top_in, top_is) = known.larger-wave-3.ensures.value in
+    let in_f : i <ℕ length known.loop-i.f =
+          omega (inside, known.loop-i.f-keeps_length, known.after-if-fits-2.f-keeps_length, known.loop-b.f-keeps_length, length-set known.args.f.old 0 known.face-g.result.flux, known.requires.1) in
+    let (faces, sizes, top) =
+          next_face generics.C face speed l r known.loop-i.f i known.element-u-3.value known.element-u-4.value known.face-g-2.result.flux
+            known.face-g-2.result.wave known.loop-i.wave known.larger-wave-3.result
+            (sym (row_seen u (i - 1) known.element-u-3.is) ∙ sym (left_is outside n u i one))
+            (sym (row_seen u i known.element-u-4.is) ∙ sym (until_inside _ (row u) n i inside)) in_f made speed_in speed_is old speeds wave_is top_is in
+    ( omega next_i, omega (next_i, inside),
+      subst (λ z. FacesAre generics.C face l r z (set known.loop-i.f i known.face-g-2.result.flux)) (sym next_i) faces,
+      subst (SpeedsAre speed l r) (sym next_i) sizes, top_in, top ∙ ap (top_side speed l r) (sym next_i) )
+
+pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-face-g-3-requires : impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-face-g-3-requires-goal
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-face-g-3-requires generics known =
+    let u = known.args.u.now in
+    let good = generics.F-FluxBlock.good known.args.space.now.flux in
+    let inside : known.len-n.result - 1 <ℕ length u = omega (known.if-n-eq0.is, known.len-n.ensures.value) in
+    ( subst good (row_seen u (known.len-n.result - 1) known.element-u-2.is) (known.requires.0.1 _ inside),
+      known.check-else-not-check.ensures.value known.if-not-check-else-not-check.is )
+
+pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-returns : impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-returns-goal
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-returns generics known _ =
+    let u = known.args.u.now in
+    let n = length u in
+    let n_is : known.len-n.result ≡ n = known.len-n.ensures.value in
+    let any : 1 ≤ n = omega (known.if-n-eq0.is, n_is) in
+    let outside = generics.E-Ends.outside known.args.space.now.ends in
+    let l = left_of outside n u in
+    let r = right_of outside n u in
+    let face = generics.F-FluxBlock.face_ieee known.args.space.now.flux in
+    let speed = generics.F-FluxBlock.speed_ieee known.args.space.now.flux in
+    let (_, i_in, old, speeds, _, wave_is) = known.loop-i.invariant in
+    let end_i : known.loop-i.i ≡ n = omega (i_in, known.loop-i-test.is, n_is) in
+    let (made, (speed_in, speed_is)) = known.face-g-3.ensures.value in
+    let (top_in, top_is) = known.larger.ensures.value in
+    let first = sym (row_seen u 0 known.element-u.is) in
+    let last = sym (row_seen u (known.len-n.result - 1) known.element-u-2.is) ∙ ap (λ z. row u (z - 1)) n_is in
+    let in_f : n <ℕ length known.loop-i.f =
+          omega (known.loop-i.f-keeps_length, known.after-if-fits-2.f-keeps_length, known.loop-b.f-keeps_length, length-set known.args.f.old 0 known.face-g.result.flux, known.requires.1) in
+    let (faces, _, top) =
+          next_face generics.C face speed l r known.loop-i.f n known.element-u-2.value known.outside-end.result known.face-g-3.result.flux
+            known.face-g-3.result.wave known.loop-i.wave known.larger.result
+            (last ∙ sym (left_is outside n u n any))
+            (known.outside-end.ensures.value ∙ ap₂ outside last first ∙ sym (until_end _ (row u) n)) in_f made speed_in speed_is
+            (subst (λ z. FacesAre generics.C face l r z known.loop-i.f) end_i old) (subst (SpeedsAre speed l r) end_i speeds)
+            (wave_is ∙ ap (top_side speed l r) end_i) top_is in
+    let end_f : known.args.f.new ≡ set known.loop-i.f n known.face-g-3.result.flux =
+          known.end-f ∙ ap (λ z. set known.loop-i.f z known.face-g-3.result.flux) n_is in
+    (subst (FacesAre generics.C face l r (suc n)) (sym end_f) faces, top_in, top)

@@ -1,0 +1,11 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌^◌
+use Rattle.blocks1d_face_lanes.crate.given {𝓁} as given
+from Rattle.blocks1d_face_lanes.specs use EachSize, Size
+
+abbrev pub impl-FaceLoop-C-Rusanov-M-for-Once-faces : (generics : _) → given.impl-FaceLoop-C-Rusanov-M-for-Once-faces-given generics
+impl-FaceLoop-C-Rusanov-M-for-Once-faces generics = record {
+  loop-i = λ now.
+      EachSize (2 ^ 42) generics.C now.a.flux × Size (2 ^ 42) now.a.wave × EachSize 1024 generics.C now.old;
+}

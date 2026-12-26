@@ -1,0 +1,562 @@
+//! Phase 1C, for the time only: the loop over the faces of a ring, one face at a time and 4 faces at a time.
+//! All loops compute the same f64 numbers. `out` has one entry more than there are cells: entry i + 1 is the face
+//! between cell i and its right neighbour, and entry 0 is the last one again (the shape of blocks1d/scheme).
+
+#![targets("x86_64-linux")]
+#![total]
+
+use core::simd::Simd;
+use core::simd::Select;
+use core::simd::cmp::SimdPartialOrd;
+use core::simd::num::{SimdFloat, StdFloat};
+use core::simd::{LaneCount, SupportedLaneCount};
+
+use blocks1d_cells::all_ok;
+use blocks1d_core::{Burgers, Cell, FluxBlock, ModelBlock, Rusanov, face_f64};
+use blocks1d_gas::Gas;
+use blocks1d_scheme::{Constant, Periodic, Scheme, Space, Uniform};
+
+ghost { from Prim.Native.Nat use suc };
+
+/// A loop over the faces. It gives the largest of 0 and the speeds.
+pub trait FaceLoop<const C: usize, F: FluxBlock<C>> {
+    fn faces(&self, flux: &F, u: &[[f64; C]], out: &mut [[f64; C]]) -> f64
+        requires {
+            (length out.old ≡ suc (length u.now)) × specs.AllGood (length u.now) (F-FluxBlock.good flux.now) u.now
+        };
+}
+
+/// Scalar: the loop of blocks1d/cells, one face at a time.
+#[derive(Clone, Copy)]
+pub struct Cells {}
+
+impl<const C: usize, F: FluxBlock<C>> FaceLoop<C, F> for Cells {
+    #[total]
+    fn faces(&self, flux: &F, u: &[[f64; C]], out: &mut [[f64; C]]) -> f64 {
+        let n = u.len();
+        let wave = blocks1d_cells::faces::<C, F>(flux, u, &mut out[1..]);
+        out[0] = out[n];
+        wave
+    }
+}
+
+/// Scalar: the loop of the solver blocks1d/scheme: first order, a ring, equal cells.
+#[derive(Clone, Copy)]
+pub struct Solver {}
+
+impl<const C: usize, F: FluxBlock<C> + Copy> FaceLoop<C, F> for Solver {
+    #[total]
+    fn faces(&self, flux: &F, u: &[[f64; C]], out: &mut [[f64; C]]) -> f64 {
+        let space = Scheme { flux: *flux, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} };
+        let speeds = space.faces(u, out);
+        if speeds.ok { speeds.wave } else { -1.0 }
+    }
+}
+
+/// Component c of the 4 cells from cell i on.
+#[inline]
+#[total]
+pub fn pick<const C: usize>(u: &[[f64; C]], i: usize, c: usize) -> Simd<f64, 4>
+    requires { (i + 4 ≤ length u.now) × (c < C) }
+{
+    Simd::<f64, 4>::from_array([u[i][c], u[i + 1][c], u[i + 2][c], u[i + 3][c]])
+}
+
+#[inline]
+#[total]
+pub fn larger(a: Simd<f64, 4>, b: Simd<f64, 4>) -> Simd<f64, 4> {
+    a.simd_lt(b).select(b, a)
+}
+
+/// The largest of the 4 lanes.
+#[inline]
+#[total]
+pub fn largest(top: Simd<f64, 4>) -> f64 {
+    let x = top.to_array();
+    let a = if x[0] < x[1] { x[1] } else { x[0] };
+    let b = if x[2] < x[3] { x[3] } else { x[2] };
+    if a < b { b } else { a }
+}
+
+/// One component of 4 Rusanov faces, as `face_f64` of blocks1d/core.
+#[inline]
+#[total]
+pub fn rusanov(a: Simd<f64, 4>, f_l: Simd<f64, 4>, f_r: Simd<f64, 4>, u_l: Simd<f64, 4>, u_r: Simd<f64, 4>) -> Simd<f64, 4> {
+    let half = Simd::<f64, 4>::splat(0.5);
+    half * (f_l + f_r) - (a * half) * (u_r - u_l)
+}
+
+/// The rest of the loop, one face at a time, from cell `start` on; then entry 0.
+#[inline]
+#[total]
+pub fn rest<const C: usize, F: FluxBlock<C>>(flux: &F, u: &[[f64; C]], out: &mut [[f64; C]], start: usize, top: f64) -> f64
+    requires {
+        (length out.old ≡ suc (length u.now)) × specs.AllGood (length u.now) (F-FluxBlock.good flux.now) u.now
+    }
+{
+    let n = u.len();
+    let mut wave = top;
+    for i in start..n {
+        let j = if i + 1 == n { 0 } else { i + 1 };
+        let f = flux.face(&u[i], &u[j]);
+        out[i + 1] = f.flux;
+        if wave < f.wave {
+            wave = f.wave;
+        }
+    }
+    out[0] = out[n];
+    wave
+}
+
+/// 4 lanes, as the scalar loop is written: each group reads its 4 left and its 4 right cells and computes both.
+#[derive(Clone, Copy)]
+pub struct Direct {}
+
+impl FaceLoop<1, Rusanov<Burgers>> for Direct {
+    #[total]
+    fn faces(&self, flux: &Rusanov<Burgers>, u: &[[f64; 1]], out: &mut [[f64; 1]]) -> f64 {
+        let n = u.len();
+        if n == 0 {
+            return 0.0;
+        }
+        let half = Simd::<f64, 4>::splat(0.5);
+        let mut top = Simd::<f64, 4>::splat(0.0);
+        for b in 0..(n - 1) / 4 {
+            let i = 4 * b;
+            let cells = &u[i..i + 5];
+            let l = pick::<1>(cells, 0, 0);
+            let r = pick::<1>(cells, 1, 0);
+            let wave = larger(l.abs(), r.abs());
+            let f = rusanov(wave, (l * l) * half, (r * r) * half, l, r).to_array();
+            let to = &mut out[i + 1..i + 5];
+            to[0] = [f[0]];
+            to[1] = [f[1]];
+            to[2] = [f[2]];
+            to[3] = [f[3]];
+            top = larger(top, wave);
+        }
+        rest::<1, Rusanov<Burgers>>(flux, u, out, (n - 1) / 4 * 4, largest(top))
+    }
+}
+
+/// What 4 cells give to their faces.
+#[derive(Clone, Copy)]
+pub struct GasLanes {
+    pub mom: Simd<f64, 4>,
+    pub en: Simd<f64, 4>,
+    pub wave: Simd<f64, 4>,
+}
+
+/// The formulas of `cell_flux_f64` of blocks1d/euler for 4 cells: 3 divisions and 1 square root.
+#[inline]
+#[total]
+pub fn gas_cells(gamma: f64, r: Simd<f64, 4>, m: Simd<f64, 4>, e: Simd<f64, 4>) -> GasLanes {
+    let g = Simd::<f64, 4>::splat(gamma);
+    let p = (g - Simd::<f64, 4>::splat(1.0)) * (e - m * m / (Simd::<f64, 4>::splat(2.0) * r));
+    let u = m / r;
+    let c = (g * p / r).sqrt();
+    GasLanes { mom: m * u + p, en: (e + p) * u, wave: u.abs() + c }
+}
+
+impl FaceLoop<3, Rusanov<Gas>> for Direct {
+    #[total]
+    fn faces(&self, flux: &Rusanov<Gas>, u: &[[f64; 3]], out: &mut [[f64; 3]]) -> f64 {
+        let n = u.len();
+        if n == 0 {
+            return 0.0;
+        }
+        let mut top = Simd::<f64, 4>::splat(0.0);
+        for b in 0..(n - 1) / 4 {
+            let i = 4 * b;
+            let cells = &u[i..i + 5];
+            let (r_l, m_l, e_l) = (pick::<3>(cells, 0, 0), pick::<3>(cells, 0, 1), pick::<3>(cells, 0, 2));
+            let (r_r, m_r, e_r) = (pick::<3>(cells, 1, 0), pick::<3>(cells, 1, 1), pick::<3>(cells, 1, 2));
+            let l = gas_cells(flux.model.gamma, r_l, m_l, e_l);
+            let r = gas_cells(flux.model.gamma, r_r, m_r, e_r);
+            let wave = larger(l.wave, r.wave);
+            let f0 = rusanov(wave, m_l, m_r, r_l, r_r).to_array();
+            let f1 = rusanov(wave, l.mom, r.mom, m_l, m_r).to_array();
+            let f2 = rusanov(wave, l.en, r.en, e_l, e_r).to_array();
+            let to = &mut out[i + 1..i + 5];
+            to[0] = [f0[0], f1[0], f2[0]];
+            to[1] = [f0[1], f1[1], f2[1]];
+            to[2] = [f0[2], f1[2], f2[2]];
+            to[3] = [f0[3], f1[3], f2[3]];
+            top = larger(top, wave);
+        }
+        rest::<3, Rusanov<Gas>>(flux, u, out, (n - 1) / 4 * 4, largest(top))
+    }
+}
+
+/// Scalar, written for the compiler: one loop for the fluxes and one for the speeds. The first one can become a loop
+/// with vector instructions.
+#[derive(Clone, Copy)]
+pub struct Split {}
+
+impl<const C: usize, F: FluxBlock<C>> FaceLoop<C, F> for Split {
+    #[total]
+    fn faces(&self, flux: &F, u: &[[f64; C]], out: &mut [[f64; C]]) -> f64 {
+        let n = u.len();
+        if n == 0 || out.len() != n + 1 {
+            return 0.0;
+        }
+        for i in 0..n - 1 {
+            out[i + 1] = flux.face(&u[i], &u[i + 1]).flux;
+        }
+        let mut wave = 0.0;
+        for i in 0..n - 1 {
+            let w = flux.face(&u[i], &u[i + 1]).wave;
+            wave = if wave < w { w } else { wave };
+        }
+        rest::<C, F>(flux, u, out, n - 1, wave)
+    }
+}
+
+/// Scalar, each cell computed only once: what a cell gives to its right face is kept for its left face.
+#[derive(Clone, Copy)]
+pub struct Once {}
+
+impl<const C: usize, M: ModelBlock<C>> FaceLoop<C, Rusanov<M>> for Once {
+    #[total]
+    fn faces(&self, flux: &Rusanov<M>, u: &[[f64; C]], out: &mut [[f64; C]]) -> f64 {
+        let n = u.len();
+        if n == 0 {
+            return 0.0;
+        }
+        let mut old = u[n - 1];
+        let mut a = flux.model.cell(&old);
+        let mut wave = 0.0;
+        for i in 0..n {
+            let b = flux.model.cell(&u[i]);
+            let w = if a.wave < b.wave { b.wave } else { a.wave };
+            out[i] = join::<C>(w, &a, &b, &old, &u[i]);
+            if wave < w {
+                wave = w;
+            }
+            a = b;
+            old = u[i];
+        }
+        out[n] = out[0];
+        wave
+    }
+}
+
+/// The Rusanov face from what the two cells give.
+#[inline]
+#[total]
+pub fn join<const C: usize>(w: f64, a: &Cell<C>, b: &Cell<C>, l: &[f64; C], r: &[f64; C]) -> [f64; C]
+    requires {
+        specs.Size (2 ^ 42) w × specs.EachSize (2 ^ 42) C a.now.flux × specs.EachSize (2 ^ 42) C b.now.flux
+          × specs.EachSize 1024 C l.now × specs.EachSize 1024 C r.now
+    }
+{
+    let mut f = [0.0; C];
+    for k in 0..C {
+        f[k] = face_f64(w, a.flux[k], b.flux[k], l[k], r[k]);
+    }
+    f
+}
+
+// ---- One source for every number of lanes W, with a block of cells in columns
+
+/// What W cells give to their faces.
+#[derive(Clone, Copy)]
+pub struct LaneCell<const C: usize, const W: usize>
+where
+    LaneCount<W>: SupportedLaneCount,
+{
+    pub flux: [Simd<f64, W>; C],
+    pub wave: Simd<f64, W>,
+}
+
+/// A model with the formulas for W cells at a time.
+pub trait LaneModel<const C: usize>: ModelBlock<C> {
+    fn cells<const W: usize>(&self, u: &[Simd<f64, W>; C]) -> LaneCell<C, W>
+    where
+        LaneCount<W>: SupportedLaneCount;
+}
+
+impl LaneModel<1> for Burgers {
+    #[inline]
+    #[total]
+    fn cells<const W: usize>(&self, u: &[Simd<f64, W>; 1]) -> LaneCell<1, W>
+    where
+        LaneCount<W>: SupportedLaneCount,
+    {
+        LaneCell { flux: [u[0] * u[0] * Simd::<f64, W>::splat(0.5)], wave: u[0].abs() }
+    }
+}
+
+/// The formulas of `cell_flux_f64` of blocks1d/euler: 3 divisions and 1 square root.
+impl LaneModel<3> for Gas {
+    #[inline]
+    #[total]
+    fn cells<const W: usize>(&self, u: &[Simd<f64, W>; 3]) -> LaneCell<3, W>
+    where
+        LaneCount<W>: SupportedLaneCount,
+    {
+        let g = Simd::<f64, W>::splat(self.gamma);
+        let p = (g - Simd::<f64, W>::splat(1.0)) * (u[2] - u[1] * u[1] / (Simd::<f64, W>::splat(2.0) * u[0]));
+        let v = u[1] / u[0];
+        let c = (g * p / u[0]).sqrt();
+        LaneCell { flux: [u[1], u[1] * v + p, (u[2] + p) * v], wave: v.abs() + c }
+    }
+}
+
+/// How many faces a block has. A block needs one cell more.
+pub const FACES: usize = 128;
+pub const CELLS: usize = 129;
+
+/// The cells of a block and what they give, one array for each component.
+#[derive(Clone, Copy)]
+pub struct Columns<const C: usize> {
+    pub u: [[f64; CELLS]; C],
+    pub flux: [[f64; CELLS]; C],
+    pub wave: [f64; CELLS],
+}
+
+#[inline]
+#[total]
+pub fn load<const W: usize>(xs: &[f64; CELLS], i: usize) -> Simd<f64, W>
+where
+    LaneCount<W>: SupportedLaneCount,
+    requires { i + W ≤ 129 }
+{
+    Simd::<f64, W>::from_slice(&xs[i..i + W])
+}
+
+#[inline]
+#[total]
+pub fn store<const W: usize, const N: usize>(x: Simd<f64, W>, xs: &mut [f64; N], i: usize)
+where
+    LaneCount<W>: SupportedLaneCount,
+    requires { i + W ≤ N }
+{
+    x.copy_to_slice(&mut xs[i..i + W]);
+}
+
+#[inline]
+#[total]
+pub fn larger_lanes<const W: usize>(a: Simd<f64, W>, b: Simd<f64, W>) -> Simd<f64, W>
+where
+    LaneCount<W>: SupportedLaneCount,
+{
+    a.simd_lt(b).select(b, a)
+}
+
+/// One component of W Rusanov faces, as `face_f64` of blocks1d/core.
+#[inline]
+#[total]
+pub fn rusanov_lanes<const W: usize>(
+    a: Simd<f64, W>, f_l: Simd<f64, W>, f_r: Simd<f64, W>, u_l: Simd<f64, W>, u_r: Simd<f64, W>,
+) -> Simd<f64, W>
+where
+    LaneCount<W>: SupportedLaneCount,
+{
+    let half = Simd::<f64, W>::splat(0.5);
+    half * (f_l + f_r) - (a * half) * (u_r - u_l)
+}
+
+/// Fluxes and speeds of cells 1 .. FACES of a block.
+#[inline]
+#[total]
+pub fn fill<const C: usize, const W: usize, M: LaneModel<C>>(model: &M, at: &mut Columns<C>)
+where
+    LaneCount<W>: SupportedLaneCount,
+    requires { specs.Lanes W }
+{
+    for b in 0..FACES / W {
+        let i = b * W + 1;
+        let mut u = [Simd::<f64, W>::splat(0.0); C];
+        for c in 0..C {
+            u[c] = load::<W>(&at.u[c], i);
+        }
+        let f = model.cells::<W>(&u);
+        for c in 0..C {
+            store::<W, CELLS>(f.flux[c], &mut at.flux[c], i);
+        }
+        store::<W, CELLS>(f.wave, &mut at.wave, i);
+    }
+}
+
+/// The faces of a block from its columns; gives the largest of `top` and the speeds in each lane.
+#[inline]
+#[total]
+pub fn join_block<const C: usize, const W: usize>(at: &Columns<C>, face: &mut [[f64; FACES]; C], top: Simd<f64, W>) -> Simd<f64, W>
+where
+    LaneCount<W>: SupportedLaneCount,
+    requires { specs.Lanes W }
+{
+    let mut most = top;
+    for b in 0..FACES / W {
+        let i = b * W;
+        let a = larger_lanes::<W>(load::<W>(&at.wave, i), load::<W>(&at.wave, i + 1));
+        for c in 0..C {
+            let f = rusanov_lanes::<W>(
+                a, load::<W>(&at.flux[c], i), load::<W>(&at.flux[c], i + 1), load::<W>(&at.u[c], i), load::<W>(&at.u[c], i + 1),
+            );
+            store::<W, FACES>(f, &mut face[c], i);
+        }
+        most = larger_lanes::<W>(most, a);
+    }
+    most
+}
+
+/// W lanes, block by block: gather the cells of a block into columns, compute each cell once, compute the faces, write them.
+#[derive(Clone, Copy)]
+pub struct Blocks<const W: usize> {}
+
+impl<const C: usize, const W: usize, M: LaneModel<C>> FaceLoop<C, Rusanov<M>> for Blocks<W>
+where
+    LaneCount<W>: SupportedLaneCount,
+{
+    #[total]
+    fn faces(&self, flux: &Rusanov<M>, u: &[[f64; C]], out: &mut [[f64; C]]) -> f64 {
+        let n = u.len();
+        if n == 0 || !(W == 1 || W == 4) {
+            return 0.0;
+        }
+        let mut at = Columns { u: [[0.0; CELLS]; C], flux: [[0.0; CELLS]; C], wave: [0.0; CELLS] };
+        let mut face = [[0.0; FACES]; C];
+        let mut top = Simd::<f64, W>::splat(0.0);
+        // The last cell of the block before; at the start cell 0
+        let first = flux.model.cell(&u[0]);
+        for c in 0..C {
+            at.u[c][FACES] = u[0][c];
+            at.flux[c][FACES] = first.flux[c];
+        }
+        at.wave[FACES] = first.wave;
+        for b in 0..(n - 1) / FACES {
+            let i = b * FACES;
+            for c in 0..C {
+                at.u[c][0] = at.u[c][FACES];
+                at.flux[c][0] = at.flux[c][FACES];
+            }
+            at.wave[0] = at.wave[FACES];
+            let from = &u[i + 1..i + 1 + FACES];
+            for k in 0..FACES {
+                for c in 0..C {
+                    at.u[c][k + 1] = from[k][c];
+                }
+            }
+            fill::<C, W, M>(&flux.model, &mut at);
+            top = join_block::<C, W>(&at, &mut face, top);
+            let to = &mut out[i + 1..i + 1 + FACES];
+            for k in 0..FACES {
+                for c in 0..C {
+                    to[k][c] = face[c][k];
+                }
+            }
+        }
+        let lanes = top.to_array();
+        let mut wave = 0.0;
+        for k in 0..W {
+            if wave < lanes[k] {
+                wave = lanes[k];
+            }
+        }
+        rest::<C, Rusanov<M>>(flux, u, out, (n - 1) / FACES * FACES, wave)
+    }
+}
+
+// ---- Data and the timed work
+
+/// 64 mixed bits from a number.
+#[total]
+pub fn mixed(k: u64) -> u64 {
+    let a = (k ^ (k >> 30)).wrapping_mul(13787848793156543929);
+    let b = (a ^ (a >> 27)).wrapping_mul(10723151780598845931);
+    b ^ (b >> 31)
+}
+
+/// A number with 1 <= x < 2.
+#[total]
+pub fn unit(k: u64) -> f64 {
+    f64::from_bits(4607182418800017408 | (mixed(k) >> 12))
+}
+
+/// The same with a sign.
+#[total]
+pub fn signed(k: u64) -> f64 {
+    let x = mixed(k);
+    f64::from_bits(4607182418800017408 | (x >> 12) | ((x & 1) << 63))
+}
+
+/// 4 times a number with 1 <= x < 2.
+#[total]
+pub fn large(k: u64) -> f64 {
+    f64::from_bits(4616189618054758400 | (mixed(k) >> 12))
+}
+
+/// One number with 1 <= |x| < 2 in each cell.
+#[total]
+pub fn numbers(u: &mut [[f64; 1]]) {
+    for i in 0..u.len() {
+        u[i] = [signed(i as u64)];
+    }
+}
+
+/// Density, momentum and energy: 1 <= density < 2, 1 <= |momentum| < 2, 4 <= energy < 8.
+#[total]
+pub fn states(u: &mut [[f64; 3]]) {
+    for i in 0..u.len() {
+        let k = (i as u64).wrapping_mul(3);
+        u[i] = [unit(k), signed(k.wrapping_add(1)), large(k.wrapping_add(2))];
+    }
+}
+
+/// `rounds` times the loop over the faces of a ring of `out.len() - 1` cells. The cells are all of `u` but the last or
+/// all but the first; the result of a round makes the choice for the next one, so no round can be left out. At the end the hash
+/// takes every number of the last round.
+#[total]
+pub fn work<const C: usize, F: FluxBlock<C>, L: FaceLoop<C, F>>(
+    flux: &F, loops: &L, u: &[[f64; C]], out: &mut [[f64; C]], rounds: usize,
+) -> u64
+    requires { 1 ≤ C }
+{
+    if u.len() != out.len() || out.len() < 2 {
+        return 0;
+    }
+    let n = out.len() - 1;
+    let a = &u[..n];
+    let b = &u[1..];
+    if !all_ok::<C, F>(flux, a) || !all_ok::<C, F>(flux, b) {
+        return 0;
+    }
+    let mut hash = 1_u64;
+    for t in 0..rounds {
+        let wave = loops.faces(flux, if hash & 1 == 0 { a } else { b }, out);
+        hash = hash.rotate_left(5) ^ wave.to_bits();
+        hash = hash.rotate_left(5) ^ out[t % n][0].to_bits();
+    }
+    for i in 0..n + 1 {
+        for c in 0..C {
+            hash = hash.rotate_left(5) ^ out[i][c].to_bits();
+        }
+    }
+    hash
+}
+
+/// n cells with one number each, for Burgers.
+#[total]
+pub fn work_burgers<F: FluxBlock<1>, L: FaceLoop<1, F>>(flux: &F, loops: &L, n: usize, rounds: usize) -> u64 {
+    if n == 0 || n > 1000000 {
+        return 0;
+    }
+    let mut u = vec![[0.0; 1]; n + 1];
+    let mut out = vec![[0.0; 1]; n + 1];
+    numbers(&mut u);
+    work::<1, F, L>(flux, loops, &u, &mut out, rounds)
+}
+
+/// n cells with density, momentum and energy, for the gas.
+#[total]
+pub fn work_gas<F: FluxBlock<3>, L: FaceLoop<3, F>>(flux: &F, loops: &L, n: usize, rounds: usize) -> u64 {
+    if n == 0 || n > 1000000 {
+        return 0;
+    }
+    let mut u = vec![[0.0; 3]; n + 1];
+    let mut out = vec![[0.0; 3]; n + 1];
+    states(&mut u);
+    work::<3, F, L>(flux, loops, &u, &mut out, rounds)
+}

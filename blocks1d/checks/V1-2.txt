@@ -1,0 +1,831 @@
+# V1-2 (with V1-1 and V1-3): texts, programs, times and negative tests. Read by scripts/s1_check.sh.
+
+@@ lanes/specs/Blocks.antt | Between
+abbrev pub Between : (low x high : Float) → Type 0
+Between low x high = (Compare.le low x ≡ true) × (Compare.le x high ≡ true)
+
+@@ lanes/specs/Blocks.antt | LaneIs
+abbrev pub LaneIs : {V : Type 0} → (lane : V → ℕ → Float) → (c : ℕ) → (xs : List V) → (k : ℕ) → (v : ℕ → Float) → Type 0
+LaneIs {V} lane c xs k v = (j : ℕ) (x : V) → j <ℕ c → get_elem? xs j ≡ some x → lane x k ≡ v j
+
+@@ lanes/specs/Blocks.antt | LaneHolds
+abbrev pub LaneHolds : {V : Type 0} → (n : ℕ) → (lane : V → ℕ → Float) → (c : ℕ) → (xs : List V) → (k : ℕ) → (v : ℕ → Float) → Type 0
+LaneHolds {V} n lane c xs k v = (j : ℕ) (x : V) → j <ℕ c → get_elem? xs j ≡ some x → Size n (lane x k) × (lane x k ≡ v j)
+
+@@ lanes/specs/Blocks.antt | SideIs
+abbrev pub SideIs : {V : Type 0} → (lane : V → ℕ → Float) → (c s : ℕ) → (good : List Float → Type 0)
+    → (gives signals : List Float → ℕ → Float) → (u flux signal : List V) → (k : ℕ) → (v : List Float) → Type 0
+SideIs lane c s good gives signals u flux signal k v =
+    good v × LaneIs lane c u k (at v) × LaneHolds (2 ^ 42) lane c flux k (gives v) × LaneHolds (2 ^ 42) lane s signal k (signals v)
+
+@@ lanes/specs/Blocks.antt | ColumnIs
+abbrev pub ColumnIs : (c : ℕ) → (xs : List (List Float)) → (j : ℕ) → (v : ℕ → Float) → Type 0
+ColumnIs c xs j v = (d : ℕ) → d <ℕ c → at (row xs d) j ≡ v d
+
+@@ lanes/specs/Blocks.antt | ColumnHolds
+abbrev pub ColumnHolds : (n c : ℕ) → (xs : List (List Float)) → (j : ℕ) → (v : ℕ → Float) → Type 0
+ColumnHolds n c xs j v = (d : ℕ) → d <ℕ c → Size n (at (row xs d) j) × (at (row xs d) j ≡ v d)
+
+@@ lanes/specs/Blocks.antt | CellIs
+abbrev pub CellIs : (c s : ℕ) → (good : List Float → Type 0) → (gives signals : List Float → ℕ → Float)
+    → (u flux signal : List (List Float)) → (j : ℕ) → (v : List Float) → Type 0
+CellIs c s good gives signals u flux signal j v =
+    good v × ColumnIs c u j (at v) × ColumnHolds (2 ^ 42) c flux j (gives v) × ColumnHolds (2 ^ 42) s signal j (signals v)
+
+@@ lanes/specs/Blocks.antt | Divides
+abbrev pub Divides : ℕ → Type 0
+Divides w = (1 ≤ w) × (w ≤ 8) × (64 / w * w ≡ 64)
+
+@@ lanes/specs/Blocks.antt | top_run
+unfoldable pub top_run : (f : ℕ → Float) → (m : ℕ) → Float
+top_run f zero = zero_f
+top_run f (suc m) = larger_ieee (top_run f m) (f m)
+
+@@ lanes/specs/Blocks.antt | left_of
+abbrev pub left_of : (outside : (near far : List Float) → List Float) → (n : ℕ) → (u : List (List Float)) → ℕ → List Float
+left_of outside n u = before (outside (row u 0) (row u (n - 1))) (row u)
+
+@@ lanes/specs/Blocks.antt | right_of
+abbrev pub right_of : (outside : (near far : List Float) → List Float) → (n : ℕ) → (u : List (List Float)) → ℕ → List Float
+right_of outside n u = until (outside (row u (n - 1)) (row u 0)) (row u) n
+
+@@ lanes/specs/Blocks.antt | SpeedsAre
+abbrev pub SpeedsAre : (speed : List Float → List Float → Float) → (l r : ℕ → List Float) → (m : ℕ) → Type 0
+SpeedsAre speed l r m = (i : ℕ) → i <ℕ m → Size (2 ^ 42) (speed (l i) (r i))
+
+@@ same/specs/Lib.antt | SameCell
+abbrev pub SameCell : (c : ℕ) → (u v : List Float) → Type 0
+SameCell c u v = (j : ℕ) → j <ℕ c → at u j ≡ at v j
+
+@@ same/specs/Lib.antt | SameCell'
+abbrev pub SameCell' : (c : ℕ) → (f g : ℕ → Float) → Type 0
+SameCell' c f g = (j : ℕ) → j <ℕ c → f j ≡ g j
+
+@@ same/specs/Lib.antt | SameCells
+abbrev pub SameCells : (c n : ℕ) → (u v : List (List Float)) → Type 0
+SameCells c n u v = (i : ℕ) → i <ℕ n → SameCell c (row u i) (row v i)
+
+@@ lanes/src/lib.rt | Wide
+pub trait Wide<const W: usize>: Lanes<W> {
+    fn take<const N: usize>(xs: &[f64; N], i: usize) -> Self
+        requires { i + W ≤ N }
+        ensures { (k : specs.ℕ) → k < W → Self-Lanes.lane result k ≡ specs.at xs.now (i + k) };
+
+    fn within(self, low: f64, high: f64) -> bool
+        ensures { result ≡ true → (k : specs.ℕ) → k < W → specs.Between low (Self-Lanes.lane self k) high };
+}
+
+@@ lanes/src/lib.rt | impl Wide<1> for f64
+impl Wide<1> for f64 {
+    #[inline]
+    #[total]
+    fn take<const N: usize>(xs: &[f64; N], i: usize) -> f64 {
+        xs[i]
+    }
+
+    #[inline]
+    #[total]
+    fn within(self, low: f64, high: f64) -> bool {
+        low <= self && self <= high
+    }
+}
+
+@@ lanes/src/lib.rt | impl Wide<4> for Simd<f64, 4>
+impl Wide<4> for Simd<f64, 4> {
+    #[inline]
+    #[total]
+    fn take<const N: usize>(xs: &[f64; N], i: usize) -> Simd<f64, 4> {
+        Simd::<f64, 4>::from_slice(&xs[i..i + 4])
+    }
+
+    #[inline]
+    #[total]
+    fn within(self, low: f64, high: f64) -> bool {
+        let above = Simd::<f64, 4>::splat(low).simd_le(self);
+        let below = self.simd_le(Simd::<f64, 4>::splat(high));
+        above.all() && below.all()
+    }
+}
+
+@@ lanes/src/lib.rt | LaneCell
+#[derive(Clone, Copy)]
+pub struct LaneCell<const C: usize, V> {
+    pub flux: [V; C],
+    pub wave: V,
+}
+
+@@ lanes/src/lib.rt | LaneModel
+pub trait LaneModel<const C: usize, const W: usize, V: Wide<W>>: ModelBlock<C> {
+    fn tests(&self, u: &[V; C]) -> bool
+        ensures {
+            result ≡ true
+              → (k : specs.ℕ) (v : specs.List specs.Float) → k < W → specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+              → Self-ModelBlock.good self.now v
+        };
+
+    fn cells(&self, u: &[V; C]) -> LaneCell<C, V>
+        requires {
+            (k : specs.ℕ) → k < W
+              → (v : specs.List specs.Float) × Self-ModelBlock.good self.now v × specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+        }
+        ensures {
+            (k : specs.ℕ) (v : specs.List specs.Float) → k < W
+              → Self-ModelBlock.good self.now v → specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+              → specs.LaneHolds (2 ^ 42) V-Lanes.lane C result.flux k (Self-ModelBlock.flux_ieee self.now v)
+                × specs.Size (2 ^ 42) (V-Lanes.lane result.wave k)
+                × (V-Lanes.lane result.wave k ≡ Self-ModelBlock.wave_ieee self.now v)
+        };
+}
+
+@@ lanes/src/lib.rt | impl<const W: usize, V: Wide<W>> LaneModel<1, W, V> for Burgers
+impl<const W: usize, V: Wide<W>> LaneModel<1, W, V> for Burgers {
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; 1]) -> bool {
+        u[0].within(-1024.0, 1024.0)
+    }
+
+    #[inline]
+    #[total]
+    fn cells(&self, u: &[V; 1]) -> LaneCell<1, V> {
+        LaneCell { flux: [burgers_flux::<W, V>(u[0])], wave: u[0].size() }
+    }
+}
+
+@@ lanes/src/lib.rt | Given
+#[derive(Clone, Copy)]
+pub struct Given<const C: usize, const S: usize, V> {
+    pub flux: [V; C],
+    pub signals: [V; S],
+}
+
+@@ lanes/src/lib.rt | LaneFlux
+pub trait LaneFlux<const C: usize, const S: usize, const W: usize, V: Wide<W>>: FluxBlock<C> {
+    ghost gives: { Self → specs.List specs.Float → specs.ℕ → specs.Float };
+    ghost signals: { Self → specs.List specs.Float → specs.ℕ → specs.Float };
+
+    fn tests(&self, u: &[V; C]) -> bool
+        ensures {
+            result ≡ true
+              → (k : specs.ℕ) (v : specs.List specs.Float) → k < W → specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+              → Self-FluxBlock.good self.now v
+        };
+
+    fn cells(&self, u: &[V; C]) -> Given<C, S, V>
+        requires {
+            (k : specs.ℕ) → k < W
+              → (v : specs.List specs.Float) × Self-FluxBlock.good self.now v × specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+        }
+        ensures {
+            (k : specs.ℕ) (v : specs.List specs.Float) → k < W
+              → Self-FluxBlock.good self.now v → specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+              → specs.LaneHolds (2 ^ 42) V-Lanes.lane C result.flux k (gives self.now v)
+                × specs.LaneHolds (2 ^ 42) V-Lanes.lane S result.signals k (signals self.now v)
+        };
+
+    fn join(&self, l: &[V; C], r: &[V; C], a: &Given<C, S, V>, b: &Given<C, S, V>) -> LaneCell<C, V>
+        requires {
+            (k : specs.ℕ) → k < W
+              → (p q : specs.List specs.Float)
+                × specs.SideIs V-Lanes.lane C S (Self-FluxBlock.good self.now) (gives self.now) (signals self.now) l.now a.now.flux a.now.signals k p
+                × specs.SideIs V-Lanes.lane C S (Self-FluxBlock.good self.now) (gives self.now) (signals self.now) r.now b.now.flux b.now.signals k q
+        }
+        ensures {
+            (k : specs.ℕ) (p q : specs.List specs.Float) → k < W
+              → specs.SideIs V-Lanes.lane C S (Self-FluxBlock.good self.now) (gives self.now) (signals self.now) l.now a.now.flux a.now.signals k p
+              → specs.SideIs V-Lanes.lane C S (Self-FluxBlock.good self.now) (gives self.now) (signals self.now) r.now b.now.flux b.now.signals k q
+              → specs.LaneHolds (2 ^ 60) V-Lanes.lane C result.flux k (Self-FluxBlock.face_ieee self.now p q)
+                × specs.Size (2 ^ 42) (V-Lanes.lane result.wave k)
+                × (V-Lanes.lane result.wave k ≡ Self-FluxBlock.speed_ieee self.now p q)
+        };
+}
+
+@@ lanes/src/lib.rt | impl<const C: usize, const W: usize, V: Wide<W>, M: LaneModel<C, W, V>> LaneFlux<C, 1, W, V> for Rusanov<M>
+impl<const C: usize, const W: usize, V: Wide<W>, M: LaneModel<C, W, V>> LaneFlux<C, 1, W, V> for Rusanov<M> {
+    ghost gives = { λ it v. M-ModelBlock.flux_ieee it.model v };
+    ghost signals = { λ it v _. M-ModelBlock.wave_ieee it.model v };
+
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; C]) -> bool {
+        self.model.tests(u)
+    }
+
+    #[inline]
+    #[total]
+    fn cells(&self, u: &[V; C]) -> Given<C, 1, V> {
+        let it = self.model.cells(u);
+        Given { flux: it.flux, signals: [it.wave] }
+    }
+
+    #[inline]
+    #[total]
+    fn join(&self, l: &[V; C], r: &[V; C], a: &Given<C, 1, V>, b: &Given<C, 1, V>) -> LaneCell<C, V> {
+        let wave = a.signals[0].larger(b.signals[0]);
+        let mut flux = a.flux;
+        for c in 0..C {
+            flux[c] = rusanov::<W, V>(wave, a.flux[c], b.flux[c], l[c], r[c]);
+        }
+        LaneCell { flux, wave }
+    }
+}
+
+@@ lanes/src/lib.rt | column
+#[inline]
+#[total]
+pub fn column<const C: usize>(u: &[[f64; C]], i: usize, count: usize, c: usize, to: &mut [f64; 72])
+    requires { (i + count ≤ length u.now) × (count ≤ 72) × (c < C) }
+    ensures { (j : specs.ℕ) → j < count → specs.at to.new j ≡ specs.at (specs.row u.now (i + j)) c }
+{
+    for j in 0..count {
+        to[j] = u[i + j][c];
+    }
+}
+
+@@ lanes/src/lib.rt | gather
+#[inline]
+#[total]
+pub fn gather<const C: usize>(u: &[[f64; C]], i: usize, count: usize, to: &mut [[f64; 72]; C])
+    requires { (i + count ≤ length u.now) × (count ≤ 72) }
+    ensures { (j : specs.ℕ) → j < count → specs.ColumnIs C to.new j (specs.at (specs.row u.now (i + j))) }
+{
+    for c in 0..C {
+        column::<C>(u, i, count, c, &mut to[c]);
+    }
+}
+
+@@ lanes/src/lib.rt | fetch
+#[inline]
+#[total]
+pub fn fetch<const D: usize, const N: usize, const W: usize, V: Wide<W>>(xs: &[[f64; N]; D], i: usize) -> [V; D]
+    requires { i + W ≤ N }
+    ensures { (k : specs.ℕ) → k < W → specs.LaneIs V-Lanes.lane D result k (λ d. specs.at (specs.row xs.now d) (i + k)) }
+{
+    let mut out = [V::all(0.0); D];
+    for d in 0..D {
+        out[d] = V::take::<N>(&xs[d], i);
+    }
+    out
+}
+
+@@ lanes/src/lib.rt | put
+#[inline]
+#[total]
+pub fn put<const D: usize, const N: usize, const W: usize, V: Wide<W>>(x: &[V; D], xs: &mut [[f64; N]; D], i: usize)
+    requires { i + W ≤ N }
+    ensures {
+        ((k : specs.ℕ) → k < W → specs.LaneIs V-Lanes.lane D x.now k (λ d. specs.at (specs.row xs.new d) (i + k)))
+          × ((d j : specs.ℕ) → d < D → j < i → specs.at (specs.row xs.new d) j ≡ specs.at (specs.row xs.old d) j)
+    }
+{
+    for d in 0..D {
+        x[d].store::<N>(&mut xs[d], i);
+    }
+}
+
+@@ lanes/src/lib.rt | test_all
+#[inline]
+#[total]
+pub fn test_all<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>>(
+    flux: &F, u: &[[f64; 72]; C], groups: usize,
+) -> bool
+    requires { specs.Divides W × (groups * W ≤ 64) }
+    ensures {
+        result ≡ true
+          → (j : specs.ℕ) (v : specs.List specs.Float) → j < groups * W → specs.ColumnIs C u.now j (specs.at v)
+          → F-FluxBlock.good flux.now v
+    }
+{
+    let mut ok = true;
+    for b in 0..groups {
+        if !flux.tests(&fetch::<C, 72, W, V>(u, b * W)) {
+            ok = false;
+        }
+    }
+    ok
+}
+
+@@ lanes/src/lib.rt | fill
+#[inline]
+#[total]
+pub fn fill<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>>(
+    flux: &F, u: &[[f64; 72]; C], groups: usize, f: &mut [[f64; 72]; C], s: &mut [[f64; 72]; S],
+)
+    requires {
+        specs.Divides W × (groups * W ≤ 64)
+          × ((j : specs.ℕ) → j < groups * W + W
+            → (v : specs.List specs.Float) × F-FluxBlock.good flux.now v × specs.ColumnIs C u.now j (specs.at v))
+    }
+    ensures {
+        (j : specs.ℕ) (v : specs.List specs.Float) → j < groups * W + W → F-FluxBlock.good flux.now v → specs.ColumnIs C u.now j (specs.at v)
+          → specs.ColumnHolds (2 ^ 42) C f.new j (F-LaneFlux.gives flux.now v)
+            × specs.ColumnHolds (2 ^ 42) S s.new j (F-LaneFlux.signals flux.now v)
+    }
+{
+    for b in 0..groups + 1 {
+        let i = b * W;
+        let it = flux.cells(&fetch::<C, 72, W, V>(u, i));
+        put::<C, 72, W, V>(&it.flux, f, i);
+        put::<S, 72, W, V>(&it.signals, s, i);
+    }
+}
+
+@@ lanes/src/lib.rt | join_all
+#[inline]
+#[total]
+pub fn join_all<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>>(
+    flux: &F, u: &[[f64; 72]; C], f: &[[f64; 72]; C], s: &[[f64; 72]; S], groups: usize, face: &mut [[f64; 64]; C],
+    wave: &mut [f64; 64],
+)
+    requires {
+        specs.Divides W × (groups * W ≤ 64)
+          × ((j : specs.ℕ) → j < suc (groups * W)
+            → (v : specs.List specs.Float)
+              × specs.CellIs C S (F-FluxBlock.good flux.now) (F-LaneFlux.gives flux.now) (F-LaneFlux.signals flux.now) u.now f.now s.now j v)
+    }
+    ensures {
+        (j : specs.ℕ) (p q : specs.List specs.Float) → j < groups * W
+          → specs.CellIs C S (F-FluxBlock.good flux.now) (F-LaneFlux.gives flux.now) (F-LaneFlux.signals flux.now) u.now f.now s.now j p
+          → specs.CellIs C S (F-FluxBlock.good flux.now) (F-LaneFlux.gives flux.now) (F-LaneFlux.signals flux.now) u.now f.now s.now (suc j) q
+          → specs.ColumnHolds (2 ^ 60) C face.new j (F-FluxBlock.face_ieee flux.now p q)
+            × specs.Size (2 ^ 42) (specs.at wave.new j) × (specs.at wave.new j ≡ F-FluxBlock.speed_ieee flux.now p q)
+    }
+{
+    for b in 0..groups {
+        let i = b * W;
+        let a = Given { flux: fetch::<C, 72, W, V>(f, i), signals: fetch::<S, 72, W, V>(s, i) };
+        let b = Given { flux: fetch::<C, 72, W, V>(f, i + 1), signals: fetch::<S, 72, W, V>(s, i + 1) };
+        let it = flux.join(&fetch::<C, 72, W, V>(u, i), &fetch::<C, 72, W, V>(u, i + 1), &a, &b);
+        put::<C, 64, W, V>(&it.flux, face, i);
+        it.wave.store::<64>(wave, i);
+    }
+}
+
+@@ lanes/src/lib.rt | largest
+#[inline]
+#[total]
+pub fn largest<const W: usize, V: Wide<W>>(xs: &[f64; 64], groups: usize) -> f64
+    requires {
+        specs.Divides W × (groups * W ≤ 64) × ((j : specs.ℕ) → j < groups * W → specs.Size (2 ^ 42) (specs.at xs.now j))
+    }
+    ensures { specs.Size (2 ^ 42) result × (result ≡ specs.top_run (specs.at xs.now) (groups * W)) }
+{
+    let mut top = V::all(0.0);
+    for b in 0..groups {
+        top = top.larger(V::take::<64>(xs, b * W));
+    }
+    let mut lanes = [0.0; W];
+    top.store::<W>(&mut lanes, 0);
+    let mut most = 0.0;
+    for k in 0..W {
+        most = larger(most, lanes[k]);
+    }
+    most
+}
+
+@@ lanes/src/lib.rt | cell_of
+#[inline]
+#[total]
+pub fn cell_of<const C: usize>(from: &[[f64; 64]; C], k: usize) -> [f64; C]
+    requires { k < 64 }
+    ensures { specs.ColumnIs C from.now k (specs.at result) }
+{
+    let mut out = [0.0; C];
+    for c in 0..C {
+        out[c] = from[c][k];
+    }
+    out
+}
+
+@@ lanes/src/lib.rt | scatter
+#[inline]
+#[total]
+pub fn scatter<const C: usize>(from: &[[f64; 64]; C], count: usize, out: &mut [[f64; C]], i: usize)
+    requires { (i + count ≤ length out.old) × (count ≤ 64) }
+    ensures {
+        ((k : specs.ℕ) → k < count → specs.ColumnIs C from.now k (specs.at (specs.row out.new (i + k))))
+          × ((j : specs.ℕ) → j < i → specs.row out.new j ≡ specs.row out.old j)
+    }
+{
+    for k in 0..count {
+        out[i + k] = cell_of::<C>(from, k);
+    }
+}
+
+@@ lanes/src/lib.rt | block
+#[inline]
+#[total]
+pub fn block<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>>(
+    flux: &F, u: &[[f64; C]], i: usize, groups: usize, cu: &mut [[f64; 72]; C], cf: &mut [[f64; 72]; C], cs: &mut [[f64; 72]; S],
+    face: &mut [[f64; 64]; C], speeds: &mut [f64; 64], f: &mut [[f64; C]],
+) -> f64
+    requires {
+        specs.Divides W × (groups * W ≤ 64) × (i + (groups * W + W) ≤ length u.now) × (length f.old ≡ suc (length u.now))
+          × specs.AllGood (length u.now) (F-FluxBlock.good flux.now) u.now
+    }
+    ensures {
+        ((j : specs.ℕ) → j < groups * W
+          → specs.EachIs (2 ^ 60) C (F-FluxBlock.face_ieee flux.now (specs.row u.now (i + j)) (specs.row u.now (suc (i + j))))
+              (specs.row f.new (suc (i + j))))
+          × ((j : specs.ℕ) → j < suc i → specs.row f.new j ≡ specs.row f.old j)
+          × ((j : specs.ℕ) → j < groups * W
+            → specs.Size (2 ^ 42) (F-FluxBlock.speed_ieee flux.now (specs.row u.now (i + j)) (specs.row u.now (suc (i + j)))))
+          × specs.Size (2 ^ 42) result
+          × (result ≡ specs.top_run (λ j. F-FluxBlock.speed_ieee flux.now (specs.row u.now (i + j)) (specs.row u.now (suc (i + j)))) (groups * W))
+    }
+{
+    gather::<C>(u, i, groups * W + W, cu);
+    fill::<C, S, W, V, F>(flux, cu, groups, cf, cs);
+    join_all::<C, S, W, V, F>(flux, cu, cf, cs, groups, face, speeds);
+    scatter::<C>(face, groups * W, f, i + 1);
+    largest::<W, V>(speeds, groups)
+}
+
+@@ lanes/src/lib.rt | Loops
+pub trait Loops<const C: usize, S: Space<C>> {
+    fn check(&self, space: &S, u: &[[f64; C]]) -> bool
+        ensures { result ≡ true → S-Space.good space.now (length u.now) u.now };
+
+    fn faces(&self, space: &S, u: &[[f64; C]], f: &mut [[f64; C]]) -> Speeds
+        requires { S-Space.good space.now (length u.now) u.now × (length f.old ≡ suc (length u.now)) }
+        ensures {
+            result.ok ≡ true
+              → S-Space.held space.now (length u.now) u.now f.new
+                × specs.Size (2 ^ 42) result.wave × (result.wave ≡ S-Space.wave_ieee space.now (length u.now) u.now)
+        };
+}
+
+@@ lanes/src/lib.rt | Fast
+#[derive(Clone, Copy)]
+pub struct Fast<S, L> {
+    pub space: S,
+    pub loops: L,
+}
+
+@@ lanes/src/lib.rt | impl<const C: usize, S: Space<C>, L: Loops<C, S>> Space<C> for Fast<S, L>
+impl<const C: usize, S: Space<C>, L: Loops<C, S>> Space<C> for Fast<S, L> {
+    ghost good = { λ it n u. S-Space.good it.space n u };
+    ghost held = { λ it n u f. S-Space.held it.space n u f };
+    ghost wave_ieee = { λ it n u. S-Space.wave_ieee it.space n u };
+    ghost new_ieee = { λ it n k u i c. S-Space.new_ieee it.space n k u i c };
+    ghost width = { λ it i. S-Space.width it.space i };
+    ghost exact = { λ it n k u c i. S-Space.exact it.space n k u c i };
+    ghost net = { λ it n u c. S-Space.net it.space n u c };
+    ghost closed = { λ it. S-Space.closed it.space };
+
+    #[total]
+    fn check(&self, u: &[[f64; C]]) -> bool {
+        self.loops.check(&self.space, u)
+    }
+
+    #[total]
+    fn faces(&self, u: &[[f64; C]], f: &mut [[f64; C]]) -> Speeds {
+        self.loops.faces(&self.space, u, f)
+    }
+
+    #[total]
+    fn advance(&self, k: f64, u: &[[f64; C]], f: &[[f64; C]], out: &mut [[f64; C]]) {
+        self.space.advance(k, u, f, out)
+    }
+}
+
+@@ lanes/src/lib.rt | Blocks
+#[derive(Clone, Copy)]
+pub struct Blocks<const S: usize, const W: usize, V> {
+    pub lanes: PhantomData<V>,
+}
+
+@@ lanes/src/lib.rt | divides
+#[inline]
+#[total]
+pub fn divides(w: usize) -> bool
+    ensures { result ≡ true → specs.Divides w }
+{
+    w != 0 && w <= 8 && 64 / w * w == 64
+}
+
+@@ lanes/src/lib.rt | impl<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>, E: Ends<C>, M: Mesh>
+impl<const C: usize, const S: usize, const W: usize, V: Wide<W>, F: LaneFlux<C, S, W, V>, E: Ends<C>, M: Mesh>
+    Loops<C, Scheme<F, Constant, E, M>> for Blocks<S, W, V>
+{
+    #[total]
+    fn check(&self, space: &Scheme<F, Constant, E, M>, u: &[[f64; C]]) -> bool {
+        let n = u.len();
+        let mut ok = space.mesh.check(n);
+        let fits = divides(W);
+        let blocks = if fits { n / 64 } else { 0 };
+        let mut at = [[0.0; 72]; C];
+        for b in 0..blocks {
+            gather::<C>(u, b * 64, 64, &mut at);
+            if !test_all::<C, S, W, V, F>(&space.flux, &at, 64 / W) {
+                ok = false;
+            }
+        }
+        let mut done = blocks * 64;
+        if fits {
+            let groups = (n - done) / W;
+            gather::<C>(u, done, groups * W, &mut at);
+            if !test_all::<C, S, W, V, F>(&space.flux, &at, groups) {
+                ok = false;
+            }
+            done += groups * W;
+        }
+        for i in done..n {
+            if !space.flux.check(&u[i]) {
+                ok = false;
+            }
+        }
+        ok
+    }
+
+    #[total]
+    fn faces(&self, space: &Scheme<F, Constant, E, M>, u: &[[f64; C]], f: &mut [[f64; C]]) -> Speeds {
+        let n = u.len();
+        if n == 0 {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let start = space.ends.outside(&u[0], &u[n - 1]);
+        let end = space.ends.outside(&u[n - 1], &u[0]);
+        if !space.flux.check(&start) || !space.flux.check(&end) {
+            return Speeds { ok: false, wave: 0.0 };
+        }
+        let g = space.flux.face(&start, &u[0]);
+        f[0] = g.flux;
+        let mut wave = larger(0.0, g.wave);
+        let fits = divides(W);
+        let blocks = if fits && n >= 64 + W { (n - 64 - W) / 64 + 1 } else { 0 };
+        let mut cu = [[0.0; 72]; C];
+        let mut cf = [[0.0; 72]; C];
+        let mut cs = [[0.0; 72]; S];
+        let mut face = [[0.0; 64]; C];
+        let mut speeds = [0.0; 64];
+        for b in 0..blocks {
+            let most = block::<C, S, W, V, F>(&space.flux, u, b * 64, 64 / W, &mut cu, &mut cf, &mut cs, &mut face, &mut speeds, f);
+            wave = larger(wave, most);
+        }
+        let mut done = blocks * 64;
+        if fits && n - done >= 2 * W {
+            let groups = (n - done) / W - 1;
+            let most = block::<C, S, W, V, F>(&space.flux, u, done, groups, &mut cu, &mut cf, &mut cs, &mut face, &mut speeds, f);
+            wave = larger(wave, most);
+            done += groups * W;
+        }
+        for i in done + 1..n {
+            let g = space.flux.face(&u[i - 1], &u[i]);
+            f[i] = g.flux;
+            wave = larger(wave, g.wave);
+        }
+        let g = space.flux.face(&u[n - 1], &end);
+        f[n] = g.flux;
+        Speeds { ok: true, wave: larger(wave, g.wave) }
+    }
+}
+
+@@ same/src/lib.rt | LocalModel
+pub trait LocalModel<const C: usize>: ModelBlock<C> {
+    ghost local: {
+        (self : Self) (u v : specs.List specs.Float) → specs.SameCell C u v
+          → specs.SameCell' C (Self-ModelBlock.flux_ieee self u) (Self-ModelBlock.flux_ieee self v)
+            × (Self-ModelBlock.wave_ieee self u ≡ Self-ModelBlock.wave_ieee self v)
+    };
+}
+
+@@ same/src/lib.rt | impl LocalModel<1> for Burgers {}
+impl LocalModel<1> for Burgers {}
+
+pub trait LocalEnds<const C: usize>: Ends<C> {
+    ghost local: {
+        (self : Self) (a b a' b' : specs.List specs.Float) → specs.SameCell C a a' → specs.SameCell C b b'
+          → specs.SameCell C (Self-Ends.outside self a b) (Self-Ends.outside self a' b')
+    };
+}
+
+@@ same/src/lib.rt | impl<const C: usize> LocalEnds<C> for Periodic {}
+impl<const C: usize> LocalEnds<C> for Periodic {}
+
+impl<const C: usize> LocalEnds<C> for Outflow {}
+
+pub trait LocalSpace<const C: usize>: Space<C> {
+    ghost local: {
+        (self : Self) (n : specs.ℕ) (u v : specs.List (specs.List specs.Float)) → 1 ≤ n → specs.SameCells C n u v
+          → (Self-Space.wave_ieee self n u ≡ Self-Space.wave_ieee self n v)
+            × ((k : specs.Float) (i c : specs.ℕ) → i < n → c < C → Self-Space.new_ieee self n k u i c ≡ Self-Space.new_ieee self n k v i c)
+    };
+}
+
+@@ same/src/lib.rt | impl<const C: usize, M: LocalModel<C>, E: LocalEnds<C>, G: Mesh> LocalSpace<C> for Scheme<Rusanov<M>, Constant, E, G> {}
+impl<const C: usize, M: LocalModel<C>, E: LocalEnds<C>, G: Mesh> LocalSpace<C> for Scheme<Rusanov<M>, Constant, E, G> {}
+
+#[derive(Clone, Copy)]
+pub struct Both {
+    pub scalar: End,
+    pub fast: End,
+}
+
+@@ same/src/lib.rt | run_both
+#[total]
+pub fn run_both<const C: usize, S: LocalSpace<C>, L: Loops<C, S>, K: Method, R: TimeRule>(
+    fast: &Fast<S, L>, method: &K, rule: &R, t0: f64, u: &mut [[f64; C]], v: &mut [[f64; C]], w: &mut [[f64; C]], f: &mut [[f64; C]],
+    e: &mut [[f64; C]], most: u32,
+) -> Both
+    requires {
+        (length v.old ≡ length u.old) × (length w.old ≡ length u.old) × (length f.old ≡ suc (length u.old)) × (length e.old ≡ length u.old)
+          × R-TimeRule.good_time rule.now t0
+    }
+    ensures {
+        result.scalar.ok ≡ true → result.fast.ok ≡ true
+          → specs.SameCells C (length u.old) u.new v.new × (result.scalar.t ≡ result.fast.t) × (result.scalar.steps ≡ result.fast.steps)
+    }
+{
+    if u.len() == 0 {
+        let none = End { ok: false, steps: 0, t: t0 };
+        return Both { scalar: none, fast: none };
+    }
+    v.copy_from_slice(u);
+    let scalar = run::<C, S, K, R>(&fast.space, method, rule, t0, u, w, f, e, most);
+    let quick = run::<C, Fast<S, L>, K, R>(fast, method, rule, t0, v, w, f, e, most);
+    Both { scalar, fast: quick }
+}
+
+@@ lanes_run/src/main.rt | number
+#[total]
+pub fn number<const W: usize, V: Wide<W>, E: LocalEnds<1> + Copy, G: Mesh + Copy, K: Method + Copy>(
+    ends: E, mesh: G, method: K, u: &mut [[f64; 1]], v: &mut [[f64; 1]], w: &mut [[f64; 1]], f: &mut [[f64; 1]], e: &mut [[f64; 1]],
+) -> u64 {
+    let n = u.len();
+    if n > 5000 || v.len() != n || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return 0;
+    }
+    for i in 0..n {
+        u[i] = [start(i)];
+    }
+    let space = Scheme { flux: Rusanov { model: Burgers {} }, rec: Constant {}, ends, mesh };
+    let fast = Fast { space, loops: Blocks::<1, W, V> { lanes: PhantomData } };
+    let end = run_both::<1, Scheme<Rusanov<Burgers>, Constant, E, G>, Blocks<1, W, V>, K, Cfl>(
+        &fast, &method, &Cfl {}, 0.0, u, v, w, f, e, 1000,
+    );
+    if !end.scalar.ok || !end.fast.ok || end.scalar.steps != end.fast.steps || end.scalar.t.to_bits() != end.fast.t.to_bits() {
+        return 0;
+    }
+    for i in 0..n {
+        if u[i][0].to_bits() != v[i][0].to_bits() {
+            return 0;
+        }
+    }
+    bits(v)
+}
+
+@@ lanes_run/src/main.rt | all_cases
+#[total]
+pub fn all_cases<const W: usize, V: Wide<W>>(sizes: &[usize; 19]) -> bool {
+    let euler = [
+        0, 4602678819172646944, 5088264570538472244, 15566695553309349950, 4994346591522215692,
+        13584681821195668757, 7420551142236571324, 89880185691046488, 12254650472373321206,
+        2706529454314128347, 17746470058879424625, 8877350518400575798, 16450956422811723836,
+        3513962348157840854, 8068481475122767062, 14028872261183751494, 11626894460957188331,
+        6600016197238490862, 4349936920389004333,
+    ];
+    let rk3 = [
+        0, 4602678819172646944, 5081381092264309844, 12400055171610284334, 2072004561497911888,
+        1437674851170590199, 16699030216726364465, 10600551894883049319, 4911676681276943673,
+        2467395272299633456, 12850090348603433835, 10090268870078846830, 15848985850794652279,
+        16586638308858121234, 5455312316143399321, 3729767623915063626, 4554977407633665262,
+        8037809605889366116, 8751936209029709315,
+    ];
+    let mut ok = true;
+    for c in 0..19 {
+        let n = sizes[c];
+        if n > 5000 {
+            return false;
+        }
+        let mut u = vec![[0.0; 1]; n];
+        let mut v = vec![[0.0; 1]; n];
+        let mut w = vec![[0.0; 1]; n];
+        let mut f = vec![[0.0; 1]; n + 1];
+        let mut e = vec![[0.0; 1]; n];
+        if number::<W, V, Periodic, Uniform, ForwardEuler>(Periodic {}, Uniform {}, ForwardEuler {}, &mut u, &mut v, &mut w, &mut f, &mut e) != euler[c] {
+            ok = false;
+        }
+        if number::<W, V, Periodic, Uniform, SspRk3>(Periodic {}, Uniform {}, SspRk3 {}, &mut u, &mut v, &mut w, &mut f, &mut e) != rk3[c] {
+            ok = false;
+        }
+        if n != 0 && number::<W, V, Outflow, Spaced, SspRk3>(Outflow {}, Spaced { dx: 1.0 }, SspRk3 {}, &mut u, &mut v, &mut w, &mut f, &mut e) == 0 {
+            ok = false;
+        }
+    }
+    ok
+}
+
+@@ lanes_run/src/main.rt | main
+#[total]
+fn main() -> u8 {
+    let sizes: [usize; 19] = black_box([0, 1, 2, 5, 7, 8, 67, 68, 80, 127, 128, 129, 130, 131, 132, 133, 260, 1000, 4096]);
+    if !all_cases::<4, Simd<f64, 4>>(&sizes) {
+        1
+    } else if !all_cases::<1, f64>(&sizes) {
+        2
+    } else {
+        0
+    }
+}
+
+@@ lanes_turns/src/lib.rt | line
+#[total]
+pub fn line() -> Line {
+    Scheme { flux: Rusanov { model: Burgers {} }, rec: Constant {}, ends: Periodic {}, mesh: Uniform {} }
+}
+
+@@ lanes_turns/src/lib.rt | start
+#[total]
+pub fn start(i: usize) -> f64 {
+    let r = (i as u64).wrapping_mul(7919) % 1009;
+    let size = 4602678819172646912_u64.wrapping_add(r.wrapping_mul(4398046511104));
+    f64::from_bits(if i % 2 == 0 { size } else { size ^ 9223372036854775808 })
+}
+
+@@ lanes_turns/src/lib.rt | bits
+#[total]
+pub fn bits(u: &[[f64; 1]]) -> u64 {
+    let mut hash = 1_u64;
+    for i in 0..u.len() {
+        hash = hash.rotate_left(5) ^ u[i][0].to_bits();
+    }
+    hash
+}
+
+@@ lanes_turns/src/lib.rt | steps
+#[total]
+pub fn steps<S: Space<1>>(space: &S, u: &mut [[f64; 1]], w: &mut [[f64; 1]], f: &mut [[f64; 1]], e: &mut [[f64; 1]]) -> u64 {
+    let n = u.len();
+    if n > 5000 || w.len() != n || f.len() != n + 1 || e.len() != n {
+        return 0;
+    }
+    for i in 0..n {
+        u[i] = [start(i)];
+    }
+    let rule = FixedStep { lam: 0.2, dt: 0.0009765625, end: 40.0 };
+    let end = run::<1, S, ForwardEuler, FixedStep>(space, &ForwardEuler {}, &rule, 0.0, u, w, f, e, 1000000);
+    if end.ok { bits(u) } else { 0 }
+}
+
+@@ lanes_turns/src/lib.rt | work
+#[total]
+pub fn work<S: Space<1>>(space: &S, n: usize) -> u64 {
+    if n > 5000 {
+        return 0;
+    }
+    steps::<S>(space, &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n], &mut vec![[0.0; 1]; n + 1], &mut vec![[0.0; 1]; n])
+}
+
+@@ lanes_turns/src/lib.rt | turns
+#[total]
+pub fn turns<S: Space<1>>(space: &S, n: usize, count: u32) -> u64 {
+    let first = work::<S>(space, n);
+    for _ in 1..count {
+        if work::<S>(space, n) != first {
+            return 0;
+        }
+    }
+    first
+}
+
+@@bin face_lanes:burgers_solver_loop
+@@bin face_lanes:burgers_cells_loop
+@@bin face_lanes:burgers_split_loop
+@@bin face_lanes:burgers_once_loop
+@@bin face_lanes:burgers_direct_loop
+@@bin face_lanes:burgers_blocks1_loop
+@@bin face_lanes:burgers_blocks4_loop
+@@bin face_lanes:gas_solver_loop
+@@bin face_lanes:gas_cells_loop
+@@bin face_lanes:gas_split_loop
+@@bin face_lanes:gas_once_loop
+@@bin face_lanes:gas_direct_loop
+@@bin face_lanes:gas_blocks1_loop
+@@bin face_lanes:gas_blocks4_loop
+@@bin lanes_run:blocks1d_lanes_run
+@@bin lanes_turns:burgers_scalar
+@@bin lanes_turns:burgers_four
+@@bin lanes_turns:burgers_one
+@@bin lanes_turns:burgers_scalar_80
+@@bin lanes_turns:burgers_four_80
+
+@@time face_lanes:burgers_blocks4_loop | face_lanes:burgers_solver_loop | 0.80 | 11
+@@time face_lanes:gas_blocks4_loop | face_lanes:gas_solver_loop | 0.80 | 11
+@@time lanes_turns:burgers_four | lanes_turns:burgers_scalar | 1.10 | 21
+
+@@neg lanes:blocks1d_lanes.bad_rest | lanes/bad_rest/lib.rt | lanes/src/lib.rt | for i in done + 1..n { | for i in done + 2..n { | lanes/proofs/Faces.antt | impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-i-init
+
+@@neg lanes:blocks1d_lanes.bad_last | lanes/bad_last/lib.rt | lanes/src/lib.rt | &space.flux, u, done, groups, &mut cu | &space.flux, u, 0, groups, &mut cu | lanes/proofs/Faces.antt | impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-i-init
+
+@@neg lanes:blocks1d_lanes.bad_ends | lanes/bad_ends/lib.rt | lanes/src/lib.rt | let end = space.ends.outside(&u[n - 1], &u[0]); | let end = space.ends.outside(&u[0], &u[n - 1]); | lanes/proofs/Faces.antt | impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-returns
+
+@@neg lanes:blocks1d_lanes.bad_cells | lanes/bad_cells/lib.rt | lanes/src/lib.rt | gather::<C>(u, b * 64, 64, &mut at); | gather::<C>(u, 0, 64, &mut at); | lanes/proofs/Faces.antt | impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-loop-b-preserved
+
+@@neg lanes:blocks1d_lanes.bad_lane | lanes/bad_lane/lib.rt | lanes/src/lib.rt | for k in 0..W { | for k in 1..W { | lanes/proofs/Room.antt | largest-loop-k-init
+
+@@neg lanes:blocks1d_lanes.bad_test | lanes/bad_test/lib.rt | lanes/src/lib.rt | above.all() && below.all() | above.all() && above.all() | lanes/proofs/Blocks.antt | impl-Wide-4-for-Simd-f64-4-within-returns
+
+@@neg lanes:blocks1d_lanes.bad_component | lanes/bad_component/lib.rt | lanes/src/lib.rt | out[d] = V::take::<N>(&xs[d], i); | out[d] = V::take::<N>(&xs[0], i); | lanes/proofs/Blocks.antt | fetch-loop-d-preserved
+
+@@neg same:blocks1d_same.bad_start | same/bad_start/lib.rt | same/src/lib.rt | v.copy_from_slice(u); | v.copy_from_slice(w); | same/proofs/Lib.antt | run_both-returns

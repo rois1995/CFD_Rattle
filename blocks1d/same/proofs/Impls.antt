@@ -1,0 +1,82 @@
+-- The formulas of a step look only at the first C components of the n cells.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌-◌, ◌<◌ as ◌<ℕ◌, ◌≤◌
+from std.List use List
+from std.Path use ap, ap₂, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.crate.declarations {𝓁} use ModelBlock-Members
+from Rattle.blocks1d_core.specs use abs_ieee, burgers_ieee, larger_ieee, rusanov_ieee
+from Rattle.blocks1d_core.types use Burgers, Rusanov
+from Rattle.blocks1d_scheme.crate.declarations {𝓁} use Ends-Members, Mesh-Members
+from Rattle.blocks1d_scheme.specs use Float, at, new_side, row
+from Rattle.blocks1d_scheme.specs.Blocks use before, top_side, until
+from Rattle.blocks1d_scheme.types use Constant, Outflow, Periodic, Scheme
+from Rattle.blocks1d_same.crate.declarations {𝓁} use LocalEnds-Members, LocalModel-Members
+from Rattle.blocks1d_same.specs use SameCell, SameCell', SameCells
+from Rattle.blocks1d_same.specs.Lemmas.Same use same_before, same_top, same_until
+
+pub impl-LocalModel-1-for-Burgers-local : (it : Burgers) (u v : List Float) → SameCell 1 u v
+    → SameCell' 1 (λ _. burgers_ieee (at u 0)) (λ _. burgers_ieee (at v 0)) × (abs_ieee (at u 0) ≡ abs_ieee (at v 0))
+impl-LocalModel-1-for-Burgers-local _ u v same = (λ _ _. ap burgers_ieee (same 0 omega), ap abs_ieee (same 0 omega))
+
+mod _ (C : ℕ) where
+  pub impl-LocalEnds-C-for-Periodic-local : (it : Periodic) (a b a' b' : List Float) → SameCell C a a' → SameCell C b b' → SameCell C b b'
+  impl-LocalEnds-C-for-Periodic-local _ _ _ _ _ _ far = far
+
+  pub impl-LocalEnds-C-for-Outflow-local : (it : Outflow) (a b a' b' : List Float) → SameCell C a a' → SameCell C b b' → SameCell C a a'
+  impl-LocalEnds-C-for-Outflow-local _ _ _ _ _ near _ = near
+
+mod _ (C : ℕ) (M E G : Type 0) (M-ModelBlock : ModelBlock-Members M C) (M-LocalModel : LocalModel-Members M C M-ModelBlock)
+    (E-Ends : Ends-Members E C) (E-LocalEnds : LocalEnds-Members E C E-Ends) (G-Mesh : Mesh-Members G) where
+  mod _ (it : Scheme (Rusanov M) Constant E G) (n : ℕ) where
+    abbrev pub left : List (List Float) → ℕ → List Float
+    left u = before (E-Ends.outside it.ends (row u 0) (row u (n - 1))) (row u)
+
+    abbrev pub right : List (List Float) → ℕ → List Float
+    right u = until (E-Ends.outside it.ends (row u (n - 1)) (row u 0)) (row u) n
+
+    abbrev pub speed : List Float → List Float → Float
+    speed l r = larger_ieee (M-ModelBlock.wave_ieee it.flux.model l) (M-ModelBlock.wave_ieee it.flux.model r)
+
+    abbrev pub face : List Float → List Float → ℕ → Float
+    face l r k = rusanov_ieee (speed l r) (M-ModelBlock.flux_ieee it.flux.model l k) (M-ModelBlock.flux_ieee it.flux.model r k) (at l k) (at r k)
+
+    same_speed : (l r l' r' : List Float) → SameCell C l l' → SameCell C r r' → speed l r ≡ speed l' r'
+    same_speed l r l' r' l_is r_is =
+        ap₂ larger_ieee (M-LocalModel.local it.flux.model l l' l_is).1 (M-LocalModel.local it.flux.model r r' r_is).1
+
+    same_face : (l r l' r' : List Float) → SameCell C l l' → SameCell C r r' → (k : ℕ) → k <ℕ C → face l r k ≡ face l' r' k
+    same_face l r l' r' l_is r_is k k_in =
+        let a = same_speed l r l' r' l_is r_is in
+        let f = (M-LocalModel.local it.flux.model l l' l_is).0 k k_in in
+        let g = (M-LocalModel.local it.flux.model r r' r_is).0 k k_in in
+        let p = l_is k k_in in
+        let q = r_is k k_in in
+        cc (a, f, g, p, q)
+
+    mod _ (u v : List (List Float)) (one : 1 ≤ n) (same : SameCells C n u v) where
+      lefts : (i : ℕ) → i <ℕ suc n → SameCell C (left u i) (left v i)
+      lefts = same_before C n _ _ (row u) (row v) (E-LocalEnds.local it.ends _ _ _ _ (same 0 (omega one)) (same (n - 1) (omega one))) same
+
+      rights : (i : ℕ) → SameCell C (right u i) (right v i)
+      rights = same_until C n _ _ (row u) (row v) (E-LocalEnds.local it.ends _ _ _ _ (same (n - 1) (omega one)) (same 0 (omega one))) same
+
+      waves : top_side speed (left u) (right u) (suc n) ≡ top_side speed (left v) (right v) (suc n)
+      waves = same_top speed (left u) (right u) (left v) (right v) (suc n) (λ i lt. same_speed _ _ _ _ (lefts i lt) (rights i))
+
+      news : (k : Float) (i c : ℕ) → i <ℕ n → c <ℕ C
+          → new_side (G-Mesh.new_ieee it.mesh i k) face (left u) (right u) u i c ≡ new_side (G-Mesh.new_ieee it.mesh i k) face (left v) (right v) v i c
+      news k i c i_in c_in =
+          let x = same i i_in c c_in in
+          let a = same_face _ _ _ _ (lefts (suc i) (omega i_in)) (rights (suc i)) c c_in in
+          let b = same_face _ _ _ _ (lefts i (omega i_in)) (rights i) c c_in in
+          ap (λ z. G-Mesh.new_ieee it.mesh i k z (face (left u (suc i)) (right u (suc i)) c) (face (left u i) (right u i) c)) x
+            ∙ ap₂ (G-Mesh.new_ieee it.mesh i k (at (row v i) c)) a b
+
+  pub impl-LocalSpace-C-for-Scheme-Rusanov-M-Constant-E-G-local : (it : Scheme (Rusanov M) Constant E G) (n : ℕ) (u v : List (List Float))
+      → 1 ≤ n → SameCells C n u v
+      → (top_side (speed it n) (left it n u) (right it n u) (suc n) ≡ top_side (speed it n) (left it n v) (right it n v) (suc n))
+        × ((k : Float) (i c : ℕ) → i <ℕ n → c <ℕ C
+          → new_side (G-Mesh.new_ieee it.mesh i k) (face it n) (left it n u) (right it n u) u i c
+            ≡ new_side (G-Mesh.new_ieee it.mesh i k) (face it n) (left it n v) (right it n v) v i c)
+  impl-LocalSpace-C-for-Scheme-Rusanov-M-Constant-E-G-local it n u v one same = (waves it n u v one same, news it n u v one same)

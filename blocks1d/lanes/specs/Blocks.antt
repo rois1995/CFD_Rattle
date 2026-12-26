@@ -1,0 +1,59 @@
+-- Phase 1C: what lanes and columns hold.
+from Prim.Native.Nat use suc, zero, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌<◌ as ◌<ℕ◌, ◌≤◌, ◌^◌
+from native.List use get_elem?
+use RattleIeee.Compare as Compare
+from std.Bool use true
+from std.Option use some
+from std.Path use ◌≡◌
+pub from Rattle.blocks1d_scheme.specs use AllGood, EachIs, EachSize, Float, List, Size, at, larger_ieee, real, row, times, total, zero_f, zero_r, less, before, until, ℕ, ℝ
+
+-- low ≤ x ≤ high in f64
+abbrev pub Between : (low x high : Float) → Type 0
+Between low x high = (Compare.le low x ≡ true) × (Compare.le x high ≡ true)
+
+-- Lane k of the c numbers xs is v 0, …, v (c - 1). `lane x k` is the number in lane k of x.
+abbrev pub LaneIs : {V : Type 0} → (lane : V → ℕ → Float) → (c : ℕ) → (xs : List V) → (k : ℕ) → (v : ℕ → Float) → Type 0
+LaneIs {V} lane c xs k v = (j : ℕ) (x : V) → j <ℕ c → get_elem? xs j ≡ some x → lane x k ≡ v j
+
+-- The same, and the numbers are finite and between -n and n
+abbrev pub LaneHolds : {V : Type 0} → (n : ℕ) → (lane : V → ℕ → Float) → (c : ℕ) → (xs : List V) → (k : ℕ) → (v : ℕ → Float) → Type 0
+LaneHolds {V} n lane c xs k v = (j : ℕ) (x : V) → j <ℕ c → get_elem? xs j ≡ some x → Size n (lane x k) × (lane x k ≡ v j)
+
+-- Lane k of u is the cell v, and lane k of the other numbers is what this cell gives to its faces.
+abbrev pub SideIs : {V : Type 0} → (lane : V → ℕ → Float) → (c s : ℕ) → (good : List Float → Type 0)
+    → (gives signals : List Float → ℕ → Float) → (u flux signal : List V) → (k : ℕ) → (v : List Float) → Type 0
+SideIs lane c s good gives signals u flux signal k v =
+    good v × LaneIs lane c u k (at v) × LaneHolds (2 ^ 42) lane c flux k (gives v) × LaneHolds (2 ^ 42) lane s signal k (signals v)
+
+-- Entry j of the c columns xs is v 0, …, v (c - 1)
+abbrev pub ColumnIs : (c : ℕ) → (xs : List (List Float)) → (j : ℕ) → (v : ℕ → Float) → Type 0
+ColumnIs c xs j v = (d : ℕ) → d <ℕ c → at (row xs d) j ≡ v d
+
+abbrev pub ColumnHolds : (n c : ℕ) → (xs : List (List Float)) → (j : ℕ) → (v : ℕ → Float) → Type 0
+ColumnHolds n c xs j v = (d : ℕ) → d <ℕ c → Size n (at (row xs d) j) × (at (row xs d) j ≡ v d)
+
+-- As `SideIs`, for the entries j of columns
+abbrev pub CellIs : (c s : ℕ) → (good : List Float → Type 0) → (gives signals : List Float → ℕ → Float)
+    → (u flux signal : List (List Float)) → (j : ℕ) → (v : List Float) → Type 0
+CellIs c s good gives signals u flux signal j v =
+    good v × ColumnIs c u j (at v) × ColumnHolds (2 ^ 42) c flux j (gives v) × ColumnHolds (2 ^ 42) s signal j (signals v)
+
+-- A number of lanes for a block of 64 faces
+abbrev pub Divides : ℕ → Type 0
+Divides w = (1 ≤ w) × (w ≤ 8) × (64 / w * w ≡ 64)
+
+-- The largest of 0 and f 0, …, f (m - 1), compared one after the other
+unfoldable pub top_run : (f : ℕ → Float) → (m : ℕ) → Float
+top_run f zero = zero_f
+top_run f (suc m) = larger_ieee (top_run f m) (f m)
+
+-- First order: the states at the left and at the right side of the n + 1 faces of n cells
+abbrev pub left_of : (outside : (near far : List Float) → List Float) → (n : ℕ) → (u : List (List Float)) → ℕ → List Float
+left_of outside n u = before (outside (row u 0) (row u (n - 1))) (row u)
+
+abbrev pub right_of : (outside : (near far : List Float) → List Float) → (n : ℕ) → (u : List (List Float)) → ℕ → List Float
+right_of outside n u = until (outside (row u (n - 1)) (row u 0)) (row u) n
+
+-- The speeds of the first m faces are small
+abbrev pub SpeedsAre : (speed : List Float → List Float → Float) → (l r : ℕ → List Float) → (m : ℕ) → Type 0
+SpeedsAre speed l r m = (i : ℕ) → i <ℕ m → Size (2 ^ 42) (speed (l i) (r i))

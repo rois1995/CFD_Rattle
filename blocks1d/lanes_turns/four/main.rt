@@ -1,0 +1,14 @@
+#![targets("x86_64-linux")]
+
+use std::hint::black_box;
+use std::marker::PhantomData;
+use std::simd::Simd;
+
+use blocks1d_lanes::{Blocks, Fast};
+use blocks1d_lanes_turns::{line, work};
+
+/// The expected number was computed outside Rattle (numpy). `black_box` hides the size from the compiler.
+#[total]
+fn main() -> u8 {
+    if work(&Fast { space: line(), loops: Blocks::<1, 4, Simd<f64, 4>> { lanes: PhantomData } }, black_box(4096)) == 6272735946900083006 { 0 } else { 1 }
+}

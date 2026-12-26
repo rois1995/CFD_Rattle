@@ -1,0 +1,14 @@
+#![targets("x86_64-linux")]
+
+use std::hint::black_box;
+
+use blocks1d_core::Rusanov;
+use blocks1d_face_lanes::{Once, work_gas};
+use blocks1d_gas::Gas;
+
+/// The expected number was computed outside Rattle. `black_box` hides the size from the compiler.
+#[total]
+fn main() -> u8 {
+    if work_gas(&Rusanov { model: Gas { gamma: 1.4 } }, &Once {}, black_box(4096), 12000)
+        == 17364134358206346188 { 0 } else { 1 }
+}

@@ -1,0 +1,112 @@
+-- Two runs from the same start with the same formulas are the same run.
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌ as ◌<ℕ◌, ◌≤◌
+from std.Bool use Bool, false, true, true≢false
+from std.List use List
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs use larger_ieee
+from Rattle.blocks1d_scheme.specs use EulerOf, Float, State, at, mix_ieee, row, zero_f
+from Rattle.blocks1d_scheme.specs.Blocks use Runs, Stages, before, top_side, until
+from Rattle.blocks1d_same.specs use SameCell, SameCells
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- ---- Faces
+
+pub same_before : (c n : ℕ) (a b : List Float) (f g : ℕ → List Float) → SameCell c a b → ((i : ℕ) → i <ℕ n → SameCell c (f i) (g i))
+    → (i : ℕ) → i <ℕ suc n → SameCell c (before a f i) (before b g i)
+unfolding before
+same_before c n a b f g out same zero lt = out
+same_before c n a b f g out same (suc i) lt = same i (omega lt)
+
+pub same_until : (c n : ℕ) (a b : List Float) (f g : ℕ → List Float) → SameCell c a b → ((i : ℕ) → i <ℕ n → SameCell c (f i) (g i))
+    → (i : ℕ) → SameCell c (until a f n i) (until b g n i)
+unfolding until
+same_until c zero a b f g out same i = out
+same_until c (suc n) a b f g out same zero = same zero (omega tt)
+same_until c (suc n) a b f g out same (suc i) = same_until c n a b (λ j. f (suc j)) (λ j. g (suc j)) out (λ j lt. same (suc j) (omega lt)) i
+
+pub same_top : (speed : List Float → List Float → Float) (l r l' r' : ℕ → List Float) (m : ℕ)
+    → ((i : ℕ) → i <ℕ m → speed (l i) (r i) ≡ speed (l' i) (r' i)) → top_side speed l r m ≡ top_side speed l' r' m
+unfolding top_side
+same_top speed l r l' r' zero same = refl
+same_top speed l r l' r' (suc m) same = ap₂ larger_ieee (same_top speed l r l' r' m (λ i lt. same i (omega lt))) (same m omega)
+
+-- ---- One step, then all steps
+
+abbrev pub NewLocal : (c n : ℕ) → (new : State → ℕ → ℕ → Float) → Type 0
+NewLocal c n new = (u v : State) → SameCells c n u v → (i j : ℕ) → i <ℕ n → j <ℕ c → new u i j ≡ new v i j
+
+same_euler : (c n : ℕ) (new : State → ℕ → ℕ → Float) → NewLocal c n new → (u v e d : State) → SameCells c n u v
+    → EulerOf c n new u e → EulerOf c n new v d → SameCells c n e d
+same_euler c n new local u v e d same e_is d_is i i_in j j_in = e_is i i_in j j_in ∙ local u v same i j i_in j_in ∙ sym (d_is i i_in j j_in)
+
+pub same_stages : (c n : ℕ) (new : State → ℕ → ℕ → Float) (good : State → Type 0) (a b : ℕ → Float) → NewLocal c n new
+    → (m : ℕ) (u v w x : State) → SameCells c n u v → Stages c n new good a b m u w → Stages c n new good a b m v x → SameCells c n w x
+unfolding Stages
+same_stages c n new good a b local zero u v w x same left right = same_euler c n new local u v w x same left right
+same_stages c n new good a b local (suc m) u v w x same (w', e, left, _, e_is, w_is) (x', d, right, _, d_is, x_is) =
+    let old = same_stages c n new good a b local m u v w' x' same left right in
+    let new_same = same_euler c n new local w' x' e d old e_is d_is in
+    λ i i_in j j_in.
+      w_is i i_in j j_in
+        ∙ ap₂ (mix_ieee (a m) (b m)) (same i i_in j j_in) (new_same i i_in j j_in)
+        ∙ sym (x_is i i_in j j_in)
+
+mod _ (c n : ℕ) (good : State → Type 0) (step : Float → State → State → Type 0) (wave : State → Float) (before_end : Float → Bool)
+    (lam time : Float → Float → Float)
+    (wave_same : (u v : State) → SameCells c n u v → wave u ≡ wave v)
+    (step_same : (k : Float) (u v w x : State) → SameCells c n u v → step k u w → step k v x → SameCells c n w x)
+    (t0 : Float) (u0 : State) where
+  -- After the same number of steps
+  runs_level : (m : ℕ) (t s : Float) (u v : State) → Runs good step wave before_end lam time m t0 u0 t u
+      → Runs good step wave before_end lam time m t0 u0 s v → (t ≡ s) × SameCells c n u v
+  unfolding Runs
+  runs_level zero t s u v (t_is, u_is) (s_is, v_is) =
+      (t_is ∙ sym s_is, λ i _ j _. ap (λ z. at (row z i) j) (u_is ∙ sym v_is))
+  runs_level (suc m) t s u v (t', u', left, _, _, t_is, u_step) (s', v', right, _, _, s_is, v_step) =
+      let (time_same, same) = runs_level m t' s' u' v' left right in
+      let wave_is = wave_same u' v' same in
+      ( t_is ∙ ap₂ time time_same wave_is ∙ sym s_is,
+        step_same (lam t' (wave u')) u' v' u v same u_step (subst (λ z. step z v' v) (sym (ap₂ lam time_same wave_is)) v_step) )
+
+  -- A longer run was before the end time after m steps.
+  part_of : (m d : ℕ) (t : Float) (u : State) → Runs good step wave before_end lam time (suc (m + d)) t0 u0 t u
+      → (t' : Float) × (u' : State) × Runs good step wave before_end lam time m t0 u0 t' u' × (before_end t' ≡ true)
+  unfolding Runs
+  part_of m zero t u (t', u', left, _, going, _, _) =
+      (t', u', subst (λ z. Runs good step wave before_end lam time z t0 u0 t' u') {x = m + zero} {y = m} (omega tt) left, going)
+  part_of m (suc d) t u (t', u', left, _, _, _, _) =
+      part_of m d t' u' (subst (λ z. Runs good step wave before_end lam time z t0 u0 t' u') {x = m + suc d} {y = suc (m + d)} (omega tt) left)
+
+  not_longer : (m d : ℕ) (t s : Float) (u v : State) → Runs good step wave before_end lam time m t0 u0 t u
+      → Runs good step wave before_end lam time (suc (m + d)) t0 u0 s v → before_end t ≡ false → ⊥
+  not_longer m d t s u v left right done =
+      let (t', u', part, going) = part_of m d s v right in
+      let (same, _) = runs_level m t t' u u' left part in
+      true≢false (sym going ∙ ap before_end (sym same) ∙ done)
+
+  -- Both runs are at the end.
+  pub same_runs : (m m' : ℕ) (t s : Float) (u v : State) → Runs good step wave before_end lam time m t0 u0 t u
+      → Runs good step wave before_end lam time m' t0 u0 s v → before_end t ≡ false → before_end s ≡ false
+      → SameCells c n u v × (t ≡ s) × (m ≡ m')
+  same_runs m m' t s u v left right t_done s_done =
+      elim (order m m') [
+      | inl is ↦
+          let (time_same, same) = runs_level m t s u v left (subst (λ z. Runs good step wave before_end lam time z t0 u0 s v) (sym is) right) in
+          (same, time_same, is)
+      | inr (inl (d, is)) ↦
+          absurd (not_longer m d t s u v left (subst (λ z. Runs good step wave before_end lam time z t0 u0 s v) is right) t_done)
+      | inr (inr (d, is)) ↦
+          absurd (not_longer m' d s t v u right (subst (λ z. Runs good step wave before_end lam time z t0 u0 t u) is left) s_done)
+      ]
+    where
+      order : (m m' : ℕ) → (m ≡ m') ⊎ (((d : ℕ) × (m' ≡ suc (m + d))) ⊎ ((d : ℕ) × (m ≡ suc (m' + d))))
+      order zero zero = inl refl
+      order zero (suc m') = inr (inl (m', omega tt))
+      order (suc m) zero = inr (inr (m, omega tt))
+      order (suc m) (suc m') =
+          elim (order m m') [
+          | inl is ↦ inl (ap suc is)
+          | inr (inl (d, is)) ↦ inr (inl (d, omega is))
+          | inr (inr (d, is)) ↦ inr (inr (d, omega is))
+          ]

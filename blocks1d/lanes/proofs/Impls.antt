@@ -1,0 +1,29 @@
+-- The laws of the solver with other loops are the laws of the solver: nothing is proved again.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌
+from std.List use List
+from std.Path use ◌≡◌
+from Rattle.blocks1d_scheme.crate.declarations {𝓁} use Space-Members
+from Rattle.blocks1d_lanes.crate.declarations {𝓁} use Loops-Members
+from Rattle.blocks1d_lanes.specs use EachSize, Float, at, less, real, row, times, total, zero_r, ℝ
+from Rattle.blocks1d_lanes.types use Fast
+
+mod _ (C : ℕ) (S L : Type 0) (S-Space : Space-Members S C) (L-Loops : Loops-Members L C S S-Space) where
+  pub impl-Space-C-for-Fast-S-L-small : (it : Fast S L) (n : ℕ) (u : List (List Float))
+      → S-Space.good it.space n u → (i : ℕ) → i < n → EachSize 1024 C (row u i)
+  impl-Space-C-for-Fast-S-L-small it = S-Space.small it.space
+
+  pub impl-Space-C-for-Fast-S-L-balance : (it : Fast S L) (n : ℕ) (k : ℝ) (u : List (List Float)) (c : ℕ) → S-Space.good it.space n u
+      → total n (λ i. times (S-Space.width it.space i) (S-Space.exact it.space n k u c i))
+        ≡ less (total n (λ i. times (S-Space.width it.space i) (real (at (row u i) c)))) (times k (S-Space.net it.space n u c))
+  impl-Space-C-for-Fast-S-L-balance it = S-Space.balance it.space
+
+  pub impl-Space-C-for-Fast-S-L-kept : (it : Fast S L) (n : ℕ) (u : List (List Float)) (c : ℕ)
+      → S-Space.closed it.space → S-Space.net it.space n u c ≡ zero_r
+  impl-Space-C-for-Fast-S-L-kept it = S-Space.kept it.space
+
+  pub impl-Space-C-for-Fast-S-L-steady : (it : Fast S L) (n : ℕ) (k : ℝ) (u : List (List Float)) (v : List Float) (c i : ℕ)
+      → S-Space.good it.space n u → ((j : ℕ) → j < n → row u j ≡ v) → i < n
+      → S-Space.exact it.space n k u c i ≡ real (at v c)
+  impl-Space-C-for-Fast-S-L-steady it = S-Space.steady it.space

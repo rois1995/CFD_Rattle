@@ -1,0 +1,156 @@
+-- Reading and writing lanes, columns and groups of W entries. No lemma here knows a flux.
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌<◌ as ◌<ℕ◌, ◌≤◌
+from native.List use drop, get_elem?, get_elem?-eq-get_or, get_or-drop, get_or-set-ne, get_or-set_same, get_or-take, length, set, take
+use native.Nat as Nat
+from RattleFloats.Ieee use Float
+use RattleIeee.Compare as Compare
+from Rattle.core.specs.Numbers.Simd use all, zip_with
+from std.Bool use Bool, false, true, true≢false, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use upto
+from Rattle.blocks1d_lanes.specs.Blocks use ColumnHolds, ColumnIs, LaneHolds, LaneIs, Size, at, row, zero_f
+from Rattle.blocks1d_lanes.specs.Lemmas.Top use either
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub at_seen : (xs : List Float) (i : ℕ) {x : Float} → get_elem? xs i ≡ some x → at xs i ≡ x
+at_seen [] zero is = grind is
+at_seen [] (suc i) is = grind is
+at_seen (y ∷ ys) zero is = grind is
+at_seen (y ∷ ys) (suc i) is = at_seen ys i is
+
+pub row_seen : (u : List (List Float)) (i : ℕ) {x : List Float} → get_elem? u i ≡ some x → row u i ≡ x
+row_seen [] zero is = grind is
+row_seen [] (suc i) is = grind is
+row_seen (y ∷ ys) zero is = grind is
+row_seen (y ∷ ys) (suc i) is = row_seen ys i is
+
+set_seen : {V : Type 0} (xs : List V) (c : ℕ) (v x : V) → get_elem? (set xs c v) c ≡ some x → v ≡ x
+set_seen [] zero v x is = grind is
+set_seen [] (suc c) v x is = grind is
+set_seen (y ∷ ys) zero v x is = grind is
+set_seen (y ∷ ys) (suc c) v x is = set_seen ys c v x is
+
+set_unseen : {V : Type 0} (xs : List V) (c j : ℕ) (v : V) → j <ℕ c → get_elem? (set xs c v) j ≡ get_elem? xs j
+set_unseen [] c j v lt = refl
+set_unseen (y ∷ ys) zero j v lt = absurd (omega lt)
+set_unseen (y ∷ ys) (suc c) zero v lt = refl
+set_unseen (y ∷ ys) (suc c) (suc j) v lt = set_unseen ys c j v (omega lt)
+
+-- One more lane vector in an array
+pub set_lane : {V : Type 0} (P : ℕ → V → Type 0) (xs : List V) (c : ℕ) (v : V) → P c v
+    → ((j : ℕ) (x : V) → j <ℕ c → get_elem? xs j ≡ some x → P j x)
+    → (j : ℕ) (x : V) → j <ℕ suc c → get_elem? (set xs c v) j ≡ some x → P j x
+set_lane P xs c v here before j x lt is =
+    elim (Nat.eq-or-lt_of_le {n = j} {m = c} (omega lt)) [
+    | inl same ↦
+        let v_is = set_seen xs c v x (subst (λ z. get_elem? (set xs c v) z ≡ some x) same is) in
+        subst (P j) v_is (subst (λ z. P z v) (sym same) here)
+    | inr less ↦ before j x less (sym (set_unseen xs c j v less) ∙ is)
+    ]
+
+-- One changed row of an array: a property of all rows
+pub set_row : (P : ℕ → List Float → Type 0) (xs : List (List Float)) (d : ℕ) (v : List Float) → d <ℕ length xs → P d v
+    → ((j : ℕ) → P j (row xs j)) → (j : ℕ) → P j (row (set xs d v) j)
+set_row P xs d v inside here before j =
+    elim (either j d) [
+    | inl less ↦ subst (P j) (sym (get_or-set-ne xs d j v [] (λ same. absurd (omega (less, same))))) (before j)
+    | inr more ↦
+        elim (Nat.eq-or-lt_of_le {n = d} {m = j} more) [
+        | inl same ↦ subst (λ z. P z (row (set xs d v) z)) same (subst (P d) (sym (get_or-set_same xs d v [] inside)) here)
+        | inr less ↦ subst (P j) (sym (get_or-set-ne xs d j v [] (λ same. absurd (omega (less, same))))) (before j)
+        ]
+    ]
+
+-- W more entries: the old ones stay, the new ones are the lanes.
+pub next_group : (P : ℕ → Type 0) (i W : ℕ)
+    → ((k : ℕ) → k <ℕ i → P k) → ((k : ℕ) → k <ℕ W → P (i + k))
+    → (k : ℕ) → k <ℕ i + W → P k
+next_group P i W before new k lt =
+    elim (either k i) [
+    | inl less ↦ before k less
+    | inr more ↦ subst P (Nat.add-sub_of_le more) (new (k - i) (omega (lt, more)))
+    ]
+
+pub group_end : (b W : ℕ) → suc b * W ≡ b * W + W
+group_end b W = Nat.suc-mul b W
+
+-- Group b of q groups is inside.
+pub group_in : (b q W : ℕ) → b <ℕ q → b * W + W ≤ q * W
+group_in b q W lt =
+    let most : suc b * W ≤ q * W = Nat.mul-le-mul_right W (omega lt) in
+    omega (most, group_end b W)
+
+pub group_whole : (b q W : ℕ) → b ≤ q → b * W ≤ q * W
+group_whole b q W le = Nat.mul-le-mul_right W le
+
+-- All whole groups of r entries: fewer than W entries are left.
+pub whole_groups : (r W : ℕ) → 1 ≤ W → (r / W * W ≤ r) × (r <ℕ r / W * W + W)
+whole_groups r W one = (Nat.div-mul-le_self r W, Nat.lt-div-mul-add (omega one))
+
+-- One group less
+pub last_groups : (r W q : ℕ) → 1 ≤ W → 2 * W ≤ r → q ≡ r / W - 1 → (q * W + W ≤ r) × (r <ℕ q * W + W + W)
+last_groups r W q one two q_is =
+    let some : 1 ≤ r / W = (Nat.le-div_iff_mul-le {k = W} {x = 1} {y = r} (omega one)).1 (omega two) in
+    let all : r / W * W ≡ q * W + W = ap (λ z. z * W) {x = r / W} {y = suc q} (omega (some, q_is)) ∙ group_end q W in
+    let (low, high) = whole_groups r W one in
+    (omega (low, all), omega (high, all))
+
+-- The next loop index times W
+pub group_next : (n b W : ℕ) → n ≡ suc b → n * W ≡ b * W + W
+group_next n b W is = ap (λ z. z * W) is ∙ group_end b W
+
+-- ---- From lanes to columns and back
+
+pub some_at : {V : Type 0} (xs : List V) (d : ℕ) → d <ℕ length xs → (x : V) × (get_elem? xs d ≡ some x)
+some_at [] d lt = absurd (omega lt)
+some_at (y ∷ ys) zero lt = (y, refl)
+some_at (y ∷ ys) (suc d) lt = some_at ys d (omega lt)
+
+mod _ {V : Type 0} (lane : V → ℕ → Float) (c : ℕ) (xs : List V) (k : ℕ) (m : List (List Float)) (j : ℕ) where
+  pub lane_of : (v : ℕ → Float) → LaneIs lane c xs k (λ d. at (row m d) j) → ColumnIs c m j v → LaneIs lane c xs k v
+  lane_of v got col d x d_in seen = got d x d_in seen ∙ col d d_in
+
+  pub lane_held : (n : ℕ) (v : ℕ → Float) → LaneIs lane c xs k (λ d. at (row m d) j) → ColumnHolds n c m j v → LaneHolds n lane c xs k v
+  lane_held n v got col d x d_in seen =
+      let is = got d x d_in seen in
+      let (small, same) = col d d_in in
+      (subst (Size n) (sym is) small, is ∙ same)
+
+  pub column_held : (n : ℕ) (v : ℕ → Float) → length xs ≡ c → LaneIs lane c xs k (λ d. at (row m d) j) → LaneHolds n lane c xs k v → ColumnHolds n c m j v
+  column_held n v len put made d d_in =
+      let (x, seen) = some_at xs d (omega (d_in, len)) in
+      let is = put d x d_in seen in
+      let (small, same) = made d x d_in seen in
+      (subst (Size n) is small, sym is ∙ same)
+
+pub column_kept : (n c : ℕ) (old new : List (List Float)) (j : ℕ) (v : ℕ → Float)
+    → ((d : ℕ) → d <ℕ c → at (row new d) j ≡ at (row old d) j) → ColumnHolds n c old j v → ColumnHolds n c new j v
+column_kept n c old new j v same held d d_in =
+    let (small, is) = held d d_in in
+    (subst (Size n) (sym (same d d_in)) small, same d d_in ∙ is)
+
+-- ---- Four lanes
+
+pub part_four : (xs part r : List Float) (i : ℕ) → part ≡ drop i (take (i + 4) xs) → r ≡ take 4 part
+    → (k : ℕ) → k <ℕ 4 → at r k ≡ at xs (i + k)
+part_four xs part r i part_is r_is k lt =
+    ap (λ z. at z k) r_is
+    ∙ get_or-take 4 part k zero_f lt
+    ∙ ap (λ z. at z k) part_is
+    ∙ get_or-drop i (take (i + 4) xs) k zero_f
+    ∙ get_or-take (i + 4) xs (i + k) zero_f (omega lt)
+
+and_split : (x y : Bool) → (x && y) ≡ true → (x ≡ true) × (y ≡ true)
+and_split true y is = (refl, is)
+and_split false y is = absurd (true≢false (sym is))
+
+pub all_le : (a b : List Float) → length a ≡ length b → all (zip_with Compare.le a b) ≡ true
+    → (k : ℕ) → k <ℕ length a → Compare.le (at a k) (at b k) ≡ true
+unfolding std.List.zip_with
+all_le [] _ _ _ k lt = absurd (omega lt)
+all_le (x ∷ xs) [] len _ k lt = absurd (omega len)
+all_le (x ∷ xs) (y ∷ ys) len is zero lt = (and_split _ _ is).0
+all_le (x ∷ xs) (y ∷ ys) len is (suc k) lt = all_le xs ys (omega len) (and_split _ _ is).1 k (omega lt)

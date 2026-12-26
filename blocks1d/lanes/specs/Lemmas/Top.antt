@@ -1,0 +1,293 @@
+-- The largest of 0 and some f64 numbers does not depend on the order of the comparisons.
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64, down, fin, fits, inf, level, nan, up
+from RattleFloats.Proofs.Bounds use T_of_true
+from RattleFloats.Proofs.Compare use eq_iff, lt_iff
+from RattleFloats.Proofs.Fractions use //_mono, zero-//
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use IsFinite, val
+use RattleIeee.Compare as Compare
+from RattleIntegers.Integer use negsuc, pos, ℤ
+from RattleSep.Proofs.Ieee.Class use fits→Proper
+use native.Nat as Nat
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use 𝟘, ◌//◌, ◌<◌, ◌≤◌
+from reals.Rational.RatLaws use ≤_antisymm, ≤_dec
+from std.Bool use Bool, cond, false, true, true≢false
+from std.List use List
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_scheme.specs.Blocks use top_side
+from Rattle.blocks1d_lanes.specs.Blocks use Size, larger_ieee, top_run, zero_f
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub either : (j m : ℕ) → (j <ℕ m) ⊎ (m ≤ℕ j)
+either j zero = inr (omega tt)
+either zero (suc m) = inl (omega tt)
+either (suc j) (suc m) = elim (either j m) [ inl less ↦ inl (omega less) | inr more ↦ inr (omega more) ]
+
+-- ---- One spelling: two f64 numbers above 0 with the same value are the same number
+
+odd_even : (m k : ℕ) → m % 2 ≡ 1 → m ≡ k * 2 → ⊥
+odd_even m k odd is = omega (odd, is)
+
+odd_same : (m n k l : ℕ) → m % 2 ≡ 1 → n % 2 ≡ 1 → m * 2 ^ k ≡ n * 2 ^ l → (m ≡ n) × (k ≡ l)
+odd_same m n zero zero _ _ is = (omega is, refl)
+odd_same m n zero (suc l) m_odd _ is =
+    absurd (odd_even m (n * 2 ^ l) m_odd (omega (is, ap (λ z. n * z) (Nat.pow-suc 2 l))))
+odd_same m n (suc k) zero _ n_odd is =
+    absurd (odd_even n (m * 2 ^ k) n_odd (omega (is, ap (λ z. m * z) (Nat.pow-suc 2 k))))
+odd_same m n (suc k) (suc l) m_odd n_odd is =
+    let (same, less) = odd_same m n k l m_odd n_odd
+          (omega (is, ap (λ z. m * z) (Nat.pow-suc 2 k), ap (λ z. n * z) (Nat.pow-suc 2 l))) in
+    (same, ap suc less)
+
+power_same : (m n : ℕ) (e d : ℤ) → m % 2 ≡ 1 → n % 2 ≡ 1 → m * up e * down d ≡ n * up d * down e → (m ≡ n) × (e ≡ d)
+power_same m n (pos k) (pos l) m_odd n_odd is =
+    let (a, b) = odd_same m n k l m_odd n_odd (omega is) in (a, ap pos b)
+power_same m n (pos k) (negsuc l) m_odd n_odd is =
+    absurd (odd_even n (m * 2 ^ k * 2 ^ l) n_odd (omega (is, ap (λ z. m * 2 ^ k * z) (Nat.pow-suc 2 l))))
+power_same m n (negsuc k) (pos l) m_odd n_odd is =
+    absurd (odd_even m (n * 2 ^ l * 2 ^ k) m_odd (omega (is, ap (λ z. n * 2 ^ l * z) (Nat.pow-suc 2 k))))
+power_same m n (negsuc k) (negsuc l) m_odd n_odd is =
+    let (a, b) = odd_same m n (suc l) (suc k) m_odd n_odd (omega is) in (a, ap negsuc (omega b))
+
+below_zero : (m : ℕ) (e : ℤ) → 𝟘 < val (fin true m e) → ⊥
+unfolding val
+below_zero m e above =
+    let nonneg : 𝟘 ≤ (m * up e) // down e = subst (λ z. z ≤ (m * up e) // down e) (zero-// (down e)) (//_mono 0 (m * up e) (down e) omega) in
+    lin (above & nonneg) (reify atom) unfold follows in tt
+
+none_above : (s : Bool) (e : ℤ) → 𝟘 < val (fin s zero e) → ⊥
+unfolding val
+none_above true e above = below_zero zero e above
+none_above false e above =
+    let is : (zero * up e) // down e ≡ 𝟘 = ap (λ z. z // down e) (omega tt) ∙ zero-// (down e) in
+    lin (above & is) (reify atom) unfold follows in tt
+
+pub same_float : (x y : Float) → T (fits binary64 x) → T (fits binary64 y) → IsFinite x → IsFinite y
+    → 𝟘 < val x → val x ≡ val y → x ≡ y
+same_float (fin true m e) y _ _ _ _ above _ = absurd (below_zero m e above)
+same_float x (fin true n d) _ _ _ _ above is = absurd (below_zero n d (subst (λ z. 𝟘 < z) is above))
+same_float (fin false zero e) y _ _ _ _ above _ = absurd (none_above false e above)
+same_float x (fin false zero d) _ _ _ _ above is = absurd (none_above false d (subst (λ z. 𝟘 < z) is above))
+same_float (fin false (suc m) e) (fin false (suc n) d) x_fits y_fits _ _ above is =
+    let m_odd = (fits→Proper binary64 false m e x_fits).0 in
+    let n_odd = (fits→Proper binary64 false n d y_fits).0 in
+    let test = (eq_iff (fin false (suc m) e) (fin false (suc n) d) tt tt).1 is in
+    let (a, b) = power_same (suc m) (suc n) e d m_odd n_odd (grind_qf test) in
+    ap₂ (fin false) a b
+same_float (inf _) _ _ _ never _ _ _ = absurd never
+same_float (nan _ _ _) _ _ _ never _ _ _ = absurd never
+same_float _ (inf _) _ _ _ never _ _ = absurd never
+same_float _ (nan _ _ _) _ _ _ never _ _ = absurd never
+
+-- ---- One comparison
+
+pub larger_is : (a b : Float) → IsFinite a → IsFinite b
+    → ((larger_ieee a b ≡ a) × (val b ≤ val a)) ⊎ ((larger_ieee a b ≡ b) × (val a < val b))
+larger_is a b a_fin b_fin = by_test (Compare.lt a b) refl
+  where
+    by_test : (t : Bool) → Compare.lt a b ≡ t
+        → ((larger_ieee a b ≡ a) × (val b ≤ val a)) ⊎ ((larger_ieee a b ≡ b) × (val a < val b))
+    by_test true is = inr (ap (λ t. cond t b a) is, (lt_iff a b a_fin b_fin).0 (T_of_true _ is))
+    by_test false is =
+        elim (≤_dec (val b) (val a)) [
+        | inl le ↦ inl (ap (λ t. cond t b a) is, le)
+        | inr less ↦ absurd (subst T is ((lt_iff a b a_fin b_fin).1 less))
+        ]
+
+zero_val : val zero_f ≡ 𝟘
+unfolding val
+zero_val = zero-// 1
+
+abbrev Larger : (a b : Float) → Type 0
+Larger a b = ((larger_ieee a b ≡ a) × (val b ≤ val a)) ⊎ ((larger_ieee a b ≡ b) × (val a < val b))
+
+three : (a b c : Float) → Larger a b → Larger b c → Larger a c
+    → larger_ieee (larger_ieee a b) c ≡ larger_ieee a (larger_ieee b c)
+three a b c (inl (ab, _)) (inl (bc, _)) (inl (ac, _)) =
+    ap (λ z. larger_ieee z c) ab ∙ ac ∙ sym ab ∙ ap (larger_ieee a) (sym bc)
+three a b c (inl (_, ab)) (inl (_, bc)) (inr (_, ac)) = absurd (lin (ab & bc & ac) (reify atom) unfold follows in tt)
+three a b c (inl (ab, _)) (inr (bc, _)) _ = ap (λ z. larger_ieee z c) ab ∙ ap (larger_ieee a) (sym bc)
+three a b c (inr (ab, _)) (inl (bc, _)) _ = ap (λ z. larger_ieee z c) ab ∙ bc ∙ sym ab ∙ ap (larger_ieee a) (sym bc)
+three a b c (inr (ab, _)) (inr (bc, _)) (inr (ac, _)) =
+    ap (λ z. larger_ieee z c) ab ∙ bc ∙ sym ac ∙ ap (larger_ieee a) (sym bc)
+three a b c (inr (_, ab)) (inr (_, bc)) (inl (_, ac)) = absurd (lin (ab & bc & ac) (reify atom) unfold follows in tt)
+
+pub larger_assoc : (a b c : Float) → IsFinite a → IsFinite b → IsFinite c
+    → larger_ieee (larger_ieee a b) c ≡ larger_ieee a (larger_ieee b c)
+larger_assoc a b c a_fin b_fin c_fin =
+    three a b c (larger_is a b a_fin b_fin) (larger_is b c b_fin c_fin) (larger_is a c a_fin c_fin)
+
+-- ---- The largest of 0 and the first m numbers of f
+
+-- t is 0 or one of the numbers above 0
+abbrev pub Among : (f : ℕ → Float) → (m : ℕ) → (t : Float) → Type 0
+Among f m t = (t ≡ zero_f) ⊎ ((𝟘 < val t) × (j : ℕ) × (j <ℕ m) × (t ≡ f j))
+
+abbrev pub Above : (f : ℕ → Float) → (m : ℕ) → (t : Float) → Type 0
+Above f m t = (j : ℕ) → j <ℕ m → val (f j) ≤ val t
+
+abbrev pub Finite : (f : ℕ → Float) → (m : ℕ) → Type 0
+Finite f m = (j : ℕ) → j <ℕ m → IsFinite (f j)
+
+pub among_nonneg : (f : ℕ → Float) (m : ℕ) (t : Float) → Among f m t → 𝟘 ≤ val t
+among_nonneg f m t (inl is) = subst (λ z. 𝟘 ≤ z) (sym (ap val is ∙ zero_val)) (lin tt (reify atom) unfold follows in tt)
+among_nonneg f m t (inr (above, _, _, _)) = lin above (reify atom) unfold follows in tt
+
+pub among_finite : (f : ℕ → Float) (m : ℕ) (t : Float) → Finite f m → Among f m t → IsFinite t
+among_finite f m t all (inl is) = subst IsFinite (sym is) tt
+among_finite f m t all (inr (_, j, lt, is)) = subst IsFinite (sym is) (all j lt)
+
+pub among_size : (n : ℕ) (f : ℕ → Float) (m : ℕ) (t : Float) → Size n zero_f → ((j : ℕ) → j <ℕ m → Size n (f j)) → Among f m t → Size n t
+among_size n f m t none all (inl is) = subst (Size n) (sym is) none
+among_size n f m t none all (inr (_, j, lt, is)) = subst (Size n) (sym is) (all j lt)
+
+pub among_more : (f : ℕ → Float) (m n : ℕ) (t : Float) → m ≤ℕ n → Among f m t → Among f n t
+among_more f m n t le (inl is) = inl is
+among_more f m n t le (inr (above, j, lt, is)) = inr (above, j, omega (lt, le), is)
+
+-- One more number x = f i
+pub larger_among : (f : ℕ → Float) (m i : ℕ) (t x : Float) → IsFinite t → IsFinite x → i <ℕ m → x ≡ f i → Among f m t
+    → Among f m (larger_ieee t x)
+larger_among f m i t x t_fin x_fin lt is old =
+    elim (larger_is t x t_fin x_fin) [
+    | inl (same, _) ↦ subst (Among f m) (sym same) old
+    | inr (same, less) ↦
+        let nonneg = among_nonneg f m t old in
+        subst (Among f m) (sym same) (inr (lin (nonneg & less) (reify atom) unfold follows in tt, i, lt, is))
+    ]
+
+pub larger_above : (t x : Float) → IsFinite t → IsFinite x
+    → (val t ≤ val (larger_ieee t x)) × (val x ≤ val (larger_ieee t x))
+larger_above t x t_fin x_fin =
+    elim (larger_is t x t_fin x_fin) [
+    | inl (same, le) ↦
+        subst (λ z. (val t ≤ val z) × (val x ≤ val z)) (sym same) (lin tt (reify atom) unfold follows in tt, le)
+    | inr (same, less) ↦
+        subst (λ z. (val t ≤ val z) × (val x ≤ val z)) (sym same)
+          (lin less (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+    ]
+
+pub run_is : (f : ℕ → Float) (m : ℕ) → Finite f m → Among f m (top_run f m) × Above f m (top_run f m)
+unfolding top_run
+run_is f zero all = (inl refl, λ j lt. absurd (omega lt))
+run_is f (suc m) all =
+    let (old, high) = run_is f m (λ j lt. all j (omega lt)) in
+    let t_fin = among_finite f m _ (λ j lt. all j (omega lt)) old in
+    let x_fin = all m omega in
+    let (up_t, up_x) = larger_above (top_run f m) (f m) t_fin x_fin in
+    ( larger_among f (suc m) m _ _ t_fin x_fin omega refl (among_more f m (suc m) _ omega old),
+      λ j lt.
+        elim (Nat.eq-or-lt_of_le {n = j} {m = m} (omega lt)) [
+        | inl is ↦ subst (λ z. val (f z) ≤ val (larger_ieee (top_run f m) (f m))) (sym is) up_x
+        | inr less ↦ let before = high j less in lin (before & up_t) (reify atom) unfold follows in tt
+        ] )
+
+pub run_finite : (f : ℕ → Float) (m : ℕ) → Finite f m → IsFinite (top_run f m)
+run_finite f m all = among_finite f m _ all (run_is f m all).0
+
+-- Only one f64 number is the largest.
+pub only_one : (f : ℕ → Float) (m : ℕ) (s t : Float) → Finite f m → ((j : ℕ) → j <ℕ m → T (fits binary64 (f j)))
+    → Among f m s → Above f m s → Among f m t → Above f m t → s ≡ t
+only_one f m s t all spelled (inl s_is) _ (inl t_is) _ = s_is ∙ sym t_is
+only_one f m s t all spelled (inl s_is) high (inr (above, j, lt, is)) _ =
+    let le = high j lt in
+    let zero_s = ap val s_is ∙ zero_val in
+    let same = ap val is in
+    absurd (lin (le & zero_s & same & above) (reify atom) unfold follows in tt)
+only_one f m s t all spelled (inr (above, j, lt, is)) _ (inl t_is) high =
+    let le = high j lt in
+    let zero_t = ap val t_is ∙ zero_val in
+    let same = ap val is in
+    absurd (lin (le & zero_t & same & above) (reify atom) unfold follows in tt)
+only_one f m s t all spelled (inr (above, j, j_in, s_is)) s_high (inr (_, k, k_in, t_is)) t_high =
+    let a = subst (λ z. val z ≤ val t) (sym s_is) (t_high j j_in) in
+    let b = subst (λ z. val z ≤ val s) (sym t_is) (s_high k k_in) in
+    same_float s t (subst (λ z. T (fits binary64 z)) (sym s_is) (spelled j j_in)) (subst (λ z. T (fits binary64 z)) (sym t_is) (spelled k k_in))
+      (subst IsFinite (sym s_is) (all j j_in)) (subst IsFinite (sym t_is) (all k k_in)) above (≤_antisymm _ _ a b)
+
+-- ---- Two parts: first m numbers, then k more
+
+larger_zero : (a : Float) → IsFinite a → 𝟘 ≤ val a → larger_ieee a zero_f ≡ a
+larger_zero a a_fin nonneg =
+    elim (larger_is a zero_f a_fin tt) [
+    | inl (is, _) ↦ is
+    | inr (_, less) ↦ let none = zero_val in absurd (lin (nonneg & less & none) (reify atom) unfold follows in tt)
+    ]
+
+pub run_more : (f : ℕ → Float) (m k : ℕ) → Finite f (m + k)
+    → larger_ieee (top_run f m) (top_run (λ j. f (m + j)) k) ≡ top_run f (m + k)
+unfolding top_run
+run_more f m zero all =
+    let old = run_is f m (λ j lt. all j (omega lt)) in
+    larger_zero (top_run f m) (run_finite f m (λ j lt. all j (omega lt))) (among_nonneg f m _ old.0)
+    ∙ ap (top_run f) {x = m} {y = m + zero} (omega tt)
+run_more f m (suc k) all =
+    sym (larger_assoc (top_run f m) (top_run (λ j. f (m + j)) k) (f (m + k))
+      (run_finite f m (λ j lt. all j (omega lt))) (run_finite (λ j. f (m + j)) k (λ j lt. all (m + j) (omega lt))) (all (m + k) omega))
+    ∙ ap (λ z. larger_ieee z (f (m + k))) (run_more f m k (λ j lt. all j (omega lt)))
+    ∙ ap (top_run f) {x = suc (m + k)} {y = m + suc k} (omega tt)
+
+pub run_ext : (f g : ℕ → Float) (m : ℕ) → ((j : ℕ) → j <ℕ m → f j ≡ g j) → top_run f m ≡ top_run g m
+unfolding top_run
+run_ext f g zero same = refl
+run_ext f g (suc m) same = ap₂ larger_ieee (run_ext f g m (λ j lt. same j (omega lt))) (same m omega)
+
+-- The largest speed of the solver is such a number.
+pub side_run : (speed : List Float → List Float → Float) (l r : ℕ → List Float) (m : ℕ)
+    → top_side speed l r m ≡ top_run (λ i. speed (l i) (r i)) m
+unfolding top_side top_run
+side_run speed l r zero = refl
+side_run speed l r (suc m) = ap (λ z. larger_ieee z (speed (l m) (r m))) (side_run speed l r m)
+
+-- ---- W largest numbers, one in each lane: t k is one of the numbers (or 0), and each number is below one of them.
+
+abbrev pub LaneTops : (w : ℕ) → (f : ℕ → Float) → (m : ℕ) → (t : ℕ → Float) → Type 0
+LaneTops w f m t =
+    ((k : ℕ) → k <ℕ w → Among f m (t k))
+      × ((j : ℕ) → j <ℕ m → (k : ℕ) × (k <ℕ w) × (val (f j) ≤ val (t k)))
+
+-- One more number in each lane
+pub tops_more : (w : ℕ) (f : ℕ → Float) (m : ℕ) (t x new : ℕ → Float) → Finite f (m + w)
+    → ((k : ℕ) → k <ℕ w → x k ≡ f (m + k)) → ((k : ℕ) → k <ℕ w → new k ≡ larger_ieee (t k) (x k))
+    → LaneTops w f m t → LaneTops w f (m + w) new
+tops_more w f m t x new all x_is new_is (among, above) =
+    ( λ k lt.
+        subst (Among f (m + w)) (sym (new_is k lt))
+          (larger_among f (m + w) (m + k) (t k) (x k) (t_fin k lt) (x_fin k lt) (omega lt) (x_is k lt)
+            (among_more f m (m + w) (t k) omega (among k lt))),
+      λ j lt.
+        elim (either j m) [
+        | inl less ↦
+            let (k, k_in, le) = above j less in
+            let up = subst (λ z. val (t k) ≤ val z) (sym (new_is k k_in)) (larger_above (t k) (x k) (t_fin k k_in) (x_fin k k_in)).0 in
+            (k, k_in, lin (le & up) (reify atom) unfold follows in tt)
+        | inr more ↦
+            let k_in : j - m <ℕ w = omega (lt, more) in
+            let up = subst (λ z. val (x (j - m)) ≤ val z) (sym (new_is (j - m) k_in)) (larger_above _ _ (t_fin (j - m) k_in) (x_fin (j - m) k_in)).1 in
+            (j - m, k_in, subst (λ z. val z ≤ val (new (j - m))) (x_is (j - m) k_in ∙ ap f (omega more)) up)
+        ] )
+  where
+    t_fin : (k : ℕ) → k <ℕ w → IsFinite (t k)
+    t_fin k lt = among_finite f m (t k) (λ j j_in. all j (omega j_in)) (among k lt)
+
+    x_fin : (k : ℕ) → k <ℕ w → IsFinite (x k)
+    x_fin k lt = subst IsFinite (sym (x_is k lt)) (all (m + k) (omega lt))
+
+-- The largest of the W numbers is the largest of all.
+pub tops_done : (w : ℕ) (f : ℕ → Float) (m : ℕ) (t : ℕ → Float) → Finite f m → ((j : ℕ) → j <ℕ m → T (fits binary64 (f j)))
+    → LaneTops w f m t → top_run t w ≡ top_run f m
+tops_done w f m t all spelled (among, above) =
+    let t_fin : Finite t w = λ k lt. among_finite f m (t k) all (among k lt) in
+    let (one, high) = run_is t w t_fin in
+    let (right, right_high) = run_is f m all in
+    only_one f m (top_run t w) (top_run f m) all spelled (back one)
+      (λ j lt. let (k, k_in, le) = above j lt in let up = high k k_in in lin (le & up) (reify atom) unfold follows in tt) right right_high
+  where
+    back : Among t w (top_run t w) → Among f m (top_run t w)
+    back (inl is) = inl is
+    back (inr (_, k, lt, is)) = subst (Among f m) (sym is) (among k lt)

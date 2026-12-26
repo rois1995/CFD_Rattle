@@ -1,0 +1,15 @@
+pub mod Lemmas
+from Prim.Native.Nat use ◌<◌ as ◌<ℕ◌
+from std.Path use ◌≡◌
+pub from Rattle.blocks1d_scheme.specs use Float, List, at, row, ℕ
+
+-- Two cells with the same c components
+abbrev pub SameCell : (c : ℕ) → (u v : List Float) → Type 0
+SameCell c u v = (j : ℕ) → j <ℕ c → at u j ≡ at v j
+
+abbrev pub SameCell' : (c : ℕ) → (f g : ℕ → Float) → Type 0
+SameCell' c f g = (j : ℕ) → j <ℕ c → f j ≡ g j
+
+-- The same for the first n rows
+abbrev pub SameCells : (c n : ℕ) → (u v : List (List Float)) → Type 0
+SameCells c n u v = (i : ℕ) → i <ℕ n → SameCell c (row u i) (row v i)

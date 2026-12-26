@@ -1,0 +1,78 @@
+//! Phase 1C: the solver with lanes and the scalar solver give the same numbers. The function here runs both; its contract
+//! says that the two end states are equal, number by number.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_core::{Burgers, ModelBlock, Rusanov, TimeRule};
+use blocks1d_lanes::{Fast, Loops};
+use blocks1d_scheme::{Constant, End, Ends, Mesh, Method, Outflow, Periodic, Scheme, Space, run};
+
+ghost { from std.Bool use true };
+ghost { from Prim.Native.Nat use suc };
+
+/// The formulas of a model look only at the C components of a cell.
+pub trait LocalModel<const C: usize>: ModelBlock<C> {
+    ghost local: {
+        (self : Self) (u v : specs.List specs.Float) → specs.SameCell C u v
+          → specs.SameCell' C (Self-ModelBlock.flux_ieee self u) (Self-ModelBlock.flux_ieee self v)
+            × (Self-ModelBlock.wave_ieee self u ≡ Self-ModelBlock.wave_ieee self v)
+    };
+}
+
+impl LocalModel<1> for Burgers {}
+
+pub trait LocalEnds<const C: usize>: Ends<C> {
+    ghost local: {
+        (self : Self) (a b a' b' : specs.List specs.Float) → specs.SameCell C a a' → specs.SameCell C b b'
+          → specs.SameCell C (Self-Ends.outside self a b) (Self-Ends.outside self a' b')
+    };
+}
+
+impl<const C: usize> LocalEnds<C> for Periodic {}
+
+impl<const C: usize> LocalEnds<C> for Outflow {}
+
+/// One step looks only at the C components of the n cells.
+pub trait LocalSpace<const C: usize>: Space<C> {
+    ghost local: {
+        (self : Self) (n : specs.ℕ) (u v : specs.List (specs.List specs.Float)) → 1 ≤ n → specs.SameCells C n u v
+          → (Self-Space.wave_ieee self n u ≡ Self-Space.wave_ieee self n v)
+            × ((k : specs.Float) (i c : specs.ℕ) → i < n → c < C → Self-Space.new_ieee self n k u i c ≡ Self-Space.new_ieee self n k v i c)
+    };
+}
+
+impl<const C: usize, M: LocalModel<C>, E: LocalEnds<C>, G: Mesh> LocalSpace<C> for Scheme<Rusanov<M>, Constant, E, G> {}
+
+/// The ends of the two runs.
+#[derive(Clone, Copy)]
+pub struct Both {
+    pub scalar: End,
+    pub fast: End,
+}
+
+/// Runs the space of `fast` with its own loops from u, and `fast` from the same start in v. If both runs reach the end, the two end
+/// states, the two times and the two numbers of steps are the same. A grid without cells is not run.
+#[total]
+pub fn run_both<const C: usize, S: LocalSpace<C>, L: Loops<C, S>, K: Method, R: TimeRule>(
+    fast: &Fast<S, L>, method: &K, rule: &R, t0: f64, u: &mut [[f64; C]], v: &mut [[f64; C]], w: &mut [[f64; C]], f: &mut [[f64; C]],
+    e: &mut [[f64; C]], most: u32,
+) -> Both
+    requires {
+        (length v.old ≡ length u.old) × (length w.old ≡ length u.old) × (length f.old ≡ suc (length u.old)) × (length e.old ≡ length u.old)
+          × R-TimeRule.good_time rule.now t0
+    }
+    ensures {
+        result.scalar.ok ≡ true → result.fast.ok ≡ true
+          → specs.SameCells C (length u.old) u.new v.new × (result.scalar.t ≡ result.fast.t) × (result.scalar.steps ≡ result.fast.steps)
+    }
+{
+    if u.len() == 0 {
+        let none = End { ok: false, steps: 0, t: t0 };
+        return Both { scalar: none, fast: none };
+    }
+    v.copy_from_slice(w);
+    let scalar = run::<C, S, K, R>(&fast.space, method, rule, t0, u, w, f, e, most);
+    let quick = run::<C, Fast<S, L>, K, R>(fast, method, rule, t0, v, w, f, e, most);
+    Both { scalar, fast: quick }
+}

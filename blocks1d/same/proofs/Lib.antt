@@ -1,0 +1,45 @@
+-- Phase 1C: the two runs of blocks1d/same end in the same state.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ℕ, ◌≤◌
+from native.List use length
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_scheme.specs use Float, State, at, row
+from Rattle.blocks1d_scheme.specs.Blocks use Runs, Stages
+from Rattle.blocks1d_same.crate.needs {𝓁} use run_both-returns-goal
+from Rattle.blocks1d_same.specs use SameCells
+from Rattle.blocks1d_same.specs.Lemmas.Same use same_runs, same_stages
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub run_both-returns : run_both-returns-goal
+run_both-returns generics known scalar_ok fast_ok =
+    let u0 = known.args.u.old in
+    let it = known.args.fast.now.space in
+    let method = known.args.method.now in
+    let rule = known.args.rule.now in
+    let any : 1 ≤ length u0 = omega (known.if-len-eq0.is, known.len.ensures.value) in
+    let local = generics.S-LocalSpace.local it (length u0) in
+    let good = generics.S-Space.good it (length u0) in
+    let step : Float → State → State → Type 0 =
+          λ k v v'. Stages generics.C (length u0) (generics.S-Space.new_ieee it (length u0) k) good
+            (generics.K-Method.old method) (generics.K-Method.new method) (generics.K-Method.extra method) v v' in
+    let Made : State → Type 0 =
+          λ v0. Runs (generics.S-Space.good it (length v0))
+            (λ k v v'. Stages generics.C (length v0) (generics.S-Space.new_ieee it (length v0) k) (generics.S-Space.good it (length v0))
+              (generics.K-Method.old method) (generics.K-Method.new method) (generics.K-Method.extra method) v v')
+            (generics.S-Space.wave_ieee it (length v0)) (generics.R-TimeRule.before_end rule) (generics.R-TimeRule.lam_ieee rule)
+            (generics.R-TimeRule.time_ieee rule) known.run-quick.result.steps known.args.t0 v0 known.run-quick.result.t known.borrow-run-6.new in
+    let (left, _, left_done) = known.run-scalar.ensures.value scalar_ok in
+    let (right, _, right_done) = known.run-quick.ensures.value fast_ok in
+    let (same, time_is, steps_is) =
+          same_runs generics.C (length u0) good step (generics.S-Space.wave_ieee it (length u0)) (generics.R-TimeRule.before_end rule)
+            (generics.R-TimeRule.lam_ieee rule) (generics.R-TimeRule.time_ieee rule)
+            (λ u v is. (local u v any is).0)
+            (λ k u v w x is. same_stages generics.C (length u0) (generics.S-Space.new_ieee it (length u0) k) good
+              (generics.K-Method.old method) (generics.K-Method.new method)
+              (λ u v is i j i_in j_in. (local u v any is).1 k i j i_in j_in) (generics.K-Method.extra method) u v w x is)
+            known.args.t0 u0 known.run-scalar.result.steps known.run-quick.result.steps known.run-scalar.result.t known.run-quick.result.t
+            known.borrow-run-2.new known.borrow-run-6.new left (subst Made known.copy_from_slice.ensures.value right) left_done right_done in
+    ( λ i i_in j j_in.
+        ap (λ z. at (row z i) j) known.end-u ∙ same i i_in j j_in ∙ ap (λ z. at (row z i) j) (sym known.end-v),
+      time_is, steps_is )

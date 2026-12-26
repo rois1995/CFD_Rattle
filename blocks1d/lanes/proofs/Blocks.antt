@@ -1,0 +1,233 @@
+-- W lanes: the two instances of `Wide`, Burgers, Rusanov, and the copies between cells and lanes.
+from RattleGenerated.Prelude use ThisTarget
+mod Blocks {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌/◌, ◌%◌, ◌<◌ as ◌<ℕ◌, ◌≤◌, ◌^◌
+from RattleFloats.Ieee use Float
+use RattleIeee.Compare as Compare
+use Rattle.core.specs.Numbers.Simd as Simd
+use native.Nat as Nat
+from RattleLanguage.Target use address_space
+from native.List use get_elem?, get_or-replicate, get_or-set-ne, get_or-set_same, length, set
+from std.Bool use Bool, cond, false, true, true≢false
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs use abs_ieee, burgers_ieee, rusanov_ieee
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, write, write_row
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use abs_small, in_box
+from Rattle.blocks1d_lanes.crate.needs {𝓁} use
+    impl-Wide-1-for-f64-take-returns-goal, impl-Wide-4-for-Simd-f64-4-take-returns-goal, impl-Wide-4-for-Simd-f64-4-within-returns-goal,
+    impl-LaneModel-1-W-V-for-Burgers-tests-returns-goal, impl-LaneModel-1-W-V-for-Burgers-cells-burgers_flux-requires-goal,
+    impl-LaneModel-1-W-V-for-Burgers-cells-returns-goal, impl-LaneFlux-C-1-W-V-for-Rusanov-M-join-rusanov-flux-requires-goal,
+    impl-LaneFlux-C-1-W-V-for-Rusanov-M-join-loop-c-preserved-goal, impl-LaneFlux-C-1-W-V-for-Rusanov-M-join-returns-goal,
+    column-loop-j-preserved-goal, gather-loop-c-preserved-goal, fetch-loop-d-preserved-goal, put-loop-d-preserved-goal,
+    cell_of-loop-c-preserved-goal, scatter-loop-k-preserved-goal
+from Rattle.blocks1d_lanes.specs use ColumnIs, EachSize, LaneHolds, LaneIs, SideIs, Size, at, larger_ieee, row
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use all_le, at_seen, part_four, row_seen, set_lane, set_row
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub impl-Wide-1-for-f64-take-returns : impl-Wide-1-for-f64-take-returns-goal
+impl-Wide-1-for-f64-take-returns generics known k lt =
+    subst (λ z. known.element-xs.value ≡ at known.args.xs.now z) {x = known.args.i} {y = known.args.i + k} (omega lt) (sym (at_seen known.args.xs.now known.args.i known.element-xs.is))
+
+pub impl-Wide-4-for-Simd-f64-4-take-returns : impl-Wide-4-for-Simd-f64-4-take-returns-goal
+impl-Wide-4-for-Simd-f64-4-take-returns generics known k lt =
+    part_four known.args.xs.now known.index.result.now known.from_slice.result known.args.i known.index.ensures.value known.from_slice.ensures.value k lt
+
+pub impl-Wide-4-for-Simd-f64-4-within-returns : impl-Wide-4-for-Simd-f64-4-within-returns-goal
+impl-Wide-4-for-Simd-f64-4-within-returns known passed k lt =
+    elim known.after-if-all.branch [
+    | inr w ↦ absurd (true≢false (sym passed ∙ w.value-is))
+    | inl w ↦
+        let x = known.args.self in
+        let len = known.ranges.self-length in
+        let above = sym (known.all.ensures.value ∙ ap Simd.all known.simd_le-above.ensures.value) ∙ w.if-all.is in
+        let below = sym (w.all-then-all.ensures.value ∙ ap Simd.all known.simd_le-below.ensures.value) ∙ w.if-all-then-all.is in
+        ( subst (λ z. Compare.le z (at x k) ≡ true) (same known.splat.result known.args.low known.splat.ensures.value)
+            (all_le known.splat.result x (known.splat.range-length ∙ sym len) above k (omega (lt, known.splat.range-length))),
+          subst (λ z. Compare.le (at x k) z ≡ true) (same known.splat-2.result known.args.high known.splat-2.ensures.value)
+            (all_le x known.splat-2.result (len ∙ sym known.splat-2.range-length) below k (omega (lt, len))) )
+    ]
+  where
+    same : (xs : List Float) (x : Float) → xs ≡ Simd.replicate 4 x → at xs k ≡ x
+    same xs x is = ap (λ z. at z k) is ∙ get_or-replicate x _ 4 lt
+
+-- ---- Burgers
+
+pub impl-LaneModel-1-W-V-for-Burgers-tests-returns : impl-LaneModel-1-W-V-for-Burgers-tests-returns-goal
+impl-LaneModel-1-W-V-for-Burgers-tests-returns generics known passed k v lt is c c_in =
+    let (above, below) = known.within.ensures.value passed k lt in
+    subst (Size 1024) (is 0 _ omega known.element-u.is ∙ ap (at v) (omega c_in)) (in_box _ above below)
+
+pub impl-LaneModel-1-W-V-for-Burgers-cells-burgers_flux-requires : impl-LaneModel-1-W-V-for-Burgers-cells-burgers_flux-requires-goal
+impl-LaneModel-1-W-V-for-Burgers-cells-burgers_flux-requires generics known k lt =
+    let (v, good, is) = known.requires k lt in
+    subst (Size 1024) (sym (is 0 _ omega known.element-u.is)) (good 0 omega)
+
+pub impl-LaneModel-1-W-V-for-Burgers-cells-returns : impl-LaneModel-1-W-V-for-Burgers-cells-returns-goal
+impl-LaneModel-1-W-V-for-Burgers-cells-returns generics known k v lt good is =
+    let cell = is 0 _ omega known.element-u.is in
+    let small = subst (Size 1024) (sym cell) (good 0 omega) in
+    let (flux_in, flux_is) = known.burgers_flux.ensures.value k lt in
+    let wave_is = known.size.ensures.value k lt in
+    ( λ j x j_in seen.
+        let x_is : known.burgers_flux.result ≡ x = only j x j_in seen in
+        subst (λ z. Size (2 ^ 42) (generics.V-Lanes.lane z k) × (generics.V-Lanes.lane z k ≡ burgers_ieee (at v 0))) x_is
+          (flux_in, flux_is ∙ ap burgers_ieee cell),
+      subst (Size (2 ^ 42)) (sym wave_is) (abs_small _ small),
+      wave_is ∙ ap abs_ieee cell )
+  where
+    only : (j : ℕ) (x : _) → j <ℕ 1 → get_elem? (known.burgers_flux.result ∷ []) j ≡ some x → known.burgers_flux.result ≡ x
+    only zero x _ seen = grind seen
+    only (suc j) x j_in _ = absurd (omega j_in)
+
+-- ---- Rusanov, for every model with lanes
+
+pub one_of : (b : Bool) (x y : Float) → Size (2 ^ 42) x → Size (2 ^ 42) y → Size (2 ^ 42) (cond b y x)
+one_of true _ _ _ y_in = y_in
+one_of false _ _ x_in _ = x_in
+
+face_same : (a a' f f' g g' l l' r r' : Float) → a ≡ a' → f ≡ f' → g ≡ g' → l ≡ l' → r ≡ r'
+    → rusanov_ieee a f g l r ≡ rusanov_ieee a' f' g' l' r'
+face_same _ _ _ _ _ _ _ _ _ _ a_is f_is g_is l_is r_is = cc (a_is, f_is, g_is, l_is, r_is)
+
+pub impl-LaneFlux-C-1-W-V-for-Rusanov-M-join-rusanov-flux-requires : impl-LaneFlux-C-1-W-V-for-Rusanov-M-join-rusanov-flux-requires-goal
+impl-LaneFlux-C-1-W-V-for-Rusanov-M-join-rusanov-flux-requires generics known k lt =
+    let c = known.loop-c.c in
+    let c_in = known.loop-c-test.is in
+    let (p, q, (p_good, p_is, p_flux, p_wave), (q_good, q_is, q_flux, q_wave)) = known.requires k lt in
+    let small = generics.M-ModelBlock.small known.args.self.now.model in
+    ( subst (Size (2 ^ 42)) (sym (known.larger-wave.ensures.value k lt))
+        (one_of _ _ _ (p_wave 0 _ omega known.element-a-signals.is).0 (q_wave 0 _ omega known.element-b-signals.is).0),
+      (p_flux c _ c_in known.element-a-flux.is).0, (q_flux c _ c_in known.element-b-flux.is).0,
+      subst (Size 1024) (sym (p_is c _ c_in known.element-l.is)) (small p p_good c c_in),
+      subst (Size 1024) (sym (q_is c _ c_in known.element-r.is)) (small q q_good c c_in) )
+
+pub impl-LaneFlux-C-1-W-V-for-Rusanov-M-join-loop-c-preserved : impl-LaneFlux-C-1-W-V-for-Rusanov-M-join-loop-c-preserved-goal
+impl-LaneFlux-C-1-W-V-for-Rusanov-M-join-loop-c-preserved generics known =
+    let c = known.loop-c.c in
+    let c_in = known.loop-c-test.is in
+    let next_c = count_up c generics.C (address_space known.target) c_in known.ranges.generics-C in
+    ( omega (next_c, c_in),
+      λ k p q lt left right j x j_in seen.
+        let (_, p_is, p_flux, p_wave) = left in
+        let (_, q_is, q_flux, q_wave) = right in
+        let (made_in, made_is) = known.rusanov-flux.ensures.value k lt in
+        let wave_is = known.larger-wave.ensures.value k lt
+              ∙ ap₂ larger_ieee (p_wave 0 _ omega known.element-a-signals.is).1 (q_wave 0 _ omega known.element-b-signals.is).1 in
+        set_lane
+          (λ d y. Size (2 ^ 60) (generics.V-Lanes.lane y k)
+            × (generics.V-Lanes.lane y k ≡ generics_face p q d))
+          known.loop-c.flux c known.rusanov-flux.result
+          ( made_in,
+            made_is ∙ face_same _ _ _ _ _ _ _ _ _ _ wave_is (p_flux c _ c_in known.element-a-flux.is).1 (q_flux c _ c_in known.element-b-flux.is).1
+              (p_is c _ c_in known.element-l.is) (q_is c _ c_in known.element-r.is) )
+          (known.loop-c.invariant.1 k p q lt left right) j x (omega (j_in, next_c)) seen )
+  where
+    generics_face : List Float → List Float → ℕ → Float
+    generics_face p q d =
+        rusanov_ieee
+          (larger_ieee (generics.M-ModelBlock.wave_ieee known.args.self.now.model p) (generics.M-ModelBlock.wave_ieee known.args.self.now.model q))
+          (generics.M-ModelBlock.flux_ieee known.args.self.now.model p d) (generics.M-ModelBlock.flux_ieee known.args.self.now.model q d)
+          (at p d) (at q d)
+
+pub impl-LaneFlux-C-1-W-V-for-Rusanov-M-join-returns : impl-LaneFlux-C-1-W-V-for-Rusanov-M-join-returns-goal
+impl-LaneFlux-C-1-W-V-for-Rusanov-M-join-returns generics known k p q lt left right =
+    let end_c : known.loop-c.c ≡ generics.C = omega (known.loop-c.invariant.0, known.loop-c-test.is) in
+    let (a_in, a_is) = left.3 0 _ omega known.element-a-signals.is in
+    let (b_in, b_is) = right.3 0 _ omega known.element-b-signals.is in
+    let wave_is = known.larger-wave.ensures.value k lt in
+    ( λ j x j_in seen. known.loop-c.invariant.1 k p q lt left right j x (omega (j_in, end_c)) seen,
+      subst (Size (2 ^ 42)) (sym wave_is) (one_of _ _ _ a_in b_in),
+      wave_is ∙ ap₂ larger_ieee a_is b_is )
+
+-- ---- Copies
+
+pub column-loop-j-preserved : column-loop-j-preserved-goal
+column-loop-j-preserved generics known =
+    let j = known.loop-j.j in
+    let j_in = known.loop-j-test.is in
+    let next_j = count_up j known.args.count (address_space known.target) j_in known.ranges.count in
+    let here : known.element-u-2.value ≡ at (row known.args.u.now (known.args.i + j)) known.args.c =
+          sym (ap (λ z. at z known.args.c) (row_seen known.args.u.now (known.args.i + j) known.element-u.is) ∙ at_seen known.element-u.value known.args.c known.element-u-2.is) in
+    ( omega (next_j, j_in),
+      λ m lt.
+        write (λ m x. x ≡ at (row known.args.u.now (known.args.i + m)) known.args.c) known.loop-j.to j _
+          (omega (j_in, known.requires, known.ranges-loop-j.to-length)) here known.loop-j.invariant.1 m (omega (lt, next_j)) )
+
+pub gather-loop-c-preserved : gather-loop-c-preserved-goal
+gather-loop-c-preserved generics known =
+    let c = known.loop-c.c in
+    let c_in = known.loop-c-test.is in
+    let next_c = count_up c generics.C (address_space known.target) c_in known.ranges.generics-C in
+    ( omega (next_c, c_in),
+      λ j lt d d_in.
+        write_row (λ d x. at x j ≡ at (row known.args.u.now (known.args.i + j)) d) known.loop-c.to c _
+          (omega (c_in, known.ranges-loop-c.to-length)) (known.column.ensures.value j lt)
+          (known.loop-c.invariant.1 j lt) d (omega (d_in, next_c)) )
+
+pub fetch-loop-d-preserved : fetch-loop-d-preserved-goal
+fetch-loop-d-preserved generics known =
+    let d = known.loop-d.d in
+    let d_in = known.loop-d-test.is in
+    let next_d = count_up d generics.D (address_space known.target) d_in known.ranges.generics-D in
+    ( omega (next_d, d_in),
+      λ k lt j x j_in seen.
+        set_lane (λ d y. generics.V-Lanes.lane y k ≡ at (row known.args.xs.now d) (known.args.i + k)) known.loop-d.out d _
+          (known.take-out.ensures.value k lt ∙ ap (λ z. at z (known.args.i + k)) (sym (row_seen known.args.xs.now d known.element-xs.is)))
+          (known.loop-d.invariant.1 k lt) j x (omega (j_in, next_d)) seen )
+
+pub put-loop-d-preserved : put-loop-d-preserved-goal
+put-loop-d-preserved generics known =
+    let d = known.loop-d.d in
+    let d_in = known.loop-d-test.is in
+    let next_d = count_up d generics.D (address_space known.target) d_in known.ranges.generics-D in
+    let inside : d <ℕ length known.loop-d.xs = omega (d_in, known.ranges-loop-d.xs-length) in
+    let (_, old, same) = known.loop-d.invariant in
+    let (here, there) = known.store.ensures.value in
+    ( omega (next_d, d_in),
+      λ k lt j x j_in seen.
+        write_row (λ d r. (y : _) → get_elem? known.args.x.now d ≡ some y → generics.V-Lanes.lane y k ≡ at r (known.args.i + k))
+          known.loop-d.xs d _ inside
+          (λ y y_is. let y_same : known.element-x.value ≡ y = grind (known.element-x.is, y_is) in
+            ap (λ z. generics.V-Lanes.lane z k) (sym y_same) ∙ sym (here k lt))
+          (λ d less y y_is. old k lt d y less y_is) j (omega (j_in, next_d)) x seen,
+      λ e j e_in j_in.
+        set_row (λ e r. e <ℕ generics.D → at r j ≡ at (row known.args.xs.old e) j) known.loop-d.xs d _ inside
+          (λ _. there j j_in ∙ ap (λ z. at z j) (sym (row_seen known.loop-d.xs d known.element-xs.is)) ∙ same d j d_in j_in)
+          (λ e e_in. same e j e_in j_in) e e_in )
+
+pub cell_of-loop-c-preserved : cell_of-loop-c-preserved-goal
+cell_of-loop-c-preserved generics known =
+    let c = known.loop-c.c in
+    let c_in = known.loop-c-test.is in
+    let next_c = count_up c generics.C (address_space known.target) c_in known.ranges.generics-C in
+    ( omega (next_c, c_in),
+      λ d d_in.
+        write (λ d x. at (row known.args.from.now d) known.args.k ≡ x) known.loop-c.out c _
+          (omega (c_in, known.ranges-loop-c.out-length))
+          (ap (λ z. at z known.args.k) (row_seen known.args.from.now c known.element-from.is) ∙ at_seen known.element-from.value known.args.k known.element-from-2.is)
+          known.loop-c.invariant.1 d (omega (d_in, next_c)) )
+
+pub scatter-loop-k-preserved : scatter-loop-k-preserved-goal
+scatter-loop-k-preserved generics known =
+    let k = known.loop-k.k in
+    let i = known.args.i in
+    let k_in = known.loop-k-test.is in
+    let next_k = count_up k known.args.count (address_space known.target) k_in known.ranges.count in
+    let inside : i + k <ℕ length known.loop-k.out = omega (k_in, known.requires, known.loop-k.out-keeps_length) in
+    let (_, old, same) = known.loop-k.invariant in
+    let new = set known.loop-k.out (i + k) known.cell_of-out.result in
+    ( omega (next_k, k_in),
+      λ m lt.
+        elim (Nat.eq-or-lt_of_le {n = m} {m = k} (omega (lt, next_k))) [
+        | inl is ↦
+            subst (λ z. ColumnIs generics.C known.args.from.now z (at (row new (i + z)))) (sym is)
+              (subst (λ z. ColumnIs generics.C known.args.from.now k (at z)) (sym (get_or-set_same known.loop-k.out (i + k) _ [] inside))
+                known.cell_of-out.ensures.value)
+        | inr less ↦
+            subst (λ z. ColumnIs generics.C known.args.from.now m (at z))
+              (sym (get_or-set-ne known.loop-k.out (i + k) (i + m) _ [] (λ is. absurd (omega (less, is))))) (old m less)
+        ],
+      λ j lt. get_or-set-ne known.loop-k.out (i + k) j _ [] (λ is. absurd (omega (lt, is))) ∙ same j lt )

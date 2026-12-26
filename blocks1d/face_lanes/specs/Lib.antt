@@ -1,0 +1,7 @@
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+pub from Rattle.blocks1d_core.specs use AllGood, EachSize, Float, List, Size, at, row, ℕ
+
+-- The two numbers of lanes that are used: they divide the size of a block.
+abbrev pub Lanes : ℕ → Type 0
+Lanes W = (W ≡ 1) ⊎ (W ≡ 4)

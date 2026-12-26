@@ -1,0 +1,236 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library")
+
+rattle_library(
+    name = "blocks1d_face_lanes",
+    deps = [
+        "//blocks1d/cells:blocks1d_cells",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "burgers_solver_loop",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "burgers_solver/main.rt",
+    specs = [],
+    srcs = ["burgers_solver/main.rt"],
+    deps = [
+        ":blocks1d_face_lanes",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "burgers_cells_loop",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "burgers_cells/main.rt",
+    specs = [],
+    srcs = ["burgers_cells/main.rt"],
+    deps = [
+        ":blocks1d_face_lanes",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "burgers_split_loop",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "burgers_split/main.rt",
+    specs = [],
+    srcs = ["burgers_split/main.rt"],
+    deps = [
+        ":blocks1d_face_lanes",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "burgers_once_loop",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "burgers_once/main.rt",
+    specs = [],
+    srcs = ["burgers_once/main.rt"],
+    deps = [
+        ":blocks1d_face_lanes",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "burgers_direct_loop",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "burgers_direct/main.rt",
+    specs = [],
+    srcs = ["burgers_direct/main.rt"],
+    deps = [
+        ":blocks1d_face_lanes",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "burgers_blocks1_loop",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "burgers_blocks1/main.rt",
+    specs = [],
+    srcs = ["burgers_blocks1/main.rt"],
+    deps = [
+        ":blocks1d_face_lanes",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "burgers_blocks4_loop",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "burgers_blocks4/main.rt",
+    specs = [],
+    srcs = ["burgers_blocks4/main.rt"],
+    deps = [
+        ":blocks1d_face_lanes",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_solver_loop",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_solver/main.rt",
+    specs = [],
+    srcs = ["gas_solver/main.rt"],
+    deps = [
+        ":blocks1d_face_lanes",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_cells_loop",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_cells/main.rt",
+    specs = [],
+    srcs = ["gas_cells/main.rt"],
+    deps = [
+        ":blocks1d_face_lanes",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_split_loop",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_split/main.rt",
+    specs = [],
+    srcs = ["gas_split/main.rt"],
+    deps = [
+        ":blocks1d_face_lanes",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_once_loop",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_once/main.rt",
+    specs = [],
+    srcs = ["gas_once/main.rt"],
+    deps = [
+        ":blocks1d_face_lanes",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_direct_loop",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_direct/main.rt",
+    specs = [],
+    srcs = ["gas_direct/main.rt"],
+    deps = [
+        ":blocks1d_face_lanes",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_blocks1_loop",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_blocks1/main.rt",
+    specs = [],
+    srcs = ["gas_blocks1/main.rt"],
+    deps = [
+        ":blocks1d_face_lanes",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "gas_blocks4_loop",
+    fallback = False,
+    o3 = True,
+    proofs = [],
+    root = "gas_blocks4/main.rt",
+    specs = [],
+    srcs = ["gas_blocks4/main.rt"],
+    deps = [
+        ":blocks1d_face_lanes",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "@rattle//library/std",
+    ],
+)

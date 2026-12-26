@@ -1,0 +1,145 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌*◌, ◌/◌, ◌<◌, ◌≤◌, ◌^◌
+from native.List use length
+from std.Bool use true
+from std.Path use ◌≡◌
+use Rattle.blocks1d_lanes.crate.given {𝓁} as given
+from Rattle.blocks1d_scheme.specs.Blocks use top_side
+from Rattle.blocks1d_scheme.specs use FacesAre
+from Rattle.blocks1d_lanes.specs use
+    AllGood, CellIs, ColumnHolds, ColumnIs, Float, LaneHolds, LaneIs, SideIs, Size, SpeedsAre, List, at, larger_ieee, left_of, right_of, row
+from Rattle.blocks1d_core.specs use rusanov_ieee
+from Rattle.blocks1d_lanes.specs.Blocks use top_run
+from Rattle.blocks1d_lanes.specs.Lemmas.Top use LaneTops
+
+abbrev pub impl-LaneFlux-C-1-W-V-for-Rusanov-M-join : (generics : _) → given.impl-LaneFlux-C-1-W-V-for-Rusanov-M-join-given generics
+impl-LaneFlux-C-1-W-V-for-Rusanov-M-join generics = record {
+  loop-c = λ now.
+      let lane = generics.V-Lanes.lane in
+      let good = generics.M-ModelBlock.good now.self.now.model in
+      let flux = generics.M-ModelBlock.flux_ieee now.self.now.model in
+      let speed = generics.M-ModelBlock.wave_ieee now.self.now.model in
+      (now.c ≤ generics.C)
+        × ((k : ℕ) (p q : List Float) → k < generics.W
+          → SideIs lane generics.C 1 good flux (λ v _. speed v) now.l.now now.a.now.flux now.a.now.signals k p
+          → SideIs lane generics.C 1 good flux (λ v _. speed v) now.r.now now.b.now.flux now.b.now.signals k q
+          → LaneHolds (2 ^ 60) lane now.c now.flux k
+              (λ d. rusanov_ieee (larger_ieee (speed p) (speed q)) (flux p d) (flux q d) (at p d) (at q d)));
+}
+
+abbrev pub column : (generics : _) → given.column-given generics
+column generics = record {
+  loop-j = λ now.
+      (now.j ≤ now.count) × ((m : ℕ) → m < now.j → at now.to.old m ≡ at (row now.u.now (now.i + m)) now.c);
+}
+
+abbrev pub gather : (generics : _) → given.gather-given generics
+gather generics = record {
+  loop-c = λ now.
+      (now.c ≤ generics.C) × ((j : ℕ) → j < now.count → ColumnIs now.c now.to.old j (at (row now.u.now (now.i + j))));
+}
+
+abbrev pub fetch : (generics : _) → given.fetch-given generics
+fetch generics = record {
+  loop-d = λ now.
+      (now.d ≤ generics.D)
+        × ((k : ℕ) → k < generics.W → LaneIs generics.V-Lanes.lane now.d now.out k (λ d. at (row now.xs.now d) (now.i + k)));
+}
+
+abbrev pub put : (generics : _) → given.put-given generics
+put generics = record {
+  loop-d = λ now.
+      (now.d ≤ generics.D)
+        × ((k : ℕ) → k < generics.W → LaneIs generics.V-Lanes.lane now.d now.x.now k (λ d. at (row now.xs.old d) (now.i + k)))
+        × ((d j : ℕ) → d < generics.D → j < now.i → at (row now.xs.old d) j ≡ at (row now.args.xs.old d) j);
+}
+
+abbrev pub test_all : (generics : _) → given.test_all-given generics
+test_all generics = record {
+  loop-b = λ now.
+      (now.b ≤ now.groups)
+        × (now.ok ≡ true
+          → (j : ℕ) (v : List Float) → j < now.b * generics.W → ColumnIs generics.C now.u.now j (at v)
+          → generics.F-FluxBlock.good now.flux.now v);
+}
+
+abbrev pub fill : (generics : _) → given.fill-given generics
+fill generics = record {
+  loop-b = λ now.
+      (now.b ≤ now.groups + 1)
+        × ((j : ℕ) (v : List Float) → j < now.b * generics.W → generics.F-FluxBlock.good now.flux.now v
+          → ColumnIs generics.C now.u.now j (at v)
+          → ColumnHolds (2 ^ 42) generics.C now.f.old j (generics.F-LaneFlux.gives now.flux.now v)
+            × ColumnHolds (2 ^ 42) generics.S now.s.old j (generics.F-LaneFlux.signals now.flux.now v));
+}
+
+abbrev pub join_all : (generics : _) → given.join_all-given generics
+join_all generics = record {
+  loop-b = λ now.
+      let Cell = CellIs generics.C generics.S (generics.F-FluxBlock.good now.flux.now) (generics.F-LaneFlux.gives now.flux.now)
+                (generics.F-LaneFlux.signals now.flux.now) now.u.now now.f.now now.s.now in
+      (now.b ≤ now.groups)
+        × ((j : ℕ) (p q : List Float) → j < now.b * generics.W → Cell j p → Cell (suc j) q
+          → ColumnHolds (2 ^ 60) generics.C now.face.old j (generics.F-FluxBlock.face_ieee now.flux.now p q)
+            × Size (2 ^ 42) (at now.wave.old j) × (at now.wave.old j ≡ generics.F-FluxBlock.speed_ieee now.flux.now p q));
+}
+
+abbrev pub largest : (generics : _) → given.largest-given generics
+largest generics = record {
+  loop-b = λ now.
+      (now.b ≤ now.groups)
+        × LaneTops generics.W (at now.xs.now) (now.b * generics.W) (generics.V-Lanes.lane now.top);
+  loop-k = λ now.
+      (now.k ≤ generics.W) × Size (2 ^ 42) now.most × (now.most ≡ top_run (at now.lanes) now.k);
+}
+
+abbrev pub cell_of : (generics : _) → given.cell_of-given generics
+cell_of generics = record {
+  loop-c = λ now. (now.c ≤ generics.C) × ColumnIs now.c now.from.now now.k (at now.out);
+}
+
+abbrev pub scatter : (generics : _) → given.scatter-given generics
+scatter generics = record {
+  loop-k = λ now.
+      (now.k ≤ now.count)
+        × ((m : ℕ) → m < now.k → ColumnIs generics.C now.from.now m (at (row now.out.old (now.i + m))))
+        × ((j : ℕ) → j < now.i → row now.out.old j ≡ row now.args.out.old j);
+}
+
+abbrev pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check : (generics : _) → given.impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-given generics
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check generics = record {
+  loop-b = λ now.
+      (now.b ≤ now.blocks)
+        × (now.ok ≡ true
+          → generics.M-Mesh.good now.space.now.mesh (length now.u.now)
+            × AllGood (now.b * 64) (generics.F-FluxBlock.good now.space.now.flux) now.u.now);
+  loop-i = λ now.
+      (now.i ≤ length now.u.now)
+        × (now.ok ≡ true
+          → generics.M-Mesh.good now.space.now.mesh (length now.u.now)
+            × AllGood now.i (generics.F-FluxBlock.good now.space.now.flux) now.u.now);
+}
+
+abbrev pub impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces : (generics : _) → given.impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-given generics
+impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces generics = record {
+  loop-b = λ now.
+      let outside = generics.E-Ends.outside now.space.now.ends in
+      let l = left_of outside (length now.u.now) now.u.now in
+      let r = right_of outside (length now.u.now) now.u.now in
+      (now.b ≤ now.blocks)
+        × FacesAre generics.C (generics.F-FluxBlock.face_ieee now.space.now.flux) l r (suc (now.b * 64)) now.f.old
+        × SpeedsAre (generics.F-FluxBlock.speed_ieee now.space.now.flux) l r (suc (now.b * 64))
+        × Size (2 ^ 42) now.wave
+        × (now.wave ≡ top_side (generics.F-FluxBlock.speed_ieee now.space.now.flux) l r (suc (now.b * 64)));
+  loop-i = λ now.
+      let outside = generics.E-Ends.outside now.space.now.ends in
+      let l = left_of outside (length now.u.now) now.u.now in
+      let r = right_of outside (length now.u.now) now.u.now in
+      (1 ≤ now.i)
+        × (now.i ≤ length now.u.now)
+        × FacesAre generics.C (generics.F-FluxBlock.face_ieee now.space.now.flux) l r now.i now.f.old
+        × SpeedsAre (generics.F-FluxBlock.speed_ieee now.space.now.flux) l r now.i
+        × Size (2 ^ 42) now.wave
+        × (now.wave ≡ top_side (generics.F-FluxBlock.speed_ieee now.space.now.flux) l r now.i);
+}

@@ -1,0 +1,103 @@
+-- Phase 1C: proofs for blocks1d/face_lanes: every index is inside, and the scalar blocks get cells of their domain.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌-◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+from native.List use length
+from std.List use List
+from std.Logic use inl, inr
+from std.Path use refl, subst, sym
+from Rattle.blocks1d_face_lanes.crate.needs {𝓁} use
+    rest-face-f-requires-goal,
+    impl-FaceLoop-C-F-for-Split-faces-face-out-requires-goal, impl-FaceLoop-C-F-for-Split-faces-face-w-requires-goal,
+    impl-FaceLoop-C-Rusanov-M-for-Once-faces-cell-a-requires-goal, impl-FaceLoop-C-Rusanov-M-for-Once-faces-cell-b-requires-goal,
+    impl-FaceLoop-C-Rusanov-M-for-Once-faces-loop-i-init-goal, impl-FaceLoop-C-Rusanov-M-for-Once-faces-join-out-requires-goal,
+    impl-FaceLoop-C-Rusanov-M-for-Once-faces-loop-i-preserved-goal,
+    join-face_f64-f-requires-goal
+from Rattle.blocks1d_face_lanes.specs use EachSize, Size
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use read, read_row
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub rest-face-f-requires : rest-face-f-requires-goal
+rest-face-f-requires generics known =
+    let n = length known.args.u.now in
+    let good = generics.F-FluxBlock.good known.args.flux.now in
+    let inside : known.loop-i.i <ℕ n = omega (known.loop-i-test.is, known.len-n.ensures.value) in
+    let j_in : known.if-i-n.j <ℕ n =
+          elim known.if-i-n.branch [
+          | inl w ↦ omega (w.j-is, inside)
+          | inr w ↦ omega (w.j-is, w.j.is, w.if-i-n.is, inside, known.len-n.ensures.value)
+          ] in
+    ( subst good (read_row _ _ n known.element-u.is inside refl) (known.requires.1 _ inside),
+      subst good (read_row _ _ n known.element-u-2.is j_in refl) (known.requires.1 _ j_in) )
+
+pub impl-FaceLoop-C-F-for-Split-faces-face-out-requires : impl-FaceLoop-C-F-for-Split-faces-face-out-requires-goal
+impl-FaceLoop-C-F-for-Split-faces-face-out-requires generics known =
+    let n = length known.args.u.now in
+    let good = generics.F-FluxBlock.good known.args.flux.now in
+    let next_in : known.loop-i.i + 1 <ℕ n = omega (known.loop-i-test.is, known.len-n.ensures.value, known.if-n-eq0.is) in
+    let inside : known.loop-i.i <ℕ n = omega next_in in
+    ( subst good (read_row _ _ n known.element-u.is inside refl) (known.requires.1 _ inside),
+      subst good (read_row _ _ n known.element-u-2.is next_in refl) (known.requires.1 _ next_in) )
+
+pub impl-FaceLoop-C-F-for-Split-faces-face-w-requires : impl-FaceLoop-C-F-for-Split-faces-face-w-requires-goal
+impl-FaceLoop-C-F-for-Split-faces-face-w-requires generics known =
+    let n = length known.args.u.now in
+    let good = generics.F-FluxBlock.good known.args.flux.now in
+    let next_in : known.loop-i-2.i + 1 <ℕ n = omega (known.loop-i-2-test.is, known.len-n.ensures.value, known.if-n-eq0.is) in
+    let inside : known.loop-i-2.i <ℕ n = omega next_in in
+    ( subst good (read_row _ _ n known.element-u.is inside refl) (known.requires.1 _ inside),
+      subst good (read_row _ _ n known.element-u-2.is next_in refl) (known.requires.1 _ next_in) )
+
+pub impl-FaceLoop-C-Rusanov-M-for-Once-faces-cell-a-requires : impl-FaceLoop-C-Rusanov-M-for-Once-faces-cell-a-requires-goal
+impl-FaceLoop-C-Rusanov-M-for-Once-faces-cell-a-requires generics known =
+    let inside : known.len-n.result - 1 <ℕ length known.args.u.now = omega (known.len-n.ensures.value, known.if-n-eq0.is) in
+    subst (generics.M-ModelBlock.good known.args.flux.now.model)
+      (read_row _ _ (length known.args.u.now) known.element-u.is inside refl) (known.requires.1 _ inside)
+
+pub impl-FaceLoop-C-Rusanov-M-for-Once-faces-loop-i-init : impl-FaceLoop-C-Rusanov-M-for-Once-faces-loop-i-init-goal
+impl-FaceLoop-C-Rusanov-M-for-Once-faces-loop-i-init generics known =
+    let inside : known.len-n.result - 1 <ℕ length known.args.u.now = omega (known.len-n.ensures.value, known.if-n-eq0.is) in
+    let made = known.cell-a.ensures.value in
+    ( λ k lt. (made.0 k lt).0, made.1.0,
+      generics.M-ModelBlock.small known.args.flux.now.model _
+        (subst (generics.M-ModelBlock.good known.args.flux.now.model)
+          (read_row _ _ (length known.args.u.now) known.element-u.is inside refl) (known.requires.1 _ inside)) )
+
+pub impl-FaceLoop-C-Rusanov-M-for-Once-faces-cell-b-requires : impl-FaceLoop-C-Rusanov-M-for-Once-faces-cell-b-requires-goal
+impl-FaceLoop-C-Rusanov-M-for-Once-faces-cell-b-requires generics known =
+    let inside : known.loop-i.i <ℕ length known.args.u.now = omega (known.loop-i-test.is, known.len-n.ensures.value) in
+    subst (generics.M-ModelBlock.good known.args.flux.now.model)
+      (read_row _ _ (length known.args.u.now) known.element-u-2.is inside refl) (known.requires.1 _ inside)
+
+pub impl-FaceLoop-C-Rusanov-M-for-Once-faces-join-out-requires : impl-FaceLoop-C-Rusanov-M-for-Once-faces-join-out-requires-goal
+impl-FaceLoop-C-Rusanov-M-for-Once-faces-join-out-requires generics known =
+    let (a_in, w_in, old_in) = known.loop-i.invariant in
+    let made = known.cell-b.ensures.value in
+    let inside : known.loop-i.i <ℕ length known.args.u.now = omega (known.loop-i-test.is, known.len-n.ensures.value) in
+    ( elim known.if-wave-wave.branch [
+      | inl w ↦ subst (Size (2 ^ 42)) (sym w.w-is) made.1.0
+      | inr w ↦ subst (Size (2 ^ 42)) (sym w.w-is) w_in
+      ],
+      a_in, λ k lt. (made.0 k lt).0, old_in,
+      generics.M-ModelBlock.small known.args.flux.now.model _
+        (subst (generics.M-ModelBlock.good known.args.flux.now.model)
+          (read_row _ _ (length known.args.u.now) known.element-u-2.is inside refl) (known.requires.1 _ inside)) )
+
+pub join-face_f64-f-requires : join-face_f64-f-requires-goal
+join-face_f64-f-requires generics known =
+    let inside = known.loop-k-test.is in
+    let (w_in, a_in, b_in, l_in, r_in) = known.requires in
+    ( w_in,
+      subst (Size (2 ^ 42)) (read _ _ generics.C known.element-a-flux.is inside known.ranges.a-flux-length) (a_in _ inside),
+      subst (Size (2 ^ 42)) (read _ _ generics.C known.element-b-flux.is inside known.ranges.b-flux-length) (b_in _ inside),
+      subst (Size 1024) (read _ _ generics.C known.element-l.is inside known.ranges.l-length) (l_in _ inside),
+      subst (Size 1024) (read _ _ generics.C known.element-r.is inside known.ranges.r-length) (r_in _ inside) )
+
+pub impl-FaceLoop-C-Rusanov-M-for-Once-faces-loop-i-preserved : impl-FaceLoop-C-Rusanov-M-for-Once-faces-loop-i-preserved-goal
+impl-FaceLoop-C-Rusanov-M-for-Once-faces-loop-i-preserved generics known =
+    let made = known.cell-b.ensures.value in
+    let inside : known.loop-i.i <ℕ length known.args.u.now = omega (known.loop-i-test.is, known.len-n.ensures.value) in
+    ( λ k lt. (made.0 k lt).0, made.1.0,
+      generics.M-ModelBlock.small known.args.flux.now.model _
+        (subst (generics.M-ModelBlock.good known.args.flux.now.model)
+          (read_row _ _ (length known.args.u.now) known.element-u-2.is inside refl) (known.requires.1 _ inside)) )
