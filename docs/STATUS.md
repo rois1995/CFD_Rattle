@@ -283,6 +283,17 @@ Code goes in `blocks1d/`. `euler1d/` and `burgers1d/` do not change. The checks 
 
 Order: `P1-R1` -> `P1-1` -> `P1-2` -> `P1-3` -> `P1-4` -> `P1-5` -> `P1-6` -> `P1-7` -> `P1-8` -> `docs/PHASE1E_REPORT.md` -> `V1-1` -> `V1-2` -> `V1-3` -> `V1-4` -> `V1-5` -> `V1-6` -> `docs/PHASE1C_REPORT.md`, then stop.
 
+**Path rule of the owner (2026-12-26, added to the night rules; it holds for the implementer and for every helper agent).** Full text:
+
+> REGOLA DEL PROPRIETARIO SUI PERCORSI.
+> Nella repo `.toolchain` è un collegamento verso l'SSD. Ogni scrittura che passa da lì
+> fa uscire una finestra di permesso che tu non vedi, e il lavoro si ferma.
+> 1. Per il tuo banco di lavoro usa sempre il percorso vero:
+>    `/media/rausa/cfdrattle_tc/toolchain/work_poli/`
+>    Mai `.toolchain/work_poli/`.
+> 2. Dai la stessa regola a ogni aiutante che lanci.
+> 3. Scrivi questa regola in `docs/STATUS.md` accanto alle regole della notte.
+
 **Owner decision 2026-12-25, evening (Phases 1E and 1C), full text as given:**
 
 ~~~text
