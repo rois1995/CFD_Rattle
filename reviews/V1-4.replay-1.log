@@ -1,0 +1,445 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (41 files)
+CONTRACTS_AND_SPECS_OK=PASS (21 blocks)
+NEGATIVE_DIFF_OK=PASS (5 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/lanes_euler:blocks1d_lanes_euler (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/lanes_euler:blocks1d_lanes_euler (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/lanes_euler:blocks1d_lanes_euler (2 packages loaded, 189 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/lanes_euler:blocks1d_lanes_euler up-to-date:
+  bazel-bin/blocks1d/lanes_euler/blocks1d_lanes_euler
+INFO: Elapsed time: 0.441s, Critical Path: 0.06s
+INFO: 1 process: 105 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[lanes_euler:blocks1d_lanes_euler]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/lanes_gas_run:blocks1d_lanes_gas_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/lanes_gas_run:blocks1d_lanes_gas_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/lanes_gas_run:blocks1d_lanes_gas_run (0 packages loaded, 6 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/lanes_gas_run:blocks1d_lanes_gas_run up-to-date:
+  bazel-bin/blocks1d/lanes_gas_run/blocks1d_lanes_gas_run
+INFO: Elapsed time: 0.169s, Critical Path: 0.01s
+INFO: 1 process: 21 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[lanes_gas_run:blocks1d_lanes_gas_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/lanes_gas_turns:gas_scalar (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/lanes_gas_turns:gas_scalar (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/lanes_gas_turns:gas_scalar (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/lanes_gas_turns:gas_scalar up-to-date:
+  bazel-bin/blocks1d/lanes_gas_turns/gas_scalar
+INFO: Elapsed time: 0.147s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[lanes_gas_turns:gas_scalar]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/lanes_gas_turns:gas_four (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/lanes_gas_turns:gas_four (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/lanes_gas_turns:gas_four (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/lanes_gas_turns:gas_four up-to-date:
+  bazel-bin/blocks1d/lanes_gas_turns/gas_four
+INFO: Elapsed time: 0.145s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[lanes_gas_turns:gas_four]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/lanes_gas_turns:gas_scalar_80 (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/lanes_gas_turns:gas_scalar_80 (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/lanes_gas_turns:gas_scalar_80 (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/lanes_gas_turns:gas_scalar_80 up-to-date:
+  bazel-bin/blocks1d/lanes_gas_turns/gas_scalar_80
+INFO: Elapsed time: 0.169s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[lanes_gas_turns:gas_scalar_80]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/lanes_gas_turns:gas_four_80 (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/lanes_gas_turns:gas_four_80 (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/lanes_gas_turns:gas_four_80 (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/lanes_gas_turns:gas_four_80 up-to-date:
+  bazel-bin/blocks1d/lanes_gas_turns/gas_four_80
+INFO: Elapsed time: 0.157s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[lanes_gas_turns:gas_four_80]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=4s peak_combined_rss_kb=653800
+NEGATIVE_TEST[lanes:blocks1d_lanes.bad_flux]=PASS (rc=1, proof impl-LaneModel-3-W-V-for-Gas-cells-returns, lanes/proofs/Gas.antt:264-291)
+error: as printed, the two types first differ where one has `known.plus-mom.result` (expected), right after `Size (2 ^ 42) (generics.V-Lanes.lane`, and the other has `known.times-en.result` (found)
+   --> blocks1d/lanes/proofs/Gas.antt:283:74
+found 1 error
+NEGATIVE_TEST[lanes:blocks1d_lanes.bad_low]=PASS (rc=1, proof impl-LaneModel-3-W-V-for-Gas-tests-returns, lanes/proofs/Gas.antt:140-155)
+error: as printed, the two sides first differ where one has `4562146422526312448` (left), right after `RattleIeee.Compare.lt (of_bits binary64`, and the other has `0` (right)
+   --> blocks1d/lanes/proofs/Gas.antt:150:35
+found 1 error
+NEGATIVE_TEST[lanes:blocks1d_lanes.bad_over]=PASS (rc=1, proof impl-Roots-4-for-Simd-f64-4-over-returns, lanes/proofs/Gas.antt:71-75)
+error: as printed, the two types differ only where one has `Simd.zip_with div_ieee known.args.self known.args.by` (expected), right after `Simd.floats known.div.result ≡`
+  --> blocks1d/lanes/proofs/Gas.antt:73:73
+found 1 error
+NEGATIVE_TEST[lanes_euler:blocks1d_lanes_euler.bad_gamma]=PASS (rc=1, proof run_lanes-returns, lanes_euler/proofs/Lib.antt:25-34)
+error: computed as far as they go, the two types first differ where one has `1` (expected) and the other has `3152519739159347` (found)
+  --> blocks1d/lanes_euler/proofs/Lib.antt:32:62
+found 1 error
+NEGATIVE_TEST[lanes_euler:blocks1d_lanes_euler.bad_ok]=PASS (rc=1, proof run_lanes-returns, lanes_euler/proofs/Lib.antt:25-34)
+error: expected type `known.run-end.result.ok ≡ true`, but this has type `true ≡ true`
+  --> blocks1d/lanes_euler/proofs/Lib.antt:31:58
+found 1 error
+TIME[lanes_gas_turns:gas_scalar]: median=0.556361s min=0.550621s max=0.591928s runs=21
+TIME[lanes_gas_turns:gas_four]: median=0.437423s min=0.420412s max=0.461328s runs=21
+RATIO[lanes_gas_turns:gas_four / lanes_gas_turns:gas_scalar]=0.7862 limit=1.10 PASS
+S1_DISK: free_4tb_start=37498413056 free_4tb_end=37498408960 free_ssd_start=69725532160 free_ssd_end=69725138944
+S1_STATUS[V1-4]=PASS
+BUILD_BAZEL_OK=PASS (41 files)
+CONTRACTS_AND_SPECS_OK=PASS (55 blocks)
+NEGATIVE_DIFF_OK=PASS (8 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/face_lanes:burgers_solver_loop (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/face_lanes:burgers_solver_loop (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/face_lanes:burgers_solver_loop (2 packages loaded, 187 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/face_lanes:burgers_solver_loop up-to-date:
+  bazel-bin/blocks1d/face_lanes/burgers_solver_loop
+INFO: Elapsed time: 0.449s, Critical Path: 0.07s
+INFO: 1 process: 99 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[face_lanes:burgers_solver_loop]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/face_lanes:burgers_cells_loop (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/face_lanes:burgers_cells_loop (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/face_lanes:burgers_cells_loop (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/face_lanes:burgers_cells_loop up-to-date:
+  bazel-bin/blocks1d/face_lanes/burgers_cells_loop
+INFO: Elapsed time: 0.172s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[face_lanes:burgers_cells_loop]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/face_lanes:burgers_split_loop (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/face_lanes:burgers_split_loop (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/face_lanes:burgers_split_loop (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/face_lanes:burgers_split_loop up-to-date:
+  bazel-bin/blocks1d/face_lanes/burgers_split_loop
+INFO: Elapsed time: 0.190s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[face_lanes:burgers_split_loop]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/face_lanes:burgers_once_loop (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/face_lanes:burgers_once_loop (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/face_lanes:burgers_once_loop (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/face_lanes:burgers_once_loop up-to-date:
+  bazel-bin/blocks1d/face_lanes/burgers_once_loop
+INFO: Elapsed time: 0.151s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[face_lanes:burgers_once_loop]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/face_lanes:burgers_direct_loop (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/face_lanes:burgers_direct_loop (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/face_lanes:burgers_direct_loop (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/face_lanes:burgers_direct_loop up-to-date:
+  bazel-bin/blocks1d/face_lanes/burgers_direct_loop
+INFO: Elapsed time: 0.165s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[face_lanes:burgers_direct_loop]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/face_lanes:burgers_blocks1_loop (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/face_lanes:burgers_blocks1_loop (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/face_lanes:burgers_blocks1_loop (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/face_lanes:burgers_blocks1_loop up-to-date:
+  bazel-bin/blocks1d/face_lanes/burgers_blocks1_loop
+INFO: Elapsed time: 0.215s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[face_lanes:burgers_blocks1_loop]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/face_lanes:burgers_blocks4_loop (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/face_lanes:burgers_blocks4_loop (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/face_lanes:burgers_blocks4_loop (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/face_lanes:burgers_blocks4_loop up-to-date:
+  bazel-bin/blocks1d/face_lanes/burgers_blocks4_loop
+INFO: Elapsed time: 0.200s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[face_lanes:burgers_blocks4_loop]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/face_lanes:gas_solver_loop (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/face_lanes:gas_solver_loop (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/face_lanes:gas_solver_loop (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/face_lanes:gas_solver_loop up-to-date:
+  bazel-bin/blocks1d/face_lanes/gas_solver_loop
+INFO: Elapsed time: 0.163s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[face_lanes:gas_solver_loop]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/face_lanes:gas_cells_loop (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/face_lanes:gas_cells_loop (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/face_lanes:gas_cells_loop (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/face_lanes:gas_cells_loop up-to-date:
+  bazel-bin/blocks1d/face_lanes/gas_cells_loop
+INFO: Elapsed time: 0.152s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[face_lanes:gas_cells_loop]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/face_lanes:gas_split_loop (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/face_lanes:gas_split_loop (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/face_lanes:gas_split_loop (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/face_lanes:gas_split_loop up-to-date:
+  bazel-bin/blocks1d/face_lanes/gas_split_loop
+INFO: Elapsed time: 0.174s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[face_lanes:gas_split_loop]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/face_lanes:gas_once_loop (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/face_lanes:gas_once_loop (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/face_lanes:gas_once_loop (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/face_lanes:gas_once_loop up-to-date:
+  bazel-bin/blocks1d/face_lanes/gas_once_loop
+INFO: Elapsed time: 0.153s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[face_lanes:gas_once_loop]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/face_lanes:gas_direct_loop (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/face_lanes:gas_direct_loop (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/face_lanes:gas_direct_loop (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/face_lanes:gas_direct_loop up-to-date:
+  bazel-bin/blocks1d/face_lanes/gas_direct_loop
+INFO: Elapsed time: 0.166s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[face_lanes:gas_direct_loop]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/face_lanes:gas_blocks1_loop (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/face_lanes:gas_blocks1_loop (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/face_lanes:gas_blocks1_loop (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/face_lanes:gas_blocks1_loop up-to-date:
+  bazel-bin/blocks1d/face_lanes/gas_blocks1_loop
+INFO: Elapsed time: 0.156s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[face_lanes:gas_blocks1_loop]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/face_lanes:gas_blocks4_loop (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/face_lanes:gas_blocks4_loop (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/face_lanes:gas_blocks4_loop (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/face_lanes:gas_blocks4_loop up-to-date:
+  bazel-bin/blocks1d/face_lanes/gas_blocks4_loop
+INFO: Elapsed time: 0.215s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[face_lanes:gas_blocks4_loop]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/lanes_run:blocks1d_lanes_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/lanes_run:blocks1d_lanes_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/lanes_run:blocks1d_lanes_run (0 packages loaded, 12 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/lanes_run:blocks1d_lanes_run up-to-date:
+  bazel-bin/blocks1d/lanes_run/blocks1d_lanes_run
+INFO: Elapsed time: 0.211s, Critical Path: 0.02s
+INFO: 1 process: 39 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[lanes_run:blocks1d_lanes_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/lanes_turns:burgers_scalar (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/lanes_turns:burgers_scalar (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/lanes_turns:burgers_scalar (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/lanes_turns:burgers_scalar up-to-date:
+  bazel-bin/blocks1d/lanes_turns/burgers_scalar
+INFO: Elapsed time: 0.167s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[lanes_turns:burgers_scalar]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/lanes_turns:burgers_four (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/lanes_turns:burgers_four (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/lanes_turns:burgers_four (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/lanes_turns:burgers_four up-to-date:
+  bazel-bin/blocks1d/lanes_turns/burgers_four
+INFO: Elapsed time: 0.168s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[lanes_turns:burgers_four]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/lanes_turns:burgers_one (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/lanes_turns:burgers_one (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/lanes_turns:burgers_one (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/lanes_turns:burgers_one up-to-date:
+  bazel-bin/blocks1d/lanes_turns/burgers_one
+INFO: Elapsed time: 0.158s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[lanes_turns:burgers_one]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/lanes_turns:burgers_scalar_80 (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/lanes_turns:burgers_scalar_80 (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/lanes_turns:burgers_scalar_80 (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/lanes_turns:burgers_scalar_80 up-to-date:
+  bazel-bin/blocks1d/lanes_turns/burgers_scalar_80
+INFO: Elapsed time: 0.175s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[lanes_turns:burgers_scalar_80]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/lanes_turns:burgers_four_80 (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/lanes_turns:burgers_four_80 (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/lanes_turns:burgers_four_80 (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/lanes_turns:burgers_four_80 up-to-date:
+  bazel-bin/blocks1d/lanes_turns/burgers_four_80
+INFO: Elapsed time: 0.167s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[lanes_turns:burgers_four_80]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=14s peak_combined_rss_kb=655868
+NEGATIVE_TEST[lanes:blocks1d_lanes.bad_rest]=PASS (rc=1, proof impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-i-init, lanes/proofs/Faces.antt:316-364)
+error: computed as far as they go, the two types differ only where one has `2` (expected) and the other has `1` (found), in 5 places
+   --> blocks1d/lanes/proofs/Faces.antt:363:5
+found 1 error
+NEGATIVE_TEST[lanes:blocks1d_lanes.bad_last]=PASS (rc=1, proof impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-loop-i-init, lanes/proofs/Faces.antt:316-364)
+error: as printed, the two types first differ where one has `known.done.result` (expected), right after `… generics.F-FluxBlock.face_ieee known.args.space.now.flux (row known.args.u.now (`
+   --> blocks1d/lanes/proofs/Faces.antt:353:85
+found 1 error
+NEGATIVE_TEST[lanes:blocks1d_lanes.bad_ends]=PASS (rc=1, proof impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-faces-returns, lanes/proofs/Faces.antt:404-432)
+error: as printed, the two types first differ where one has `known.element-u.value` (expected), right after `generics.E-Ends.outside known.args.space.now.ends`, and the other has `known.element-u-2.value`
+   --> blocks1d/lanes/proofs/Faces.antt:427:48
+found 1 error
+NEGATIVE_TEST[lanes:blocks1d_lanes.bad_cells]=PASS (rc=1, proof impl-Loops-C-Scheme-F-Constant-E-M-for-Blocks-S-W-V-check-loop-b-preserved, lanes/proofs/Faces.antt:44-65)
+error: as printed, the two types differ only where one has `known.loop-b.b * 64 + j` (expected), right after `ColumnIs generics.C known.borrow-gather.new j (at (row known.args.u.now (`
+  --> blocks1d/lanes/proofs/Faces.antt:62:177
+found 1 error
+NEGATIVE_TEST[lanes:blocks1d_lanes.bad_lane]=PASS (rc=1, proof largest-loop-k-init, lanes/proofs/Room.antt:182-185)
+error: expected type `of_bits binary64 0 ≡ top_run (at known.borrow-store.new) 1`, but this has type `of_bits binary64 0 ≡ of_bits binary64 0`
+   --> blocks1d/lanes/proofs/Room.antt:184:61
+found 1 error
+NEGATIVE_TEST[lanes:blocks1d_lanes.bad_test]=PASS (rc=1, proof impl-Wide-4-for-Simd-f64-4-within-returns, lanes/proofs/Blocks.antt:38-55)
+error: as printed, the two types first differ where one has `known.simd_le-above.result` (expected), right after `Simd.all (Simd.bools`, and the other has `known.simd_le-below.result` (found)
+  --> blocks1d/lanes/proofs/Blocks.antt:46:57
+found 1 error
+NEGATIVE_TEST[lanes:blocks1d_lanes.bad_component]=PASS (rc=1, proof fetch-loop-d-preserved, lanes/proofs/Blocks.antt:170-180)
+error: expected type `get_elem? known.args.xs.now known.loop-d.d ≡ some (?8 this_target generics known k lt j x j_in seen)`
+   --> blocks1d/lanes/proofs/Blocks.antt:178:117
+found 1 error
+NEGATIVE_TEST[same:blocks1d_same.bad_start]=PASS (rc=1, proof run_both-returns, same/proofs/Lib.antt:14-45)
+error: as printed, the two types first differ where one has `known.args.u.old` (expected), right after `Runs (generics.S-Space.good known.args.fast.now.space (length`, and the other has `known.args.w.old`
+  --> blocks1d/same/proofs/Lib.antt:42:65
+found 1 error
+TIME[face_lanes:burgers_solver_loop]: median=0.523563s min=0.518145s max=0.541874s runs=11
+TIME[face_lanes:burgers_blocks4_loop]: median=0.302642s min=0.284284s max=0.324765s runs=11
+TIME[face_lanes:gas_solver_loop]: median=0.463157s min=0.461441s max=0.466997s runs=11
+TIME[face_lanes:gas_blocks4_loop]: median=0.250849s min=0.245103s max=0.254835s runs=11
+RATIO[face_lanes:burgers_blocks4_loop / face_lanes:burgers_solver_loop]=0.5780 limit=0.80 PASS
+RATIO[face_lanes:gas_blocks4_loop / face_lanes:gas_solver_loop]=0.5416 limit=0.80 PASS
+TIME[lanes_turns:burgers_scalar]: median=0.402123s min=0.395359s max=0.418731s runs=21
+TIME[lanes_turns:burgers_four]: median=0.298037s min=0.289741s max=0.320565s runs=21
+RATIO[lanes_turns:burgers_four / lanes_turns:burgers_scalar]=0.7412 limit=1.10 PASS
+S1_DISK: free_4tb_start=37498408960 free_4tb_end=37498290176 free_ssd_start=69725159424 free_ssd_end=69724389376
+S1_STATUS[V1-2]=PASS
+lanes_gas_run: 19 sizes, 3 tables
+lanes_gas_turns: 4 programs, 10240 steps
+lanes_euler: 95 steps
+different numbers: 0
