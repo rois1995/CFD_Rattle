@@ -4,6 +4,7 @@ rattle_library(
     name = "blocks_rusanov",
     deps = [
         "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/bounds:blocks1d_bounds",
         "//blocks1d/core:blocks1d_core",
         "//blocks1d/lanes:blocks1d_lanes",
         "//blocks1d/simd:blocks1d_simd",
@@ -20,11 +21,38 @@ rattle_library(
     ],
     root = "bad_rate/lib.rt",
     specs = [
+        "specs/Close.antt",
+        "specs/Law.antt",
         "specs/Lib.antt",
     ],
     srcs = ["bad_rate/lib.rt"],
     deps = [
         "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/bounds:blocks1d_bounds",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_rusanov.bad_error",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_error/lib.rt",
+    specs = [
+        "specs/Close.antt",
+        "specs/Law.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_error/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/bounds:blocks1d_bounds",
         "//blocks1d/core:blocks1d_core",
         "//blocks1d/lanes:blocks1d_lanes",
         "//blocks1d/simd:blocks1d_simd",

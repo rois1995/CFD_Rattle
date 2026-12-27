@@ -1,7 +1,7 @@
 -- The f64 formulas of the new cells stay in range.
 from RattleGenerated.Prelude use ThisTarget
 mod Sizes {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ◌<◌ as ◌<ℕ◌, ◌^◌
+from Prim.Native.Nat use ◌^◌
 from RattleFloats.Ieee use Float, binary64
 from RattleFloats.Proofs.FloatOps use div_val, neg_val
 from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
@@ -16,7 +16,7 @@ from reals.Rational.Rat use inv, nat, ◌//◌
 from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
 from std.Bool use true≢false
 from std.Logic use inl, inr
-from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from std.Path use ap, refl, subst, sym, ◌∙◌
 from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read, upto
 from Rattle.blocks1d_core.specs.Lemmas.Numbers use
     Bound, Sized, add_sized, between, mul_sized, not_nan_T, product_within, rounded, size_of, sized_of, sub_sized, wider
@@ -30,7 +30,7 @@ from Rattle.blocks_line.crate.needs {𝓁} use
     impl-Sizes-for-Spaced-advance-returns-goal,
     impl-Sizes-for-Widths-a-check-loop-i-preserved-goal, impl-Sizes-for-Widths-a-check-returns-goal,
     impl-Sizes-for-Widths-a-advance-not_nan_div-result-goal, impl-Sizes-for-Widths-a-advance-not_nan_mul-result-goal,
-    impl-Sizes-for-Widths-a-advance-not_nan_sub-result-goal, impl-Sizes-for-Widths-a-advance-returns-goal
+    impl-Sizes-for-Widths-a-advance-not_nan_sub-result-goal, impl-Sizes-for-Widths-a-advance-returns-goal, impl-NearSizes-for-Widths-a-width-returns-goal
 from Rattle.blocks_line.specs use Size, WidthOk, at, div_ieee, neg_ieee, quotient_ieee, spaced_ieee
 from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
@@ -188,3 +188,7 @@ impl-Sizes-for-Widths-a-advance-returns known =
     let is = read _ _ _ known.element-self-w.is lt long in
     ( size_of (2 ^ 100) _ (updated _ _ _ _ k (subst WidthOk is (all _ lt)) u x),
       ap (λ z. quotient_ieee z known.args.dt known.args.u known.args.out) (sym is) )
+
+pub impl-NearSizes-for-Widths-a-width-returns : impl-NearSizes-for-Widths-a-width-returns-goal
+impl-NearSizes-for-Widths-a-width-returns known =
+    let ((long, _), lt) = known.requires in sym (read _ _ _ known.element-self-w.is lt long)

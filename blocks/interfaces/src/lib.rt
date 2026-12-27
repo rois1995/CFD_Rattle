@@ -241,3 +241,86 @@ pub trait Method {
         requires { s < more self.now }
         ensures { (result.0 ≡ old_ieee self.now s) × (result.1 ≡ new_ieee self.now s) };
 }
+
+/// What a model says about its f64 numbers: how near they are to the exact ones, and that there is room for the error.
+pub trait NearModel<const C: usize, const D: usize>: Model<C, D> {
+    /// For each component: the size of a cell, the largest flux over the speed, and the error of the flux for a unit area.
+    ghost size: { Self → specs.ℕ → specs.ℚ };
+    ghost ratio: { Self → specs.ℕ → specs.ℚ };
+    ghost error: { Self → specs.ℕ → specs.ℚ };
+    /// The exact flux of a cell of f64 numbers. It asks for no proof that the cell is in K.
+    ghost flux_real: { Self → (a u : specs.List specs.Float) → specs.State };
+    ghost near: {
+        (self : Self) → Self-Model.valid self
+          → specs.ModelNear C D (Self-Model.cone self) (Self-Model.flux self) (Self-Model.central self) (Self-Model.good self)
+              (Self-Model.flux_ieee self) (Self-Model.wave_ieee self) (flux_real self) (size self)
+              (ratio self) (error self)
+    };
+
+    /// The set where a new f64 cell is, and the part of the measure of a cell that a step leaves free.
+    ghost goal: { Self → specs.State → Type 0 };
+    ghost keep: { Self → specs.ℝ };
+    ghost lands: {
+        (self : Self) → Self-Model.valid self
+          → specs.Lands C (Self-Model.cone self) (Self-Model.good self) (goal self) (keep self) (size self)
+              (λ k. specs.face_ratio (size self k) (ratio self k)) (λ k. specs.wide_error (error self k))
+    };
+
+    fn limit(&self) -> f64
+        ensures { specs.LimitOk (Self-Model.central self.now) (keep self.now) result };
+}
+
+/// The same for a flux. `near_face` is an exact flux that uses the f64 speed.
+pub trait NearFlux<const C: usize, const D: usize>: Flux<C, D> {
+    ghost size: { Self → specs.ℕ → specs.ℚ };
+    ghost ratio: { Self → specs.ℕ → specs.ℚ };
+    ghost error: { Self → specs.ℕ → specs.ℚ };
+    ghost near_face: { Self → (a l r : specs.List specs.Float) → specs.State };
+    ghost near: {
+        (self : Self) → Self-Flux.valid self
+          → specs.FluxNear C D (Self-Flux.cone self) (Self-Flux.flux self) (Self-Flux.central self) (Self-Flux.good self)
+              (Self-Flux.face_ieee self) (Self-Flux.speed_ieee self) (near_face self) (size self) (ratio self)
+              (error self)
+    };
+
+    ghost goal: { Self → specs.State → Type 0 };
+    ghost keep: { Self → specs.ℝ };
+    ghost lands: {
+        (self : Self) → Self-Flux.valid self
+          → specs.Lands C (Self-Flux.cone self) (Self-Flux.good self) (goal self) (keep self) (size self) (ratio self) (error self)
+    };
+
+    fn limit(&self) -> f64
+        ensures { specs.LimitOk (Self-Flux.central self.now) (keep self.now) result };
+}
+
+/// What a mesh says about its f64 numbers.
+pub trait NearMesh<const D: usize>: Mesh<D> {
+    ghost near: { (self : Self) → Self-Mesh.valid self → specs.UpdateNear (Self-Mesh.shape self) (Self-Mesh.new_ieee self) };
+
+    /// The measure of each cell, with no error, and a number that is not below the size of the area of each face.
+    ghost measure_ieee: { Self → specs.ℕ → specs.Float };
+    ghost span_ieee: { Self → specs.ℕ → specs.Float };
+    ghost measure_is: { (self : Self) → Self-Mesh.valid self → specs.MeasureIs (Self-Mesh.shape self) (measure_ieee self) };
+    ghost span_is: { (self : Self) → Self-Mesh.valid self → specs.SpanIs D (Self-Mesh.shape self) (span_ieee self) };
+
+    fn measure(&self, c: usize) -> f64
+        requires { Self-Mesh.valid self.now × (c < specs.cells_of (Self-Mesh.shape self.now)) }
+        ensures { result ≡ measure_ieee self.now c };
+
+    fn span(&self, f: usize) -> f64
+        requires { Self-Mesh.valid self.now × (f < specs.faces_of (Self-Mesh.shape self.now)) }
+        ensures { result ≡ span_ieee self.now f };
+}
+
+/// First-order states at the faces: a cell gives its own state to each of its faces.
+pub trait FirstOrder<const C: usize, const D: usize, G: Mesh<D>>: Traces<C, D, G> {
+    ghost left_is: {
+        (self : Self) (mesh : G) (u : specs.List (specs.List specs.Float)) (f : specs.ℕ)
+          → Self-Traces.left_ieee self mesh u f ≡ specs.row u (specs.owner_of (G-Mesh.shape mesh) f)
+    };
+    ghost right_is: {
+        (self : Self) (mesh : G) (u : specs.List (specs.List specs.Float)) (f c : specs.ℕ)
+          → specs.neighbor_of (G-Mesh.shape mesh) f ≡ specs.some c → Self-Traces.right_ieee self mesh u f ≡ specs.row u c
+    };
+}

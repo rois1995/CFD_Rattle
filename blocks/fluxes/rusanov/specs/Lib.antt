@@ -1,4 +1,8 @@
 -- Rusanov in real numbers is `rusanov_face` of blocks/interfaces.
+pub mod Close
+pub mod Law
 pub from Rattle.blocks_interfaces.specs use
     AreaOk, EachSize, Float, FluxContract, LaneHolds, LaneIs, List, ModelContract, Size, at, exact, larger_ieee, rusanov_ieee, ℕ, ℝ
 pub from Rattle.blocks_interfaces.specs.Exact.Contracts use rusanov_face, rusanov_rate, rusanov_speed
+pub from Rattle.blocks_interfaces.specs use FluxNear, Lands, face_ratio, wide_error
+pub from Rattle.blocks_rusanov.specs.Law use near_form

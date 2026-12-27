@@ -1,0 +1,136 @@
+-- The f64 test before the step: if it passes, the exact sums of a cell are small enough.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.Bounds use T_of_true
+from RattleFloats.Proofs.Compare use le_iff
+from RattleFloats.Proofs.Real use rat_mono
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from RattleFloats.Value use HasVal, IsFinite, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ◌//◌
+from reals.Rational.RatLaws use nat_mono
+from std.Bool use true
+from std.Path use ap, refl, subst, ◌≡◌
+from Rattle.blocks_interfaces.specs.Blocks use Size
+from Rattle.blocks_interfaces.specs.Exact.Mesh use orient
+from Rattle.blocks_interfaces.specs.Exact.Sum use total
+from Rattle.blocks_interfaces.specs.Bounds use Inside, LimitOk, above, tiny
+from Rattle.blocks_interfaces.specs.Rounding use Rounds, fair, mul_near
+from Rattle.blocks_near.specs.Sums use sum_fair, sum_ieee, sum_near, sum_real, whole-suc
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub le_real : (x y : Float) → IsFinite x → IsFinite y → Compare.le x y ≡ true → real x ≤ real y
+le_real x y x_fin y_fin le_is = rat_mono _ _ ((le_iff x y x_fin y_fin).0 (T_of_true _ le_is))
+
+abbrev pub most_f : Float
+most_f = Bits.of_bits binary64 4616189617829578419
+
+most_is : HasVal most_f (9007199029561011 // (2 ^ 51))
+unfolding val
+most_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+pub most_real : real most_f ≡ rat (9007199029561011 // (2 ^ 51))
+most_real = ap rat most_is.1
+
+pub most_size : Size 4 most_f
+most_size = (most_is.0, RS.lin (RS.of_≡ most_real) (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ most_real) (reify RS.atom) unfold RS.follows in tt)
+
+-- d: the step; T: an exact sum and S its f64 sum; L: the limit; M: the measure; p, q: the two f64 products of the test
+mod _ (d T S L M p q : ℝ) (d0 : 𝟘 ≤ d) (d1 : d ≤ rat (nat 1024)) (T0 : 𝟘 ≤ T) (L0 : 𝟘 ≤ L) (L1 : L ≤ rat (nat 4))
+    (M_low : rat (1 // (2 ^ 40)) ≤ M) (near : Inside (S - T) (rat (1 // (2 ^ 49)) * T + rat (1 // (2 ^ 1000))))
+    (p_is : Rounds p (d * S)) (q_is : Rounds q (L * M)) (passed : p ≤ q) where
+  dT : 𝟘 ≤ d * T
+  dT = RS.lin (d0 ✕ T0) (reify RS.atom) unfold RS.follows in tt
+
+  LM : 𝟘 ≤ L * M
+  LM = RS.lin (L0 ✕ M_low & L0) (reify RS.atom) unfold RS.follows in tt
+
+  LM_top : L * M ≤ rat (nat 4) * M
+  LM_top = RS.lin (L1 ✕ M_low & L1) (reify RS.atom) unfold RS.follows in tt
+
+  dS : Inside (d * S - d * T) (rat (1 // (2 ^ 49)) * (d * T) + rat (1 // (2 ^ 990)))
+  dS = (RS.lin (near.0 ✕ d0 & d1) (reify RS.atom) unfold RS.follows in tt, RS.lin (near.1 ✕ d0 & d1) (reify RS.atom) unfold RS.follows in tt)
+
+  pub sum_small : d * T ≤ L * M * (𝟙 + rat (1 // (2 ^ 40))) + rat (1 // (2 ^ 950))
+  sum_small =
+      let (a, _) = p_is (d * T * rat (nat 2) + rat (1 // (2 ^ 990))) (RS.lin (dS.0 & dT) (reify RS.atom) unfold RS.follows in tt, RS.lin (dS.1 & dT) (reify RS.atom) unfold RS.follows in tt) in
+      let (_, b) = q_is (L * M) (RS.lin LM (reify RS.atom) unfold RS.follows in tt, RS.lin LM (reify RS.atom) unfold RS.follows in tt) in
+      let (_, a2) = p_is (d * T * rat (nat 2) + rat (1 // (2 ^ 990))) (RS.lin (dS.0 & dT) (reify RS.atom) unfold RS.follows in tt, RS.lin (dS.1 & dT) (reify RS.atom) unfold RS.follows in tt) in
+      let (b1, _) = q_is (L * M) (RS.lin LM (reify RS.atom) unfold RS.follows in tt, RS.lin LM (reify RS.atom) unfold RS.follows in tt) in
+      RS.lin (a & a2 & b & b1 & dS.0 & passed & dT & LM) (reify RS.atom) unfold RS.follows in tt
+
+  pub speeds_small : (A c k : ℝ) → A ≤ (𝟙 + rat (1 // (2 ^ 51))) * T + rat (nat 8) * tiny → 𝟘 ≤ c → c ≤ 𝟙
+      → c * (L * (𝟙 + rat (1 // (2 ^ 30))) + rat (1 // (2 ^ 30))) ≤ 𝟙 - k → d * (c * A) ≤ (𝟙 - k) * M
+  speeds_small A c k A_top c0 c1 ok =
+      let dA : d * A ≤ L * M * (𝟙 + rat (1 // (2 ^ 30))) + rat (1 // (2 ^ 30)) * M = RS.lin (A_top ✕ d0 & d1 & sum_small & LM & LM_top & M_low) (reify RS.atom) unfold RS.follows in tt in
+      let M0 : 𝟘 ≤ M = RS.lin M_low (reify RS.atom) unfold RS.follows in tt in
+      RS.lin (dA ✕ c0 & ok ✕ M0) (reify RS.atom) unfold RS.follows in tt
+
+  pub areas_small : (A : ℝ) → A ≤ T → L ≤ rat (9007199029561011 // (2 ^ 51)) → d * A ≤ rat (nat 4) * M
+  areas_small A A_top few = RS.lin (A_top ✕ d0 & sum_small & few ✕ M_low & few & M_low) (reify RS.atom) unfold RS.follows in tt
+
+sums_is : (x : ℕ → Float) (n : ℕ) → sum_real (λ _. true) x n ≡ total n (λ j. real (x j))
+unfolding orient
+sums_is x n = refl
+
+mod _ (x : ℕ → Float) (n : ℕ) (x_in : (j : ℕ) → j <ℕ n → 𝟘 ≤ real (x j)) where
+  pub not_low : (m : ℕ) → m ≤ℕ n → 𝟘 ≤ total m (λ j. real (x j))
+  unfolding total
+  not_low zero le = RS.lin tt (reify RS.atom) unfold RS.follows in tt
+  not_low (suc m) le = RS.lin (not_low m (omega le) & x_in m (omega le)) (reify RS.atom) unfold RS.follows in tt
+
+all_above : (x : ℕ → Float) (n : ℕ)
+    → total n (λ j. above (real (x j))) ≤ (𝟙 + rat (1 // (2 ^ 51))) * total n (λ j. real (x j)) + rat (nat n) * tiny
+unfolding total
+all_above x zero = RS.lin tt (reify RS.atom) unfold RS.follows in tt
+all_above x (suc n) = RS.lin (all_above x n & RS.multiple tiny (RS.of_≡ (whole-suc n))) (reify RS.atom) unfold RS.follows in tt
+
+pub total_up : (n : ℕ) (a b : ℕ → ℝ) → ((j : ℕ) → j <ℕ n → a j ≤ b j) → total n a ≤ total n b
+unfolding total
+total_up zero a b h = RS.lin tt (reify RS.atom) unfold RS.follows in tt
+total_up (suc n) a b h = RS.lin (total_up n a b (λ j lt. h j (omega lt)) & h n (omega tt)) (reify RS.atom) unfold RS.follows in tt
+
+mod _ (n : ℕ) (n8 : n ≤ℕ 8) (dt m : Float) (dt_in : Size 1024 dt) (dt0 : 𝟘 ≤ real dt) (m_in : Size 1024 m) (m_low : rat (1 // (2 ^ 40)) ≤ real m)
+    (x : ℕ → Float) (x_in : (j : ℕ) → j <ℕ n → Size (2 ^ 60) (x j)) (x0 : (j : ℕ) → j <ℕ n → 𝟘 ≤ real (x j)) where
+  abbrev sum : Float
+  sum = sum_ieee (λ _. true) x n
+
+  sum_in : Size (2 ^ 76) sum
+  sum_in = sum_fair (λ _. true) x (λ j. real (x j)) n n8 x_in (λ j lt. (RS.lin (x0 j lt) (reify RS.atom) unfold RS.follows in tt, RS.lin (x0 j lt) (reify RS.atom) unfold RS.follows in tt))
+
+  sum_close : Inside (real sum - total n (λ j. real (x j))) (rat (1 // (2 ^ 49)) * total n (λ j. real (x j)) + rat (1 // (2 ^ 1000)))
+  sum_close =
+      subst (λ z. Inside (real sum - z) (rat (1 // (2 ^ 49)) * total n (λ j. real (x j)) + rat (1 // (2 ^ 1000)))) (sums_is x n)
+        (sum_near (λ _. true) x (λ j. real (x j)) n n8 x_in (λ j lt. (RS.lin (x0 j lt) (reify RS.atom) unfold RS.follows in tt, RS.lin (x0 j lt) (reify RS.atom) unfold RS.follows in tt))).1
+
+  left : Rounds (real (Ieee.mul binary64 dt sum)) (real dt * real sum)
+  left = (mul_near dt sum (fair _ dt omega dt_in) (fair _ sum omega sum_in)).1
+
+  right : (l : Float) → Size 4 l → Rounds (real (Ieee.mul binary64 l m)) (real l * real m)
+  right l l_in = (mul_near l m (fair _ l omega l_in) (fair _ m omega m_in)).1
+
+  pub speeds_fit : (central keep : ℝ) (l : Float) → LimitOk central keep l → 𝟘 ≤ central → central ≤ 𝟙
+      → real (Ieee.mul binary64 dt sum) ≤ real (Ieee.mul binary64 l m)
+      → real dt * (central * total n (λ j. above (real (x j)))) ≤ (𝟙 - keep) * real m
+  speeds_fit central keep l (l_in, l0, _, ok) c0 c1 passed =
+      speeds_small (real dt) (total n (λ j. real (x j))) (real sum) (real l) (real m) _ _ dt0 (RS.lin dt_in.2 (reify RS.atom) unfold RS.follows in tt) (not_low x n x0 n (omega tt)) l0
+        (RS.lin l_in.2 (reify RS.atom) unfold RS.follows in tt) m_low sum_close left (right l l_in) passed _ central keep
+        (RS.lin (all_above x n & rat_mono (nat n) (nat 8) (nat_mono n 8 n8)) (reify RS.atom) unfold RS.follows in tt) c0 c1 ok
+
+  pub areas_fit : (a : ℕ → ℝ) → ((j : ℕ) → j <ℕ n → a j ≤ real (x j))
+      → real (Ieee.mul binary64 dt sum) ≤ real (Ieee.mul binary64 most_f m) → real dt * total n a ≤ rat (nat 4) * real m
+  areas_fit a below passed =
+      areas_small (real dt) (total n (λ j. real (x j))) (real sum) (real most_f) (real m) _ _ dt0 (RS.lin dt_in.2 (reify RS.atom) unfold RS.follows in tt) (not_low x n x0 n (omega tt))
+        (RS.lin (RS.of_≡ most_real) (reify RS.atom) unfold RS.follows in tt) (RS.lin (RS.of_≡ most_real) (reify RS.atom) unfold RS.follows in tt) m_low sum_close left (right most_f most_size) passed _
+        (total_up n a (λ j. real (x j)) below) (RS.lin (RS.of_≡ most_real) (reify RS.atom) unfold RS.follows in tt)

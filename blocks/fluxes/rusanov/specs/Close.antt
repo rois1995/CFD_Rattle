@@ -1,0 +1,89 @@
+-- The f64 Rusanov flux is near the exact one that uses the f64 speed, a little enlarged (`above`).
+from Prim.Native.Nat use ◌^◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Rational.Rat use nat, ◌//◌
+from Rattle.blocks_interfaces.specs.Exact.Contracts use half
+from Rattle.blocks_interfaces.specs.Bounds use Inside, tiny
+from Rattle.blocks_interfaces.specs.Products use product_close
+from Rattle.blocks_interfaces.specs.Rounding use Rounds
+
+-- w: the f64 speed; s: the speed of the exact flux; f_l, f_r: the f64 fluxes, near x_l, x_r; l, r: the states.
+-- sum, mean, jump, slow, part, face: the results of the operations of the f64 formula, in their order.
+-- flow: a bound of the exact fluxes; miss: the error of the model.
+mod _ (w s f_l f_r x_l x_r l r sum mean jump slow part face size flow miss : ℝ)
+    (w0 : 𝟘 ≤ w) (ws : w ≤ s) (sw : s ≤ w * (𝟙 + rat (1 // (2 ^ 51))) + tiny)
+    (size0 : 𝟘 ≤ size) (size1 : size ≤ rat (nat 1024)) (flow_s : s ≤ flow) (miss0 : 𝟘 ≤ miss)
+    (l_in : Inside l size) (r_in : Inside r size) (xl_in : Inside x_l flow) (xr_in : Inside x_r flow)
+    (fl_near : Inside (f_l - x_l) (miss + rat (1 // (2 ^ 52)) * flow))
+    (fr_near : Inside (f_r - x_r) (miss + rat (1 // (2 ^ 52)) * flow))
+    (sum_is : Rounds sum (f_l + f_r)) (mean_is : Rounds mean (half * sum)) (slow_is : Rounds slow (w * half))
+    (jump_is : Rounds jump (r - l)) (part_is : Rounds part (slow * jump)) (face_is : Rounds face (mean - part)) where
+  s0 : 𝟘 ≤ s
+  s0 = RS.lin (w0 & ws) (reify RS.atom) unfold RS.follows in tt
+
+  flow0 : 𝟘 ≤ flow
+  flow0 = RS.lin (s0 & flow_s) (reify RS.atom) unfold RS.follows in tt
+
+  sum_near : Inside (sum - (x_l + x_r)) (rat (nat 2) * miss * (𝟙 + rat (1 // (2 ^ 52))) + rat (4 // (2 ^ 52)) * flow + tiny)
+  sum_near =
+      let (a, b) = sum_is (rat (nat 2) * (miss + (𝟙 + rat (1 // (2 ^ 52))) * flow))
+            ( RS.lin (xl_in.0 & xr_in.0 & fl_near.0 & fr_near.0) (reify RS.atom) unfold RS.follows in tt,
+              RS.lin (xl_in.1 & xr_in.1 & fl_near.1 & fr_near.1) (reify RS.atom) unfold RS.follows in tt ) in
+      ( RS.lin (a & fl_near.0 & fr_near.0 & flow0 & miss0) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (b & fl_near.1 & fr_near.1 & flow0 & miss0) (reify RS.atom) unfold RS.follows in tt )
+
+  mean_near : Inside (mean - half * (x_l + x_r)) (miss * (𝟙 + rat (1 // (2 ^ 50))) + rat (3 // (2 ^ 52)) * flow + rat (nat 2) * tiny)
+  mean_near =
+      let (a, b) = mean_is (miss * rat (nat 2) + rat (nat 2) * flow + tiny)
+            ( RS.lin (xl_in.0 & xr_in.0 & sum_near.0 & flow0 & miss0) (reify RS.atom) unfold RS.follows in tt,
+              RS.lin (xl_in.1 & xr_in.1 & sum_near.1 & flow0 & miss0) (reify RS.atom) unfold RS.follows in tt ) in
+      ( RS.lin (a & sum_near.0 & flow0 & miss0) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (b & sum_near.1 & flow0 & miss0) (reify RS.atom) unfold RS.follows in tt )
+
+  slow_near : Inside (slow - s * half) (rat (1 // (2 ^ 51)) * s + tiny)
+  slow_near =
+      let (a, b) = slow_is (w * half)
+            (RS.lin w0 (reify RS.atom) unfold RS.follows in tt, RS.lin w0 (reify RS.atom) unfold RS.follows in tt) in
+      ( RS.lin (a & w0 & ws & sw) (reify RS.atom) unfold RS.follows in tt, RS.lin (b & w0 & ws & sw) (reify RS.atom) unfold RS.follows in tt )
+
+  gap_in : Inside (r - l) (rat (nat 2) * size)
+  gap_in =
+      ( RS.lin (l_in.1 & r_in.0) (reify RS.atom) unfold RS.follows in tt, RS.lin (l_in.0 & r_in.1) (reify RS.atom) unfold RS.follows in tt )
+
+  jump_near : Inside (jump - (r - l)) (rat (1 // (2 ^ 52)) * size + rat (1 // (2 ^ 1075)))
+  jump_near =
+      let (a, b) = jump_is _ gap_in in
+      (RS.lin a (reify RS.atom) unfold RS.follows in tt, RS.lin b (reify RS.atom) unfold RS.follows in tt)
+
+  product : Inside (slow * jump - s * half * (r - l)) (rat (5 // (2 ^ 52)) * (s * size) + rat (1 // (2 ^ 60)) * flow + rat (nat 2049) * tiny)
+  product =
+      let (a, b) = product_close slow (s * half) jump (r - l) _ _ (s * half) _ slow_near jump_near
+            (RS.lin s0 (reify RS.atom) unfold RS.follows in tt, RS.lin s0 (reify RS.atom) unfold RS.follows in tt) gap_in in
+      ( RS.lin (a & s0 ✕ size0 & size1 & flow_s & flow0) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (b & s0 ✕ size0 & size1 & flow_s & flow0) (reify RS.atom) unfold RS.follows in tt )
+
+  half_gap : Inside (s * half * (r - l)) (s * size)
+  half_gap =
+      ( RS.lin (gap_in.0 ✕ s0) (reify RS.atom) unfold RS.follows in tt, RS.lin (gap_in.1 ✕ s0) (reify RS.atom) unfold RS.follows in tt )
+
+  part_near : Inside (part - s * half * (r - l)) (rat (6 // (2 ^ 52)) * (s * size) + rat (1 // (2 ^ 52)) * flow + rat (nat 2050) * tiny)
+  part_near =
+      let (a, b) = part_is (rat (nat 2) * (s * size) + flow + rat (nat 2049) * tiny)
+            ( RS.lin (half_gap.0 & product.0 & s0 ✕ size0 & flow0) (reify RS.atom) unfold RS.follows in tt,
+              RS.lin (half_gap.1 & product.1 & s0 ✕ size0 & flow0) (reify RS.atom) unfold RS.follows in tt ) in
+      ( RS.lin (a & product.0 & s0 ✕ size0 & flow0) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (b & product.1 & s0 ✕ size0 & flow0) (reify RS.atom) unfold RS.follows in tt )
+
+  pub rusanov_close : Inside (face - (half * (x_l + x_r) - s * half * (r - l)))
+      (miss * (𝟙 + rat (1 // (2 ^ 20))) + rat (1 // (2 ^ 49)) * (flow + s * size) + rat (nat 4096) * tiny)
+  rusanov_close =
+      let (a, b) = face_is (rat (nat 2) * (miss + flow + s * size) + rat (nat 2053) * tiny)
+            ( RS.lin (mean_near.0 & part_near.1 & half_gap.1 & xl_in.0 & xr_in.0 & s0 ✕ size0 & flow0 & miss0) (reify RS.atom) unfold RS.follows in tt,
+              RS.lin (mean_near.1 & part_near.0 & half_gap.0 & xl_in.1 & xr_in.1 & s0 ✕ size0 & flow0 & miss0) (reify RS.atom) unfold RS.follows in tt ) in
+      ( RS.lin (a & mean_near.0 & part_near.1 & s0 ✕ size0 & flow0 & miss0) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (b & mean_near.1 & part_near.0 & s0 ✕ size0 & flow0 & miss0) (reify RS.atom) unfold RS.follows in tt )

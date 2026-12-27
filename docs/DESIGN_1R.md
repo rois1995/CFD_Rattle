@@ -153,7 +153,7 @@ Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - w
 | gas, momentum | `64` | `642` | `2^-35` | `1.3e-10` | the same, with the old pressure at least `2^-10` |
 | gas, energy | `1024` | `18433` | `2^-26` | `6.0e-8` | the same |
 
-**The part `keep`.** Burgers: `0`; its goal set is a little larger than `K`. Gas: `1/2`; its goal set is `K` itself. The price: with `keep = 1/2` the gas takes at most half of the step that the exact theorem allows. With `n` equal sides, this is `dt / dx * speed <= 1/2`.
+**The part `keep`.** Burgers: `0`; its goal set is a little larger than `K`. Gas: `1/2`; its goal set is `K` itself. The price: with `keep = 1/2` the gas takes at most half of the step that the exact theorem allows. With the 2 equal sides of a line, this is `dt / dx * speed <= 1/2`. The test on the areas is a second price: it limits `dt` also when the speed is zero (on a line: `dt <= 2 * m`).
 
 **What is used again from `P1-6` and `P1-7`:** the bounds of the number formulas (`gas_near`, `burgers_near` in `blocks1d/bounds`) and the constants of the table (`gas_size`, `gas_ratio`, `gas_error`, `burgers_size`, `burgers_ratio`, `burgers_error`). Some lemmas on the wave speed of the gas are private there; `models/gas/specs/Lemmas/Wave.antt` holds a copy. **What is new:** the law of Rusanov for every model (`P1-7` had it for each lane block), the step on every mesh, the test before the step, the landing in `K`. The bounds of the step in `P1-6` and `P1-7` are only for equal cells on a line; they are not used.
 

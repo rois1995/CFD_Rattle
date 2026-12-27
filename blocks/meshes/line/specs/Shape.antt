@@ -9,6 +9,9 @@ from std.Option use Option, none, some
 from Rattle.blocks_interfaces.specs use exact
 from Rattle.blocks_interfaces.specs.Exact.Mesh use Shape, same
 
+abbrev pub one_f : Float
+one_f = Bits.of_bits binary64 4607182418800017408
+
 abbrev pub line_area : (n f : ℕ) → List Float
 line_area n f = cond (same f n) (Bits.of_bits binary64 13830554455654793216 ∷ []) (Bits.of_bits binary64 4607182418800017408 ∷ [])
 

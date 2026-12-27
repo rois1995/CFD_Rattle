@@ -3,7 +3,7 @@
 #![targets("x86_64-linux")]
 #![total]
 
-use blocks_interfaces::{Mesh, Side};
+use blocks_interfaces::{Mesh, NearMesh, Side};
 
 /// The widths of the cells, and the formula that gives a new value.
 pub trait Sizes {
@@ -166,5 +166,53 @@ impl<S: Sizes> Mesh<1> for Line<S> {
     #[total]
     fn advance(&self, dt: f64, c: usize, u: f64, out: f64) -> f64 {
         self.sizes.advance(self.n, dt, c, u, out)
+    }
+}
+
+/// The f64 formula of the widths is near the exact update.
+pub trait NearSizes: Sizes {
+    ghost near: {
+        (self : Self) (n i : specs.ℕ) → Self-Sizes.good self n → i < n
+          → specs.NewNear (Self-Sizes.width_ieee self i) (λ dt u out. Self-Sizes.new_ieee self dt i u out)
+    };
+
+    fn width(&self, n: usize, c: usize) -> f64
+        requires { Self-Sizes.good self.now n × (c < n) }
+        ensures { result ≡ Self-Sizes.width_ieee self.now c };
+}
+
+impl NearSizes for Equal {
+    #[total]
+    fn width(&self, n: usize, c: usize) -> f64 {
+        self.width
+    }
+}
+
+impl NearSizes for Spaced {
+    #[total]
+    fn width(&self, n: usize, c: usize) -> f64 {
+        self.width
+    }
+}
+
+impl<'a> NearSizes for Widths<'a> {
+    #[total]
+    fn width(&self, n: usize, c: usize) -> f64 {
+        self.w[c]
+    }
+}
+
+impl<S: NearSizes> NearMesh<1> for Line<S> {
+    ghost measure_ieee = { λ it c. S-Sizes.width_ieee it.sizes c };
+    ghost span_ieee = { λ _ _. specs.one_f };
+
+    #[total]
+    fn measure(&self, c: usize) -> f64 {
+        self.sizes.width(self.n, c)
+    }
+
+    #[total]
+    fn span(&self, f: usize) -> f64 {
+        1.0
     }
 }

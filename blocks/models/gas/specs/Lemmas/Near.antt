@@ -1,0 +1,238 @@
+-- The law of the gas in one dimension for f64: `ModelNear` and `Lands`.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.Real use rat-mul, rat_mono, rat_reflects
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from RattleFloats.Value use HasVal, val
+use RattleIeee.Bits as Bits
+from reals.Analysis.Sqrt use sqrt
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Field.FieldLaws use mul-inv, ≤_trans
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ, ◌//◌
+from reals.Rational.RatFacts use mul-inv_of_pos
+from std.List use List
+from std.Logic use inr
+from std.Path use ap, ap₂, refl, subst, subst₂, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_bounds.specs.Bounds use gas_error, gas_ratio, gas_size
+use Rattle.blocks1d_bounds.specs as Old
+from Rattle.blocks1d_bounds.specs.Lemmas.Gas use gas_near
+from Rattle.blocks1d_euler.specs use GammaDomain
+from Rattle.blocks1d_gas.specs use gas_flux, gas_flux_real, gas_good, gas_wave
+from Rattle.blocks1d_simd.specs use mul_ieee
+from Rattle.blocks_gas.specs.Exact.Lands use lands
+from Rattle.blocks_gas.specs.Exact.Line use Gas1, Gas1Cone, bars1, flux1, over1, pressure1, slow1
+from Rattle.blocks_gas.specs.Lemmas.Line use area_small, gamma_above, gas_sizes, line_safe, size_one
+from Rattle.blocks_gas.specs.Lemmas.Pressure use inner_room, nonzero
+from Rattle.blocks_gas.specs.Lemmas.Wave use cell_snd, snd_facts, wave_close
+from Rattle.blocks_interfaces.specs.Blocks use AreaOk, Size, State, abs_ieee, at, exact
+from Rattle.blocks_interfaces.specs.Exact.Abs use abs_nonneg
+from Rattle.blocks_interfaces.specs.Exact.Contracts use half
+from Rattle.blocks_interfaces.specs.Exact.Safe use ext
+from Rattle.blocks_interfaces.specs.Exact.Sum use total
+from Rattle.blocks_interfaces.specs.Bounds use Inside, Lands, LimitOk, ModelNear, Range, above, face_ratio, span, wide_error
+from Rattle.blocks_interfaces.specs.Products use flux_below, flux_close, speed_low
+from Rattle.blocks_interfaces.specs.Rounding use Rounds, abs_is, fair, inside, mul_low, mul_near, small
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abbrev pub line_error : ℕ → ℚ
+line_error k = wide_error (gas_error k)
+
+-- Two inverses of r are the same
+same_inverse : (r i j : ℝ) → r * i ≡ 𝟙 → r * j ≡ 𝟙 → i ≡ j
+same_inverse r i j a b =
+    RS.to_≡ (RS.lin (RS.multiple (𝟘 - i) (RS.of_≡ b) & RS.multiple j (RS.of_≡ a)) (reify RS.atom) unfold RS.follows in tt)
+
+ratio_low : (k : ℕ) → Q.◌≤◌ (nat 1) (gas_ratio k)
+unfolding gas_ratio
+ratio_low zero = lin tt (reify atom) unfold follows in tt
+ratio_low (suc zero) = lin tt (reify atom) unfold follows in tt
+ratio_low (suc (suc _)) = lin tt (reify atom) unfold follows in tt
+
+error_is : (k : ℕ) → rat {R = ℝ} (line_error k) ≡ rat (gas_error k) * (𝟙 + rat (1 // (2 ^ 20)))
+error_is k = rat-mul _ _ ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+span_one : (a : List Float) → span 1 (exact a) ≡ Real.abs (real (at a 0))
+unfolding total
+span_one a = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+-- The exact flux of a cell of f64 numbers
+unfoldable pub line_real : (gamma : Float) (a u : List Float) → State
+line_real gamma a u zero = real (at a 0) * gas_flux_real gamma u 0
+line_real gamma a u (suc zero) = real (at a 0) * gas_flux_real gamma u 1
+line_real gamma a u (suc (suc zero)) = real (at a 0) * gas_flux_real gamma u 2
+line_real gamma a u (suc (suc (suc _))) = 𝟘
+
+mod _ (gamma : Float) (u : List Float) (good : gas_good gamma u) where
+  abbrev pub safe : Gas1 (exact u)
+  safe = line_safe gamma u good
+
+  over_any : (h : Gas1 (exact u)) → over1 (exact u) h ≡ rat (Q.inv (val (at u 0)))
+  over_any h =
+      same_inverse (real (at u 0)) _ _ (mul-inv (real (at u 0)) (inr h.0))
+        (sym (rat-mul _ _) ∙ ap rat (mul-inv_of_pos (val (at u 0)) (nonzero (at u 0) low)))
+    where
+      low : Q.◌≤◌ (1 // 16) (val (at u 0))
+      low = rat_reflects _ _ good.1.0.0.1
+
+  over_is : over1 (exact u) safe ≡ rat (Q.inv (val (at u 0)))
+  over_is = over_any safe
+
+  flux_is : (a : List Float) (h : Gas1 (exact u)) (k : ℕ) → flux1 (real gamma) (exact a) (exact u) h k ≡ line_real gamma a u k
+  unfolding flux1 gas_flux_real line_real
+  flux_is a h zero = refl
+  flux_is a h (suc zero) =
+      ap (λ j. real (at a 0) * (real (at u 1) * (real (at u 1) * j) + (real gamma - 𝟙) * (real (at u 2) - real (at u 1) * real (at u 1) * half * j))) (over_any h)
+      ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+  flux_is a h (suc (suc zero)) =
+      ap (λ j. real (at a 0) * ((real (at u 2) + (real gamma - 𝟙) * (real (at u 2) - real (at u 1) * real (at u 1) * half * j)) * (real (at u 1) * j))) (over_any h)
+      ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+  flux_is a h (suc (suc (suc k))) = refl
+
+  real_is : (a : List Float) (k : ℕ) → k <ℕ 3 → line_real gamma a u k ≡ real (at a 0) * gas_flux_real gamma u k
+  unfolding line_real
+  real_is a zero _ = refl
+  real_is a (suc zero) _ = refl
+  real_is a (suc (suc zero)) _ = refl
+  real_is a (suc (suc (suc k))) lt = absurd (omega lt)
+
+  -- The sound speed with the exact inverse
+  sound_is : sqrt (real gamma * pressure1 (real gamma) (exact u) safe * over1 (exact u) safe) ≡ cell_snd gamma (at u 0) (at u 1) (at u 2)
+  sound_is =
+      ap (λ j. sqrt (real gamma * ((real gamma - 𝟙) * (real (at u 2) - real (at u 1) * real (at u 1) * half * j)) * j)) over_is
+      ∙ ap sqrt (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+  -- |v| + 3/4 c is at most the f64 wave speed
+  slow_low : Real.abs (real (at u 1) * over1 (exact u) safe)
+        + rat (3 // 4) * sqrt (real gamma * pressure1 (real gamma) (exact u) safe * over1 (exact u) safe) ≤ real (gas_wave gamma u)
+  slow_low =
+      let near = inside _ _ (wave_close gamma (at u 0) (at u 1) (at u 2) good.0 good.1) in
+      let c_low = (snd_facts gamma (at u 0) (at u 1) (at u 2) good.0 good.1).0 in
+      let vel = ap (λ j. Real.abs (real (at u 1) * j)) over_is in
+      RS.lin (near.0 & c_low & RS.of_≡ vel & RS.multiple (rat (3 // 4)) (RS.of_≡ sound_is)) (reify RS.atom) unfold RS.follows in tt
+
+  mod _ (a : List Float) (a_in : AreaOk 1 a) where
+    a1 : Size 1 (at a 0)
+    a1 = a_in 0 omega
+
+    law : Old.ModelNear 3 (gas_good gamma) (gas_flux gamma) (gas_wave gamma) (gas_flux_real gamma) gas_size gas_ratio gas_error
+    law = gas_near gamma
+
+    abbrev s : ℝ
+    s = Real.abs (real (at a 0))
+
+    a_near : Inside (real (at a 0)) s
+    a_near = inside _ _ (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+
+    w0 : 𝟘 ≤ real (gas_wave gamma u)
+    w0 = (law.waves u good).1
+
+    wave_is : Rounds (real (mul_ieee (abs_ieee (at a 0)) (gas_wave gamma u))) (s * real (gas_wave gamma u))
+    wave_is =
+        subst (λ z. Rounds (real (mul_ieee (abs_ieee (at a 0)) (gas_wave gamma u))) (z * real (gas_wave gamma u))) (abs_is (at a 0) a1.0).1
+          (mul_near _ _ (fair 1 _ omega (size_one _ a1)) (fair (2 ^ 30) _ omega (gas_sizes gamma u good).1)).1
+
+    pub wave_size : Size (2 ^ 42) (mul_ieee (abs_ieee (at a 0)) (gas_wave gamma u)) × (𝟘 ≤ real (mul_ieee (abs_ieee (at a 0)) (gas_wave gamma u)))
+    wave_size =
+        ( area_small _ _ (size_one _ a1) (gas_sizes gamma u good).1,
+          mul_low _ _ (fair 1 _ omega (size_one _ a1)) (fair (2 ^ 30) _ omega (gas_sizes gamma u good).1)
+            (subst (λ z. 𝟘 ≤ z) (sym (abs_is (at a 0) a1.0).1) (abs_nonneg _)) w0 )
+
+    -- 3/4 of the sound speed is enough for the cone, and the f64 speed is above it
+    pub slow_above : slow1 (real gamma) (exact a) (exact u) safe ≤ above (real (mul_ieee (abs_ieee (at a 0)) (gas_wave gamma u)))
+    slow_above =
+        let low = speed_low s (real (gas_wave gamma u)) _ (abs_nonneg _) w0 wave_is in
+        RS.lin (low & slow_low ✕ abs_nonneg (real (at a 0))) (reify RS.atom) unfold RS.follows in tt
+
+    -- The f64 flux through the area
+    pub flux_near : (k : ℕ) → k <ℕ 3
+        → Size (2 ^ 42) (mul_ieee (at a 0) (gas_flux gamma u k))
+          × (Real.abs (line_real gamma a u k) ≤ rat (gas_ratio k) * above (real (mul_ieee (abs_ieee (at a 0)) (gas_wave gamma u))))
+          × (Real.abs (real (mul_ieee (at a 0) (gas_flux gamma u k)) - line_real gamma a u k)
+              ≤ rat (line_error k) * span 1 (exact a)
+                + rat (1 // (2 ^ 52)) * (rat (gas_ratio k) * above (real (mul_ieee (abs_ieee (at a 0)) (gas_wave gamma u)))))
+    flux_near k lt =
+        let ok = law.fluxes u good k lt in
+        let (_, (r0, r1), (e0, e1)) = law.ranges k lt in
+        let ratio1 : 𝟙 ≤ rat {R = ℝ} (gas_ratio k) = RS.lin (rat_mono _ _ (ratio_low k)) (reify RS.atom) unfold RS.follows in tt in
+        let error0 : 𝟘 ≤ rat {R = ℝ} (gas_error k) = RS.lin (rat_mono _ _ e0) (reify RS.atom) unfold RS.follows in tt in
+        let f_in = (gas_sizes gamma u good).0 k lt in
+        let area_flux = (mul_near _ _ (fair 1 _ omega a1) (fair (2 ^ 30) _ omega f_in)).1 in
+        let wide : rat (gas_error k) * (𝟙 + rat (1 // (2 ^ 53))) ≤ rat (line_error k) =
+              RS.lin (RS.of_≡ (error_is k) & error0) (reify RS.atom) unfold RS.follows in tt in
+        let x_in = inside _ _ ok.below in
+        let near = inside _ _ ok.close in
+        let below = flux_below _ s _ _ _ _ _ _ _ _ a_near w0 ratio1 error0 wide x_in near wave_is area_flux in
+        let close = flux_close _ s _ _ _ _ _ _ _ _ a_near w0 ratio1 error0 wide x_in near wave_is area_flux in
+        ( area_small _ _ a1 f_in,
+          subst (λ z. Real.abs z ≤ rat (gas_ratio k) * above (real (mul_ieee (abs_ieee (at a 0)) (gas_wave gamma u)))) (sym (real_is a k lt)) (small _ _ below),
+          subst₂ (λ z q. Real.abs (real (mul_ieee (at a 0) (gas_flux gamma u k)) - z) ≤ rat (line_error k) * q + rat (1 // (2 ^ 52)) * (rat (gas_ratio k) * above (real (mul_ieee (abs_ieee (at a 0)) (gas_wave gamma u)))))
+            (sym (real_is a k lt)) (sym (span_one a)) (small _ _ close) )
+
+error_range : (k : ℕ) → Range (nat 0) (nat 1) (line_error k)
+unfolding gas_error
+error_range zero = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+error_range (suc zero) = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+error_range (suc (suc _)) = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+-- The law of the model
+pub line_near : (gamma : Float) → GammaDomain gamma
+    → ModelNear 3 1 Gas1Cone (flux1 (real gamma)) half (gas_good gamma)
+        (λ a u k. mul_ieee (at a 0) (gas_flux gamma u k)) (λ a u. mul_ieee (abs_ieee (at a 0)) (gas_wave gamma u)) (line_real gamma) gas_size gas_ratio line_error
+line_near gamma g_in = record {
+  ranges = λ k lt.
+    let it = (gas_near gamma).ranges k lt in
+    (it.0, (ratio_low k, it.1.1), error_range k);
+  weight = (RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt);
+  sizes = (gas_near gamma).sizes;
+  waves = λ a u a_in good. wave_size gamma u good a a_in;
+  fluxes = λ a u a_in good. flux_near gamma u good a a_in;
+  same = λ a u good h k. flux_is gamma u good a h k;
+  bar_owner = λ a l r a_in hl hr s wl wr.
+    subst (Gas1Cone (half * s)) (ext λ k. ap₂ (λ p q. (half - half) * (s * exact l k + p) + half * (s * exact r k - q)) (flux_is gamma l hl a (line_safe gamma l hl) k) (flux_is gamma r hr a (line_safe gamma r hr) k))
+      (bars1 (real gamma) (gamma_above gamma g_in) (exact a) (exact l) (exact r) (line_safe gamma l hl) (line_safe gamma r hr) s
+      (≤_trans _ _ _ (slow_above gamma l hl a a_in) wl) (≤_trans _ _ _ (slow_above gamma r hr a a_in) wr)).0;
+  bar_neighbor = λ a l r a_in hl hr s wl wr.
+    subst (Gas1Cone (half * s)) (ext λ k. ap₂ (λ p q. half * (s * exact l k + p) + (half - half) * (s * exact r k - q)) (flux_is gamma l hl a (line_safe gamma l hl) k) (flux_is gamma r hr a (line_safe gamma r hr) k))
+      (bars1 (real gamma) (gamma_above gamma g_in) (exact a) (exact l) (exact r) (line_safe gamma l hl) (line_safe gamma r hr) s
+      (≤_trans _ _ _ (slow_above gamma l hl a a_in) wl) (≤_trans _ _ _ (slow_above gamma r hr a a_in) wr)).1;
+}
+
+-- A new f64 cell is in K if it is as near to the exact one as the margin says; half of the measure stays
+pub line_lands : (gamma : Float)
+    → Lands 3 Gas1Cone (gas_good gamma) Gas1 half gas_size (λ k. face_ratio (gas_size k) (gas_ratio k)) (λ k. wide_error (line_error k))
+unfolding gas_size gas_ratio gas_error
+line_lands gamma u y z good (_, y_closed, _) below near =
+    let ((_, r1, _), _, (_, e0, _)) = good.1.0 in
+    lands (real (at u 0)) (real (at u 1)) (real (at u 2)) (y 0) (y 1) (y 2) (z 0) (z 1) (z 2) r1 e0
+      (inner_room gamma (at u 0) (at u 1) (at u 2) good.0 good.1) y_closed
+      (wider _ _ _ (rat_mono _ _ (lin tt (reify atom) unfold follows in tt)) (inside _ _ (below 1 omega)))
+      (wider _ _ _ (rat_mono _ _ (lin tt (reify atom) unfold follows in tt)) (inside _ _ (below 2 omega)))
+      (wider _ _ _ (rat_mono _ _ (lin tt (reify atom) unfold follows in tt)) (inside _ _ (near 0 omega)))
+      (wider _ _ _ (rat_mono _ _ (lin tt (reify atom) unfold follows in tt)) (inside _ _ (near 1 omega)))
+      (wider _ _ _ (rat_mono _ _ (lin tt (reify atom) unfold follows in tt)) (inside _ _ (near 2 omega)))
+  where
+    wider : (x a b : ℝ) → a ≤ b → Inside x a → Inside x b
+    wider x a b ab (low, high) =
+        (RS.lin (low & ab) (reify RS.atom) unfold RS.follows in tt, RS.lin (high & ab) (reify RS.atom) unfold RS.follows in tt)
+
+-- The f64 number 0.9999999 of the run-time test
+abbrev pub limit_f : Float
+limit_f = Bits.of_bits binary64 4607182417899297483
+
+limit_is : HasVal limit_f (9007198354021067 // (2 ^ 53))
+unfolding val
+limit_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+pub line_limit : LimitOk half half limit_f
+line_limit =
+    let is : real limit_f ≡ rat (9007198354021067 // (2 ^ 53)) = ap rat limit_is.1 in
+    ( (limit_is.0, RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt),
+      RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt )

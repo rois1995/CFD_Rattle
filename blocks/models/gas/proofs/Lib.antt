@@ -8,11 +8,13 @@ from std.Option use some
 from std.Path use ap, ap₂, subst, sym, ◌∙◌, ◌≡◌
 from Rattle.blocks1d_simd.specs use IsFinite
 from Rattle.blocks_gas.crate.needs {𝓁} use
+    impl-NearModel-3-1-for-GasLine-limit-returns-goal,
     impl-ModelCode-3-1-W-V-for-GasLine-cells-times-requires-goal, impl-ModelCode-3-1-W-V-for-GasLine-cells-times-2-requires-goal,
     impl-ModelCode-3-1-W-V-for-GasLine-cells-times-3-requires-goal, impl-ModelCode-3-1-W-V-for-GasLine-cells-times-4-requires-goal,
     impl-ModelCode-3-1-W-V-for-GasLine-cells-returns-goal
 from Rattle.blocks_gas.specs use Float, Size, abs_ieee, at, gas_good, line_flux, line_wave, mul_ieee
 from Rattle.blocks_gas.specs.Lemmas.Line use area_small, gas_sizes, size_one
+from Rattle.blocks_gas.specs.Lemmas.Near use line_limit
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
 flux_in : (gamma : Float) (s v : List Float) (k : ℕ) → k <ℕ 3 → Size 1 (at s 0) → gas_good gamma v → Size (2 ^ 42) (line_flux gamma s v k)
@@ -72,3 +74,6 @@ impl-ModelCode-3-1-W-V-for-GasLine-cells-returns generics known k s v lt s_in s_
     three x y z a b c (suc zero) w _ seen = (let same : y ≡ w = grind seen in subst (Q 1) same b)
     three x y z a b c (suc (suc zero)) w _ seen = (let same : z ≡ w = grind seen in subst (Q 2) same c)
     three x y z a b c (suc (suc (suc j))) w j_in _ = absurd (omega j_in)
+
+pub impl-NearModel-3-1-for-GasLine-limit-returns : impl-NearModel-3-1-for-GasLine-limit-returns-goal
+impl-NearModel-3-1-for-GasLine-limit-returns _ = line_limit

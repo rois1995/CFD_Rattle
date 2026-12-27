@@ -1,0 +1,627 @@
+# R1-4: texts, program and negative tests. Read by scripts/blocks_check.sh.
+
+@@ interfaces/specs/Bounds.antt | Inside
+abbrev pub Inside : (x e : ℝ) → Type 0
+Inside x e = (𝟘 ≤ e + x) × (𝟘 ≤ e - x)
+
+@@ interfaces/specs/Bounds.antt | tiny
+abbrev pub tiny : ℝ
+tiny = rat (1 // (2 ^ 900))
+
+@@ interfaces/specs/Bounds.antt | above
+abbrev pub above : ℝ → ℝ
+above w = w * (𝟙 + rat (1 // (2 ^ 51))) + tiny
+
+@@ interfaces/specs/Bounds.antt | span
+abbrev pub span : ℕ → State → ℝ
+span d a = total d (λ i. Real.abs (a i))
+
+@@ interfaces/specs/Bounds.antt | Range
+abbrev pub Range : (low most q : ℚ) → Type 0
+Range low most q = (Q.◌≤◌ low q) × (Q.◌≤◌ q most)
+
+@@ interfaces/specs/Bounds.antt | CloseTo
+abbrev pub CloseTo : (error : ℚ) (area flow : ℝ) (f : Float) (x : ℝ) → Type 0
+CloseTo error area flow f x = Real.abs (real f - x) ≤ rat error * area + rat (1 // (2 ^ 49)) * flow + rat (nat 4096) * tiny
+
+@@ interfaces/specs/Bounds.antt | ModelNear
+pub record ModelNear (c d : ℕ) {K : State → Type 0} (Cone : ℝ → State → Type 0) (flux : FluxOf K) (central : ℝ)
+    (good : List Float → Type 0)
+    (flux_ieee : (a u : List Float) → ℕ → Float) (wave_ieee : (a u : List Float) → Float) (flux_real : (a u : List Float) → State)
+    (size ratio error : ℕ → ℚ) : Type 1 where
+  pub ranges : (k : ℕ) → k <ℕ c → Range (nat 0) (nat 1024) (size k) × Range (nat 1) (nat (2 ^ 15)) (ratio k) × Range (nat 0) (nat 1) (error k)
+  pub weight : (half ≤ central) × (central ≤ 𝟙)
+  pub sizes : (u : List Float) → good u → (k : ℕ) → k <ℕ c → Real.abs (exact u k) ≤ rat (size k)
+  pub waves : (a u : List Float) → AreaOk d a → good u → Size (2 ^ 42) (wave_ieee a u) × (𝟘 ≤ real (wave_ieee a u))
+  pub fluxes : (a u : List Float) → AreaOk d a → good u → (k : ℕ) → k <ℕ c
+      → Size (2 ^ 42) (flux_ieee a u k)
+        × (Real.abs (flux_real a u k) ≤ rat (ratio k) * above (real (wave_ieee a u)))
+        × (Real.abs (real (flux_ieee a u k) - flux_real a u k)
+            ≤ rat (error k) * span d (exact a) + rat (1 // (2 ^ 52)) * (rat (ratio k) * above (real (wave_ieee a u))))
+  pub same : (a u : List Float) → good u → (h : K (exact u)) → (k : ℕ) → flux (exact a) (exact u) h k ≡ flux_real a u k
+  pub bar_owner : (a l r : List Float) → AreaOk d a → good l → good r → (s : ℝ)
+      → above (real (wave_ieee a l)) ≤ s → above (real (wave_ieee a r)) ≤ s
+      → Cone (central * s) (λ k. (central - half) * (s * exact l k + flux_real a l k)
+          + half * (s * exact r k - flux_real a r k))
+  pub bar_neighbor : (a l r : List Float) → AreaOk d a → good l → good r → (s : ℝ)
+      → above (real (wave_ieee a l)) ≤ s → above (real (wave_ieee a r)) ≤ s
+      → Cone (central * s) (λ k. half * (s * exact l k + flux_real a l k)
+          + (central - half) * (s * exact r k - flux_real a r k))
+
+@@ interfaces/specs/Bounds.antt | FluxNear
+pub record FluxNear (c d : ℕ) {K : State → Type 0} (Cone : ℝ → State → Type 0) (flux : FluxOf K) (central : ℝ)
+    (good : List Float → Type 0)
+    (face_ieee : (a l r : List Float) → ℕ → Float) (speed_ieee : (a l r : List Float) → Float)
+    (face : (a l r : List Float) → State) (size ratio error : ℕ → ℚ) : Type 1 where
+  pub ranges : (k : ℕ) → k <ℕ c → Range (nat 0) (nat 1024) (size k) × Range (nat 1) (nat (2 ^ 17)) (ratio k) × Range (nat 0) (nat 2) (error k)
+  pub weight : (half ≤ central) × (central ≤ 𝟙)
+  pub sizes : (u : List Float) → good u → (k : ℕ) → k <ℕ c → Real.abs (exact u k) ≤ rat (size k)
+  pub speeds : (a l r : List Float) → AreaOk d a → good l → good r → 𝟘 ≤ real (speed_ieee a l r)
+  pub faces : (a l r : List Float) → AreaOk d a → good l → good r → (k : ℕ) → k <ℕ c
+      → (Real.abs (face a l r k) ≤ rat (ratio k) * above (real (speed_ieee a l r)))
+        × CloseTo (error k) (span d (exact a)) (rat (ratio k) * above (real (speed_ieee a l r))) (face_ieee a l r k) (face a l r k)
+  pub owner : (a l r : List Float) → AreaOk d a → good l → good r → (h : K (exact l))
+      → Cone (central * above (real (speed_ieee a l r)))
+          (λ k. central * flux (exact a) (exact l) h k + central * above (real (speed_ieee a l r)) * exact l k - face a l r k)
+  pub neighbor : (a l r : List Float) → AreaOk d a → good l → good r → (h : K (exact r))
+      → Cone (central * above (real (speed_ieee a l r)))
+          (λ k. central * above (real (speed_ieee a l r)) * exact r k - central * flux (exact a) (exact r) h k + face a l r k)
+
+@@ interfaces/specs/Bounds.antt | most_step
+abbrev pub most_step : ℚ
+most_step = nat 4
+
+@@ interfaces/specs/Bounds.antt | face_ratio
+abbrev pub face_ratio : (size ratio : ℚ) → ℚ
+face_ratio size ratio = Q.◌+◌ ratio size
+
+@@ interfaces/specs/Bounds.antt | round_part
+abbrev pub round_part : (size ratio : ℚ) → ℚ
+round_part size ratio = Q.◌*◌ (Q.◌+◌ size ratio) (1 // (2 ^ 46))
+
+@@ interfaces/specs/Bounds.antt | wide_error
+abbrev pub wide_error : ℚ → ℚ
+wide_error error = Q.◌*◌ error (Q.◌+◌ (nat 1) (1 // (2 ^ 20)))
+
+@@ interfaces/specs/Bounds.antt | slip
+abbrev pub slip : (size ratio error : ℚ) → ℚ
+slip size ratio error = Q.◌+◌ (Q.◌*◌ most_step (wide_error error)) (round_part size ratio)
+
+@@ interfaces/specs/Bounds.antt | reach
+abbrev pub reach : (size ratio : ℚ) → ℚ
+reach size ratio = Q.◌+◌ size (Q.◌*◌ (nat 2) ratio)
+
+@@ interfaces/specs/Bounds.antt | Lands
+abbrev pub Lands : (c : ℕ) (Cone : ℝ → State → Type 0) (good : List Float → Type 0) (goal : State → Type 0) (keep : ℝ)
+    (size ratio error : ℕ → ℚ) → Type 1
+Lands c Cone good goal keep size ratio error =
+    (u : List Float) (y z : State) → good u → Cone (𝟙 - keep) y
+      → ((k : ℕ) → k <ℕ c → Real.abs (keep * exact u k + y k) ≤ rat (reach (size k) (ratio k)))
+      → ((k : ℕ) → k <ℕ c → Real.abs (z k - (keep * exact u k + y k)) ≤ rat (slip (size k) (ratio k) (error k)))
+      → goal z
+
+@@ interfaces/specs/Bounds.antt | LimitOk
+abbrev pub LimitOk : (central keep : ℝ) (limit : Float) → Type 0
+LimitOk central keep limit =
+    Size 4 limit × (𝟘 ≤ real limit) × (𝟘 ≤ keep) × (central * (real limit * (𝟙 + rat (1 // (2 ^ 30))) + rat (1 // (2 ^ 30))) ≤ 𝟙 - keep)
+
+@@ interfaces/specs/Bounds.antt | UpdateNear
+abbrev pub UpdateNear : (s : Shape) (new : Float → ℕ → (u out : Float) → Float) → Type 0
+UpdateNear s new =
+    (dt : Float) (c : ℕ) (u out : Float) → c <ℕ s.cells → Size 1024 dt → 𝟘 ≤ real dt → Size 1024 u → Size (2 ^ 76) out
+      → Real.abs (s.measure c * real (new dt c u out) - (s.measure c * real u - real dt * real out))
+        ≤ rat (1 // (2 ^ 50)) * (s.measure c * Real.abs (real u) + real dt * Real.abs (real out)) + tiny
+
+@@ interfaces/specs/Bounds.antt | MeasureIs
+abbrev pub MeasureIs : (s : Shape) (measure : ℕ → Float) → Type 1
+MeasureIs s measure =
+    (c : ℕ) → c <ℕ s.cells → Size 1024 (measure c) × (real (measure c) ≡ s.measure c) × (rat (1 // (2 ^ 40)) ≤ real (measure c))
+
+@@ interfaces/specs/Bounds.antt | SpanIs
+abbrev pub SpanIs : (d : ℕ) (s : Shape) (most : ℕ → Float) → Type 0
+SpanIs d s most = (f : ℕ) → f <ℕ s.faces → Size 1024 (most f) × (span d (s.area f) ≤ real (most f))
+
+@@ interfaces/src/lib.rt | pub trait NearModel
+pub trait NearModel<const C: usize, const D: usize>: Model<C, D> {
+    ghost size: { Self → specs.ℕ → specs.ℚ };
+    ghost ratio: { Self → specs.ℕ → specs.ℚ };
+    ghost error: { Self → specs.ℕ → specs.ℚ };
+    ghost flux_real: { Self → (a u : specs.List specs.Float) → specs.State };
+    ghost near: {
+        (self : Self) → Self-Model.valid self
+          → specs.ModelNear C D (Self-Model.cone self) (Self-Model.flux self) (Self-Model.central self) (Self-Model.good self)
+              (Self-Model.flux_ieee self) (Self-Model.wave_ieee self) (flux_real self) (size self)
+              (ratio self) (error self)
+    };
+
+    ghost goal: { Self → specs.State → Type 0 };
+    ghost keep: { Self → specs.ℝ };
+    ghost lands: {
+        (self : Self) → Self-Model.valid self
+          → specs.Lands C (Self-Model.cone self) (Self-Model.good self) (goal self) (keep self) (size self)
+              (λ k. specs.face_ratio (size self k) (ratio self k)) (λ k. specs.wide_error (error self k))
+    };
+
+    fn limit(&self) -> f64
+        ensures { specs.LimitOk (Self-Model.central self.now) (keep self.now) result };
+}
+
+@@ interfaces/src/lib.rt | pub trait NearFlux
+pub trait NearFlux<const C: usize, const D: usize>: Flux<C, D> {
+    ghost size: { Self → specs.ℕ → specs.ℚ };
+    ghost ratio: { Self → specs.ℕ → specs.ℚ };
+    ghost error: { Self → specs.ℕ → specs.ℚ };
+    ghost near_face: { Self → (a l r : specs.List specs.Float) → specs.State };
+    ghost near: {
+        (self : Self) → Self-Flux.valid self
+          → specs.FluxNear C D (Self-Flux.cone self) (Self-Flux.flux self) (Self-Flux.central self) (Self-Flux.good self)
+              (Self-Flux.face_ieee self) (Self-Flux.speed_ieee self) (near_face self) (size self) (ratio self)
+              (error self)
+    };
+
+    ghost goal: { Self → specs.State → Type 0 };
+    ghost keep: { Self → specs.ℝ };
+    ghost lands: {
+        (self : Self) → Self-Flux.valid self
+          → specs.Lands C (Self-Flux.cone self) (Self-Flux.good self) (goal self) (keep self) (size self) (ratio self) (error self)
+    };
+
+    fn limit(&self) -> f64
+        ensures { specs.LimitOk (Self-Flux.central self.now) (keep self.now) result };
+}
+
+@@ interfaces/src/lib.rt | pub trait NearMesh
+pub trait NearMesh<const D: usize>: Mesh<D> {
+    ghost near: { (self : Self) → Self-Mesh.valid self → specs.UpdateNear (Self-Mesh.shape self) (Self-Mesh.new_ieee self) };
+
+    ghost measure_ieee: { Self → specs.ℕ → specs.Float };
+    ghost span_ieee: { Self → specs.ℕ → specs.Float };
+    ghost measure_is: { (self : Self) → Self-Mesh.valid self → specs.MeasureIs (Self-Mesh.shape self) (measure_ieee self) };
+    ghost span_is: { (self : Self) → Self-Mesh.valid self → specs.SpanIs D (Self-Mesh.shape self) (span_ieee self) };
+
+    fn measure(&self, c: usize) -> f64
+        requires { Self-Mesh.valid self.now × (c < specs.cells_of (Self-Mesh.shape self.now)) }
+        ensures { result ≡ measure_ieee self.now c };
+
+    fn span(&self, f: usize) -> f64
+        requires { Self-Mesh.valid self.now × (f < specs.faces_of (Self-Mesh.shape self.now)) }
+        ensures { result ≡ span_ieee self.now f };
+}
+
+@@ interfaces/src/lib.rt | pub trait FirstOrder
+pub trait FirstOrder<const C: usize, const D: usize, G: Mesh<D>>: Traces<C, D, G> {
+    ghost left_is: {
+        (self : Self) (mesh : G) (u : specs.List (specs.List specs.Float)) (f : specs.ℕ)
+          → Self-Traces.left_ieee self mesh u f ≡ specs.row u (specs.owner_of (G-Mesh.shape mesh) f)
+    };
+    ghost right_is: {
+        (self : Self) (mesh : G) (u : specs.List (specs.List specs.Float)) (f c : specs.ℕ)
+          → specs.neighbor_of (G-Mesh.shape mesh) f ≡ specs.some c → Self-Traces.right_ieee self mesh u f ≡ specs.row u c
+    };
+}
+
+@@ near/specs/Sums.antt | sum_ieee
+unfoldable pub sum_ieee : (away : ℕ → Bool) (x : ℕ → Float) → ℕ → Float
+sum_ieee away x zero = zero_f
+sum_ieee away x (suc j) = signed_ieee (away j) (sum_ieee away x j) (x j)
+
+@@ near/specs/Facts.antt | face_of
+abbrev pub face_of : (face : (a l r : List Float) → State) (area left right : ℕ → List Float) → (f : ℕ) → State
+face_of face area left right f = face (area f) (left f) (right f)
+
+@@ near/specs/Facts.antt | CellFits
+abbrev pub CellFits : (d : ℕ) (s : Shape) (central keep dt : ℝ) (S : List Float) (i : ℕ) → Type 0
+CellFits d s central keep dt S i =
+    (dt * (central * total s.sides (λ j. above (real (at S (s.face_at i j))))) ≤ (𝟙 - keep) * s.measure i)
+      × (dt * total s.sides (λ j. span d (s.area (s.face_at i j))) ≤ rat most_step * s.measure i)
+
+@@ near/specs/Facts.antt | CellsFit
+abbrev pub CellsFit : (d : ℕ) (s : Shape) (central keep dt : ℝ) (S : List Float) → Type 0
+CellsFit d s central keep dt S = (i : ℕ) → i <ℕ s.cells → CellFits d s central keep dt S i
+
+@@ near/specs/Facts.antt | CellsNear
+abbrev pub CellsNear : (c : ℕ) (s : Shape) (size ratio error : ℕ → ℚ) (dt : ℝ) (U : List (List Float)) (x : ℕ → State) (V : List (List Float))
+    → Type 0
+CellsNear c s size ratio error dt U x V =
+    (i k : ℕ) → i <ℕ s.cells → k <ℕ c
+      → Real.abs (s.measure i * real (at (row V i) k) - (s.measure i * real (at (row U i) k) - dt * leaves s x i k))
+        ≤ s.measure i * rat (slip (size k) (ratio k) (error k))
+
+@@ near/specs/Facts.antt | CellsLand
+abbrev pub CellsLand : (goal : State → Type 0) (s : Shape) (V : List (List Float)) → Type 0
+CellsLand goal s V = (i : ℕ) → i <ℕ s.cells → goal (exact (row V i))
+
+@@ near/specs/Facts.antt | total_part
+abbrev pub total_part : (size ratio : ℚ) → ℚ
+total_part size ratio = Q.◌*◌ (Q.◌+◌ size ratio) (1 // (2 ^ 44))
+
+@@ near/specs/Facts.antt | TotalsNear
+abbrev pub TotalsNear : (c : ℕ) (s : Shape) (size ratio : ℕ → ℚ) (dt : ℝ) (U H V : List (List Float)) → Type 0
+TotalsNear c s size ratio dt U H V =
+    (k : ℕ) → k <ℕ c
+      → Real.abs
+          (total s.cells (λ i. s.measure i * real (at (row V i) k))
+            - (total s.cells (λ i. s.measure i * real (at (row U i) k)) - dt * net s (λ f. real (at (row H f) k))))
+        ≤ rat (total_part (size k) (ratio k)) * total s.cells s.measure
+
+@@ near/specs/Facts.antt | NotNegative
+abbrev pub NotNegative : Float → Type 0
+NotNegative x = 𝟘 ≤ real x
+
+@@ near/specs/Facts.antt | WeightOk
+abbrev pub WeightOk : ℝ → Type 0
+WeightOk central = (half ≤ central) × (central ≤ 𝟙)
+
+@@ near/specs/Facts.antt | speeds_ieee
+abbrev pub speeds_ieee : (s : Shape) (speed : List Float) (c : ℕ) → Float
+speeds_ieee s speed c = sum_ieee (λ _. true) (λ j. at speed (s.face_at c j)) s.sides
+
+@@ near/specs/Facts.antt | areas_ieee
+abbrev pub areas_ieee : (s : Shape) (most : ℕ → Float) (c : ℕ) → Float
+areas_ieee s most c = sum_ieee (λ _. true) (λ j. most (s.face_at c j)) s.sides
+
+@@ near/specs/Facts.antt | KeepOk
+abbrev pub KeepOk : ℝ → Type 0
+KeepOk keep = 𝟘 ≤ keep
+
+@@ near/src/lib.rt | pub fn add
+pub fn add(j: usize, sum: f64, x: f64) -> f64
+    requires { (j < 8) × specs.Size (specs.grow j) sum × specs.Size (2 ^ 60) x }
+    ensures { specs.Size (specs.grow (j + 1)) result × (result ≡ specs.add_ieee sum x) }
+{
+    sum + x
+}
+
+@@ near/src/lib.rt | pub fn sums
+pub fn sums<const D: usize, G: NearMesh<D>>(mesh: &G, s: &[f64], c: usize) -> (f64, f64)
+    requires {
+        G-Mesh.valid mesh.now × (length s.now ≡ specs.faces_of (G-Mesh.shape mesh.now)) × (c < specs.cells_of (G-Mesh.shape mesh.now))
+          × specs.EachSize (2 ^ 42) (specs.faces_of (G-Mesh.shape mesh.now)) s.now
+    }
+    ensures {
+        (result.0 ≡ specs.speeds_ieee (G-Mesh.shape mesh.now) s.now c) × specs.Size (2 ^ 76) result.0
+          × (result.1 ≡ specs.areas_ieee (G-Mesh.shape mesh.now) (G-NearMesh.span_ieee mesh.now) c) × specs.Size (2 ^ 76) result.1
+    }
+{
+    let mut speed = 0.0;
+    let mut area = 0.0;
+    for j in 0..mesh.sides() {
+        let f = mesh.side(c, j).face;
+        speed = add(j, speed, s[f]);
+        area = add(j, area, mesh.span(f));
+    }
+    (speed, area)
+}
+
+@@ near/src/lib.rt | pub fn fits
+pub fn fits<const C: usize, const D: usize, F: NearFlux<C, D>, G: NearMesh<D>>(flux: &F, mesh: &G, dt: f64, s: &[f64]) -> bool
+    requires {
+        G-Mesh.valid mesh.now × (length s.now ≡ specs.faces_of (G-Mesh.shape mesh.now)) × specs.Size 1024 dt
+          × specs.EachSize (2 ^ 42) (specs.faces_of (G-Mesh.shape mesh.now)) s.now
+          × ((f : specs.ℕ) → f < specs.faces_of (G-Mesh.shape mesh.now) → specs.NotNegative (specs.at s.now f))
+          × specs.WeightOk (F-Flux.central flux.now)
+    }
+    ensures {
+        result ≡ true
+          → specs.NotNegative dt × specs.KeepOk (F-NearFlux.keep flux.now)
+            × specs.CellsFit D (G-Mesh.shape mesh.now) (F-Flux.central flux.now) (F-NearFlux.keep flux.now) (specs.real dt) s.now
+    }
+{
+    if !(0.0 <= dt) {
+        return false;
+    }
+    let limit = flux.limit();
+    for c in 0..mesh.cells() {
+        let (speed, area) = sums::<D, G>(mesh, s, c);
+        let m = mesh.measure(c);
+        if !(dt * speed <= limit * m) {
+            return false;
+        }
+        if !(dt * area <= 3.9999999 * m) {
+            return false;
+        }
+    }
+    true
+}
+
+@@ near/src/lib.rt | pub fn safe_step
+pub fn safe_step<const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V> + NearFlux<C, D>, G: NearMesh<D>, T: FirstOrder<C, D, G>>(
+    it: &Scheme<F, T, G>, dt: f64, u: &[[f64; C]], g: &mut [[f64; C]], s: &mut [f64], out: &mut [[f64; C]],
+) -> bool
+    requires {
+        G-Mesh.valid it.now.mesh × F-Flux.valid it.now.flux × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.mesh))
+          × (length g.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh)) × (length s.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh))
+          × (length out.old ≡ length u.now) × specs.Size 1024 dt × specs.AllGood (length u.now) (F-Flux.good it.now.flux) u.now
+    }
+    ensures {
+        result ≡ true
+          → specs.FacesHold C (specs.faces_of (G-Mesh.shape it.now.mesh)) (F-Flux.good it.now.flux)
+              (F-Flux.face_ieee it.now.flux) (F-Flux.speed_ieee it.now.flux) (G-Mesh.area_ieee it.now.mesh)
+              (T-Traces.left_ieee it.now.traces it.now.mesh u.now) (T-Traces.right_ieee it.now.traces it.now.mesh u.now)
+              g.new s.new
+            × specs.StepIs C (G-Mesh.shape it.now.mesh) (G-Mesh.new_ieee it.now.mesh dt) u.now g.new out.new
+            × specs.CellsLand (F-NearFlux.goal it.now.flux) (G-Mesh.shape it.now.mesh) out.new
+            × specs.TotalsNear C (G-Mesh.shape it.now.mesh) (F-NearFlux.size it.now.flux) (F-NearFlux.ratio it.now.flux) (specs.real dt)
+                u.now g.new out.new
+            × specs.CellsNear C (G-Mesh.shape it.now.mesh) (F-NearFlux.size it.now.flux) (F-NearFlux.ratio it.now.flux)
+                (F-NearFlux.error it.now.flux) (specs.real dt) u.now
+                (specs.face_of (F-NearFlux.near_face it.now.flux) (G-Mesh.area_ieee it.now.mesh)
+                  (T-Traces.left_ieee it.now.traces it.now.mesh u.now) (T-Traces.right_ieee it.now.traces it.now.mesh u.now)) out.new
+    }
+{
+    if !fluxes::<C, D, W, V, F, G, T>(it, u, g, s) {
+        return false;
+    }
+    if !fits::<C, D, F, G>(&it.flux, &it.mesh, dt, s) {
+        return false;
+    }
+    advance::<C, D, G>(&it.mesh, dt, u, g, out);
+    true
+}
+
+@@ fluxes/rusanov/specs/Law.antt | near_form
+abbrev pub near_form : (flux_real : (a u : List Float) → State) (wave_ieee : (a u : List Float) → Float) → (a l r : List Float) → State
+near_form flux_real wave_ieee a l r k =
+    rusanov_form (above (real (larger_ieee (wave_ieee a l) (wave_ieee a r)))) (flux_real a l k) (flux_real a r k) (exact l k) (exact r k)
+
+@@ fluxes/rusanov/src/lib.rt | impl<const C: usize, const D: usize, M: NearModel
+impl<const C: usize, const D: usize, M: NearModel<C, D>> NearFlux<C, D> for Rusanov<M> {
+    ghost size = { λ it k. M-NearModel.size it.model k };
+    ghost ratio = { λ it k. specs.face_ratio (M-NearModel.size it.model k) (M-NearModel.ratio it.model k) };
+    ghost error = { λ it k. specs.wide_error (M-NearModel.error it.model k) };
+    ghost near_face = {
+        λ it a l r k. specs.near_form (M-NearModel.flux_real it.model) (M-Model.wave_ieee it.model) a l r k
+    };
+    ghost goal = { λ it u. M-NearModel.goal it.model u };
+    ghost keep = { λ it. M-NearModel.keep it.model };
+
+    #[total]
+    fn limit(&self) -> f64 {
+        self.model.limit()
+    }
+}
+
+@@ models/gas/specs/Lemmas/Near.antt | line_error
+abbrev pub line_error : ℕ → ℚ
+line_error k = wide_error (gas_error k)
+
+@@ models/gas/specs/Lemmas/Near.antt | line_real
+unfoldable pub line_real : (gamma : Float) (a u : List Float) → State
+line_real gamma a u zero = real (at a 0) * gas_flux_real gamma u 0
+line_real gamma a u (suc zero) = real (at a 0) * gas_flux_real gamma u 1
+line_real gamma a u (suc (suc zero)) = real (at a 0) * gas_flux_real gamma u 2
+line_real gamma a u (suc (suc (suc _))) = 𝟘
+
+@@ models/gas/src/lib.rt | impl NearModel
+impl NearModel<3, 1> for GasLine {
+    ghost size = { λ _ k. specs.gas_size k };
+    ghost ratio = { λ _ k. specs.gas_ratio k };
+    ghost error = { λ _ k. specs.line_error k };
+    ghost flux_real = { λ it a u k. specs.line_real it.gamma a u k };
+    ghost goal = { λ _ u. specs.Gas1 u };
+    ghost keep = { λ _. specs.half };
+
+    #[total]
+    fn limit(&self) -> f64 {
+        0.9999999
+    }
+}
+
+@@ models/burgers/specs/Near.antt | line_error
+abbrev pub line_error : ℚ
+line_error = wide_error burgers_error
+
+@@ models/burgers/specs/Near.antt | flux_real
+abbrev pub flux_real : (a u : List Float) → State
+flux_real a u k = real (at a 0) * (real (at u 0) * real (at u 0) * half)
+
+@@ models/burgers/specs/Near.antt | Wider
+abbrev pub Wider : (lo hi : ℝ) → State → Type 0
+Wider lo hi = Between (lo - rat (1 // (2 ^ 28))) (hi + rat (1 // (2 ^ 28)))
+
+@@ models/burgers/specs/Lib.antt | nothing
+abbrev pub nothing : ℝ
+nothing = 𝟘
+
+@@ models/burgers/src/lib.rt | impl NearModel
+impl NearModel<1, 1> for Burgers {
+    ghost size = { λ _ _. specs.burgers_size };
+    ghost ratio = { λ _ _. specs.burgers_ratio };
+    ghost error = { λ _ _. specs.line_error };
+    ghost flux_real = { λ _ a u k. specs.flux_real a u k };
+    ghost goal = { λ it u. specs.Wider (specs.real it.low) (specs.real it.high) u };
+    ghost keep = { λ _. specs.nothing };
+
+    #[total]
+    fn limit(&self) -> f64 {
+        0.9999999
+    }
+}
+
+@@ meshes/line/specs/Update.antt | NewNear
+abbrev pub NewNear : (m : Float) (new : (dt u out : Float) → Float) → Type 0
+NewNear m new =
+    (dt u out : Float) → Size 1024 dt → 𝟘 ≤ real dt → Size 1024 u → Size (2 ^ 76) out
+      → Real.abs (real m * real (new dt u out) - (real m * real u - real dt * real out))
+        ≤ rat (1 // (2 ^ 50)) * (real m * Real.abs (real u) + real dt * Real.abs (real out)) + tiny
+
+@@ meshes/line/src/lib.rt | pub trait NearSizes
+pub trait NearSizes: Sizes {
+    ghost near: {
+        (self : Self) (n i : specs.ℕ) → Self-Sizes.good self n → i < n
+          → specs.NewNear (Self-Sizes.width_ieee self i) (λ dt u out. Self-Sizes.new_ieee self dt i u out)
+    };
+
+    fn width(&self, n: usize, c: usize) -> f64
+        requires { Self-Sizes.good self.now n × (c < n) }
+        ensures { result ≡ Self-Sizes.width_ieee self.now c };
+}
+
+@@ meshes/line/src/lib.rt | impl NearSizes for Equal
+impl NearSizes for Equal {
+    #[total]
+    fn width(&self, n: usize, c: usize) -> f64 {
+        self.width
+    }
+}
+
+@@ meshes/line/src/lib.rt | impl NearSizes for Spaced
+impl NearSizes for Spaced {
+    #[total]
+    fn width(&self, n: usize, c: usize) -> f64 {
+        self.width
+    }
+}
+
+@@ meshes/line/src/lib.rt | impl<'a> NearSizes for Widths
+impl<'a> NearSizes for Widths<'a> {
+    #[total]
+    fn width(&self, n: usize, c: usize) -> f64 {
+        self.w[c]
+    }
+}
+
+@@ meshes/line/src/lib.rt | impl<S: NearSizes> NearMesh
+impl<S: NearSizes> NearMesh<1> for Line<S> {
+    ghost measure_ieee = { λ it c. S-Sizes.width_ieee it.sizes c };
+    ghost span_ieee = { λ _ _. specs.one_f };
+
+    #[total]
+    fn measure(&self, c: usize) -> f64 {
+        self.sizes.width(self.n, c)
+    }
+
+    #[total]
+    fn span(&self, f: usize) -> f64 {
+        1.0
+    }
+}
+
+@@ boundaries/src/lib.rt | impl<const C: usize, const D: usize, G: Mesh<D>, E: Boundary<C, D>> FirstOrder
+impl<const C: usize, const D: usize, G: Mesh<D>, E: Boundary<C, D>> FirstOrder<C, D, G> for Constant<E> {}
+
+@@ programs/near_run/src/main.rt | pub fn go
+pub fn go<const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 1, W, V> + NearFlux<C, 1>, S: NearSizes>(
+    it: &Scheme<F, Constant<Outflow>, Line<S>>, dt: f64, steps: usize, u: &mut [[f64; C]], next: &mut [[f64; C]],
+    flux: &mut [[f64; C]], speed: &mut [f64],
+) -> bool
+    requires { F-Flux.valid it.now.flux }
+    ensures {
+        result ≡ true → 1 ≤ steps
+          → specs.CellsLand (F-NearFlux.goal it.now.flux) (specs.line it.now.mesh.n it.now.mesh.ring (S-Sizes.width_ieee it.now.mesh.sizes)) next.new
+    }
+{
+    if !it.mesh.check() {
+        return false;
+    }
+    if !(0.0 <= dt) {
+        return false;
+    }
+    if !(dt <= 1.0) {
+        return false;
+    }
+    let n = it.mesh.cells();
+    let faces = it.mesh.faces();
+    if u.len() != n {
+        return false;
+    }
+    if next.len() != n {
+        return false;
+    }
+    if flux.len() != faces {
+        return false;
+    }
+    if speed.len() != faces {
+        return false;
+    }
+    for s in 0..steps {
+        if !all_ok::<C, 1, W, V, F>(&it.flux, u) {
+            return false;
+        }
+        if !safe_step::<C, 1, W, V, F, Line<S>, Constant<Outflow>>(it, dt, u, flux, speed, next) {
+            return false;
+        }
+        for i in 0..n {
+            u[i] = next[i];
+        }
+    }
+    true
+}
+
+@@ programs/near_run/src/main.rt | pub fn run
+pub fn run<const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 1, W, V> + NearFlux<C, 1>, S: NearSizes>(
+    it: &Scheme<F, Constant<Outflow>, Line<S>>, dt: f64, start: &[[f64; C]],
+) -> bool
+    requires { F-Flux.valid it.now.flux }
+{
+    let n = start.len();
+    if n > 1024 {
+        return false;
+    }
+    let faces = if it.mesh.ring { n } else { n + 1 };
+    go::<C, W, V, F, S>(it, dt, 20, &mut start.to_vec(), &mut vec![[0.0; C]; n], &mut vec![[0.0; C]; faces], &mut vec![0.0; faces])
+}
+
+@@ programs/near_run/src/main.rt | pub fn meshes
+pub fn meshes<const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 1, W, V> + NearFlux<C, 1> + Copy>(
+    flux: F, start: &[[f64; C]], w: &[f64], dt: f64,
+) -> bool
+    requires { F-Flux.valid flux }
+{
+    let n = start.len();
+    let traces = Constant { edge: Outflow {} };
+    run::<C, W, V, F, Equal>(&Scheme { flux, traces, mesh: Line { n, ring: true, sizes: Equal { width: 1.0 } } }, dt, start)
+        && run::<C, W, V, F, Spaced>(&Scheme { flux, traces, mesh: Line { n, ring: false, sizes: Spaced { width: 0.7 } } }, dt, start)
+        && run::<C, W, V, F, Widths>(&Scheme { flux, traces, mesh: Line { n, ring: true, sizes: Widths { w } } }, dt, start)
+        && run::<C, W, V, F, Widths>(&Scheme { flux, traces, mesh: Line { n, ring: false, sizes: Widths { w } } }, dt, start)
+        && !run::<C, W, V, F, Equal>(&Scheme { flux, traces, mesh: Line { n, ring: true, sizes: Equal { width: 1.0 } } }, 1.0, start)
+}
+
+@@ programs/near_run/src/main.rt | pub fn fill
+pub fn fill(b: &mut [[f64; 1]], g: &mut [[f64; 3]], w: &mut [f64]) {
+    let speeds = [0.3, -1.1, 1.7, 0.0, -0.4, 1.9, -1.6];
+    let dense = [1.0, 0.6, 0.8, 1.7, 2.9];
+    let momenta = [0.1, -0.7, 0.0, 1.2, -0.3, 0.6, -1.3];
+    let energies = [2.5, 3.1, 7.7, 9.3, 4.6, 12.1, 8.2, 5.9];
+    let widths = [1.0, 0.8, 1.3];
+    for j in 0..b.len() {
+        b[j] = [speeds[j % 7]];
+    }
+    for j in 0..g.len() {
+        g[j] = [dense[j % 5], momenta[j % 7], energies[j % 8]];
+    }
+    for j in 0..w.len() {
+        w[j] = widths[j % 3];
+    }
+}
+
+@@ programs/near_run/src/main.rt | pub fn all_cases
+pub fn all_cases(b: &mut [[f64; 1]], g: &mut [[f64; 3]], w: &mut [f64]) -> bool {
+    fill(b, g, w);
+    let burgers = Rusanov { model: Burgers { low: -2.0, high: 2.0 } };
+    let gas = Rusanov { model: GasLine { gamma: 1.4 } };
+    meshes::<1, 1, f64, Rusanov<Burgers>>(burgers, b, w, 0.0625)
+        && meshes::<1, 4, Simd<f64, 4>, Rusanov<Burgers>>(burgers, b, w, 0.0625)
+        && meshes::<3, 1, f64, Rusanov<GasLine>>(gas, g, w, 0.0078125)
+        && meshes::<3, 4, Simd<f64, 4>, Rusanov<GasLine>>(gas, g, w, 0.0078125)
+}
+
+@@ programs/near_run/src/main.rt | fn main
+fn main() -> u8 {
+    let sizes: [usize; 4] = black_box([2, 7, 32, 81]);
+    for i in 0..4 {
+        let n = sizes[i];
+        if !all_cases(&mut vec![[0.0; 1]; n], &mut vec![[0.0; 3]; n], &mut vec![0.0; n]) {
+            return i as u8 + 1;
+        }
+    }
+    0
+}
+
+@@bin programs/near_run:blocks_near_run
+
+@@neg near:blocks_near.bad_first | near/bad_first/lib.rt | near/src/lib.rt | for c in 0..mesh.cells() { | for c in 1..mesh.cells() { | near/proofs/Tests.antt | fits-loop-c-init
+@@neg models/gas:blocks_gas.bad_limit | models/gas/bad_limit/lib.rt | models/gas/src/lib.rt | 0.9999999 | 1.0 | models/gas/proofs/Lib.antt | impl-NearModel-3-1-for-GasLine-limit-returns
+@@neg models/burgers:blocks_burgers.bad_goal | models/burgers/bad_goal/lib.rt | models/burgers/src/lib.rt | specs.Wider (specs.real it.low) (specs.real it.high) u | specs.Between (specs.real it.low) (specs.real it.high) u | models/burgers/bad_goal/lib.rt | impl NearModel<1, 1> for Burgers {
+@@neg fluxes/rusanov:blocks_rusanov.bad_error | fluxes/rusanov/bad_error/lib.rt | fluxes/rusanov/src/lib.rt | specs.wide_error (M-NearModel.error it.model k) | M-NearModel.error it.model k | fluxes/rusanov/bad_error/lib.rt | impl<const C: usize, const D: usize, M: NearModel<C, D>> NearFlux<C, D> for Rusanov<M> {
+@@neg meshes/line:blocks_line.bad_measure | meshes/line/bad_measure/lib.rt | meshes/line/src/lib.rt | self.sizes.width(self.n, c) | 1.0 | meshes/line/bad_measure/lib.rt | impl<S: NearSizes> NearMesh<1> for Line<S> {

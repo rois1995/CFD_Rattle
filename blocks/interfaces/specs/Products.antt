@@ -1,0 +1,70 @@
+-- Products and sums of numbers that are known up to an error, and a number times the f64 flux of a model.
+from Prim.Native.Nat use ◌^◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Rational.Rat use ◌//◌
+from Rattle.blocks_interfaces.specs.Bounds use Inside, above, tiny
+from Rattle.blocks_interfaces.specs.Rounding use Rounds
+
+pub times : (x y a b : ℝ) → Inside x a → Inside y b → Inside (x * y) (a * b)
+times x y a b (x1, x2) (y1, y2) =
+    ( RS.lin (x1 ✕ y1 & x2 ✕ y2) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (x2 ✕ y1 & x1 ✕ y2) (reify RS.atom) unfold RS.follows in tt )
+
+-- h' is near h and d' is near d, so h' d' is near h d
+pub product_close : (h' h d' d p q h1 d1 : ℝ) → Inside (h' - h) p → Inside (d' - d) q → Inside h h1 → Inside d d1
+    → Inside (h' * d' - h * d) (p * d1 + q * h1 + p * q)
+product_close h' h d' d p q h1 d1 dh dd h_in d_in =
+    let (a1, a2) = times _ _ _ _ dh d_in in
+    let (b1, b2) = times _ _ _ _ dd h_in in
+    let (c1, c2) = times _ _ _ _ dh dd in
+    ( RS.lin (a1 & b1 & c1) (reify RS.atom) unfold RS.follows in tt, RS.lin (a2 & b2 & c2) (reify RS.atom) unfold RS.follows in tt )
+
+-- v is the f64 product of a size s and a speed w: `above v` is not below the exact product
+pub speed_low : (s w v : ℝ) → 𝟘 ≤ s → 𝟘 ≤ w → Rounds v (s * w) → s * w ≤ above v
+speed_low s w v s0 w0 v_is =
+    let sw : 𝟘 ≤ s * w = RS.lin (s0 ✕ w0) (reify RS.atom) unfold RS.follows in tt in
+    let (low, _) = v_is (s * w) (RS.lin sw (reify RS.atom) unfold RS.follows in tt, RS.lin sw (reify RS.atom) unfold RS.follows in tt) in
+    RS.lin (low & sw) (reify RS.atom) unfold RS.follows in tt
+
+-- The flux x and the f64 flux f of a cell, times an area a of size s; w is the f64 wave speed, v = s w in f64, g = a f in f64
+mod _ (a s x f w v g ratio error wide : ℝ) (a_in : Inside a s) (w0 : 𝟘 ≤ w)
+    (ratio1 : 𝟙 ≤ ratio) (error0 : 𝟘 ≤ error) (room : error * (𝟙 + rat (1 // (2 ^ 53))) ≤ wide)
+    (x_in : Inside x (ratio * w)) (near : Inside (f - x) error) (v_is : Rounds v (s * w)) (g_is : Rounds g (a * f)) where
+  s0 : 𝟘 ≤ s
+  s0 = RS.lin (a_in.0 & a_in.1) (reify RS.atom) unfold RS.follows in tt
+
+  sw : 𝟘 ≤ s * w
+  sw = RS.lin (s0 ✕ w0) (reify RS.atom) unfold RS.follows in tt
+
+  low : s * w ≤ above v
+  low = speed_low s w v s0 w0 v_is
+
+  speed_ratio : ratio * (s * w) ≤ ratio * above v
+  speed_ratio = RS.lin (low ✕ ratio1 & low) (reify RS.atom) unfold RS.follows in tt
+
+  some : tiny * rat (1 // 2) ≤ above v
+  some =
+      let (a, _) = v_is (s * w) (RS.lin sw (reify RS.atom) unfold RS.follows in tt, RS.lin sw (reify RS.atom) unfold RS.follows in tt) in
+      RS.lin (a & sw) (reify RS.atom) unfold RS.follows in tt
+
+  low_ratio : tiny * rat (1 // 2) ≤ ratio * above v
+  low_ratio = RS.lin (some & some ✕ ratio1 & ratio1) (reify RS.atom) unfold RS.follows in tt
+
+  pub flux_below : Inside (a * x) (ratio * above v)
+  flux_below =
+      let (low, high) = times _ _ _ _ a_in x_in in
+      (RS.lin (low & speed_ratio) (reify RS.atom) unfold RS.follows in tt, RS.lin (high & speed_ratio) (reify RS.atom) unfold RS.follows in tt)
+
+  pub flux_close : Inside (g - a * x) (wide * s + rat (1 // (2 ^ 52)) * (ratio * above v))
+  flux_close =
+      let (l1, h1) = times _ _ _ _ a_in x_in in
+      let (l2, h2) = times _ _ _ _ a_in near in
+      let (l3, h3) = g_is (s * (ratio * w) + s * error)
+            (RS.lin (l1 & l2) (reify RS.atom) unfold RS.follows in tt, RS.lin (h1 & h2) (reify RS.atom) unfold RS.follows in tt) in
+      ( RS.lin (l2 & l3 & speed_ratio & low_ratio & room ✕ s0) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (h2 & h3 & speed_ratio & low_ratio & room ✕ s0) (reify RS.atom) unfold RS.follows in tt )

@@ -1,0 +1,137 @@
+-- From exact numbers to f64: what a model, a flux and a mesh say about their rounding.
+from Prim.Native.Nat use ◌<◌ as ◌<ℕ◌, ◌^◌
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ◌//◌
+from std.Path use ◌≡◌
+pub from reals.Rational.Rat use ℚ
+from Rattle.blocks_interfaces.specs.Exact.Contracts use FluxOf, half
+from Rattle.blocks_interfaces.specs.Exact.Mesh use Shape
+from Rattle.blocks_interfaces.specs.Exact.Sum use State, total
+from Rattle.blocks_interfaces.specs.Blocks use AreaOk, Float, List, Size, exact, real, ℕ, ℝ
+
+-- - e <= x <= e
+abbrev pub Inside : (x e : ℝ) → Type 0
+Inside x e = (𝟘 ≤ e + x) × (𝟘 ≤ e - x)
+
+abbrev pub tiny : ℝ
+tiny = rat (1 // (2 ^ 900))
+
+-- A speed that is a little larger than the f64 speed w: it covers the rounding of w. The exact faces below use it.
+abbrev pub above : ℝ → ℝ
+above w = w * (𝟙 + rat (1 // (2 ^ 51))) + tiny
+
+-- The size of an area with d components
+abbrev pub span : ℕ → State → ℝ
+span d a = total d (λ i. Real.abs (a i))
+
+abbrev pub Range : (low most q : ℚ) → Type 0
+Range low most q = (Q.◌≤◌ low q) × (Q.◌≤◌ q most)
+
+-- f64 f is near the exact x: an error for each unit of area, a relative one, and a tiny one. `flow` is a bound of x.
+abbrev pub CloseTo : (error : ℚ) (area flow : ℝ) (f : Float) (x : ℝ) → Type 0
+CloseTo error area flow f x = Real.abs (real f - x) ≤ rat error * area + rat (1 // (2 ^ 49)) * flow + rat (nat 4096) * tiny
+
+-- The law of a model with c components, for areas with d components. `flux_real` is the exact flux of a cell of f64 numbers.
+pub record ModelNear (c d : ℕ) {K : State → Type 0} (Cone : ℝ → State → Type 0) (flux : FluxOf K) (central : ℝ)
+    (good : List Float → Type 0)
+    (flux_ieee : (a u : List Float) → ℕ → Float) (wave_ieee : (a u : List Float) → Float) (flux_real : (a u : List Float) → State)
+    (size ratio error : ℕ → ℚ) : Type 1 where
+  pub ranges : (k : ℕ) → k <ℕ c → Range (nat 0) (nat 1024) (size k) × Range (nat 1) (nat (2 ^ 15)) (ratio k) × Range (nat 0) (nat 1) (error k)
+  pub weight : (half ≤ central) × (central ≤ 𝟙)
+  pub sizes : (u : List Float) → good u → (k : ℕ) → k <ℕ c → Real.abs (exact u k) ≤ rat (size k)
+  pub waves : (a u : List Float) → AreaOk d a → good u → Size (2 ^ 42) (wave_ieee a u) × (𝟘 ≤ real (wave_ieee a u))
+  pub fluxes : (a u : List Float) → AreaOk d a → good u → (k : ℕ) → k <ℕ c
+      → Size (2 ^ 42) (flux_ieee a u k)
+        × (Real.abs (flux_real a u k) ≤ rat (ratio k) * above (real (wave_ieee a u)))
+        × (Real.abs (real (flux_ieee a u k) - flux_real a u k)
+            ≤ rat (error k) * span d (exact a) + rat (1 // (2 ^ 52)) * (rat (ratio k) * above (real (wave_ieee a u))))
+  pub same : (a u : List Float) → good u → (h : K (exact u)) → (k : ℕ) → flux (exact a) (exact u) h k ≡ flux_real a u k
+  -- The two mean states of a face are in the cone for every speed that is above the f64 wave speeds
+  pub bar_owner : (a l r : List Float) → AreaOk d a → good l → good r → (s : ℝ)
+      → above (real (wave_ieee a l)) ≤ s → above (real (wave_ieee a r)) ≤ s
+      → Cone (central * s) (λ k. (central - half) * (s * exact l k + flux_real a l k)
+          + half * (s * exact r k - flux_real a r k))
+  pub bar_neighbor : (a l r : List Float) → AreaOk d a → good l → good r → (s : ℝ)
+      → above (real (wave_ieee a l)) ≤ s → above (real (wave_ieee a r)) ≤ s
+      → Cone (central * s) (λ k. half * (s * exact l k + flux_real a l k)
+          + (central - half) * (s * exact r k - flux_real a r k))
+
+-- The law of a flux. `face` is an exact flux that uses the f64 speed: the f64 flux is near it, and it keeps the cells in K.
+pub record FluxNear (c d : ℕ) {K : State → Type 0} (Cone : ℝ → State → Type 0) (flux : FluxOf K) (central : ℝ)
+    (good : List Float → Type 0)
+    (face_ieee : (a l r : List Float) → ℕ → Float) (speed_ieee : (a l r : List Float) → Float)
+    (face : (a l r : List Float) → State) (size ratio error : ℕ → ℚ) : Type 1 where
+  pub ranges : (k : ℕ) → k <ℕ c → Range (nat 0) (nat 1024) (size k) × Range (nat 1) (nat (2 ^ 17)) (ratio k) × Range (nat 0) (nat 2) (error k)
+  pub weight : (half ≤ central) × (central ≤ 𝟙)
+  pub sizes : (u : List Float) → good u → (k : ℕ) → k <ℕ c → Real.abs (exact u k) ≤ rat (size k)
+  pub speeds : (a l r : List Float) → AreaOk d a → good l → good r → 𝟘 ≤ real (speed_ieee a l r)
+  pub faces : (a l r : List Float) → AreaOk d a → good l → good r → (k : ℕ) → k <ℕ c
+      → (Real.abs (face a l r k) ≤ rat (ratio k) * above (real (speed_ieee a l r)))
+        × CloseTo (error k) (span d (exact a)) (rat (ratio k) * above (real (speed_ieee a l r))) (face_ieee a l r k) (face a l r k)
+  pub owner : (a l r : List Float) → AreaOk d a → good l → good r → (h : K (exact l))
+      → Cone (central * above (real (speed_ieee a l r)))
+          (λ k. central * flux (exact a) (exact l) h k + central * above (real (speed_ieee a l r)) * exact l k - face a l r k)
+  pub neighbor : (a l r : List Float) → AreaOk d a → good l → good r → (h : K (exact r))
+      → Cone (central * above (real (speed_ieee a l r)))
+          (λ k. central * above (real (speed_ieee a l r)) * exact r k - central * flux (exact a) (exact r) h k + face a l r k)
+
+-- ---- The margin
+
+-- Before a step, dt * (sizes of the areas of a cell) is at most `most_step` times its measure
+abbrev pub most_step : ℚ
+most_step = nat 4
+
+-- The constants of Rusanov, from those of the model
+abbrev pub face_ratio : (size ratio : ℚ) → ℚ
+face_ratio size ratio = Q.◌+◌ ratio size
+
+-- The rounding of one new value: 2^-46 (size + ratio)
+abbrev pub round_part : (size ratio : ℚ) → ℚ
+round_part size ratio = Q.◌*◌ (Q.◌+◌ size ratio) (1 // (2 ^ 46))
+
+-- An error with a little more room: error (1 + 2^-20)
+abbrev pub wide_error : ℚ → ℚ
+wide_error error = Q.◌*◌ error (Q.◌+◌ (nat 1) (1 // (2 ^ 20)))
+
+-- THE MARGIN: a new f64 value is at most this far from the exact one
+abbrev pub slip : (size ratio error : ℚ) → ℚ
+slip size ratio error = Q.◌+◌ (Q.◌*◌ most_step (wide_error error)) (round_part size ratio)
+
+-- The exact new value is not above this
+abbrev pub reach : (size ratio : ℚ) → ℚ
+reach size ratio = Q.◌+◌ size (Q.◌*◌ (nat 2) ratio)
+
+-- The room of the model covers the margin. A new exact cell is keep * u + y with y in the cone of 1 - keep.
+-- If z is as near to it as the margin says, then z is in the set `goal`.
+abbrev pub Lands : (c : ℕ) (Cone : ℝ → State → Type 0) (good : List Float → Type 0) (goal : State → Type 0) (keep : ℝ)
+    (size ratio error : ℕ → ℚ) → Type 1
+Lands c Cone good goal keep size ratio error =
+    (u : List Float) (y z : State) → good u → Cone (𝟙 - keep) y
+      → ((k : ℕ) → k <ℕ c → Real.abs (keep * exact u k + y k) ≤ rat (reach (size k) (ratio k)))
+      → ((k : ℕ) → k <ℕ c → Real.abs (z k - (keep * exact u k + y k)) ≤ rat (slip (size k) (ratio k) (error k)))
+      → goal z
+
+-- The run-time test asks: dt * (sum of the speeds of a cell) <= limit * measure. Then the part 1 - keep of the measure is enough,
+-- with a little room for the rounding of the test.
+abbrev pub LimitOk : (central keep : ℝ) (limit : Float) → Type 0
+LimitOk central keep limit =
+    Size 4 limit × (𝟘 ≤ real limit) × (𝟘 ≤ keep) × (central * (real limit * (𝟙 + rat (1 // (2 ^ 30))) + rat (1 // (2 ^ 30))) ≤ 𝟙 - keep)
+
+-- The law of a mesh: the f64 update is near the exact one
+abbrev pub UpdateNear : (s : Shape) (new : Float → ℕ → (u out : Float) → Float) → Type 0
+UpdateNear s new =
+    (dt : Float) (c : ℕ) (u out : Float) → c <ℕ s.cells → Size 1024 dt → 𝟘 ≤ real dt → Size 1024 u → Size (2 ^ 76) out
+      → Real.abs (s.measure c * real (new dt c u out) - (s.measure c * real u - real dt * real out))
+        ≤ rat (1 // (2 ^ 50)) * (s.measure c * Real.abs (real u) + real dt * Real.abs (real out)) + tiny
+
+-- The f64 measure of a cell is exact, and it is not very small
+abbrev pub MeasureIs : (s : Shape) (measure : ℕ → Float) → Type 1
+MeasureIs s measure =
+    (c : ℕ) → c <ℕ s.cells → Size 1024 (measure c) × (real (measure c) ≡ s.measure c) × (rat (1 // (2 ^ 40)) ≤ real (measure c))
+
+-- The f64 number `most f` is not below the size of the area of face f
+abbrev pub SpanIs : (d : ℕ) (s : Shape) (most : ℕ → Float) → Type 0
+SpanIs d s most = (f : ℕ) → f <ℕ s.faces → Size 1024 (most f) × (span d (s.area f) ≤ real (most f))

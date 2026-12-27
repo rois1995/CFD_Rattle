@@ -14,11 +14,13 @@ use reals.Field.CompleteField as Real
 from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box
 from Rattle.blocks1d_simd.specs use IsFinite
 from Rattle.blocks_burgers.crate.needs {𝓁} use
+    impl-NearModel-1-1-for-Burgers-limit-returns-goal,
     impl-ModelCode-1-1-W-V-for-Burgers-tests-returns-goal, impl-ModelCode-1-1-W-V-for-Burgers-cells-burgers_flux-requires-goal,
     impl-ModelCode-1-1-W-V-for-Burgers-cells-times-flux-requires-goal, impl-ModelCode-1-1-W-V-for-Burgers-cells-times-requires-goal,
     impl-ModelCode-1-1-W-V-for-Burgers-cells-returns-goal
 from Rattle.blocks_burgers.specs use Size, abs_ieee, burgers_ieee, line_flux, mul_ieee
 from Rattle.blocks_burgers.specs.Lemmas use flux_small, passed, wave_small
+from Rattle.blocks_burgers.specs.Near use line_limit
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
 pub impl-ModelCode-1-1-W-V-for-Burgers-tests-returns : impl-ModelCode-1-1-W-V-for-Burgers-tests-returns-goal
@@ -77,3 +79,6 @@ impl-ModelCode-1-1-W-V-for-Burgers-cells-returns generics known k s v lt s_in s_
     only : (j : ℕ) (x : _) → j <ℕ 1 → get_elem? (known.times-flux.result ∷ []) j ≡ some x → known.times-flux.result ≡ x
     only zero x _ seen = grind seen
     only (suc j) x j_in _ = absurd (omega j_in)
+
+pub impl-NearModel-1-1-for-Burgers-limit-returns : impl-NearModel-1-1-for-Burgers-limit-returns-goal
+impl-NearModel-1-1-for-Burgers-limit-returns _ = line_limit

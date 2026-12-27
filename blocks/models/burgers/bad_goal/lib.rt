@@ -1,0 +1,62 @@
+//! Phase 1R: Burgers in one dimension. K is an interval, given by the user.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_lanes::Wide;
+use blocks1d_simd::burgers_flux;
+use blocks_interfaces::{Model, ModelCode, Moved, NearModel};
+
+/// One conserved value u between `low` and `high`: flux u² / 2, wave speed |u|. `tests` also asks that the two ends are
+/// between -1024 and 1024.
+#[derive(Clone, Copy)]
+pub struct Burgers {
+    pub low: f64,
+    pub high: f64,
+}
+
+impl Model<1, 1> for Burgers {
+    ghost valid = { λ _. ⊤ };
+    ghost safe = { λ it u. specs.Between (specs.real it.low) (specs.real it.high) u };
+    ghost cone = { λ it r x. specs.BetweenCone (specs.real it.low) (specs.real it.high) r x };
+    ghost flux = { λ it a u h k. specs.burgers_flux (specs.real it.low) (specs.real it.high) a u h k };
+    ghost wave = { λ it a u h. specs.burgers_wave (specs.real it.low) (specs.real it.high) a u h };
+    ghost central = { λ _. specs.one };
+    ghost good = { λ it u. specs.InBox it.low it.high u };
+    ghost flux_ieee = { λ _ a u _. specs.line_flux a u };
+    ghost wave_ieee = { λ _ a u. specs.line_wave a u };
+}
+
+impl<const W: usize, V: Wide<W>> ModelCode<1, 1, W, V> for Burgers {
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; 1]) -> bool {
+        if -1024.0 <= self.low && self.low <= 1024.0 && -1024.0 <= self.high && self.high <= 1024.0 {
+            u[0].within(-1024.0, 1024.0) && u[0].within(self.low, self.high)
+        } else {
+            false
+        }
+    }
+
+    #[inline]
+    #[total]
+    fn cells(&self, a: &[V; 1], u: &[V; 1]) -> Moved<1, V> {
+        let flux = a[0].times(burgers_flux::<W, V>(u[0]));
+        Moved { flux: [flux], speed: a[0].size().times(u[0].size()) }
+    }
+}
+
+/// The f64 numbers of Burgers. A new cell is between `low - 2^-28` and `high + 2^-28`.
+impl NearModel<1, 1> for Burgers {
+    ghost size = { λ _ _. specs.burgers_size };
+    ghost ratio = { λ _ _. specs.burgers_ratio };
+    ghost error = { λ _ _. specs.line_error };
+    ghost flux_real = { λ _ a u k. specs.flux_real a u k };
+    ghost goal = { λ it u. specs.Between (specs.real it.low) (specs.real it.high) u };
+    ghost keep = { λ _. specs.nothing };
+
+    #[total]
+    fn limit(&self) -> f64 {
+        0.9999999
+    }
+}

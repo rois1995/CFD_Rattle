@@ -1,0 +1,42 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_near",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/solver:blocks_solver",
+        "//blocks/theory:blocks_theory",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_near.bad_first",
+    proofs = [
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Steps.antt",
+        "proofs/Tests.antt",
+    ],
+    root = "bad_first/lib.rt",
+    specs = [
+        "specs/Cell.antt",
+        "specs/Facts.antt",
+        "specs/Lib.antt",
+        "specs/OneCell.antt",
+        "specs/Sides.antt",
+        "specs/Sums.antt",
+        "specs/Test.antt",
+    ],
+    srcs = ["bad_first/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/solver:blocks_solver",
+        "//blocks/theory:blocks_theory",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)

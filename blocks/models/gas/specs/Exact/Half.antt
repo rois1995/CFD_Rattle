@@ -5,9 +5,10 @@ from reals.Analysis.Sqrt use sqrt, sqrt-mul-sqrt_of_nonneg, sqrt-pos
 from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
-from reals.Field.CompleteField use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from reals.Field.FieldLaws use <_of_gap, max-le, mul-pos, ≤_of_<, ≤_refl
 from reals.Field.Strict use pos_of_mul-pos
+from reals.Rational.Rat use nat, ◌//◌
 from std.Path use ◌≡◌
 from Rattle.blocks_interfaces.specs.Exact.Abs use abs_nonneg
 from Rattle.blocks_interfaces.specs.Exact.Contracts use half
@@ -21,8 +22,9 @@ pressure g j m n e = (g - 𝟙) * (e - (m * m + n * n) * half * j)
 abbrev pub normal : (j m n a b : ℝ) → ℝ
 normal j m n a b = (m * a + n * b) * j
 
-abbrev pub gas_wave : (g j m n e a b l : ℝ) → ℝ
-gas_wave g j m n e a b l = Real.abs (normal j m n a b) + sqrt (g * pressure g j m n e * j) * l
+-- |u.a| + 3/4 c |a|. This is already enough for the cone, so an f64 wave speed is enough too.
+abbrev pub slow_wave : (g j m n e a b l : ℝ) → ℝ
+slow_wave g j m n e a b l = Real.abs (normal j m n a b) + rat (3 // 4) * sqrt (g * pressure g j m n e * j) * l
 
 abbrev pub Side : (g r j : ℝ) → Type 1
 Side g r j = (𝟘 < g - 𝟙) × (𝟘 < r) × (r * j ≡ 𝟙)
@@ -34,7 +36,7 @@ up_abs x =
 
 -- half (s U + d F) is in the cone of half s, for d = 1 (the area as it is) or d = -1 (the area turned)
 pub half_split : (g r j m n e a b l s : ℝ) → Side g r j → 𝟘 < inner r m n e → 𝟘 ≤ l → l * l ≡ a * a + b * b
-    → gas_wave g j m n e a b l ≤ s
+    → slow_wave g j m n e a b l ≤ s
     → GasCone (half * s) (half * (s * r + (m * a + n * b)))
         (half * (s * m + (m * normal j m n a b + pressure g j m n e * a)))
         (half * (s * n + (n * normal j m n a b + pressure g j m n e * b)))
@@ -51,11 +53,12 @@ half_split g r j m n e a b l s (g_pos, r_pos, one) in_pos l0 len fast =
     let g1 : 𝟙 ≤ g = RS.lin (≤_of_< _ _ g_pos) (reify RS.atom) unfold RS.follows in tt in
     let g0 : 𝟘 < g = <_of_gap 𝟘 g _ g_pos (RS.lin tt (reify RS.atom) unfold RS.follows in tt) in
     let h_pos = mul-pos _ _ (mul-pos _ _ g0 p_pos) j_pos in
-    let c = sqrt (g * pressure g j m n e * j) in
-    let c_pos = sqrt-pos _ h_pos in
+    let full = sqrt (g * pressure g j m n e * j) in
+    let c = rat (3 // 4) * full in
+    let c_pos = mul-pos _ _ part-pos (sqrt-pos _ h_pos) in
     let cc = sqrt-mul-sqrt_of_nonneg _ (≤_of_< _ _ h_pos) in
-    let sound : c * c * r ≡ g * ((g - 𝟙) * i) =
-          RS.to_≡ (RS.lin (RS.multiple r (RS.of_≡ cc) & RS.multiple (g * pressure g j m n e) (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt) in
+    let sound : rat (9 // 16) * (g * ((g - 𝟙) * i)) ≤ c * c * r =
+          RS.lin (RS.multiple r (RS.of_≡ cc) & RS.multiple (g * pressure g j m n e) (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt in
     let (_, low) = up_abs (normal j m n a b) in
     let cl0 : 𝟘 ≤ c * l = RS.lin (≤_of_< _ _ c_pos ✕ l0) (reify RS.atom) unfold RS.follows in tt in
     let s0 : 𝟘 ≤ s = RS.lin (abs_nonneg (normal j m n a b) & cl0 & fast) (reify RS.atom) unfold RS.follows in tt in
@@ -69,5 +72,10 @@ half_split g r j m n e a b l s (g_pos, r_pos, one) in_pos l0 len fast =
       (RS.to_≡ (RS.lin (RS.multiple ((m * m + n * n) * j * half * (s + (v * a + y * b)) * half) (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt))
       it
   where
+    part-pos : 𝟘 < rat {R = ℝ} (3 // 4)
+    part-pos =
+        pos_of_mul-pos (rat (nat 4)) _ (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+          (<_of_gap 𝟘 _ 𝟙 (reals.Field.Strict.zero-lt-one ℝ) (RS.lin tt (reify RS.atom) unfold RS.follows in tt))
+
     same_cone : (s r m n e r' m' n' e' : ℝ) → r ≡ r' → m ≡ m' → n ≡ n' → e ≡ e' → GasCone s r m n e → GasCone s r' m' n' e'
     same_cone s r m n e r' m' n' e' p q o w = std.Path.subst (λ z. z) (λ i. GasCone s (p i) (q i) (o i) (w i))

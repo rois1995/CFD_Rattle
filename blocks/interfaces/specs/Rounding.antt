@@ -1,0 +1,144 @@
+-- One f64 operation in real numbers: the result is the exact number with a small relative error.
+from Prim.Native.Nat use ℕ, ◌≤◌ as ◌≤ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.FloatOps use abs_val, add_val, div_val, mul_val, sub_val
+from RattleFloats.Proofs.Real use abs_le, of_abs_le, rat-add, rat-mul, rat-sub, rat_mono, rat_reflects
+from RattleFloats.Proofs.Rounding use fl_nonneg
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use HasVal, IsFinite, fl, val
+use RattleIeee.Arithmetic as Ieee
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ, ◌//◌
+from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
+from reals.Rational.RatLaws use nat_mono
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Blocks use Size, abs_ieee
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, Within, in_range, near_fl, product_within, size_of, sized_of, wider
+from Rattle.blocks_interfaces.specs.Bounds use Inside
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- r is x after one rounding: for every bound e of the size of x, the error is at most 2^-53 e + 2^-1075
+abbrev pub Rounds : (r x : ℝ) → Type 1
+Rounds r x = (e : ℝ) → Inside x e → Inside (Real.◌-◌ r x) (Real.◌+◌ (Real.◌*◌ (Real.rat (1 // (2 ^ 53))) e) (Real.rat (1 // (2 ^ 1075))))
+
+rat-abs : (q : ℚ) → Real.rat {R = ℝ} (Q.abs q) ≡ Real.abs (Real.rat q)
+rat-abs = unfold Real.operations ℚ_field in reals.Field.RatField.rat-abs ℝ
+
+fl_rounds : (q : ℚ) → Rounds (Real.rat (fl binary64 q)) (Real.rat q)
+fl_rounds q e (low, high) =
+    let size : Real.◌≤◌ (Real.rat (Q.abs q)) e =
+          subst (λ z. Real.◌≤◌ z e) (sym (rat-abs q))
+            (abs_le _ _ (RS.lin low (reify RS.atom) unfold RS.follows in tt) (RS.lin high (reify RS.atom) unfold RS.follows in tt)) in
+    let (up, down) = near_fl q in
+    let split = λ (a : ℚ).
+          rat-add a (Q.◌+◌ (Q.◌*◌ (1 // (2 ^ 53)) (Q.abs q)) (1 // (2 ^ 1075)))
+          ∙ ap (Real.◌+◌ (Real.rat a)) (rat-add _ _ ∙ ap (λ z. Real.◌+◌ z (Real.rat (1 // (2 ^ 1075)))) (rat-mul _ _)) in
+    let up_r = subst (Real.◌≤◌ (Real.rat (fl binary64 q))) (split q) (rat_mono _ _ up) in
+    let down_r = subst (Real.◌≤◌ (Real.rat q)) (split (fl binary64 q)) (rat_mono _ _ down) in
+    ( RS.lin (down_r RS.& size) (reify RS.atom) unfold RS.follows in tt, RS.lin (up_r RS.& size) (reify RS.atom) unfold RS.follows in tt )
+
+pub of_val : (r : Float) (q : ℚ) (x : ℝ) → HasVal r (fl binary64 q) → Real.rat q ≡ x → IsFinite r × Rounds (real r) x
+of_val r q x (r_fin, r_val) is =
+    (r_fin, subst (λ z. Rounds (Real.rat z) x) (sym r_val) (subst (Rounds (Real.rat (fl binary64 q))) is (fl_rounds q)))
+
+-- Numbers up to 2^200: larger than every number of a step
+abbrev pub Fair : Float → Type 0
+Fair x = Size (2 ^ 200) x
+
+pub fair : (n : ℕ) (x : Float) → n ≤ℕ 2 ^ 200 → Size n x → Fair x
+fair n x le x_in = size_of (2 ^ 200) x (wider x (nat n) (nat (2 ^ 200)) (nat_mono n (2 ^ 200) le) (sized_of n x x_in))
+
+sum_bound : Bound (nat (2 ^ 201))
+sum_bound = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+prod_bound : Bound (Q.◌*◌ (nat (2 ^ 200)) (nat (2 ^ 200)))
+prod_bound = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+pub add_near : (x y : Float) → Fair x → Fair y
+    → IsFinite (Ieee.add binary64 x y) × Rounds (real (Ieee.add binary64 x y)) (Real.◌+◌ (real x) (real y))
+add_near x y x_in y_in =
+    let (x_fin, x1, x2) = sized_of (2 ^ 200) x x_in in
+    let (y_fin, y1, y2) = sized_of (2 ^ 200) y y_in in
+    let sum : Within (Q.◌+◌ (val x) (val y)) (nat (2 ^ 201)) =
+          (lin (x1 & y1) (reify atom) unfold follows in tt, lin (x2 & y2) (reify atom) unfold follows in tt) in
+    of_val _ (Q.◌+◌ (val x) (val y)) _ (add_val binary64 x y x_fin y_fin (in_range _ _ sum_bound sum)) (rat-add _ _)
+
+pub sub_near : (x y : Float) → Fair x → Fair y
+    → IsFinite (Ieee.sub binary64 x y) × Rounds (real (Ieee.sub binary64 x y)) (Real.◌-◌ (real x) (real y))
+sub_near x y x_in y_in =
+    let (x_fin, x1, x2) = sized_of (2 ^ 200) x x_in in
+    let (y_fin, y1, y2) = sized_of (2 ^ 200) y y_in in
+    let sum : Within (Q.◌-◌ (val x) (val y)) (nat (2 ^ 201)) =
+          (lin (x1 & y2) (reify atom) unfold follows in tt, lin (x2 & y1) (reify atom) unfold follows in tt) in
+    of_val _ (Q.◌-◌ (val x) (val y)) _ (sub_val binary64 x y x_fin y_fin (in_range _ _ sum_bound sum)) (rat-sub _ _)
+
+pub mul_near : (x y : Float) → Fair x → Fair y
+    → IsFinite (Ieee.mul binary64 x y) × Rounds (real (Ieee.mul binary64 x y)) (Real.◌*◌ (real x) (real y))
+mul_near x y x_in y_in =
+    let (x_fin, x1, x2) = sized_of (2 ^ 200) x x_in in
+    let (y_fin, y1, y2) = sized_of (2 ^ 200) y y_in in
+    of_val _ (Q.◌*◌ (val x) (val y)) _
+      (mul_val binary64 x y x_fin y_fin (in_range _ _ prod_bound (product_within _ _ _ _ (x1, x2) (y1, y2)))) (rat-mul _ _)
+
+pub abs_is : (x : Float) → IsFinite x → IsFinite (abs_ieee x) × (real (abs_ieee x) ≡ Real.abs (real x))
+abs_is x x_fin = let (a_fin, a_val) = abs_val x x_fin in (a_fin, ap Real.rat a_val ∙ rat-abs (val x))
+
+-- The product of two numbers that are not negative is not negative
+pub mul_low : (x y : Float) → Fair x → Fair y → Real.◌≤◌ Real.𝟘 (real x) → Real.◌≤◌ Real.𝟘 (real y)
+    → Real.◌≤◌ Real.𝟘 (real (Ieee.mul binary64 x y))
+mul_low x y x_in y_in x0 y0 =
+    let (x_fin, x1, x2) = sized_of (2 ^ 200) x x_in in
+    let (y_fin, y1, y2) = sized_of (2 ^ 200) y y_in in
+    let (_, is) = mul_val binary64 x y x_fin y_fin (in_range _ _ prod_bound (product_within _ _ _ _ (x1, x2) (y1, y2))) in
+    let a = rat_reflects (nat 0) (val x) (RS.lin x0 (reify RS.atom) unfold RS.follows in tt) in
+    let b = rat_reflects (nat 0) (val y) (RS.lin y0 (reify RS.atom) unfold RS.follows in tt) in
+    let p : Q.◌≤◌ (nat 0) (Q.◌*◌ (val x) (val y)) = lin (a ✕ b) (reify atom) unfold follows in tt in
+    let r = rat_mono _ _ (subst (Q.◌≤◌ Q.𝟘) (sym is) (fl_nonneg binary64 _ p)) in
+    RS.lin r (reify RS.atom) unfold RS.follows in tt
+
+pub inside : (x e : ℝ) → Real.◌≤◌ (Real.abs x) e → Inside x e
+inside x e h =
+    let (low, high) = of_abs_le x e h in
+    (RS.lin low (reify RS.atom) unfold RS.follows in tt, RS.lin high (reify RS.atom) unfold RS.follows in tt)
+
+pub small : (x e : ℝ) → Inside x e → Real.◌≤◌ (Real.abs x) e
+small x e (low, high) =
+    abs_le x e (RS.lin low (reify RS.atom) unfold RS.follows in tt) (RS.lin high (reify RS.atom) unfold RS.follows in tt)
+
+-- The quotient x / y, for y between 2^-40 and 2^40, is x times the inverse of y, rounded
+pub div_near : (x y : Float) → Size (2 ^ 100) x → Size (2 ^ 40) y → Real.◌≤◌ (Real.rat (1 // (2 ^ 40))) (real y)
+    → IsFinite (Ieee.div binary64 x y)
+      × Rounds (real (Ieee.div binary64 x y)) (Real.◌*◌ (real x) (Real.rat (Q.inv (val y))))
+      × (Real.◌*◌ (real y) (Real.rat (Q.inv (val y))) ≡ Real.𝟙) × Real.◌≤◌ Real.𝟘 (Real.rat {R = ℝ} (Q.inv (val y)))
+div_near x y x_in y_in y_low =
+    let (x_fin, x1, x2) = sized_of (2 ^ 100) x x_in in
+    let (y_fin, _, _) = sized_of (2 ^ 40) y y_in in
+    let low = rat_reflects (1 // (2 ^ 40)) (val y) y_low in
+    let pos : Q.◌<◌ Q.𝟘 (val y) = lin low (reify atom) unfold follows in tt in
+    let i = Q.inv (val y) in
+    let one = mul-inv_of_pos (val y) pos in
+    let i0 : Q.◌≤◌ (nat 0) i = lin (inv-pos (val y) pos) (reify atom) unfold follows in tt in
+    let i1 : Q.◌≤◌ i (nat (2 ^ 40)) = lin (one & low ✕ i0) (reify atom) unfold follows in tt in
+    let i_in : Within i (nat (2 ^ 40)) = (lin i0 (reify atom) unfold follows in tt, i1) in
+    let quot = product_within _ _ _ _ (x1, x2) i_in in
+    let (r_fin, r_is) = of_val _ (Q.◌*◌ (val x) i) _
+          (div_val binary64 x y x_fin y_fin (λ z. lin (z & pos) (reify atom) unfold follows in tt) (in_range _ _ quot_bound quot)) (rat-mul _ _) in
+    let i_low = rat_mono _ _ i0 in
+    (r_fin, r_is, sym (rat-mul _ _) ∙ ap Real.rat one ∙ rat_one, RS.lin i_low (reify RS.atom) unfold RS.follows in tt)
+  where
+    quot_bound : Bound (Q.◌*◌ (nat (2 ^ 100)) (nat (2 ^ 40)))
+    quot_bound = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+    rat_one : Real.rat {R = ℝ} Q.𝟙 ≡ Real.𝟙
+    rat_one = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+-- A rounded number that is not larger than 2^190 is still a fair one
+pub kept : (r : Float) (x : ℝ) → IsFinite r → Rounds (real r) x → Inside x (Real.rat (nat (2 ^ 190))) → Fair r
+kept r x r_fin r_is x_in =
+    let (a, b) = r_is _ x_in in
+    ( r_fin, RS.lin (a RS.& x_in.0) (reify RS.atom) unfold RS.follows in tt, RS.lin (b RS.& x_in.1) (reify RS.atom) unfold RS.follows in tt )

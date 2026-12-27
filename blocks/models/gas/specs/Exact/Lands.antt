@@ -1,0 +1,51 @@
+-- The room of the gas: half of a cell that passes the test, plus something of the cone, plus a small error, is still in K.
+from Prim.Native.Nat use ◌^◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from RattleFloats.Solve.Rat use atom, follows, lin
+from reals.Field.CompleteField use rat, 𝟘, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Field.FieldLaws use <_of_gap, mul-pos, not-lt_of_≤, rat-pos, ≤_of_not-lt
+from reals.Field.Strict use <_of_same_gap, sub-pos
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat, ◌//◌
+from Rattle.blocks_interfaces.specs.Exact.Contracts use half
+from Rattle.blocks_interfaces.specs.Bounds use Inside
+from Rattle.blocks_interfaces.specs.Products use times
+from Rattle.blocks_gas.specs.Exact.Cone use Closed, Open, closed_add
+
+-- (r, m, e): the cell; (y0, y1, y2): the part of the cone; (z0, z1, z2): the f64 cell
+mod _ (r m e y0 y1 y2 z0 z1 z2 : ℝ) (r_low : rat (1 // 16) ≤ r) (e0 : 𝟘 ≤ e)
+    (room : rat (1 // (2 ^ 15)) * r ≤ r * e - m * m * rat (1 // 2)) (y_in : Closed y0 y1 𝟘 y2)
+    (w1_in : Inside (half * m + y1) (rat (nat 1350))) (w2_in : Inside (half * e + y2) (rat (nat 38000)))
+    (d0 : Inside (z0 - (half * r + y0)) (rat (1 // (2 ^ 40)))) (d1 : Inside (z1 - (half * m + y1)) (rat (9 // (2 ^ 36))))
+    (d2 : Inside (z2 - (half * e + y2)) (rat (1 // (2 ^ 23)))) where
+  -- The cell without 2^-15 of its energy is still in the closed cone
+  base : Closed (half * r) (half * m) 𝟘 (half * (e - rat (1 // (2 ^ 15))))
+  base =
+      ( RS.lin r_low (reify RS.atom) unfold RS.follows in tt, RS.lin low (reify RS.atom) unfold RS.follows in tt,
+        RS.lin room (reify RS.atom) unfold RS.follows in tt )
+    where
+      -- r (e - 2^-15) >= 0 and r > 0
+      scaled : 𝟘 ≤ r * (e - rat (1 // (2 ^ 15)))
+      scaled = RS.lin (room & RS.square m) (reify RS.atom) unfold RS.follows in tt
+      low : 𝟘 ≤ e - rat (1 // (2 ^ 15))
+      low = ≤_of_not-lt _ _ λ below.
+          not-lt_of_≤ _ _ scaled
+            (<_of_same_gap 𝟘 _ _ _ (mul-pos r _ (<_of_gap 𝟘 r _ (rat-pos ℝ (1 // 16) (lin tt (reify atom) unfold follows in tt)) (RS.lin r_low (reify RS.atom) unfold RS.follows in tt)) (sub-pos _ _ below))
+              (RS.lin tt (reify RS.atom) unfold RS.follows in tt))
+
+  pub lands : Open z0 z1 𝟘 z2
+  lands =
+      let (c0, c1, c2) = closed_add _ _ _ _ _ _ _ _ base y_in in
+      let w0 : 𝟘 ≤ half * r + y0 = RS.lin c0 (reify RS.atom) unfold RS.follows in tt in
+      let w0_low : rat (1 // 32) ≤ half * r + y0 = RS.lin (r_low & y_in.0) (reify RS.atom) unfold RS.follows in tt in
+      let (a, _) = times _ _ _ _ d0 w2_in in
+      let (b, _) = times _ _ _ _ d0 d2 in
+      let (_, c) = times _ _ _ _ d1 w1_in in
+      let (_, d) = times _ _ _ _ d1 d1 in
+      ( <_of_gap 𝟘 _ (rat (1 // 64)) (rat-pos ℝ (1 // 64) (lin tt (reify atom) unfold follows in tt)) (RS.lin (w0_low & d0.0) (reify RS.atom) unfold RS.follows in tt),
+        <_of_gap 𝟘 _ (rat (1 // (2 ^ 30))) (rat-pos ℝ (1 // (2 ^ 30)) (lin tt (reify atom) unfold follows in tt))
+          (RS.lin (c2 & w0 ✕ d2.0 & w0_low & a & b & c & d) (reify RS.atom) unfold RS.follows in tt) )

@@ -5,6 +5,9 @@ pub from Rattle.blocks1d_gas.specs use gas_flux, gas_good, gas_wave
 pub from Rattle.blocks1d_simd.specs use mul_ieee
 pub from Rattle.blocks_interfaces.specs use
     AreaOk, EachSize, Float, LaneHolds, LaneIs, List, ModelContract, Size, State, WaveContract, abs_ieee, at, exact, real, ℕ, ℝ
+pub from Rattle.blocks1d_bounds.specs.Bounds use gas_error, gas_ratio, gas_size
+pub from Rattle.blocks_gas.specs.Lemmas.Near use line_error, line_real
+pub from Rattle.blocks_interfaces.specs use Lands, LimitOk, ModelNear, face_ratio, wide_error
 pub from Rattle.blocks_gas.specs.Exact.Line use Gas1, Gas1Cone, flux1, wave1
 pub from Rattle.blocks_interfaces.specs.Exact.Contracts use half
 

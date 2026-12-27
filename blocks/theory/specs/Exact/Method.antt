@@ -1,7 +1,6 @@
 -- A whole time step with a method of forward Euler steps and mean values: it keeps every cell in K, it changes the totals
 -- only through the boundary, and it keeps a constant state. Once for every method with the law TimeContract.
 from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
-use native.Nat as Nat
 use RattleFloats.Solve.Real as RS
 from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field

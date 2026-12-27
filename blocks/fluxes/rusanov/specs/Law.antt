@@ -1,0 +1,186 @@
+-- The law of Rusanov for f64 numbers, from the law of the model.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use binary64
+from RattleFloats.Proofs.Real use rat-add, rat-mul, rat_mono
+use RattleFloats.Solve.Rat as Rat
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Compare as Compare
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ, ◌//◌
+from std.Bool use cond, false, true
+from std.Path use ap, subst, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_bounds.specs.Lemmas.Round use half_is
+from Rattle.blocks1d_core.specs use half_f
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, add_sized, half_sized, mul_sized, size_of, sized_of, sub_sized, wider
+from Rattle.blocks1d_bounds.specs.Lemmas.Rusanov use larger_above
+from Rattle.blocks_interfaces.specs use
+    AreaOk, CloseTo, EachSize, Float, FluxNear, FluxOf, List, ModelNear, Size, State, above, at, exact, face_ratio, larger_ieee, real, rusanov_ieee, span, tiny,
+    wide_error, ℝ
+from Rattle.blocks_interfaces.specs.Exact.Abs use abs_nonneg
+from Rattle.blocks_interfaces.specs.Exact.Contracts use half, rusanov_form
+from Rattle.blocks_interfaces.specs.Exact.Safe use ext
+from Rattle.blocks_interfaces.specs.Exact.Sum use total
+from Rattle.blocks_interfaces.specs.Bounds use Inside
+from Rattle.blocks_interfaces.specs.Rounding use Fair, Rounds, add_near, fair, inside, mul_near, small, sub_near
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.blocks_rusanov.specs.Close use rusanov_close
+
+half_real : real half_f ≡ half
+half_real = ap rat half_is.1
+
+bounded : (n : ℕ) (x : Float) (q : ℚ) → Sized x q → Q.◌≤◌ q (nat n) → Size n x
+bounded n x q x_in le = size_of n x (wider x q (nat n) le x_in)
+
+-- The six operations: w is the larger f64 wave speed, f and h the f64 fluxes, l and r the two values
+mod _ (w f h l r : Float) (w_in : Size (2 ^ 42) w) (f_in : Size (2 ^ 42) f) (h_in : Size (2 ^ 42) h) (l_in : Size 1024 l) (r_in : Size 1024 r)
+    (w0 : 𝟘 ≤ real w) (x_l x_r size flow miss : ℝ)
+    (size0 : 𝟘 ≤ size) (size1 : size ≤ rat (nat 1024)) (flow_s : above (real w) ≤ flow) (miss0 : 𝟘 ≤ miss)
+    (ls : Inside (real l) size) (rs : Inside (real r) size) (xl_in : Inside x_l flow) (xr_in : Inside x_r flow)
+    (f_near : Inside (real f - x_l) (miss + rat (1 // (2 ^ 52)) * flow)) (h_near : Inside (real h - x_r) (miss + rat (1 // (2 ^ 52)) * flow)) where
+  sum_in : Size (2 ^ 44) (Ieee.add binary64 f h)
+  sum_in =
+      bounded _ _ _ (add_sized f h _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (sized_of _ f f_in) (sized_of _ h h_in))
+        (lin tt (reify atom) unfold follows in tt)
+
+  mean_in : Size (2 ^ 46) (Ieee.mul binary64 half_f (Ieee.add binary64 f h))
+  mean_in =
+      bounded _ _ _ (mul_sized half_f _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) half_sized (sized_of _ _ sum_in))
+        (lin tt (reify atom) unfold follows in tt)
+
+  jump_in : Size (2 ^ 12) (Ieee.sub binary64 r l)
+  jump_in =
+      bounded _ _ _ (sub_sized r l _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (sized_of _ r r_in) (sized_of _ l l_in))
+        (lin tt (reify atom) unfold follows in tt)
+
+  slow_in : Size (2 ^ 43) (Ieee.mul binary64 w half_f)
+  slow_in =
+      bounded _ _ _ (mul_sized w half_f _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (sized_of _ w w_in) half_sized)
+        (lin tt (reify atom) unfold follows in tt)
+
+  part_in : Size (2 ^ 56) (Ieee.mul binary64 (Ieee.mul binary64 w half_f) (Ieee.sub binary64 r l))
+  part_in =
+      bounded _ _ _ (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (sized_of _ _ slow_in) (sized_of _ _ jump_in))
+        (lin tt (reify atom) unfold follows in tt)
+
+  half_in : Fair half_f
+  half_in = bounded _ _ _ half_sized (lin tt (reify atom) unfold follows in tt)
+
+  pub six : Inside (real (rusanov_ieee w f h l r) - rusanov_form (above (real w)) x_l x_r (real l) (real r))
+      (miss * (𝟙 + rat (1 // (2 ^ 20))) + rat (1 // (2 ^ 49)) * (flow + above (real w) * size) + rat (nat 4096) * tiny)
+  six =
+      rusanov_close (real w) (above (real w)) (real f) (real h) x_l x_r (real l) (real r) _ _ _ _ _ _ size flow miss
+        w0 (RS.lin w0 (reify RS.atom) unfold RS.follows in tt) (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+        size0 size1 flow_s miss0 ls rs xl_in xr_in f_near h_near
+        (add_near f h (fair _ f omega f_in) (fair _ h omega h_in)).1
+        (subst (λ z. Rounds (real (Ieee.mul binary64 half_f (Ieee.add binary64 f h))) (z * real (Ieee.add binary64 f h))) half_real
+          (mul_near half_f _ half_in (fair _ _ omega sum_in)).1)
+        (subst (λ z. Rounds (real (Ieee.mul binary64 w half_f)) (real w * z)) half_real (mul_near w half_f (fair _ w omega w_in) half_in).1)
+        (sub_near r l (fair _ r omega r_in) (fair _ l omega l_in)).1
+        (mul_near _ _ (fair _ _ omega slow_in) (fair _ _ omega jump_in)).1
+        (sub_near _ _ (fair _ _ omega mean_in) (fair _ _ omega part_in)).1
+
+-- The exact flux that uses the f64 speed, a little enlarged
+abbrev pub near_form : (flux_real : (a u : List Float) → State) (wave_ieee : (a u : List Float) → Float) → (a l r : List Float) → State
+near_form flux_real wave_ieee a l r k =
+    rusanov_form (above (real (larger_ieee (wave_ieee a l) (wave_ieee a r)))) (flux_real a l k) (flux_real a r k) (exact l k) (exact r k)
+
+mod _ {c d : ℕ} {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} {central : ℝ} {good : List Float → Type 0}
+    {flux_ieee : (a u : List Float) → ℕ → Float} {wave_ieee : (a u : List Float) → Float}
+    {flux_real : (a u : List Float) → State} {size ratio error : ℕ → ℚ} (law : ModelNear c d Cone flux central good flux_ieee wave_ieee flux_real size ratio error)
+    (small_cell : (u : List Float) → good u → EachSize 1024 c u) where
+  abbrev pub speed : (a l r : List Float) → Float
+  speed a l r = larger_ieee (wave_ieee a l) (wave_ieee a r)
+
+  speed_in : (a l r : List Float) → AreaOk d a → good l → good r → Size (2 ^ 42) (speed a l r) × (𝟘 ≤ real (speed a l r))
+  speed_in a l r a_in hl hr =
+      elim (Compare.lt (wave_ieee a l) (wave_ieee a r))
+        as (λ t. Size (2 ^ 42) (cond t (wave_ieee a r) (wave_ieee a l)) × (𝟘 ≤ real (cond t (wave_ieee a r) (wave_ieee a l)))) [
+        | true ↦ law.waves a r a_in hr
+        | false ↦ law.waves a l a_in hl
+        ]
+
+  -- `above` keeps the order
+  both : (a l r : List Float) → AreaOk d a → good l → good r
+      → (above (real (wave_ieee a l)) ≤ above (real (speed a l r))) × (above (real (wave_ieee a r)) ≤ above (real (speed a l r)))
+  both a l r a_in hl hr =
+      let (x, y) = larger_above (wave_ieee a l) (wave_ieee a r) (law.waves a l a_in hl).0.0 (law.waves a r a_in hr).0.0 in
+      (RS.lin x (reify RS.atom) unfold RS.follows in tt, RS.lin y (reify RS.atom) unfold RS.follows in tt)
+
+  more : (x q s t : ℝ) → 𝟙 ≤ q → s ≤ t → Inside x (q * s) → Inside x (q * t)
+  more x q s t q1 st (low, high) =
+      ( RS.lin (low & st ✕ q1 & st) (reify RS.atom) unfold RS.follows in tt, RS.lin (high & st ✕ q1 & st) (reify RS.atom) unfold RS.follows in tt )
+
+  more_near : (x q m s t : ℝ) → 𝟙 ≤ q → s ≤ t → Inside x (m + rat (1 // (2 ^ 52)) * (q * s)) → Inside x (m + rat (1 // (2 ^ 52)) * (q * t))
+  more_near x q m s t q1 st (low, high) =
+      ( RS.lin (low & st ✕ q1 & st) (reify RS.atom) unfold RS.follows in tt, RS.lin (high & st ✕ q1 & st) (reify RS.atom) unfold RS.follows in tt )
+
+  span_low : (n : ℕ) (a : State) → 𝟘 ≤ span n a
+  unfolding total
+  span_low zero a = RS.lin tt (reify RS.atom) unfold RS.follows in tt
+  span_low (suc n) a = RS.lin (span_low n a & abs_nonneg (a n)) (reify RS.atom) unfold RS.follows in tt
+
+  pub rusanov_law : FluxNear c d Cone flux central good
+        (λ a l r k. rusanov_ieee (speed a l r) (flux_ieee a l k) (flux_ieee a r k) (at l k) (at r k)) speed
+        (near_form flux_real wave_ieee) size (λ k. face_ratio (size k) (ratio k)) (λ k. wide_error (error k))
+  rusanov_law = record {
+    ranges = λ k lt.
+      let ((s0, s1), (r0, r1), (e0, e1)) = law.ranges k lt in
+      ( (s0, s1),
+        (lin (s0 Rat.& r0) (reify atom) unfold follows in tt, lin (s1 Rat.& r1) (reify atom) unfold follows in tt),
+        (lin e0 (reify atom) unfold follows in tt, lin (e0 Rat.& e1) (reify atom) unfold follows in tt) );
+    weight = law.weight;
+    sizes = law.sizes;
+    speeds = λ a l r a_in hl hr. (speed_in a l r a_in hl hr).1;
+    faces = one;
+    owner = λ a l r a_in hl hr h.
+      let (x, y) = both a l r a_in hl hr in
+      subst (Cone _) (ext λ k. RS.to_≡ (RS.lin (RS.multiple central (RS.of_≡ (law.same a l hl h k))) (reify RS.atom) unfold RS.follows in tt))
+        (law.bar_owner a l r a_in hl hr _ x y);
+    neighbor = λ a l r a_in hl hr h.
+      let (x, y) = both a l r a_in hl hr in
+      subst (Cone _) (ext λ k. RS.to_≡ (RS.lin (RS.multiple central (RS.of_≡ (law.same a r hr h k))) (reify RS.atom) unfold RS.follows in tt))
+        (law.bar_neighbor a l r a_in hl hr _ x y);
+  }
+    where
+      one : (a l r : List Float) → AreaOk d a → (hl : good l) (hr : good r) → (k : ℕ) → k <ℕ c
+          → (Real.abs (near_form flux_real wave_ieee a l r k) ≤ rat (face_ratio (size k) (ratio k)) * above (real (speed a l r)))
+            × CloseTo (wide_error (error k)) (span d (exact a)) (rat (face_ratio (size k) (ratio k)) * above (real (speed a l r)))
+                (rusanov_ieee (speed a l r) (flux_ieee a l k) (flux_ieee a r k) (at l k) (at r k)) (near_form flux_real wave_ieee a l r k)
+      one a l r a_in hl hr k lt =
+          let ((s0, s1), (r0, _), (e0, _)) = law.ranges k lt in
+          let (up_l, up_r) = both a l r a_in hl hr in
+          let (w_in, w0) = speed_in a l r a_in hl hr in
+          let (fl_in, fl_below, fl_close) = law.fluxes a l a_in hl k lt in
+          let (fr_in, fr_below, fr_close) = law.fluxes a r a_in hr k lt in
+          let q1 : 𝟙 ≤ rat {R = ℝ} (ratio k) = RS.lin (rat_mono _ _ r0) (reify RS.atom) unfold RS.follows in tt in
+          let size0 : 𝟘 ≤ rat {R = ℝ} (size k) = RS.lin (rat_mono _ _ s0) (reify RS.atom) unfold RS.follows in tt in
+          let error0 : 𝟘 ≤ rat {R = ℝ} (error k) = RS.lin (rat_mono _ _ e0) (reify RS.atom) unfold RS.follows in tt in
+          let miss0 : 𝟘 ≤ rat (error k) * span d (exact a) = RS.lin (error0 ✕ span_low d (exact a)) (reify RS.atom) unfold RS.follows in tt in
+          let big : 𝟘 ≤ above (real (speed a l r)) = RS.lin w0 (reify RS.atom) unfold RS.follows in tt in
+          let flow_s : above (real (speed a l r)) ≤ rat (ratio k) * above (real (speed a l r)) = RS.lin (big ✕ q1) (reify RS.atom) unfold RS.follows in tt in
+          let ls = inside _ _ (law.sizes l hl k lt) in
+          let rs = inside _ _ (law.sizes r hr k lt) in
+          let xl = more _ _ _ _ q1 up_l (inside _ _ fl_below) in
+          let xr = more _ _ _ _ q1 up_r (inside _ _ fr_below) in
+          let ratio_is : rat {R = ℝ} (face_ratio (size k) (ratio k)) ≡ rat (ratio k) + rat (size k) = rat-add _ _ in
+          let error_is : rat {R = ℝ} (wide_error (error k)) ≡ rat (error k) * (𝟙 + rat (1 // (2 ^ 20))) =
+                rat-mul _ _ ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt) in
+          let (c0, c1) = six (speed a l r) _ _ (at l k) (at r k) w_in fl_in fr_in (small_cell l hl k lt) (small_cell r hr k lt) w0
+                _ _ (rat (size k)) (rat (ratio k) * above (real (speed a l r))) (rat (error k) * span d (exact a))
+                size0 (rat_mono _ _ s1) flow_s miss0 ls rs xl xr
+                (more_near _ _ _ _ _ q1 up_l (inside _ _ fl_close)) (more_near _ _ _ _ _ q1 up_r (inside _ _ fr_close)) in
+          let wide_flow = RS.multiple (above (real (speed a l r))) (RS.of_≡ ratio_is) in
+          let wide_miss = RS.multiple (span d (exact a)) (RS.of_≡ error_is) in
+          ( small _ _
+              ( RS.lin (xl.0 & xr.0 & big ✕ ls.0 & big ✕ rs.1 & wide_flow) (reify RS.atom) unfold RS.follows in tt,
+                RS.lin (xl.1 & xr.1 & big ✕ ls.1 & big ✕ rs.0 & wide_flow) (reify RS.atom) unfold RS.follows in tt ),
+            small _ _
+              ( RS.lin (c0 & wide_flow & wide_miss) (reify RS.atom) unfold RS.follows in tt,
+                RS.lin (c1 & wide_flow & wide_miss) (reify RS.atom) unfold RS.follows in tt ) )

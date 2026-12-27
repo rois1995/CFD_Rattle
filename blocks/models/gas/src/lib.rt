@@ -5,7 +5,7 @@
 
 use blocks1d_gas::Gas;
 use blocks1d_lanes::{LaneModel, Roots, Wide};
-use blocks_interfaces::{Model, ModelCode, Moved};
+use blocks_interfaces::{Model, ModelCode, Moved, NearModel};
 
 /// Density, momentum and total energy. The f64 formulas and the test of a cell are those of blocks1d/gas.
 #[derive(Clone, Copy)]
@@ -41,5 +41,20 @@ impl<const W: usize, V: Roots<W>> ModelCode<3, 1, W, V> for GasLine {
         let area = a[0];
         let flux = [area.times(it.flux[0]), area.times(it.flux[1]), area.times(it.flux[2])];
         Moved { flux, speed: area.size().times(it.wave) }
+    }
+}
+
+/// The f64 numbers of the gas. A new cell is in K; half of the measure of a cell stays free for the rounding.
+impl NearModel<3, 1> for GasLine {
+    ghost size = { λ _ k. specs.gas_size k };
+    ghost ratio = { λ _ k. specs.gas_ratio k };
+    ghost error = { λ _ k. specs.line_error k };
+    ghost flux_real = { λ it a u k. specs.line_real it.gamma a u k };
+    ghost goal = { λ _ u. specs.Gas1 u };
+    ghost keep = { λ _. specs.half };
+
+    #[total]
+    fn limit(&self) -> f64 {
+        0.9999999
     }
 }

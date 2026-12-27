@@ -1,0 +1,81 @@
+-- The step with the test: the theorem of `specs/Cell.antt` for the numbers that the code makes.
+from RattleGenerated.Prelude use ThisTarget
+mod Steps {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌ as ◌<ℕ◌
+from std.Path use subst, sym, ◌∙◌
+from Rattle.blocks_near.crate.needs {𝓁} use
+    safe_step-fluxes-requires-goal, safe_step-fits-requires-goal, safe_step-advance-requires-goal, safe_step-returns-goal
+from Rattle.blocks_near.specs use CellsLand, CellsNear, FacesHold, NotNegative, StepIs, TotalsNear, face_of, real
+from Rattle.blocks_near.specs.Cell use cells_land, cells_near, totals_near
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub safe_step-fluxes-requires : safe_step-fluxes-requires-goal
+safe_step-fluxes-requires generics known =
+    let (valid, _, u_len, g_len, s_len, _, _, old) = known.requires in
+    (valid, u_len, g_len, s_len, λ i i_in. generics.F-Flux.small known.args.it.now.flux _ (old i i_in))
+
+pub safe_step-fits-requires : safe_step-fits-requires-goal
+safe_step-fits-requires generics known =
+    let (valid, flux_ok, _, _, s_len, _, dt_in, _) = known.requires in
+    let it = known.args.it.now in
+    let holds = known.fluxes.ensures.value known.if-not-fluxes.is in
+    let law = generics.F-NearFlux.near it.flux flux_ok in
+    ( valid, known.borrow-fluxes.length ∙ s_len, dt_in, λ f f_in. (holds f f_in).3,
+      λ f f_in.
+        let (gl, gr, _, _, is) = holds f f_in in
+        subst (λ z. NotNegative z) (sym is) (law.speeds _ _ _ (generics.G-Mesh.area_ok it.mesh f valid) gl gr),
+      law.weight )
+
+pub safe_step-advance-requires : safe_step-advance-requires-goal
+safe_step-advance-requires generics known =
+    let (valid, _, u_len, g_len, _, out_len, dt_in, old) = known.requires in
+    let holds = known.fluxes.ensures.value known.if-not-fluxes.is in
+    let len = known.borrow-fluxes-2.length ∙ g_len in
+    ( valid, u_len, len, out_len, dt_in, λ i i_in. generics.F-Flux.small known.args.it.now.flux _ (old i i_in),
+      λ f f_in k k_in. ((holds f (subst (λ z. f <ℕ z) len f_in)).2 k k_in).0 )
+
+pub safe_step-returns : safe_step-returns-goal
+safe_step-returns generics known _ =
+    let (valid, flux_ok, u_len, _, _, _, dt_in, old) = known.requires in
+    let it = known.args.it.now in
+    let mesh = generics.G-Mesh in
+    let near_mesh = generics.G-NearMesh in
+    let flux = generics.F-Flux in
+    let near = generics.F-NearFlux in
+    let u = known.args.u.now in
+    let shape = mesh.shape it.mesh in
+    let holds = known.fluxes.ensures.value known.if-not-fluxes.is in
+    let (dt0, keep0, fit) = known.fits.ensures.value known.if-not-fits.is in
+    let made = known.advance.ensures.value in
+    let old' = λ (i : ℕ) (i_in : i <ℕ shape.cells). old i (subst (λ z. i <ℕ z) (sym u_len) i_in) in
+    let small = λ (i k : ℕ) (i_in : i <ℕ shape.cells) (k_in : k <ℕ generics.C). flux.small it.flux _ (old' i i_in) k k_in in
+    let left = generics.T-Traces.left_ieee it.traces it.mesh u in
+    let right = generics.T-Traces.right_ieee it.traces it.mesh u in
+    let land = cells_land {safe = flux.good_safe it.flux} (flux.model it.flux flux_ok) (near.near it.flux flux_ok) (near.lands it.flux flux_ok) keep0
+          shape (mesh.mesh it.mesh valid) (mesh.few it.mesh valid) (mesh.area_ieee it.mesh) (mesh.area_is it.mesh) (λ f. mesh.area_ok it.mesh f valid)
+          (mesh.new_ieee it.mesh) (near_mesh.near it.mesh valid) (near_mesh.measure_ieee it.mesh) (near_mesh.measure_is it.mesh valid) known.args.dt dt_in dt0
+          u known.borrow-fluxes-2.new known.borrow-advance.new known.borrow-fluxes.new left right
+          (generics.T-FirstOrder.left_is it.traces it.mesh u) (λ f i. generics.T-FirstOrder.right_is it.traces it.mesh u f i) old' small holds made fit in
+    let close = cells_near {safe = flux.good_safe it.flux} (flux.model it.flux flux_ok) (near.near it.flux flux_ok) (near.lands it.flux flux_ok) keep0
+          shape (mesh.mesh it.mesh valid) (mesh.few it.mesh valid) (mesh.area_ieee it.mesh) (mesh.area_is it.mesh) (λ f. mesh.area_ok it.mesh f valid)
+          (mesh.new_ieee it.mesh) (near_mesh.near it.mesh valid) (near_mesh.measure_ieee it.mesh) (near_mesh.measure_is it.mesh valid) known.args.dt dt_in dt0
+          u known.borrow-fluxes-2.new known.borrow-advance.new known.borrow-fluxes.new left right
+          (generics.T-FirstOrder.left_is it.traces it.mesh u) (λ f i. generics.T-FirstOrder.right_is it.traces it.mesh u f i) old' small holds made fit in
+    let totals = totals_near {safe = flux.good_safe it.flux} (flux.model it.flux flux_ok) (near.near it.flux flux_ok) (near.lands it.flux flux_ok) keep0
+          shape (mesh.mesh it.mesh valid) (mesh.few it.mesh valid) (mesh.area_ieee it.mesh) (mesh.area_is it.mesh) (λ f. mesh.area_ok it.mesh f valid)
+          (mesh.new_ieee it.mesh) (near_mesh.near it.mesh valid) (near_mesh.measure_ieee it.mesh) (near_mesh.measure_is it.mesh valid) known.args.dt dt_in dt0
+          u known.borrow-fluxes-2.new known.borrow-advance.new known.borrow-fluxes.new left right
+          (generics.T-FirstOrder.left_is it.traces it.mesh u) (λ f i. generics.T-FirstOrder.right_is it.traces it.mesh u f i) old' small holds made fit
+          (mesh.count it.mesh valid) in
+    let g_is = sym known.end-g in
+    let s_is = sym known.end-s in
+    let out_is = sym known.end-out in
+    ( subst (λ g. FacesHold generics.C shape.faces (flux.good it.flux) (flux.face_ieee it.flux) (flux.speed_ieee it.flux) (mesh.area_ieee it.mesh) left right g known.args.s.new) g_is
+        (subst (λ s. FacesHold generics.C shape.faces (flux.good it.flux) (flux.face_ieee it.flux) (flux.speed_ieee it.flux) (mesh.area_ieee it.mesh) left right known.borrow-fluxes-2.new s) s_is holds),
+      subst (λ g. StepIs generics.C shape (mesh.new_ieee it.mesh known.args.dt) u g known.args.out.new) g_is
+        (subst (λ v. StepIs generics.C shape (mesh.new_ieee it.mesh known.args.dt) u known.borrow-fluxes-2.new v) out_is made),
+      subst (λ v. CellsLand (near.goal it.flux) shape v) out_is land,
+      subst (λ g. TotalsNear generics.C shape (near.size it.flux) (near.ratio it.flux) (real known.args.dt) u g known.args.out.new) g_is
+        (subst (λ v. TotalsNear generics.C shape (near.size it.flux) (near.ratio it.flux) (real known.args.dt) u known.borrow-fluxes-2.new v) out_is totals),
+      subst (λ v. CellsNear generics.C shape (near.size it.flux) (near.ratio it.flux) (near.error it.flux) (real known.args.dt) u
+          (face_of (near.near_face it.flux) (mesh.area_ieee it.mesh) left right) v) out_is close )

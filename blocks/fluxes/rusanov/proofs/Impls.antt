@@ -3,9 +3,12 @@ from RattleGenerated.Prelude use ThisTarget
 mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ℕ
 from std.List use List
-from Rattle.blocks_interfaces.crate.declarations {𝓁} use Model-Members
+from Rattle.blocks_interfaces.crate.declarations {𝓁} use Model-Members, NearModel-Members
 from Rattle.blocks_interfaces.specs.Exact.Contracts use rusanov_contract
-from Rattle.blocks_rusanov.specs use EachSize, Float, FluxContract, ModelContract, exact, rusanov_face, rusanov_rate
+from Rattle.blocks_rusanov.specs use
+    EachSize, Float, FluxContract, FluxNear, Lands, ModelContract, at, exact, face_ratio, larger_ieee, near_form, rusanov_face, rusanov_ieee, rusanov_rate,
+    wide_error
+from Rattle.blocks_rusanov.specs.Law use rusanov_law
 from Rattle.blocks_rusanov.types use Rusanov
 
 mod _ (C D : ℕ) (M : Type 0) (M-Model : Model-Members M C D) where
@@ -28,3 +31,18 @@ mod _ (C D : ℕ) (M : Type 0) (M-Model : Model-Members M C D) where
 
   pub impl-Flux-C-D-for-Rusanov-M-good_safe : (it : Rusanov M) (u : List Float) → M-Model.good it.model u → M-Model.safe it.model (exact u)
   impl-Flux-C-D-for-Rusanov-M-good_safe it = M-Model.good_safe it.model
+
+mod _ (C D : ℕ) (M : Type 0) (M-Model : Model-Members M C D) (M-NearModel : NearModel-Members M C D M-Model) where
+  pub impl-NearFlux-C-D-for-Rusanov-M-near : (it : Rusanov M) → M-Model.valid it.model
+      → FluxNear C D (M-Model.cone it.model) (M-Model.flux it.model) (M-Model.central it.model) (M-Model.good it.model)
+          (λ a l r k. rusanov_ieee (larger_ieee (M-Model.wave_ieee it.model a l) (M-Model.wave_ieee it.model a r))
+            (M-Model.flux_ieee it.model a l k) (M-Model.flux_ieee it.model a r k) (at l k) (at r k))
+          (λ a l r. larger_ieee (M-Model.wave_ieee it.model a l) (M-Model.wave_ieee it.model a r))
+          (near_form (M-NearModel.flux_real it.model) (M-Model.wave_ieee it.model)) (M-NearModel.size it.model)
+          (λ k. face_ratio (M-NearModel.size it.model k) (M-NearModel.ratio it.model k)) (λ k. wide_error (M-NearModel.error it.model k))
+  impl-NearFlux-C-D-for-Rusanov-M-near it ok = rusanov_law (M-NearModel.near it.model ok) (M-Model.small it.model)
+
+  pub impl-NearFlux-C-D-for-Rusanov-M-lands : (it : Rusanov M) → M-Model.valid it.model
+      → Lands C (M-Model.cone it.model) (M-Model.good it.model) (M-NearModel.goal it.model) (M-NearModel.keep it.model) (M-NearModel.size it.model)
+          (λ k. face_ratio (M-NearModel.size it.model k) (M-NearModel.ratio it.model k)) (λ k. wide_error (M-NearModel.error it.model k))
+  impl-NearFlux-C-D-for-Rusanov-M-lands it ok = M-NearModel.lands it.model ok

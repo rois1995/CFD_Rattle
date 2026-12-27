@@ -4,6 +4,7 @@ rattle_library(
     name = "blocks_burgers",
     deps = [
         "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/bounds:blocks1d_bounds",
         "//blocks1d/core:blocks1d_core",
         "//blocks1d/lanes:blocks1d_lanes",
         "//blocks1d/simd:blocks1d_simd",
@@ -22,10 +23,12 @@ rattle_library(
         "specs/Exact.antt",
         "specs/Lemmas.antt",
         "specs/Lib.antt",
+        "specs/Near.antt",
     ],
     srcs = ["bad_central/lib.rt"],
     deps = [
         "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/bounds:blocks1d_bounds",
         "//blocks1d/core:blocks1d_core",
         "//blocks1d/lanes:blocks1d_lanes",
         "//blocks1d/simd:blocks1d_simd",
@@ -44,10 +47,36 @@ rattle_library(
         "specs/Exact.antt",
         "specs/Lemmas.antt",
         "specs/Lib.antt",
+        "specs/Near.antt",
     ],
     srcs = ["bad_test/lib.rt"],
     deps = [
         "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/bounds:blocks1d_bounds",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_burgers.bad_goal",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_goal/lib.rt",
+    specs = [
+        "specs/Exact.antt",
+        "specs/Lemmas.antt",
+        "specs/Lib.antt",
+        "specs/Near.antt",
+    ],
+    srcs = ["bad_goal/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/bounds:blocks1d_bounds",
         "//blocks1d/core:blocks1d_core",
         "//blocks1d/lanes:blocks1d_lanes",
         "//blocks1d/simd:blocks1d_simd",

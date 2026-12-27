@@ -5,7 +5,7 @@
 
 use blocks1d_lanes::Wide;
 use blocks1d_simd::burgers_flux;
-use blocks_interfaces::{Model, ModelCode, Moved};
+use blocks_interfaces::{Model, ModelCode, Moved, NearModel};
 
 /// One conserved value u between `low` and `high`: flux u² / 2, wave speed |u|. `tests` also asks that the two ends are
 /// between -1024 and 1024.
@@ -43,5 +43,20 @@ impl<const W: usize, V: Wide<W>> ModelCode<1, 1, W, V> for Burgers {
     fn cells(&self, a: &[V; 1], u: &[V; 1]) -> Moved<1, V> {
         let flux = a[0].times(burgers_flux::<W, V>(u[0]));
         Moved { flux: [flux], speed: a[0].size().times(u[0].size()) }
+    }
+}
+
+/// The f64 numbers of Burgers. A new cell is between `low - 2^-28` and `high + 2^-28`.
+impl NearModel<1, 1> for Burgers {
+    ghost size = { λ _ _. specs.burgers_size };
+    ghost ratio = { λ _ _. specs.burgers_ratio };
+    ghost error = { λ _ _. specs.line_error };
+    ghost flux_real = { λ _ a u k. specs.flux_real a u k };
+    ghost goal = { λ it u. specs.Wider (specs.real it.low) (specs.real it.high) u };
+    ghost keep = { λ _. specs.nothing };
+
+    #[total]
+    fn limit(&self) -> f64 {
+        0.9999999
     }
 }

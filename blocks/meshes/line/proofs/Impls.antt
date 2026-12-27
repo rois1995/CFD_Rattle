@@ -5,9 +5,10 @@ from Prim.Native.Nat use ℕ, ◌<◌ as ◌<ℕ◌, ◌≤◌, ◌^◌
 from native.List use length
 from std.Path use refl, ◌≡◌
 from Rattle.blocks_interfaces.specs use AreaOk, MeshContract, SidesCount, area_of
-from Rattle.blocks_line.crate.declarations {𝓁} use Sizes-Members
-from Rattle.blocks_line.specs use WidthOk, at, exact, line, line_area
+from Rattle.blocks_line.crate.declarations {𝓁} use NearSizes-Members, Sizes-Members
+from Rattle.blocks_line.specs use MeasureIs, NewNear, SpanIs, UpdateNear, WidthOk, at, exact, line, line_area, one_f, quotient_ieee, spaced_ieee
 from Rattle.blocks_line.specs.Lemmas use line_area_ok, line_count, line_mesh, width_pos
+from Rattle.blocks_line.specs.Update use one_span, quotient_near, spaced_near, width_fine
 from Rattle.blocks_line.types use Equal, Line, Spaced, Widths
 from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
@@ -41,3 +42,27 @@ mod _ (S : Type 0) (S-Sizes : Sizes-Members S) where
 
   pub impl-Mesh-1-for-Line-S-area_ok : (it : Line S) (f : ℕ) → Ok it → AreaOk 1 (line_area it.n f)
   impl-Mesh-1-for-Line-S-area_ok it f _ = line_area_ok it.n f
+
+pub impl-NearSizes-for-Equal-near : (it : Equal) (n i : ℕ) → WidthOk it.width → i <ℕ n → NewNear it.width (quotient_ieee it.width)
+impl-NearSizes-for-Equal-near it n i good _ = quotient_near it.width good
+
+pub impl-NearSizes-for-Spaced-near : (it : Spaced) (n i : ℕ) → WidthOk it.width → i <ℕ n → NewNear it.width (spaced_ieee it.width)
+impl-NearSizes-for-Spaced-near it n i good _ = spaced_near it.width good
+
+pub impl-NearSizes-for-Widths-a-near : (it : Widths) (n i : ℕ)
+    → (length it.w.now ≡ n) × ((i : ℕ) → i <ℕ n → WidthOk (at it.w.now i)) → i <ℕ n → NewNear (at it.w.now i) (quotient_ieee (at it.w.now i))
+impl-NearSizes-for-Widths-a-near it n i good lt = quotient_near (at it.w.now i) (good.1 i lt)
+
+mod _ (S : Type 0) (S-Sizes : Sizes-Members S) (S-NearSizes : NearSizes-Members S S-Sizes) where
+  pub impl-NearMesh-1-for-Line-S-near : (it : Line S) → Ok S S-Sizes it
+      → UpdateNear (line it.n it.ring (S-Sizes.width_ieee it.sizes)) (S-Sizes.new_ieee it.sizes)
+  impl-NearMesh-1-for-Line-S-near it (_, _, good) dt c u out c_in = S-NearSizes.near it.sizes it.n c good c_in dt u out
+
+  pub impl-NearMesh-1-for-Line-S-measure_is : (it : Line S) → Ok S S-Sizes it
+      → MeasureIs (line it.n it.ring (S-Sizes.width_ieee it.sizes)) (S-Sizes.width_ieee it.sizes)
+  impl-NearMesh-1-for-Line-S-measure_is it (_, _, good) c c_in =
+      let (size, low) = width_fine _ (S-Sizes.wide it.sizes it.n c good c_in) in (size, refl, low)
+
+  pub impl-NearMesh-1-for-Line-S-span_is : (it : Line S) → Ok S S-Sizes it
+      → SpanIs 1 (line it.n it.ring (S-Sizes.width_ieee it.sizes)) (λ _. one_f)
+  impl-NearMesh-1-for-Line-S-span_is it _ f _ = one_span (line_area it.n f) (line_area_ok it.n f)

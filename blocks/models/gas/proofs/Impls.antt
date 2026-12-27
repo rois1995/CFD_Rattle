@@ -3,9 +3,11 @@ from RattleGenerated.Prelude use ThisTarget
 mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 from std.List use List
 from Rattle.blocks_gas.specs use
-    EachSize, Float, Gas1, Gas1Cone, GammaDomain, ModelContract, WaveContract, exact, flux1, gas_good, half, real, wave1
+    EachSize, Float, Gas1, Gas1Cone, GammaDomain, Lands, ModelContract, ModelNear, WaveContract, exact, face_ratio, flux1, gas_good, gas_ratio, gas_size, half,
+    line_error, line_flux, line_real, line_wave, real, wave1, wide_error
 from Rattle.blocks_gas.specs.Exact.Line use gas1_model, gas1_waves
 from Rattle.blocks_gas.specs.Lemmas.Line use cell_small, gamma_above, line_safe
+from Rattle.blocks_gas.specs.Lemmas.Near use line_lands, line_near
 from Rattle.blocks_gas.types use GasLine
 
 pub impl-Model-3-1-for-GasLine-model : (it : GasLine) → GammaDomain it.gamma → ModelContract Gas1 Gas1Cone (flux1 (real it.gamma))
@@ -23,3 +25,12 @@ impl-Model-3-1-for-GasLine-good_valid _ _ good = good.0
 
 pub impl-Model-3-1-for-GasLine-good_safe : (it : GasLine) (u : List Float) → gas_good it.gamma u → Gas1 (exact u)
 impl-Model-3-1-for-GasLine-good_safe it u = line_safe it.gamma u
+
+pub impl-NearModel-3-1-for-GasLine-near : (it : GasLine) → GammaDomain it.gamma
+    → ModelNear 3 1 Gas1Cone (flux1 (real it.gamma)) half (gas_good it.gamma) (line_flux it.gamma) (line_wave it.gamma)
+        (line_real it.gamma) gas_size gas_ratio line_error
+impl-NearModel-3-1-for-GasLine-near it g_in = line_near it.gamma g_in
+
+pub impl-NearModel-3-1-for-GasLine-lands : (it : GasLine) → GammaDomain it.gamma
+    → Lands 3 Gas1Cone (gas_good it.gamma) Gas1 half gas_size (λ k. face_ratio (gas_size k) (gas_ratio k)) (λ k. wide_error (line_error k))
+impl-NearModel-3-1-for-GasLine-lands it _ = line_lands it.gamma

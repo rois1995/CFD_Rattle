@@ -1,0 +1,110 @@
+//! Phase 1R: one f64 step with a run-time test before it. If the test passes, every new f64 cell is in the goal set of the flux,
+//! it is near the exact new cell, and the totals change only by the flux through the boundary and by a small rounding.
+//! Once for every flux with `NearFlux`, every mesh with `NearMesh` and every number of lanes.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_lanes::Wide;
+use blocks_interfaces::{FirstOrder, Flux, FluxCode, Mesh, NearFlux, NearMesh, Traces};
+use blocks_solver::{Scheme, advance, fluxes};
+
+/// One more number of a sum of at most 8.
+#[total]
+pub fn add(j: usize, sum: f64, x: f64) -> f64
+    requires { (j < 8) × specs.Size (specs.grow j) sum × specs.Size (2 ^ 60) x }
+    ensures { specs.Size (specs.grow (j + 1)) result × (result ≡ specs.add_ieee sum x) }
+{
+    sum + x
+}
+
+/// The f64 sum of the speeds of the sides of cell c, and of the sizes of their areas.
+#[total]
+pub fn sums<const D: usize, G: NearMesh<D>>(mesh: &G, s: &[f64], c: usize) -> (f64, f64)
+    requires {
+        G-Mesh.valid mesh.now × (length s.now ≡ specs.faces_of (G-Mesh.shape mesh.now)) × (c < specs.cells_of (G-Mesh.shape mesh.now))
+          × specs.EachSize (2 ^ 42) (specs.faces_of (G-Mesh.shape mesh.now)) s.now
+    }
+    ensures {
+        (result.0 ≡ specs.speeds_ieee (G-Mesh.shape mesh.now) s.now c) × specs.Size (2 ^ 76) result.0
+          × (result.1 ≡ specs.areas_ieee (G-Mesh.shape mesh.now) (G-NearMesh.span_ieee mesh.now) c) × specs.Size (2 ^ 76) result.1
+    }
+{
+    let mut speed = 0.0;
+    let mut area = 0.0;
+    for j in 0..mesh.sides() {
+        let f = mesh.side(c, j).face;
+        speed = add(j, speed, s[f]);
+        area = add(j, area, mesh.span(f));
+    }
+    (speed, area)
+}
+
+/// The run-time test before the step: dt is not negative, and the speeds and the areas of the sides of each cell are small enough.
+#[total]
+pub fn fits<const C: usize, const D: usize, F: NearFlux<C, D>, G: NearMesh<D>>(flux: &F, mesh: &G, dt: f64, s: &[f64]) -> bool
+    requires {
+        G-Mesh.valid mesh.now × (length s.now ≡ specs.faces_of (G-Mesh.shape mesh.now)) × specs.Size 1024 dt
+          × specs.EachSize (2 ^ 42) (specs.faces_of (G-Mesh.shape mesh.now)) s.now
+          × ((f : specs.ℕ) → f < specs.faces_of (G-Mesh.shape mesh.now) → specs.NotNegative (specs.at s.now f))
+          × specs.WeightOk (F-Flux.central flux.now)
+    }
+    ensures {
+        result ≡ true
+          → specs.NotNegative dt × specs.KeepOk (F-NearFlux.keep flux.now)
+            × specs.CellsFit D (G-Mesh.shape mesh.now) (F-Flux.central flux.now) (F-NearFlux.keep flux.now) (specs.real dt) s.now
+    }
+{
+    if !(0.0 <= dt) {
+        return false;
+    }
+    let limit = flux.limit();
+    for c in 0..mesh.cells() {
+        let (speed, area) = sums::<D, G>(mesh, s, c);
+        let m = mesh.measure(c);
+        if !(dt * speed <= limit * m) {
+            return false;
+        }
+        if !(dt * area <= 3.9999999 * m) {
+            return false;
+        }
+    }
+    true
+}
+
+/// One forward Euler step of cells that passed the test of the flux (`all_ok`). `true` only if the states at the faces and the
+/// step size pass their tests; only then `out` is valid.
+#[total]
+pub fn safe_step<const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V> + NearFlux<C, D>, G: NearMesh<D>, T: FirstOrder<C, D, G>>(
+    it: &Scheme<F, T, G>, dt: f64, u: &[[f64; C]], g: &mut [[f64; C]], s: &mut [f64], out: &mut [[f64; C]],
+) -> bool
+    requires {
+        G-Mesh.valid it.now.mesh × F-Flux.valid it.now.flux × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.mesh))
+          × (length g.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh)) × (length s.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh))
+          × (length out.old ≡ length u.now) × specs.Size 1024 dt × specs.AllGood (length u.now) (F-Flux.good it.now.flux) u.now
+    }
+    ensures {
+        result ≡ true
+          → specs.FacesHold C (specs.faces_of (G-Mesh.shape it.now.mesh)) (F-Flux.good it.now.flux)
+              (F-Flux.face_ieee it.now.flux) (F-Flux.speed_ieee it.now.flux) (G-Mesh.area_ieee it.now.mesh)
+              (T-Traces.left_ieee it.now.traces it.now.mesh u.now) (T-Traces.right_ieee it.now.traces it.now.mesh u.now)
+              g.new s.new
+            × specs.StepIs C (G-Mesh.shape it.now.mesh) (G-Mesh.new_ieee it.now.mesh dt) u.now g.new out.new
+            × specs.CellsLand (F-NearFlux.goal it.now.flux) (G-Mesh.shape it.now.mesh) out.new
+            × specs.TotalsNear C (G-Mesh.shape it.now.mesh) (F-NearFlux.size it.now.flux) (F-NearFlux.ratio it.now.flux) (specs.real dt)
+                u.now g.new out.new
+            × specs.CellsNear C (G-Mesh.shape it.now.mesh) (F-NearFlux.size it.now.flux) (F-NearFlux.ratio it.now.flux)
+                (F-NearFlux.error it.now.flux) (specs.real dt) u.now
+                (specs.face_of (F-NearFlux.near_face it.now.flux) (G-Mesh.area_ieee it.now.mesh)
+                  (T-Traces.left_ieee it.now.traces it.now.mesh u.now) (T-Traces.right_ieee it.now.traces it.now.mesh u.now)) out.new
+    }
+{
+    if !fluxes::<C, D, W, V, F, G, T>(it, u, g, s) {
+        return false;
+    }
+    if !fits::<C, D, F, G>(&it.flux, &it.mesh, dt, s) {
+        return false;
+    }
+    advance::<C, D, G>(&it.mesh, dt, u, g, out);
+    true
+}

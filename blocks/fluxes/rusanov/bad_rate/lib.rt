@@ -5,7 +5,7 @@
 
 use blocks1d_lanes::Wide;
 use blocks1d_simd::rusanov;
-use blocks_interfaces::{Flux, FluxCode, Model, ModelCode, Moved};
+use blocks_interfaces::{Flux, FluxCode, Model, ModelCode, Moved, NearFlux, NearModel};
 
 /// The mean of the two fluxes, minus half of the larger wave speed times the jump.
 #[derive(Clone, Copy)]
@@ -47,5 +47,22 @@ impl<const C: usize, const D: usize, const W: usize, V: Wide<W>, M: ModelCode<C,
             flux[c] = rusanov::<W, V>(speed, p.flux[c], q.flux[c], l[c], r[c]);
         }
         Moved { flux, speed }
+    }
+}
+
+/// The exact flux with the f64 speed, a little enlarged. The f64 flux is near it, and it keeps the cells in K.
+impl<const C: usize, const D: usize, M: NearModel<C, D>> NearFlux<C, D> for Rusanov<M> {
+    ghost size = { λ it k. M-NearModel.size it.model k };
+    ghost ratio = { λ it k. specs.face_ratio (M-NearModel.size it.model k) (M-NearModel.ratio it.model k) };
+    ghost error = { λ it k. specs.wide_error (M-NearModel.error it.model k) };
+    ghost near_face = {
+        λ it a l r k. specs.near_form (M-NearModel.flux_real it.model) (M-Model.wave_ieee it.model) a l r k
+    };
+    ghost goal = { λ it u. M-NearModel.goal it.model u };
+    ghost keep = { λ it. M-NearModel.keep it.model };
+
+    #[total]
+    fn limit(&self) -> f64 {
+        self.model.limit()
     }
 }

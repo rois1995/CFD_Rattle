@@ -1,11 +1,14 @@
 pub mod Shape
 pub mod Lemmas
+pub mod Update
 use RattleIeee.Arithmetic as Ieee
 pub from std.Bool use true
 pub from std.Path use ◌≡◌
 pub from Rattle.blocks1d_scheme.specs use WidthOk, div_ieee, neg_ieee
+pub from Rattle.blocks_interfaces.specs use MeasureIs, SpanIs, UpdateNear
 pub from Rattle.blocks_interfaces.specs use Float, List, Option, Size, add_ieee, at, exact, mul_ieee, real, sub_ieee, ℕ, ℝ
-pub from Rattle.blocks_line.specs.Shape use line, line_area
+pub from Rattle.blocks_line.specs.Update use NewNear
+pub from Rattle.blocks_line.specs.Shape use line, line_area, one_f
 
 abbrev pub quotient_ieee : (width dt u out : Float) → Float
 quotient_ieee width dt u out = sub_ieee u (mul_ieee (div_ieee dt width) out)

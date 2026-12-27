@@ -1,0 +1,82 @@
+-- One value of one cell, in real numbers: from the rounding of the parts to the margin.
+from Prim.Native.Nat use ◌^◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Rational.Rat use nat, ◌//◌
+from std.Path use ◌≡◌
+from Rattle.blocks_interfaces.specs.Bounds use Inside, tiny
+
+-- m, dt: measure and step. u, z: old and new f64 value. out: the f64 sum of the sides, `size_out` its size. g, x: the same sum
+-- without rounding, from the f64 fluxes and from the exact ones; t: the sum of the sizes of the f64 fluxes. s, a: the sums of
+-- the speeds and of the sizes of the areas. Then z is near the exact new value x', and x' is not large.
+mod _ (m dt u z size_u size_out out g x t s a size ratio error new : ℝ)
+    (m_low : rat (1 // (2 ^ 40)) ≤ m) (dt0 : 𝟘 ≤ dt) (dt1 : dt ≤ rat (nat 1024))
+    (size0 : 𝟘 ≤ size) (ratio1 : 𝟙 ≤ ratio) (error0 : 𝟘 ≤ error) (error2 : error ≤ rat (nat 2))
+    (s0 : 𝟘 ≤ s) (a0 : 𝟘 ≤ a) (fast : dt * s ≤ rat (nat 2) * m) (wide : dt * a ≤ rat (nat 4) * m)
+    (u_in : Inside u size_u) (u_size : size_u ≤ size)
+    (update : Inside (m * z - (m * u - dt * out)) (rat (1 // (2 ^ 50)) * (m * size_u + dt * size_out) + tiny))
+    (out_size : size_out ≤ t * (𝟙 + rat (1 // (2 ^ 49))) + rat (1 // (2 ^ 1000)))
+    (rounded : Inside (out - g) (rat (1 // (2 ^ 49)) * t + rat (1 // (2 ^ 1000))))
+    (near : Inside (g - x) (error * a + rat (1 // (2 ^ 49)) * (ratio * s) + rat (nat (2 ^ 15)) * tiny))
+    (t_size : t ≤ error * a + (𝟙 + rat (1 // (2 ^ 49))) * (ratio * s) + rat (nat (2 ^ 15)) * tiny)
+    (x_size : Inside x (ratio * s))
+    (exact_new : m * new ≡ m * u - dt * x) where
+  m0 : 𝟘 ≤ m
+  m0 = RS.lin m_low (reify RS.atom) unfold RS.follows in tt
+
+  room : tiny * rat (nat (2 ^ 30)) ≤ rat (1 // (2 ^ 60)) * (m * ratio)
+  room = RS.lin (m_low & ratio1 ✕ m0) (reify RS.atom) unfold RS.follows in tt
+
+  -- dt * ratio * s <= 2 m ratio, and dt * error * a <= 4 m error
+  fast_r : dt * (ratio * s) ≤ rat (nat 2) * (m * ratio)
+  fast_r = RS.lin (fast ✕ ratio1 & fast) (reify RS.atom) unfold RS.follows in tt
+
+  wide_e : dt * (error * a) ≤ rat (nat 4) * (m * error)
+  wide_e = RS.lin (wide ✕ error0) (reify RS.atom) unfold RS.follows in tt
+
+  small_e : m * error ≤ rat (nat 2) * (m * ratio)
+  small_e = RS.lin (error2 ✕ m0 & ratio1 ✕ m0) (reify RS.atom) unfold RS.follows in tt
+
+  flow_t : dt * t ≤ rat (nat 4) * (m * error) + rat (nat 2) * (𝟙 + rat (1 // (2 ^ 49))) * (m * ratio) + tiny * rat (nat (2 ^ 25))
+  flow_t = RS.lin (t_size ✕ dt0 & dt1 & fast_r & wide_e) (reify RS.atom) unfold RS.follows in tt
+
+  all_u : m * size_u ≤ m * size
+  all_u = RS.lin (u_size ✕ m0) (reify RS.atom) unfold RS.follows in tt
+
+  -- The f64 sum of the sides against the exact sum, times dt
+  sides_near : Inside (dt * out - dt * x)
+      (rat (nat 4) * (𝟙 + rat (1 // (2 ^ 40))) * (m * error) + rat (3 // (2 ^ 48)) * (m * ratio))
+  sides_near =
+      ( RS.lin (rounded.0 ✕ dt0 & near.0 ✕ dt0 & dt1 & room & fast_r & wide_e & flow_t & error0 ✕ m0 & ratio1 ✕ m0 & m0) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (rounded.1 ✕ dt0 & near.1 ✕ dt0 & dt1 & room & fast_r & wide_e & flow_t & error0 ✕ m0 & ratio1 ✕ m0 & m0) (reify RS.atom) unfold RS.follows in tt )
+
+  sides_size : dt * size_out ≤ rat (nat 5) * (m * error) + rat (nat 3) * (m * ratio)
+  sides_size =
+      RS.lin (out_size ✕ dt0 & dt1 & room & flow_t & error0 ✕ m0 & ratio1 ✕ m0 & m0) (reify RS.atom) unfold RS.follows in tt
+
+  slipped : Inside (m * z - m * new)
+      (m * (rat (nat 4) * (error * (𝟙 + rat (1 // (2 ^ 20)))) + rat (1 // (2 ^ 46)) * (size + ratio)))
+  slipped =
+      ( RS.lin (update.0 & RS.of_≡ exact_new & sides_near.1 & sides_size & all_u & room & small_e & error0 ✕ m0 & ratio1 ✕ m0 & size0 ✕ m0 & m0)
+          (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (update.1 & RS.of_≡ exact_new & sides_near.0 & sides_size & all_u & room & small_e & error0 ✕ m0 & ratio1 ✕ m0 & size0 ✕ m0 & m0)
+          (reify RS.atom) unfold RS.follows in tt )
+
+  reached : Inside (m * new) (m * (size + rat (nat 2) * ratio))
+  reached =
+      ( RS.lin (RS.of_≡ exact_new & u_in.0 ✕ m0 & all_u & x_size.1 ✕ dt0 & fast_r) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (RS.of_≡ exact_new & u_in.1 ✕ m0 & all_u & x_size.0 ✕ dt0 & fast_r) (reify RS.atom) unfold RS.follows in tt )
+
+  -- Against the f64 fluxes themselves only the rounding stays
+  conserved : Inside (m * z - (m * u - dt * g)) (m * (rat (1 // (2 ^ 44)) * (size + ratio)))
+  conserved =
+      ( RS.lin (update.0 & rounded.1 ✕ dt0 & dt1 & flow_t & sides_size & all_u & room & small_e & error0 ✕ m0 & ratio1 ✕ m0 & size0 ✕ m0 & m0) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (update.1 & rounded.0 ✕ dt0 & dt1 & flow_t & sides_size & all_u & room & small_e & error0 ✕ m0 & ratio1 ✕ m0 & size0 ✕ m0 & m0) (reify RS.atom) unfold RS.follows in tt )
+
+  pub all : Inside (m * z - m * new) (m * (rat (nat 4) * (error * (𝟙 + rat (1 // (2 ^ 20)))) + rat (1 // (2 ^ 46)) * (size + ratio)))
+      × Inside (m * new) (m * (size + rat (nat 2) * ratio)) × Inside (m * z - (m * u - dt * g)) (m * (rat (1 // (2 ^ 44)) * (size + ratio)))
+  all = (slipped, reached, conserved)

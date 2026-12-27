@@ -1,0 +1,212 @@
+-- The run-time test before the step.
+from RattleGenerated.Prelude use ThisTarget
+mod Tests {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌*◌ as ◌*ℕ◌, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Rounds use real
+from RattleFloats.Value use IsFinite
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌
+use RattleIeee.Arithmetic as Ieee
+from RattleLanguage.Target use address_space
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, 𝟙, ◌-◌, ◌≤◌
+from std.Bool use true
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, upto
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use not_nan_T, size_of
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use at_seen
+from Rattle.blocks_interfaces.specs.Blocks use grow, signed_ieee
+from Rattle.blocks_interfaces.specs.Bounds use span
+from Rattle.blocks_interfaces.specs.Rounding use fair, mul_near
+from Rattle.blocks_near.crate.needs {𝓁} use
+    add-not_nan_add-result-goal, add-returns-goal,
+    sums-loop-j-init-goal, sums-in_bounds-s-goal, sums-add-speed-requires-goal, sums-add-area-requires-goal, sums-loop-j-preserved-goal,
+    sums-side-f-requires-goal, sums-span-requires-goal, sums-returns-goal,
+    fits-not_nan_mul-dt-goal, fits-not_nan_mul-limit-goal, fits-not_nan_mul-dt-2-goal, fits-not_nan_mul-m-goal, fits-loop-c-init-goal,
+    fits-loop-c-preserved-goal, fits-returns-goal
+from Rattle.blocks_near.specs use CellFits, Size, at, cells_of, face_at_of, faces_of, most_f, sides_of, zero_f
+from Rattle.blocks_near.specs.Cell use span_low
+from Rattle.blocks_near.specs.Sums use sum_ieee, zero_real, zero_size
+from Rattle.blocks_near.specs.Test use areas_fit, le_real, most_size, speeds_fit
+from Rattle.blocks_solver.specs.Lemmas use grow_high, size_up, sum_sized
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub add-not_nan_add-result : add-not_nan_add-result-goal
+add-not_nan_add-result known = let (j_in, s_in, x_in) = known.requires in not_nan_T _ (sum_sized known.args.j j_in _ _ s_in x_in).0
+
+pub add-returns : add-returns-goal
+unfolding grow
+add-returns known =
+    let (j_in, s_in, x_in) = known.requires in
+    let j = known.args.j in
+    let j_is : j + 1 ≡ suc j = omega tt in
+    (subst (λ z. Size (grow z) (Ieee.add binary64 known.args.sum known.args.x)) (sym j_is) (size_of (4 *ℕ grow j) _ (sum_sized j j_in _ _ s_in x_in)), refl)
+
+-- ---- The two sums of a cell
+
+pub sums-loop-j-init : sums-loop-j-init-goal
+unfolding sum_ieee
+sums-loop-j-init generics known = (omega tt, refl, zero_size, refl, zero_size)
+
+pub sums-side-f-requires : sums-side-f-requires-goal
+sums-side-f-requires generics known =
+    let (valid, _, c_in, _) = known.requires in (valid, c_in, omega (known.loop-j-test.is, known.sides.ensures.value))
+
+pub sums-in_bounds-s : sums-in_bounds-s-goal
+sums-in_bounds-s generics known =
+    let (valid, len, c_in, _) = known.requires in
+    let mesh = known.args.mesh.now in
+    let j_in : known.loop-j.j <ℕ sides_of (generics.G-Mesh.shape known.args.mesh.now) = omega (known.loop-j-test.is, known.sides.ensures.value) in
+    omega (((generics.G-Mesh.mesh mesh valid).hit known.args.c known.loop-j.j c_in j_in).0, known.side-f.ensures.value.0, len)
+
+pub sums-span-requires : sums-span-requires-goal
+sums-span-requires generics known =
+    let (valid, len, c_in, _) = known.requires in
+    let mesh = known.args.mesh.now in
+    let j_in : known.loop-j.j <ℕ sides_of (generics.G-Mesh.shape known.args.mesh.now) = omega (known.loop-j-test.is, known.sides.ensures.value) in
+    (valid, omega (((generics.G-Mesh.mesh mesh valid).hit known.args.c known.loop-j.j c_in j_in).0, known.side-f.ensures.value.0))
+
+pub sums-add-speed-requires : sums-add-speed-requires-goal
+sums-add-speed-requires generics known =
+    let (valid, len, c_in, small) = known.requires in
+    let mesh = known.args.mesh.now in
+    let (_, _, speed_in, _, _) = known.loop-j.invariant in
+    let j_in : known.loop-j.j <ℕ sides_of (generics.G-Mesh.shape known.args.mesh.now) = omega (known.loop-j-test.is, known.sides.ensures.value) in
+    let f_in : known.side-f.result.face <ℕ faces_of (generics.G-Mesh.shape known.args.mesh.now) = omega (((generics.G-Mesh.mesh mesh valid).hit known.args.c known.loop-j.j c_in j_in).0, known.side-f.ensures.value.0) in
+    ( omega (j_in, generics.G-Mesh.few mesh valid), speed_in,
+      size_up (2 ^ 42) (2 ^ 60) _ omega (subst (Size (2 ^ 42)) (at_seen known.args.s.now known.side-f.result.face known.element-s.is) (small _ f_in)) )
+
+pub sums-add-area-requires : sums-add-area-requires-goal
+sums-add-area-requires generics known =
+    let (valid, len, c_in, small) = known.requires in
+    let mesh = known.args.mesh.now in
+    let (_, _, _, _, area_in) = known.loop-j.invariant in
+    let j_in : known.loop-j.j <ℕ sides_of (generics.G-Mesh.shape known.args.mesh.now) = omega (known.loop-j-test.is, known.sides.ensures.value) in
+    let f_in : known.side-f.result.face <ℕ faces_of (generics.G-Mesh.shape known.args.mesh.now) = omega (((generics.G-Mesh.mesh mesh valid).hit known.args.c known.loop-j.j c_in j_in).0, known.side-f.ensures.value.0) in
+    ( omega (j_in, generics.G-Mesh.few mesh valid), area_in,
+      size_up 1024 (2 ^ 60) _ omega (subst (Size 1024) (sym known.span.ensures.value) (generics.G-NearMesh.span_is mesh valid _ f_in).0) )
+
+pub sums-loop-j-preserved : sums-loop-j-preserved-goal
+unfolding sum_ieee signed_ieee
+sums-loop-j-preserved generics known =
+    let j = known.loop-j.j in
+    let j_in = known.loop-j-test.is in
+    let next_j = count_up j known.sides.result (address_space known.target) j_in known.sides.range in
+    let (_, speed_is, _, area_is, _) = known.loop-j.invariant in
+    let shape = generics.G-Mesh.shape known.args.mesh.now in
+    let speeds = λ (i : ℕ). at known.args.s.now (face_at_of shape known.args.c i) in
+    let areas = λ (i : ℕ). generics.G-NearMesh.span_ieee known.args.mesh.now (face_at_of shape known.args.c i) in
+    let j_is : j + 1 ≡ suc j = omega tt in
+    let face_is = known.side-f.ensures.value.0 in
+    let (new_speed_in, new_speed) = known.add-speed.ensures.value in
+    let (new_area_in, new_area) = known.add-area.ensures.value in
+    subst (λ z. (z ≤ℕ shape.sides) × (known.add-speed.result ≡ sum_ieee (λ _. true) speeds z) × Size (grow z) known.add-speed.result
+        × (known.add-area.result ≡ sum_ieee (λ _. true) areas z) × Size (grow z) known.add-area.result) (sym next_j)
+      ( omega (j_in, known.sides.ensures.value),
+        new_speed ∙ ap₂ (Ieee.add binary64) speed_is (sym (at_seen known.args.s.now known.side-f.result.face known.element-s.is) ∙ ap (at known.args.s.now) face_is),
+        subst (λ z. Size (grow z) known.add-speed.result) j_is new_speed_in,
+        new_area ∙ ap₂ (Ieee.add binary64) area_is (known.span.ensures.value ∙ ap (generics.G-NearMesh.span_ieee known.args.mesh.now) face_is),
+        subst (λ z. Size (grow z) known.add-area.result) j_is new_area_in )
+
+pub sums-returns : sums-returns-goal
+sums-returns generics known =
+    let (valid, _, _, _) = known.requires in
+    let shape = generics.G-Mesh.shape known.args.mesh.now in
+    let few = generics.G-Mesh.few known.args.mesh.now valid in
+    let (_, speed_is, speed_in, area_is, area_in) = known.loop-j.invariant in
+    let end : known.loop-j.j ≡ shape.sides = omega (known.loop-j-test.is, known.loop-j.is-between, known.sides.ensures.value) in
+    let high = grow_high known.loop-j.j (omega (end, few)) in
+    ( speed_is ∙ ap (sum_ieee (λ _. true) (λ i. at known.args.s.now (face_at_of shape known.args.c i))) end, size_up _ _ _ high speed_in,
+      area_is ∙ ap (sum_ieee (λ _. true) (λ i. generics.G-NearMesh.span_ieee known.args.mesh.now (face_at_of shape known.args.c i))) end, size_up _ _ _ high area_in )
+
+-- ---- The test
+
+finite : (n m : ℕ) (x y : Float) → n ≤ℕ 2 ^ 200 → m ≤ℕ 2 ^ 200 → Size n x → Size m y → IsFinite (Ieee.mul binary64 x y)
+finite n m x y nle mle x_in y_in = (mul_near x y (fair n x nle x_in) (fair m y mle y_in)).0
+
+pub fits-not_nan_mul-dt : fits-not_nan_mul-dt-goal
+fits-not_nan_mul-dt generics known =
+    let (_, _, dt_in, _, _, _) = known.requires in
+    not_nan_T _ (finite 1024 (2 ^ 76) _ _ omega omega dt_in known.sums-speed.ensures.value.1)
+
+pub fits-not_nan_mul-dt-2 : fits-not_nan_mul-dt-2-goal
+fits-not_nan_mul-dt-2 generics known =
+    let (_, _, dt_in, _, _, _) = known.requires in
+    not_nan_T _ (finite 1024 (2 ^ 76) _ _ omega omega dt_in known.sums-speed.ensures.value.3)
+
+pub fits-not_nan_mul-limit : fits-not_nan_mul-limit-goal
+fits-not_nan_mul-limit generics known =
+    let (valid, _, _, _, _, _) = known.requires in
+    let c_in : known.loop-c.c <ℕ cells_of (generics.G-Mesh.shape known.args.mesh.now) = omega (known.loop-c-test.is, known.cells.ensures.value) in
+    let m_in = (generics.G-NearMesh.measure_is known.args.mesh.now valid known.loop-c.c c_in).0 in
+    not_nan_T _ (finite 4 1024 _ _ omega omega known.limit-limit.ensures.value.0 (subst (Size 1024) (sym known.measure-m.ensures.value) m_in))
+
+pub fits-not_nan_mul-m : fits-not_nan_mul-m-goal
+fits-not_nan_mul-m generics known =
+    let (valid, _, _, _, _, _) = known.requires in
+    let c_in : known.loop-c.c <ℕ cells_of (generics.G-Mesh.shape known.args.mesh.now) = omega (known.loop-c-test.is, known.cells.ensures.value) in
+    let m_in = (generics.G-NearMesh.measure_is known.args.mesh.now valid known.loop-c.c c_in).0 in
+    not_nan_T _ (finite 4 1024 most_f _ omega omega most_size (subst (Size 1024) (sym known.measure-m.ensures.value) m_in))
+
+-- At the start no cell is tested
+none_yet : (n : ℕ) (P : ℕ → Type 0) → (0 ≤ℕ n) × ((i : ℕ) → i <ℕ 0 → P i)
+none_yet n P = (omega tt, λ i lt. absurd (omega lt))
+
+pub fits-loop-c-init : fits-loop-c-init-goal
+fits-loop-c-init generics known = none_yet _ _
+
+pub fits-loop-c-preserved : fits-loop-c-preserved-goal
+fits-loop-c-preserved generics known =
+    let (valid, _, dt_in, small, low, (weight0, weight1)) = known.requires in
+    let c = known.loop-c.c in
+    let mesh = known.args.mesh.now in
+    let flux = known.args.flux.now in
+    let shape = generics.G-Mesh.shape mesh in
+    let S = known.args.s.now in
+    let c_in : known.loop-c.c <ℕ cells_of (generics.G-Mesh.shape known.args.mesh.now) = omega (known.loop-c-test.is, known.cells.ensures.value) in
+    let next_c = count_up c known.cells.result (address_space known.target) known.loop-c-test.is known.cells.range in
+    let few = generics.G-Mesh.few mesh valid in
+    let hit = λ (j : ℕ) (j_in : j <ℕ shape.sides). ((generics.G-Mesh.mesh mesh valid).hit c j c_in j_in).0 in
+    let (m_size, m_is, m_low) = generics.G-NearMesh.measure_is mesh valid c c_in in
+    let m = generics.G-NearMesh.measure_ieee mesh c in
+    let made = known.measure-m.ensures.value in
+    let (speed_is, speed_in, area_is, area_in) = known.sums-speed.ensures.value in
+    let most = generics.G-NearMesh.span_ieee mesh in
+    let span_is = generics.G-NearMesh.span_is mesh valid in
+    let limit = known.limit-limit.result in
+    let limit_ok = known.limit-limit.ensures.value in
+    let dt = known.args.dt in
+    let dt0 : 𝟘 ≤ real dt =
+          RS.lin (le_real zero_f dt zero_size.0 dt_in.0 known.if-not-dt.is & RS.of_≡ zero_real) (reify RS.atom) unfold RS.follows in tt in
+    let m_in = subst (Size 1024) (sym made) m_size in
+    let first = le_real _ _ (finite 1024 (2 ^ 76) dt _ omega omega dt_in speed_in) (finite 4 1024 limit _ omega omega limit_ok.0 m_in) known.if-not-dt-limit.is in
+    let second = le_real _ _ (finite 1024 (2 ^ 76) dt _ omega omega dt_in area_in) (finite 4 1024 most_f _ omega omega most_size m_in) known.if-not-dt-m.is in
+    let speeds = λ (j : ℕ). at S (shape.face_at c j) in
+    let areas = λ (j : ℕ). most (shape.face_at c j) in
+    let central = generics.F-Flux.central flux in
+    let keep = generics.F-NearFlux.keep flux in
+    let ok_speed = speeds_fit shape.sides few dt m dt_in dt0 m_size m_low speeds
+          (λ j j_in. size_up (2 ^ 42) (2 ^ 60) _ omega (small _ (hit j j_in))) (λ j j_in. low _ (hit j j_in)) central keep limit limit_ok
+          (RS.lin weight0 (reify RS.atom) unfold RS.follows in tt) weight1
+          (subst (λ z. real (Ieee.mul binary64 dt z) ≤ real (Ieee.mul binary64 limit m)) speed_is
+            (subst (λ z. real (Ieee.mul binary64 dt known.sums-speed.result.0) ≤ real (Ieee.mul binary64 limit z)) made first)) in
+    let ok_area = areas_fit shape.sides few dt m dt_in dt0 m_size m_low areas
+          (λ j j_in. size_up 1024 (2 ^ 60) _ omega (span_is _ (hit j j_in)).0)
+          (λ j j_in. RS.lin (span_low generics.D (shape.area (shape.face_at c j)) & (span_is _ (hit j j_in)).1) (reify RS.atom) unfold RS.follows in tt)
+          (λ j. span generics.D (shape.area (shape.face_at c j))) (λ j j_in. (span_is _ (hit j j_in)).1)
+          (subst (λ z. real (Ieee.mul binary64 dt z) ≤ real (Ieee.mul binary64 most_f m)) area_is
+            (subst (λ z. real (Ieee.mul binary64 dt known.sums-speed.result.1) ≤ real (Ieee.mul binary64 most_f z)) made second)) in
+    ( omega (next_c, c_in),
+      λ i lt.
+        upto (CellFits generics.D shape central keep (real dt) S) c
+          (RS.lin (ok_speed & RS.multiple (𝟙 - keep) (RS.of_≡ m_is)) (reify RS.atom) unfold RS.follows in tt, RS.lin (ok_area & RS.of_≡ m_is) (reify RS.atom) unfold RS.follows in tt)
+          known.loop-c.invariant.1 i (omega (lt, next_c)) )
+
+pub fits-returns : fits-returns-goal
+fits-returns generics known _ =
+    let (_, _, dt_in, _, _, _) = known.requires in
+    ( RS.lin (le_real zero_f known.args.dt zero_size.0 dt_in.0 known.if-not-dt.is & RS.of_≡ zero_real) (reify RS.atom) unfold RS.follows in tt,
+      known.limit-limit.ensures.value.2,
+      λ i i_in. known.loop-c.invariant.1 i (omega (i_in, known.loop-c-test.is, known.loop-c.is-between, known.cells.ensures.value)) )

@@ -1,0 +1,218 @@
+//! Phase 1R: the cells and faces of a line. A ring joins the two ends; an open line has two boundary faces.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_interfaces::{Mesh, NearMesh, Side};
+
+/// The widths of the cells, and the formula that gives a new value.
+pub trait Sizes {
+    ghost good: { Self → specs.ℕ → Type 0 };
+    ghost width_ieee: { Self → specs.ℕ → specs.Float };
+    ghost wide: { (self : Self) (n i : specs.ℕ) → good self n → i < n → specs.WidthOk (width_ieee self i) };
+    ghost new_ieee: { Self → (dt : specs.Float) → (c : specs.ℕ) → (u out : specs.Float) → specs.Float };
+
+    fn check(&self, n: usize) -> bool
+        ensures { result ≡ true → good self.now n };
+
+    fn advance(&self, n: usize, dt: f64, c: usize, u: f64, out: f64) -> f64
+        requires { good self.now n × (c < n) × specs.Size 1024 dt × specs.Size 1024 u × specs.Size (2 ^ 76) out }
+        ensures { specs.Size (2 ^ 100) result × (result ≡ new_ieee self.now dt c u out) };
+}
+
+/// Equal cells: u - (dt / width) * out. With width 1, dt is what the older code calls lam.
+#[derive(Clone, Copy)]
+pub struct Equal {
+    pub width: f64,
+}
+
+impl Sizes for Equal {
+    ghost good = { λ it _. specs.WidthOk it.width };
+    ghost width_ieee = { λ it _. it.width };
+    ghost new_ieee = { λ it dt _ u out. specs.quotient_ieee it.width dt u out };
+
+    #[total]
+    fn check(&self, n: usize) -> bool {
+        0.0009765625 <= self.width && self.width <= 1024.0
+    }
+
+    #[total]
+    fn advance(&self, n: usize, dt: f64, c: usize, u: f64, out: f64) -> f64 {
+        u - dt / self.width * out
+    }
+}
+
+/// Equal cells, with the formula of the one-dimensional cases of CFD_Lean: u + dt * (-out / width).
+#[derive(Clone, Copy)]
+pub struct Spaced {
+    pub width: f64,
+}
+
+impl Sizes for Spaced {
+    ghost good = { λ it _. specs.WidthOk it.width };
+    ghost width_ieee = { λ it _. it.width };
+    ghost new_ieee = { λ it dt _ u out. specs.spaced_ieee it.width dt u out };
+
+    #[total]
+    fn check(&self, n: usize) -> bool {
+        0.0009765625 <= self.width && self.width <= 1024.0
+    }
+
+    #[total]
+    fn advance(&self, n: usize, dt: f64, c: usize, u: f64, out: f64) -> f64 {
+        u + dt * (-out / self.width)
+    }
+}
+
+/// Each cell has its own width: u - (dt / width) * out.
+#[derive(Clone, Copy)]
+pub struct Widths<'a> {
+    pub w: &'a [f64],
+}
+
+impl<'a> Sizes for Widths<'a> {
+    ghost good = { λ it n. (length it.w.now ≡ n) × ((i : specs.ℕ) → i < n → specs.WidthOk (specs.at it.w.now i)) };
+    ghost width_ieee = { λ it i. specs.at it.w.now i };
+    ghost new_ieee = { λ it dt c u out. specs.quotient_ieee (specs.at it.w.now c) dt u out };
+
+    #[total]
+    fn check(&self, n: usize) -> bool {
+        if self.w.len() != n {
+            return false;
+        }
+        for i in 0..n {
+            if !(0.0009765625 <= self.w[i] && self.w[i] <= 1024.0) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[total]
+    fn advance(&self, n: usize, dt: f64, c: usize, u: f64, out: f64) -> f64 {
+        u - dt / self.w[c] * out
+    }
+}
+
+/// n cells in a row. Face f is between cell f and cell f + 1. In a ring the last face is between the last cell and cell 0.
+/// In an open line the last cell has a boundary face there, and face n is the boundary face of cell 0, with area -1.
+#[derive(Clone, Copy)]
+pub struct Line<S> {
+    pub n: usize,
+    pub ring: bool,
+    pub sizes: S,
+}
+
+impl<S: Sizes> Mesh<1> for Line<S> {
+    ghost valid = { λ it. (1 ≤ it.n) × (it.n ≤ 2 ^ 40) × S-Sizes.good it.sizes it.n };
+    ghost shape = { λ it. specs.line it.n it.ring (S-Sizes.width_ieee it.sizes) };
+    ghost area_ieee = { λ it f. specs.line_area it.n f };
+    ghost new_ieee = { λ it dt c u out. S-Sizes.new_ieee it.sizes dt c u out };
+
+    #[total]
+    fn check(&self) -> bool {
+        1 <= self.n && self.n <= 1099511627776 && self.sizes.check(self.n)
+    }
+
+    #[total]
+    fn cells(&self) -> usize {
+        self.n
+    }
+
+    #[total]
+    fn faces(&self) -> usize {
+        if self.ring { self.n } else { self.n + 1 }
+    }
+
+    #[total]
+    fn sides(&self) -> usize {
+        2
+    }
+
+    #[total]
+    fn owner(&self, f: usize) -> usize {
+        if f == self.n { 0 } else { f }
+    }
+
+    #[total]
+    fn neighbor(&self, f: usize) -> Option<usize> {
+        if f == self.n {
+            None
+        } else if f + 1 == self.n {
+            if self.ring { Some(0) } else { None }
+        } else {
+            Some(f + 1)
+        }
+    }
+
+    #[total]
+    fn area(&self, f: usize) -> [f64; 1] {
+        if f == self.n { [-1.0] } else { [1.0] }
+    }
+
+    #[total]
+    fn side(&self, c: usize, j: usize) -> Side {
+        if j == 0 {
+            Side { face: c, away: true }
+        } else if c != 0 {
+            Side { face: c - 1, away: false }
+        } else if self.ring {
+            Side { face: self.n - 1, away: false }
+        } else {
+            Side { face: self.n, away: true }
+        }
+    }
+
+    #[total]
+    fn advance(&self, dt: f64, c: usize, u: f64, out: f64) -> f64 {
+        self.sizes.advance(self.n, dt, c, u, out)
+    }
+}
+
+/// The f64 formula of the widths is near the exact update.
+pub trait NearSizes: Sizes {
+    ghost near: {
+        (self : Self) (n i : specs.ℕ) → Self-Sizes.good self n → i < n
+          → specs.NewNear (Self-Sizes.width_ieee self i) (λ dt u out. Self-Sizes.new_ieee self dt i u out)
+    };
+
+    fn width(&self, n: usize, c: usize) -> f64
+        requires { Self-Sizes.good self.now n × (c < n) }
+        ensures { result ≡ Self-Sizes.width_ieee self.now c };
+}
+
+impl NearSizes for Equal {
+    #[total]
+    fn width(&self, n: usize, c: usize) -> f64 {
+        self.width
+    }
+}
+
+impl NearSizes for Spaced {
+    #[total]
+    fn width(&self, n: usize, c: usize) -> f64 {
+        self.width
+    }
+}
+
+impl<'a> NearSizes for Widths<'a> {
+    #[total]
+    fn width(&self, n: usize, c: usize) -> f64 {
+        self.w[c]
+    }
+}
+
+impl<S: NearSizes> NearMesh<1> for Line<S> {
+    ghost measure_ieee = { λ it c. S-Sizes.width_ieee it.sizes c };
+    ghost span_ieee = { λ _ _. specs.one_f };
+
+    #[total]
+    fn measure(&self, c: usize) -> f64 {
+        1.0
+    }
+
+    #[total]
+    fn span(&self, f: usize) -> f64 {
+        1.0
+    }
+}

@@ -1,4 +1,5 @@
 -- The gas: a state plus or minus its flux through an area, over a speed that bounds |u.a| + c |a|, stays in the cone.
+-- The number c may be smaller than the sound speed: c c r >= 9/16 g p is enough.
 -- A state is given by density r, velocity v and y, internal energy i. The area is (a, b), its length l, the sound speed c.
 use RattleFloats.Solve.Real as RS
 from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
@@ -8,7 +9,7 @@ use reals.Field.CompleteField as Real
 from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from reals.Field.FieldLaws use <_cotrans, <_of_<_of_≤, <_of_gap, <_prop, mul-pos, ≤_of_<
 from reals.Field.Strict use pos_of_mul-pos, sub-pos, zero-lt-one
-from reals.Rational.Rat use ◌//◌
+from reals.Rational.Rat use nat, ◌//◌
 from std.Logic use inl, inr, ∥∥₁_elim
 from std.Path use refl, ◌≡◌
 from Rattle.blocks_gas.specs.Exact.Cone use GasCone, inner
@@ -35,14 +36,14 @@ q_pos v y a b l c s l0 len c_pos wave s_pos =
           <_of_<_of_≤ _ _ _ (mul-pos c l c_pos (pos_of_mul-pos l l l0 l2)) wave
     ]
 
-half-pos : 𝟘 < rat {R = ℝ} (1 // 2)
-half-pos =
-    pos_of_mul-pos (𝟙 + 𝟙) _ (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+part-pos : 𝟘 < rat {R = ℝ} (1 // 16)
+part-pos =
+    pos_of_mul-pos (rat (nat 16)) _ (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
       (<_of_gap 𝟘 _ 𝟙 (zero-lt-one ℝ) (RS.lin tt (reify RS.atom) unfold RS.follows in tt))
 
 -- The energy of s U + F is not negative: the work p w is at most the energy that is carried
 energy : (g r i a b l v y q w : ℝ) → 𝟘 ≤ g - 𝟙 → 𝟘 ≤ r → 𝟘 ≤ i → 𝟘 ≤ q → l * l ≡ a * a + b * b → w ≡ v * a + y * b
-    → 𝟘 ≤ q * q * (r * i) - g * (g - 𝟙) * (i * i) * (l * l)
+    → 𝟘 ≤ q * q * (r * i) - rat (9 // 16) * (g * (g - 𝟙) * (i * i) * (l * l))
     → 𝟘 ≤ en_of r v y i * q + (g - 𝟙) * i * w
 energy g r i a b l v y q w g0 r0 i0 q0 len is press =
     let vv : 𝟘 ≤ v * v + y * y = RS.lin (RS.square v & RS.square y) (reify RS.atom) unfold RS.follows in tt in
@@ -63,9 +64,9 @@ energy g r i a b l v y q w g0 r0 i0 q0 len is press =
             (reify RS.atom) unfold RS.follows in tt) in
     RS.lin low (reify RS.atom) unfold RS.follows in tt
 
--- s U + F in the cone, with p = (g - 1) i and c c r = g p
+-- s U + F in the cone, with p = (g - 1) i and c c r >= 9/16 g p
 pub split : (g r v y i a b l c s : ℝ) → 𝟙 ≤ g → 𝟘 < r → 𝟘 < i → 𝟘 ≤ l → l * l ≡ a * a + b * b → 𝟘 < c
-    → c * c * r ≡ g * ((g - 𝟙) * i) → 𝟘 ≤ s → c * l ≤ s + (v * a + y * b)
+    → rat (9 // 16) * (g * ((g - 𝟙) * i)) ≤ c * c * r → 𝟘 ≤ s → c * l ≤ s + (v * a + y * b)
     → GasCone s (r * (s + (v * a + y * b)))
         (r * v * (s + (v * a + y * b)) + (g - 𝟙) * i * a)
         (r * y * (s + (v * a + y * b)) + (g - 𝟙) * i * b)
@@ -83,19 +84,20 @@ split g r v y i a b l c s g1 r_pos i_pos l0 len c_pos sound s0 wave =
     let both : 𝟘 ≤ q + c * l = RS.lin (q0 & cl0) (reify RS.atom) unfold RS.follows in tt in
     let wide : 𝟘 ≤ q * q - c * l * (c * l) = RS.lin (gap ✕ both) (reify RS.atom) unfold RS.follows in tt in
     -- p l is small against q: 2 (g - 1) of the energy is at most g
-    let press : 𝟘 ≤ q * q * (r * i) - g * (g - 𝟙) * (i * i) * (l * l) =
-          RS.lin (wide ✕ ri & RS.multiple (i * (l * l)) (RS.of_≡ sound)) (reify RS.atom) unfold RS.follows in tt in
+    let il0 : 𝟘 ≤ i * (l * l) = RS.lin (i0 ✕ RS.square l) (reify RS.atom) unfold RS.follows in tt in
+    let press : 𝟘 ≤ q * q * (r * i) - rat (9 // 16) * (g * (g - 𝟙) * (i * i) * (l * l)) =
+          RS.lin (wide ✕ ri & sound ✕ il0) (reify RS.atom) unfold RS.follows in tt in
     let ii : 𝟘 ≤ i * i * (l * l) = RS.lin (RS.square i ✕ RS.square l) (reify RS.atom) unfold RS.follows in tt in
     let rest : 𝟘 ≤ (g - 𝟙) * (i * i * (l * l)) = RS.lin (g0 ✕ ii) (reify RS.atom) unfold RS.follows in tt in
-    let half : q * q * (r * i) * rat (1 // 2)
+    let part : q * q * (r * i) * rat (1 // 16)
           ≤ inner (r * q) (r * v * q + (g - 𝟙) * i * a) (r * y * q + (g - 𝟙) * i * b) (en_of r v y i * q + (g - 𝟙) * i * w) =
-          RS.lin (press & rest & RS.multiple ((g - 𝟙) * (g - 𝟙) * (i * i)) (RS.of_≡ len)) (reify RS.atom) unfold RS.follows in tt in
+          RS.lin (press & rest & RS.square q ✕ ri & RS.multiple ((g - 𝟙) * (g - 𝟙) * (i * i)) (RS.of_≡ len)) (reify RS.atom) unfold RS.follows in tt in
     let e0 : 𝟘 ≤ en_of r v y i * q + (g - 𝟙) * i * w = energy g r i a b l v y q w g0 r0 i0 q0 len refl press in
     ( s0,
       ( RS.lin (r0 ✕ q0) (reify RS.atom) unfold RS.follows in tt, e0,
-        RS.lin (half & RS.square q ✕ ri) (reify RS.atom) unfold RS.follows in tt ),
+        RS.lin (part & RS.square q ✕ ri) (reify RS.atom) unfold RS.follows in tt ),
       λ h.
         let qp = q_pos v y a b l c s l0 len c_pos wave h in
         ( mul-pos r q r_pos qp,
-          <_of_gap 𝟘 _ (q * q * (r * i) * rat (1 // 2))
-            (mul-pos _ _ (mul-pos _ _ (mul-pos q q qp qp) (mul-pos r i r_pos i_pos)) half-pos) (RS.lin half (reify RS.atom) unfold RS.follows in tt) ) )
+          <_of_gap 𝟘 _ (q * q * (r * i) * rat (1 // 16))
+            (mul-pos _ _ (mul-pos _ _ (mul-pos q q qp qp) (mul-pos r i r_pos i_pos)) part-pos) (RS.lin part (reify RS.atom) unfold RS.follows in tt) ) )

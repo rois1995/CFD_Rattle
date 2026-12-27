@@ -1,0 +1,181 @@
+-- The f64 update formulas are near the exact update.
+from Prim.Native.Nat use ℕ, ◌^◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Proofs.FloatOps use neg_val
+from RattleFloats.Rounds use real
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use HasVal, IsFinite, val
+use RattleIeee.Arithmetic as Ieee
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+use reals.Rational.Rat as Q
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat, ◌//◌
+from std.Path use ap, subst, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use rat-neg
+from Rattle.blocks1d_scheme.specs use WidthOk, div_ieee, neg_ieee
+from Rattle.blocks_line.specs.Shape use one_f
+from Rattle.blocks_interfaces.specs.Exact.Sum use total
+from Rattle.blocks_interfaces.specs use AreaOk, List, Size, at, exact, span, add_ieee, mul_ieee, sub_ieee
+from Rattle.blocks_interfaces.specs.Bounds use Inside, tiny
+from Rattle.blocks_interfaces.specs.Products use times
+from Rattle.blocks_interfaces.specs.Rounding use Rounds, add_near, div_near, fair, inside, kept, mul_near, small, sub_near
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- The law of one formula: m is the measure
+abbrev pub NewNear : (m : Float) (new : (dt u out : Float) → Float) → Type 0
+NewNear m new =
+    (dt u out : Float) → Size 1024 dt → 𝟘 ≤ real dt → Size 1024 u → Size (2 ^ 76) out
+      → Real.abs (real m * real (new dt u out) - (real m * real u - real dt * real out))
+        ≤ rat (1 // (2 ^ 50)) * (real m * Real.abs (real u) + real dt * Real.abs (real out)) + tiny
+
+-- m: measure, i: its inverse, d: time step, o and v: bounds of |out| and |u|
+mod _ (m i d u out o v : ℝ) (m0 : 𝟘 ≤ m) (m1 : m ≤ rat (nat 1024)) (i0 : 𝟘 ≤ i) (one : m * i ≡ 𝟙) (d0 : 𝟘 ≤ d) (d1 : d ≤ rat (nat 1024))
+    (o1 : o ≤ rat (nat (2 ^ 76))) (o_in : Inside out o) (u_in : Inside u v) where
+  o0 : 𝟘 ≤ o
+  o0 = RS.lin (o_in.0 & o_in.1) (reify RS.atom) unfold RS.follows in tt
+
+  v0 : 𝟘 ≤ v
+  v0 = RS.lin (u_in.0 & u_in.1) (reify RS.atom) unfold RS.follows in tt
+
+  flow : 𝟘 ≤ d * o
+  flow = RS.lin (d0 ✕ o0) (reify RS.atom) unfold RS.follows in tt
+
+  mo : m * o ≤ rat (nat (2 ^ 86))
+  mo = RS.lin (m1 ✕ o0 & o1) (reify RS.atom) unfold RS.follows in tt
+
+  md : m * d ≤ rat (nat (2 ^ 20))
+  md = RS.lin (m1 ✕ d0 & d1) (reify RS.atom) unfold RS.follows in tt
+
+  -- The last rounding: new is u - p, and m p is near d out
+  last : (p new : ℝ) → Inside (m * p - d * out) (rat (1 // (2 ^ 51)) * (d * o) + rat (1 // (2 ^ 950))) → Rounds new (u - p)
+      → Inside (m * new - (m * u - d * out)) (rat (1 // (2 ^ 50)) * (m * v + d * o) + tiny)
+  last p new (p1, p2) new_is =
+      let b = d * o * (𝟙 + rat (1 // (2 ^ 51))) + rat (1 // (2 ^ 950)) in
+      let (f1, f2) = times d out d o (RS.lin d0 (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt) o_in in
+      let mp : Inside (m * p) b = (RS.lin (p1 & f1) (reify RS.atom) unfold RS.follows in tt, RS.lin (p2 & f2) (reify RS.atom) unfold RS.follows in tt) in
+      let p_in : Inside p (i * b) =
+            (RS.lin (mp.0 ✕ i0 & RS.multiple p (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt, RS.lin (mp.1 ✕ i0 & RS.multiple p (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt) in
+      let (n1, n2) = new_is (v + i * b) (RS.lin (u_in.0 & p_in.1) (reify RS.atom) unfold RS.follows in tt, RS.lin (u_in.1 & p_in.0) (reify RS.atom) unfold RS.follows in tt) in
+      ( RS.lin (n1 ✕ m0 & p2 & RS.multiple b (RS.of_≡ one) & m1 & m0 ✕ v0 & flow) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (n2 ✕ m0 & p1 & RS.multiple b (RS.of_≡ one) & m1 & m0 ✕ v0 & flow) (reify RS.atom) unfold RS.follows in tt )
+
+  pub quotient : (q p new : ℝ) → Rounds q (d * i) → Rounds p (q * out) → Rounds new (u - p)
+      → Inside (m * new - (m * u - d * out)) (rat (1 // (2 ^ 50)) * (m * v + d * o) + tiny)
+  quotient q p new q_is p_is new_is =
+      let di : 𝟘 ≤ d * i = RS.lin (d0 ✕ i0) (reify RS.atom) unfold RS.follows in tt in
+      let (a1, a2) = q_is (d * i) (RS.lin di (reify RS.atom) unfold RS.follows in tt, RS.lin di (reify RS.atom) unfold RS.follows in tt) in
+      let q_in : Inside q (d * i * (𝟙 + rat (1 // (2 ^ 53))) + rat (1 // (2 ^ 1075))) =
+            (RS.lin (a1 & di) (reify RS.atom) unfold RS.follows in tt, RS.lin (a2 & di) (reify RS.atom) unfold RS.follows in tt) in
+      let (c1, c2) = p_is _ (times _ _ _ _ q_in o_in) in
+      let (e1, e2) = times _ _ _ _ (a1, a2) o_in in
+      last p new
+        ( RS.lin (c1 ✕ m0 & e1 ✕ m0 & RS.multiple (d * o) (RS.of_≡ one) & RS.multiple (d * out) (RS.of_≡ one) & mo & m1 & flow) (reify RS.atom) unfold RS.follows in tt,
+          RS.lin (c2 ✕ m0 & e2 ✕ m0 & RS.multiple (d * o) (RS.of_≡ one) & RS.multiple (d * out) (RS.of_≡ one) & mo & m1 & flow) (reify RS.atom) unfold RS.follows in tt )
+        new_is
+
+  pub spaced : (r p new : ℝ) → Rounds r ((𝟘 - out) * i) → Rounds p (d * r) → Rounds new (u + p)
+      → Inside (m * new - (m * u - d * out)) (rat (1 // (2 ^ 50)) * (m * v + d * o) + tiny)
+  spaced r p new r_is p_is new_is =
+      let (b1, b2) = times out i o i o_in (RS.lin i0 (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt) in
+      let oi : 𝟘 ≤ o * i = RS.lin (o0 ✕ i0) (reify RS.atom) unfold RS.follows in tt in
+      let (a1, a2) = r_is (o * i) (RS.lin b2 (reify RS.atom) unfold RS.follows in tt, RS.lin b1 (reify RS.atom) unfold RS.follows in tt) in
+      let r_in : Inside r (o * i * (𝟙 + rat (1 // (2 ^ 53))) + rat (1 // (2 ^ 1075))) =
+            (RS.lin (a1 & b2) (reify RS.atom) unfold RS.follows in tt, RS.lin (a2 & b1) (reify RS.atom) unfold RS.follows in tt) in
+      let d_in : Inside d d = (RS.lin d0 (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt) in
+      let (c1, c2) = p_is _ (times _ _ _ _ d_in r_in) in
+      let (e1, e2) = times _ _ _ _ d_in (a1, a2) in
+      last (𝟘 - p) new
+        ( RS.lin (c2 ✕ m0 & e2 ✕ m0 & RS.multiple (d * o) (RS.of_≡ one) & RS.multiple (d * out) (RS.of_≡ one) & md & m1 & flow) (reify RS.atom) unfold RS.follows in tt,
+          RS.lin (c1 ✕ m0 & e1 ✕ m0 & RS.multiple (d * o) (RS.of_≡ one) & RS.multiple (d * out) (RS.of_≡ one) & md & m1 & flow) (reify RS.atom) unfold RS.follows in tt )
+        (subst (Rounds new) (RS.ring (reify RS.atom) unfold RS.alike in tt) new_is)
+
+mod _ (w : Float) (w_in : WidthOk w) where
+  w_low : rat (1 // (2 ^ 40)) ≤ real w
+  w_low = RS.lin w_in.1 (reify RS.atom) unfold RS.follows in tt
+
+  w_size : Size (2 ^ 40) w
+  w_size = (w_in.0, RS.lin w_in.1 (reify RS.atom) unfold RS.follows in tt, RS.lin w_in.2 (reify RS.atom) unfold RS.follows in tt)
+
+  w0 : 𝟘 ≤ real w
+  w0 = RS.lin w_in.1 (reify RS.atom) unfold RS.follows in tt
+
+  w1 : real w ≤ rat (nat 1024)
+  w1 = RS.lin w_in.2 (reify RS.atom) unfold RS.follows in tt
+
+  same : (x : ℝ) → Inside x (Real.abs x)
+  same x = inside x _ (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+
+  top : (n : ℕ) (x : Float) → Size n x → Real.abs (real x) ≤ rat (nat n)
+  top n x (_, a, b) = small _ _ (RS.lin a (reify RS.atom) unfold RS.follows in tt, RS.lin b (reify RS.atom) unfold RS.follows in tt)
+
+  abbrev i : ℝ
+  i = rat (Q.inv (val w))
+
+  law : (real w * i ≡ 𝟙) × (𝟘 ≤ i)
+  law = let (_, _, one, i0) = div_near w w (w_in.0, RS.lin w_in.1 (reify RS.atom) unfold RS.follows in tt, RS.lin w_in.2 (reify RS.atom) unfold RS.follows in tt) w_size w_low in (one, i0)
+
+  i_in : Inside i (rat (nat (2 ^ 40)))
+  i_in = (RS.lin law.1 (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ law.0 & w_low ✕ law.1) (reify RS.atom) unfold RS.follows in tt)
+
+  few : (n : ℕ) (x : Float) → Size n x → Inside (real x) (rat (nat n))
+  few n x (_, a, b) = (RS.lin a (reify RS.atom) unfold RS.follows in tt, RS.lin b (reify RS.atom) unfold RS.follows in tt)
+
+  enough : (x a b : ℝ) → a ≤ b → Inside x a → Inside x b
+  enough x a b ab (p, q) = (RS.lin (p & ab) (reify RS.atom) unfold RS.follows in tt, RS.lin (q & ab) (reify RS.atom) unfold RS.follows in tt)
+
+  pub quotient_near : NewNear w (λ dt u out. sub_ieee u (mul_ieee (div_ieee dt w) out))
+  quotient_near dt u out dt_in dt0 u_in out_in =
+      let (q_fin, q_is, _, _) = div_near dt w (dt_in.0, RS.lin dt_in.1 (reify RS.atom) unfold RS.follows in tt, RS.lin dt_in.2 (reify RS.atom) unfold RS.follows in tt) w_size w_low in
+      let x_in = enough _ _ (rat (nat (2 ^ 50))) (RS.lin tt (reify RS.atom) unfold RS.follows in tt) (times _ _ _ _ (few 1024 dt dt_in) i_in) in
+      let (q1, q2) = q_is _ x_in in
+      let q_in : Inside (real (div_ieee dt w)) (rat (nat (2 ^ 51))) = (RS.lin (q1 & x_in.0) (reify RS.atom) unfold RS.follows in tt, RS.lin (q2 & x_in.1) (reify RS.atom) unfold RS.follows in tt) in
+      let q_fair = kept _ _ q_fin q_is (enough _ _ _ (RS.lin tt (reify RS.atom) unfold RS.follows in tt) x_in) in
+      let (p_fin, p_is) = mul_near (div_ieee dt w) out q_fair (fair _ out omega out_in) in
+      let p_fair = kept _ _ p_fin p_is (enough _ _ _ (RS.lin tt (reify RS.atom) unfold RS.follows in tt) (times _ _ _ _ q_in (few _ out out_in))) in
+      let new_is = (sub_near u _ (fair _ u omega u_in) p_fair).1 in
+      small _ _
+        (quotient (real w) i (real dt) (real u) (real out) (Real.abs (real out)) (Real.abs (real u)) w0 w1 law.1 law.0 dt0
+          (RS.lin dt_in.2 (reify RS.atom) unfold RS.follows in tt) (top _ out out_in) (same _) (same _) _ _ _ q_is p_is new_is)
+
+  neg_is : (x : Float) → IsFinite x → IsFinite (neg_ieee x) × (real (neg_ieee x) ≡ 𝟘 - real x)
+  neg_is x x_fin = let (n_fin, n_val) = neg_val x x_fin in (n_fin, ap rat n_val ∙ rat-neg (val x) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt))
+
+  pub spaced_near : NewNear w (λ dt u out. add_ieee u (mul_ieee dt (div_ieee (neg_ieee out) w)))
+  spaced_near dt u out dt_in dt0 u_in out_in =
+      let (n_fin, n_is) = neg_is out out_in.0 in
+      let n_in : Inside (𝟘 - real out) (rat (nat (2 ^ 76))) = (RS.lin out_in.2 (reify RS.atom) unfold RS.follows in tt, RS.lin out_in.1 (reify RS.atom) unfold RS.follows in tt) in
+      let n_size : Size (2 ^ 100) (neg_ieee out) =
+            (n_fin, RS.lin (RS.of_≡ n_is & n_in.0) (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ n_is & n_in.1) (reify RS.atom) unfold RS.follows in tt) in
+      let (r_fin, r_is', _, _) = div_near (neg_ieee out) w n_size w_size w_low in
+      let r_is : Rounds (real (div_ieee (neg_ieee out) w)) ((𝟘 - real out) * i) =
+            subst (λ z. Rounds (real (div_ieee (neg_ieee out) w)) (z * i)) n_is r_is' in
+      let x_in = enough _ _ (rat (nat (2 ^ 116))) (RS.lin tt (reify RS.atom) unfold RS.follows in tt) (times _ _ _ _ n_in i_in) in
+      let (r1, r2) = r_is _ x_in in
+      let r_in : Inside (real (div_ieee (neg_ieee out) w)) (rat (nat (2 ^ 117))) = (RS.lin (r1 & x_in.0) (reify RS.atom) unfold RS.follows in tt, RS.lin (r2 & x_in.1) (reify RS.atom) unfold RS.follows in tt) in
+      let r_fair = kept _ _ r_fin r_is (enough _ _ _ (RS.lin tt (reify RS.atom) unfold RS.follows in tt) x_in) in
+      let (p_fin, p_is) = mul_near dt _ (fair _ dt omega dt_in) r_fair in
+      let p_fair = kept _ _ p_fin p_is (enough _ _ _ (RS.lin tt (reify RS.atom) unfold RS.follows in tt) (times _ _ _ _ (few _ dt dt_in) r_in)) in
+      let new_is = (add_near u _ (fair _ u omega u_in) p_fair).1 in
+      small _ _
+        (spaced (real w) i (real dt) (real u) (real out) (Real.abs (real out)) (Real.abs (real u)) w0 w1 law.1 law.0 dt0
+          (RS.lin dt_in.2 (reify RS.atom) unfold RS.follows in tt) (top _ out out_in) (same _) (same _) _ _ _ r_is p_is new_is)
+
+pub width_fine : (w : Float) → WidthOk w → Size 1024 w × (rat (1 // (2 ^ 40)) ≤ real w)
+width_fine w w_in = ((w_in.0, RS.lin w_in.1 (reify RS.atom) unfold RS.follows in tt, RS.lin w_in.2 (reify RS.atom) unfold RS.follows in tt), w_low w w_in)
+
+one_is : HasVal one_f (nat 1)
+unfolding val
+one_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+pub one_span : (a : List Float) → AreaOk 1 a → Size 1024 one_f × (span 1 (exact a) ≤ real one_f)
+unfolding total
+one_span a a_in =
+    let is : real one_f ≡ rat (nat 1) = ap rat one_is.1 in
+    let (_, low, high) = a_in 0 omega in
+    let top = small (real (at a 0)) 𝟙 (RS.lin low (reify RS.atom) unfold RS.follows in tt, RS.lin high (reify RS.atom) unfold RS.follows in tt) in
+    ((one_is.0, RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt), RS.lin (top & RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt)

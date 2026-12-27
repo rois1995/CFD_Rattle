@@ -1,0 +1,126 @@
+-- The f64 sum of at most 8 numbers, added one after the other from 0, is near the exact sum.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌, ◌^◌
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use HasVal, val
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Field.RatField use ℚ_field
+use reals.Field.Size as Size
+from reals.Rational.Rat use nat, ◌//◌
+from reals.Rational.RatLaws use nat_mono
+from RattleFloats.Proofs.Real use rat_mono
+from std.Bool use Bool, false, true
+from std.Path use ap, subst, sym, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of
+from Rattle.blocks_interfaces.specs.Blocks use Float, Size, grow, signed_ieee, zero_f
+from Rattle.blocks_interfaces.specs.Exact.Mesh use orient
+from Rattle.blocks_interfaces.specs.Exact.Sum use total
+from Rattle.blocks_interfaces.specs.Bounds use Inside
+from Rattle.blocks_interfaces.specs.Rounding use Rounds, add_near, fair, sub_near
+from Rattle.blocks_solver.specs.Lemmas use gap_sized, grow_high, size_up, sum_sized
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- The error of a sum of j numbers with the sum of sizes t
+abbrev pub drift : (j t : ℝ) → ℝ
+drift j t = j * (rat (1 // (2 ^ 52)) * t + rat (1 // (2 ^ 1070)))
+
+pub whole-suc : (n : ℕ) → rat {R = ℝ} (nat (suc n)) ≡ rat (nat n) + 𝟙
+whole-suc = Size.whole-suc {R = ℝ}
+
+-- One more number y, not larger than a
+pub one_more : (j t g s y a r : ℝ) → 𝟘 ≤ j → j ≤ rat (nat 8) → Inside g t → Inside y a → Inside (s - g) (drift j t) → Rounds r (s + y)
+    → Inside (g + y) (t + a) × Inside (r - (g + y)) (drift (j + 𝟙) (t + a))
+one_more j t g s y a r j0 j8 (g1, g2) (y1, y2) (d1, d2) near =
+    let t0 : 𝟘 ≤ t = RS.lin (g1 & g2) (reify RS.atom) unfold RS.follows in tt in
+    let a0 : 𝟘 ≤ a = RS.lin (y1 & y2) (reify RS.atom) unfold RS.follows in tt in
+    let small : drift j t ≤ rat (1 // (2 ^ 49)) * t + rat (1 // (2 ^ 1067)) = RS.lin (j8 ✕ t0 & j8) (reify RS.atom) unfold RS.follows in tt in
+    let e = t + a + (rat (1 // (2 ^ 49)) * t + rat (1 // (2 ^ 1067))) in
+    let (n1, n2) = near e
+          ( RS.lin (g1 & y1 & d1 & small) (reify RS.atom) unfold RS.follows in tt,
+            RS.lin (g2 & y2 & d2 & small) (reify RS.atom) unfold RS.follows in tt ) in
+    ( (RS.lin (g1 & y1) (reify RS.atom) unfold RS.follows in tt, RS.lin (g2 & y2) (reify RS.atom) unfold RS.follows in tt),
+      ( RS.lin (n1 & d1 & j0 ✕ a0 & t0 & a0) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (n2 & d2 & j0 ✕ a0 & t0 & a0) (reify RS.atom) unfold RS.follows in tt ) )
+
+-- The error after at most 8 numbers
+pub drift_small : (j t : ℝ) → j ≤ rat (nat 8) → 𝟘 ≤ t → drift j t ≤ rat (1 // (2 ^ 49)) * t + rat (1 // (2 ^ 1000))
+drift_small j t j8 t0 = RS.lin (j8 ✕ t0 & j8) (reify RS.atom) unfold RS.follows in tt
+
+-- The f64 sum of j numbers, each one added or taken away, from 0
+unfoldable pub sum_ieee : (away : ℕ → Bool) (x : ℕ → Float) → ℕ → Float
+sum_ieee away x zero = zero_f
+sum_ieee away x (suc j) = signed_ieee (away j) (sum_ieee away x j) (x j)
+
+abbrev pub sum_real : (away : ℕ → Bool) (x : ℕ → Float) → ℕ → ℝ
+sum_real away x n = total n (λ j. orient (away j) (real (x j)))
+
+zero_is : HasVal zero_f (nat 0)
+unfolding val
+zero_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+pub zero_real : real zero_f ≡ 𝟘
+zero_real = ap rat zero_is.1
+
+pub zero_size : Size (grow 0) zero_f
+unfolding grow
+zero_size = (zero_is.0, RS.lin (RS.of_≡ zero_real) (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ zero_real) (reify RS.atom) unfold RS.follows in tt)
+
+mod _ (away : ℕ → Bool) (x : ℕ → Float) (a : ℕ → ℝ) (n : ℕ) (n8 : n ≤ℕ 8)
+    (x_in : (j : ℕ) → j <ℕ n → Size (2 ^ 60) (x j)) (x_size : (j : ℕ) → j <ℕ n → Inside (real (x j)) (a j)) where
+  next_size : (b : Bool) (j : ℕ) → j <ℕ 8 → (s y : Float) → Size (grow j) s → Size (2 ^ 60) y → Size (grow (suc j)) (signed_ieee b s y)
+  unfolding grow signed_ieee
+  next_size true j lt s y s_in y_in = size_of _ _ (sum_sized j lt s y s_in y_in)
+  next_size false j lt s y s_in y_in = size_of _ _ (gap_sized j lt s y s_in y_in)
+
+  pub sum_size : (j : ℕ) → j ≤ℕ n → Size (grow j) (sum_ieee away x j)
+  unfolding grow sum_ieee
+  sum_size zero le = zero_size
+  sum_size (suc j) le = next_size (away j) j (omega (le, n8)) _ _ (sum_size j (omega le)) (x_in j (omega le))
+
+  next_near : (b : Bool) (s y : Float) → Size (2 ^ 76) s → Size (2 ^ 60) y → Rounds (real (signed_ieee b s y)) (real s + orient b (real y))
+  unfolding signed_ieee orient
+  next_near true s y s_in y_in = (add_near s y (fair _ s omega s_in) (fair _ y omega y_in)).1
+  next_near false s y s_in y_in =
+      subst (Rounds _) (RS.ring (reify RS.atom) unfold RS.alike in tt) (sub_near s y (fair _ s omega s_in) (fair _ y omega y_in)).1
+
+  turn_in : (b : Bool) (y e : ℝ) → Inside y e → Inside (orient b y) e
+  unfolding orient
+  turn_in true y e h = h
+  turn_in false y e (p, q) = (RS.lin q (reify RS.atom) unfold RS.follows in tt, RS.lin p (reify RS.atom) unfold RS.follows in tt)
+
+  few : (j : ℕ) → j ≤ℕ 8 → (𝟘 ≤ rat {R = ℝ} (nat j)) × (rat {R = ℝ} (nat j) ≤ rat (nat 8))
+  few j le = (rat_mono _ _ (nat_mono 0 j omega), rat_mono _ _ (nat_mono j 8 le))
+
+  parts : (j : ℕ) → j ≤ℕ n
+      → Inside (sum_real away x j) (total j a) × Inside (real (sum_ieee away x j) - sum_real away x j) (drift (rat (nat j)) (total j a))
+  unfolding total sum_ieee
+  parts zero le =
+      ( (RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt),
+        (RS.lin (RS.of_≡ zero_real) (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ zero_real) (reify RS.atom) unfold RS.follows in tt) )
+  parts (suc j) le =
+      let (g_in, near) = parts j (omega le) in
+      let (j0, j8) = few j (omega (le, n8)) in
+      let s_in : Size (2 ^ 76) (sum_ieee away x j) = top j (omega (le, n8)) _ (sum_size j (omega le)) in
+      let (p, q) = one_more (rat (nat j)) _ _ _ _ (a j) _ j0 j8 g_in (turn_in (away j) _ _ (x_size j (omega le))) near
+            (next_near (away j) _ (x j) s_in (x_in j (omega le))) in
+      (p, subst (λ z. Inside (real (signed_ieee (away j) (sum_ieee away x j) (x j)) - (sum_real away x j + orient (away j) (real (x j)))) (drift z (total j a + a j))) (sym (whole-suc j)) q)
+    where
+      top : (j : ℕ) → j ≤ℕ 8 → (s : Float) → Size (grow j) s → Size (2 ^ 76) s
+      top j le s s_in = size_up _ _ s (grow_high j le) s_in
+
+  -- The f64 sum is near the exact one, and the exact one is not larger than the sum of the sizes
+  pub sum_near : Inside (sum_real away x n) (total n a)
+      × Inside (real (sum_ieee away x n) - sum_real away x n) (rat (1 // (2 ^ 49)) * total n a + rat (1 // (2 ^ 1000)))
+  sum_near =
+      let (g_in, near) = parts n (omega tt) in
+      let t0 : 𝟘 ≤ total n a = RS.lin (g_in.0 & g_in.1) (reify RS.atom) unfold RS.follows in tt in
+      let small = drift_small (rat (nat n)) (total n a) (few n n8).1 t0 in
+      (g_in, (RS.lin (near.0 & small) (reify RS.atom) unfold RS.follows in tt, RS.lin (near.1 & small) (reify RS.atom) unfold RS.follows in tt))
+
+  pub sum_fair : Size (2 ^ 76) (sum_ieee away x n)
+  sum_fair = size_up _ _ _ (grow_high n n8) (sum_size n (omega tt))

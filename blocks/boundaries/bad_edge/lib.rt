@@ -4,7 +4,7 @@
 #![targets("x86_64-linux")]
 #![total]
 
-use blocks_interfaces::{Boundary, Flux, Keeps, Mesh, Pair, Traces};
+use blocks_interfaces::{Boundary, FirstOrder, Flux, Keeps, Mesh, Pair, Traces};
 
 /// Free outflow: outside is as inside.
 #[derive(Clone, Copy)]
@@ -47,3 +47,5 @@ impl<const C: usize, const D: usize, G: Mesh<D>, E: Boundary<C, D>> Traces<C, D,
         Pair { left, right }
     }
 }
+
+impl<const C: usize, const D: usize, G: Mesh<D>, E: Boundary<C, D>> FirstOrder<C, D, G> for Constant<E> {}

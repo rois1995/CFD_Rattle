@@ -1,0 +1,68 @@
+//! Phase 1R: the Rusanov flux, once for every model and every number of lanes.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_lanes::Wide;
+use blocks1d_simd::rusanov;
+use blocks_interfaces::{Flux, FluxCode, Model, ModelCode, Moved, NearFlux, NearModel};
+
+/// The mean of the two fluxes, minus half of the larger wave speed times the jump.
+#[derive(Clone, Copy)]
+pub struct Rusanov<M> {
+    pub model: M,
+}
+
+impl<const C: usize, const D: usize, M: Model<C, D>> Flux<C, D> for Rusanov<M> {
+    ghost valid = { λ it. M-Model.valid it.model };
+    ghost safe = { λ it u. M-Model.safe it.model u };
+    ghost cone = { λ it r x. M-Model.cone it.model r x };
+    ghost flux = { λ it a u h k. M-Model.flux it.model a u h k };
+    ghost face = { λ it a l r hl hr k. specs.rusanov_face (M-Model.flux it.model) (M-Model.wave it.model) a l r hl hr k };
+    ghost rate = { λ it a l r hl hr. specs.rusanov_rate (M-Model.central it.model) (M-Model.wave it.model) a l r hl hr };
+    ghost central = { λ it. M-Model.central it.model };
+    ghost good = { λ it u. M-Model.good it.model u };
+    ghost face_ieee = {
+        λ it a l r k. specs.rusanov_ieee (specs.larger_ieee (M-Model.wave_ieee it.model a l) (M-Model.wave_ieee it.model a r))
+        (M-Model.flux_ieee it.model a l k) (M-Model.flux_ieee it.model a r k) (specs.at l k) (specs.at r k)
+    };
+    ghost speed_ieee = { λ it a l r. specs.larger_ieee (M-Model.wave_ieee it.model a l) (M-Model.wave_ieee it.model a r) };
+}
+
+impl<const C: usize, const D: usize, const W: usize, V: Wide<W>, M: ModelCode<C, D, W, V>> FluxCode<C, D, W, V> for Rusanov<M> {
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; C]) -> bool {
+        self.model.tests(u)
+    }
+
+    #[inline]
+    #[total]
+    fn faces(&self, a: &[V; D], l: &[V; C], r: &[V; C]) -> Moved<C, V> {
+        let p = self.model.cells(a, l);
+        let q = self.model.cells(a, r);
+        let speed = p.speed.larger(q.speed);
+        let mut flux = p.flux;
+        for c in 0..C {
+            flux[c] = rusanov::<W, V>(speed, p.flux[c], q.flux[c], l[c], r[c]);
+        }
+        Moved { flux, speed }
+    }
+}
+
+/// The exact flux with the f64 speed, a little enlarged. The f64 flux is near it, and it keeps the cells in K.
+impl<const C: usize, const D: usize, M: NearModel<C, D>> NearFlux<C, D> for Rusanov<M> {
+    ghost size = { λ it k. M-NearModel.size it.model k };
+    ghost ratio = { λ it k. specs.face_ratio (M-NearModel.size it.model k) (M-NearModel.ratio it.model k) };
+    ghost error = { λ it k. M-NearModel.error it.model k };
+    ghost near_face = {
+        λ it a l r k. specs.near_form (M-NearModel.flux_real it.model) (M-Model.wave_ieee it.model) a l r k
+    };
+    ghost goal = { λ it u. M-NearModel.goal it.model u };
+    ghost keep = { λ it. M-NearModel.keep it.model };
+
+    #[total]
+    fn limit(&self) -> f64 {
+        self.model.limit()
+    }
+}

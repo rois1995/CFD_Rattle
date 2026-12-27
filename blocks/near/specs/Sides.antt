@@ -1,0 +1,63 @@
+-- The sums over the sides of a cell: the f64 fluxes, the exact ones, the speeds and the sizes of the areas.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌, ◌^◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Rational.Rat use nat, ◌//◌
+from std.Bool use Bool, false, true
+from std.Path use refl, ap₂, ◌≡◌
+from Rattle.blocks_interfaces.specs.Blocks use Float, List, at, leaves_ieee, row, signed_ieee
+from Rattle.blocks_interfaces.specs.Exact.Mesh use orient
+from Rattle.blocks_interfaces.specs.Exact.Sum use total
+from Rattle.blocks_interfaces.specs.Bounds use Inside, tiny
+from Rattle.blocks_near.specs.Sums use sum_ieee, whole-suc
+
+pub same_sum : (face_at : ℕ → ℕ) (away : ℕ → Bool) (g : List (List Float)) (k j : ℕ)
+    → leaves_ieee face_at away g k j ≡ sum_ieee away (λ i. at (row g (face_at i)) k) j
+unfolding leaves_ieee sum_ieee
+same_sum face_at away g k zero = refl
+same_sum face_at away g k (suc j) = ap₂ (signed_ieee (away j)) (same_sum face_at away g k j) refl
+
+orient_in : (b : Bool) (p q e : ℝ) → Inside (p - q) e → Inside (orient b p - orient b q) e
+unfolding orient
+orient_in true p q e h = h
+orient_in false p q e (l, h) = (RS.lin h (reify RS.atom) unfold RS.follows in tt, RS.lin l (reify RS.atom) unfold RS.follows in tt)
+
+turn_in : (b : Bool) (p e : ℝ) → Inside p e → Inside (orient b p) e
+unfolding orient
+turn_in true p e h = h
+turn_in false p e (l, h) = (RS.lin h (reify RS.atom) unfold RS.follows in tt, RS.lin l (reify RS.atom) unfold RS.follows in tt)
+
+-- Side j: p j is the f64 flux, q j the exact one, w j the speed, a j the size of the area
+mod _ (error ratio : ℝ) (error0 : 𝟘 ≤ error) (ratio0 : 𝟘 ≤ ratio) (away : ℕ → Bool) (p q w a : ℕ → ℝ) (n : ℕ)
+    (near : (j : ℕ) → j <ℕ n → Inside (p j - q j) (error * a j + rat (1 // (2 ^ 49)) * (ratio * w j) + rat (nat 4096) * tiny))
+    (below : (j : ℕ) → j <ℕ n → Inside (q j) (ratio * w j)) (w0 : (j : ℕ) → j <ℕ n → 𝟘 ≤ w j) (a0 : (j : ℕ) → j <ℕ n → 𝟘 ≤ a j) where
+  -- A bound of the f64 flux
+  abbrev pub most : ℕ → ℝ
+  most j = error * a j + (𝟙 + rat (1 // (2 ^ 49))) * (ratio * w j) + rat (nat 4096) * tiny
+
+  pub each : (j : ℕ) → j <ℕ n → Inside (p j) (most j)
+  each j lt = (RS.lin ((near j lt).0 & (below j lt).0) (reify RS.atom) unfold RS.follows in tt, RS.lin ((near j lt).1 & (below j lt).1) (reify RS.atom) unfold RS.follows in tt)
+
+  abbrev pub Facts : ℕ → Type 0
+  Facts m =
+      Inside (total m (λ j. orient (away j) (p j)) - total m (λ j. orient (away j) (q j)))
+          (error * total m a + rat (1 // (2 ^ 49)) * (ratio * total m w) + rat (nat m) * (rat (nat 4096) * tiny))
+        × Inside (total m (λ j. orient (away j) (q j))) (ratio * total m w)
+        × (total m most ≤ error * total m a + (𝟙 + rat (1 // (2 ^ 49))) * (ratio * total m w) + rat (nat m) * (rat (nat 4096) * tiny))
+        × (𝟘 ≤ total m w) × (𝟘 ≤ total m a)
+
+  pub facts : (m : ℕ) → m ≤ℕ n → Facts m
+  unfolding total
+  facts zero le =
+      ( (RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt), (RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt), RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt )
+  facts (suc m) le =
+      let ((d1, d2), (q1, q2), t1, ws, sa) = facts m (omega le) in
+      let (e1, e2) = orient_in (away m) _ _ _ (near m (omega le)) in
+      let (r1, r2) = turn_in (away m) _ _ (below m (omega le)) in
+      let more = RS.multiple (rat (nat 4096) * tiny) (RS.of_≡ (whole-suc m)) in
+      ( (RS.lin (d1 & e1 & more) (reify RS.atom) unfold RS.follows in tt, RS.lin (d2 & e2 & more) (reify RS.atom) unfold RS.follows in tt), (RS.lin (q1 & r1) (reify RS.atom) unfold RS.follows in tt, RS.lin (q2 & r2) (reify RS.atom) unfold RS.follows in tt),
+        RS.lin (t1 & more) (reify RS.atom) unfold RS.follows in tt, RS.lin (ws & w0 m (omega le)) (reify RS.atom) unfold RS.follows in tt, RS.lin (sa & a0 m (omega le)) (reify RS.atom) unfold RS.follows in tt )

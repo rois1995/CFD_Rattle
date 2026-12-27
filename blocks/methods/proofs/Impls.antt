@@ -2,7 +2,6 @@
 from RattleGenerated.Prelude use ThisTarget
 mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use suc, zero, ◌<◌
-use native.Nat as Nat
 from RattleFloats.Ieee use binary64
 from RattleFloats.Proofs.Real use rat_mono
 from RattleFloats.Solve.Rat use atom, follows, lin

@@ -1,0 +1,68 @@
+-- What one f64 step gives, for every flux with the law `FluxNear`.
+from Prim.Native.Nat use ◌<◌ as ◌<ℕ◌, ◌^◌
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌-◌, ◌≤◌
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use ◌//◌
+from std.Bool use true
+from Rattle.blocks_interfaces.specs use Float, List, Shape, State, above, at, exact, most_step, real, row, slip, span, ℕ, ℚ, ℝ
+from Rattle.blocks_interfaces.specs.Exact.Contracts use half
+from Rattle.blocks_interfaces.specs.Exact.Sum use total
+from Rattle.blocks_near.specs.Sums use sum_ieee
+from Rattle.blocks_theory.specs.Exact.Balance use net
+from Rattle.blocks_theory.specs.Exact.Step use leaves
+
+-- The exact fluxes of the faces, for the two f64 states of each face
+abbrev pub face_of : (face : (a l r : List Float) → State) (area left right : ℕ → List Float) → (f : ℕ) → State
+face_of face area left right f = face (area f) (left f) (right f)
+
+-- The run-time test before the step: the speeds S and the areas of the sides of cell i leave the part `keep` of its measure
+abbrev pub CellFits : (d : ℕ) (s : Shape) (central keep dt : ℝ) (S : List Float) (i : ℕ) → Type 0
+CellFits d s central keep dt S i =
+    (dt * (central * total s.sides (λ j. above (real (at S (s.face_at i j))))) ≤ (𝟙 - keep) * s.measure i)
+      × (dt * total s.sides (λ j. span d (s.area (s.face_at i j))) ≤ rat most_step * s.measure i)
+
+abbrev pub CellsFit : (d : ℕ) (s : Shape) (central keep dt : ℝ) (S : List Float) → Type 0
+CellsFit d s central keep dt S = (i : ℕ) → i <ℕ s.cells → CellFits d s central keep dt S i
+
+-- Each new f64 value is near the value of the exact step with the exact fluxes x. No division: both sides have the measure.
+abbrev pub CellsNear : (c : ℕ) (s : Shape) (size ratio error : ℕ → ℚ) (dt : ℝ) (U : List (List Float)) (x : ℕ → State) (V : List (List Float))
+    → Type 0
+CellsNear c s size ratio error dt U x V =
+    (i k : ℕ) → i <ℕ s.cells → k <ℕ c
+      → Real.abs (s.measure i * real (at (row V i) k) - (s.measure i * real (at (row U i) k) - dt * leaves s x i k))
+        ≤ s.measure i * rat (slip (size k) (ratio k) (error k))
+
+abbrev pub CellsLand : (goal : State → Type 0) (s : Shape) (V : List (List Float)) → Type 0
+CellsLand goal s V = (i : ℕ) → i <ℕ s.cells → goal (exact (row V i))
+
+-- The rounding of the total: 2^-44 (size + ratio) for each unit of measure
+abbrev pub total_part : (size ratio : ℚ) → ℚ
+total_part size ratio = Q.◌*◌ (Q.◌+◌ size ratio) (1 // (2 ^ 44))
+
+-- The totals change only by the f64 fluxes H of the boundary faces, and by rounding
+abbrev pub TotalsNear : (c : ℕ) (s : Shape) (size ratio : ℕ → ℚ) (dt : ℝ) (U H V : List (List Float)) → Type 0
+TotalsNear c s size ratio dt U H V =
+    (k : ℕ) → k <ℕ c
+      → Real.abs
+          (total s.cells (λ i. s.measure i * real (at (row V i) k))
+            - (total s.cells (λ i. s.measure i * real (at (row U i) k)) - dt * net s (λ f. real (at (row H f) k))))
+        ≤ rat (total_part (size k) (ratio k)) * total s.cells s.measure
+
+abbrev pub NotNegative : Float → Type 0
+NotNegative x = 𝟘 ≤ real x
+
+abbrev pub WeightOk : ℝ → Type 0
+WeightOk central = (half ≤ central) × (central ≤ 𝟙)
+
+-- The f64 sums of the test: the speeds of the sides of cell c, and the sizes of their areas
+abbrev pub speeds_ieee : (s : Shape) (speed : List Float) (c : ℕ) → Float
+speeds_ieee s speed c = sum_ieee (λ _. true) (λ j. at speed (s.face_at c j)) s.sides
+
+abbrev pub areas_ieee : (s : Shape) (most : ℕ → Float) (c : ℕ) → Float
+areas_ieee s most c = sum_ieee (λ _. true) (λ j. most (s.face_at c j)) s.sides
+
+-- The part of the measure that stays free is not negative
+abbrev pub KeepOk : ℝ → Type 0
+KeepOk keep = 𝟘 ≤ keep
