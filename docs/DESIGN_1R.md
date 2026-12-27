@@ -113,3 +113,11 @@ Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - w
 1. **One face at a time.** The model computes the exact flux of both cells of each face. The old code shared the work of a cell between its two faces. This is simpler and slower. The owner said that speed does not matter in these phases; the times are measured in `R1-7`.
 2. **Area components between -1 and 1.** The size bounds of the `f64` numbers need a limit. The cases of the plan are inside it (`1` in 1D, `1/N` in 2D).
 3. **The cone is one more thing to write for each model.** For an interval it takes a few lines; for the gas it is most of the work.
+
+## 9. What `R1-2` Fixes of This Plan
+
+- **Periodic is a property of the mesh**, not a boundary: a ring has no boundary face. So `boundaries/` holds only free outflow (Phase 2A: wall).
+- **Reconstruction and boundary meet in one trait, `Traces`:** from the cells to the two states at a face. `Constant<E>` is the first-order one, for every boundary `E`. MUSCL (`R1-5`) is another instance, so the solver does not change.
+- **The sum of the sides.** The solver adds the fluxes of the sides of one cell, in the order of the mesh, from `0`. The law `SidesCount` says that this is the owner/neighbour sum over all faces.
+- **Lanes from the start.** The solver takes `W` faces at a time, for every `W`; so `R1-6` has no second solver to write.
+- **The update formula is a part of the mesh** (`new_ieee`), because `CFD_Lean` uses different formulas in 1D and 2D and the bits must agree.
