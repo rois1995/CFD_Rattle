@@ -1,0 +1,557 @@
+# A2-1: texts, program and negative tests. Read by scripts/blocks_check.sh.
+
+@@ meshes/grid/specs/Way.antt | Way
+pub record Way : Type 0 where
+  pub next : ℕ → Option ℕ
+  pub back : ℕ → ℕ
+  pub border : ℕ → Bool
+  pub start : ℕ → ℕ
+
+@@ meshes/grid/specs/Way.antt | WayLaws
+pub record WayLaws (n m : ℕ) (w : Way) : Type 0 where
+  pub next_in : (f c : ℕ) → f <ℕ n → w.next f ≡ some c → c <ℕ n
+  pub back_in : (c : ℕ) → c <ℕ n → w.border c ≡ false → (w.back c <ℕ n) × (w.next (w.back c) ≡ some c)
+  pub back_only : (f c : ℕ) → f <ℕ n → w.next f ≡ some c → (f ≡ w.back c) × (w.border c ≡ false)
+  pub end_in : (c : ℕ) → c <ℕ n → w.border c ≡ true → (w.back c <ℕ m) × (w.start (w.back c) ≡ c)
+  pub end_only : (g c : ℕ) → g <ℕ m → w.start g ≡ c → (g ≡ w.back c) × (w.border c ≡ true)
+  pub start_in : (g : ℕ) → g <ℕ m → w.start g <ℕ n
+
+@@ meshes/grid/specs/Way.antt | along
+abbrev pub along : (nx : ℕ) (ring : Bool) → Way
+along nx ring = record {
+  next = λ f. cond (ltb (suc (f % nx)) nx) (some (suc f)) (cond ring (some (suc f -ℕ nx)) none);
+  back = λ c. cond (ltb 0 (c % nx)) (c -ℕ 1) (cond ring (c +ℕ nx -ℕ 1) (c / nx));
+  border = λ c. cond (ltb 0 (c % nx)) false (cond ring false true);
+  start = λ g. g *ℕ nx;
+}
+
+@@ meshes/grid/specs/Way.antt | across
+abbrev pub across : (nx n : ℕ) (ring : Bool) → Way
+across nx n ring = record {
+  next = λ f. cond (ltb (f +ℕ nx) n) (some (f +ℕ nx)) (cond ring (some (f +ℕ nx -ℕ n)) none);
+  back = λ c. cond (ltb c nx) (cond ring (c +ℕ n -ℕ nx) c) (c -ℕ nx);
+  border = λ c. cond (ltb c nx) (cond ring false true) false;
+  start = λ g. g;
+}
+
+@@ meshes/grid/specs/WayLemmas.antt | row_laws
+pub row_laws : (nx ny : ℕ) (ring : Bool) → 1 ≤ nx → WayLaws (nx * ny) (cond ring 0 ny) (along nx ring)
+
+@@ meshes/grid/specs/WayLemmas.antt | column_laws
+pub column_laws : (nx n : ℕ) (ring : Bool) → 1 ≤ nx → nx ≤ n → WayLaws n (cond ring 0 nx) (across nx n ring)
+
+@@ meshes/grid/specs/Shape.antt | pick
+abbrev pub pick : {A : Type 0} (n m : ℕ) (a b c d : ℕ → A) (f : ℕ) → A
+pick n m a b c d f =
+    cond (ltb f n) (a f)
+      (cond (ltb f (n +ℕ n)) (b (f -ℕ n)) (cond (ltb f (n +ℕ n +ℕ m)) (c (f -ℕ (n +ℕ n))) (d (f -ℕ (n +ℕ n +ℕ m)))))
+
+@@ meshes/grid/specs/Shape.antt | behind_x
+abbrev pub behind_x : (n : ℕ) (x : Way) → ℕ → ℕ
+behind_x n x c = cond (x.border c) (n +ℕ n +ℕ x.back c) (x.back c)
+
+@@ meshes/grid/specs/Shape.antt | behind_y
+abbrev pub behind_y : (n m : ℕ) (y : Way) → ℕ → ℕ
+behind_y n m y c = cond (y.border c) (n +ℕ n +ℕ m +ℕ y.back c) (n +ℕ y.back c)
+
+@@ meshes/grid/specs/Shape.antt | grid_face
+unfoldable pub grid_face : (n m : ℕ) (x y : Way) (swap : ℕ → Bool) → (c j : ℕ) → ℕ
+grid_face n m x y swap c zero = c
+grid_face n m x y swap c (suc zero) = behind_x n x c
+grid_face n m x y swap c (suc (suc zero)) = cond (swap c) (behind_y n m y c) (n +ℕ c)
+grid_face n m x y swap c (suc (suc (suc j))) = cond (swap c) (n +ℕ c) (behind_y n m y c)
+
+@@ meshes/grid/specs/Shape.antt | grid_away
+unfoldable pub grid_away : (x y : Way) (swap : ℕ → Bool) → (c j : ℕ) → Bool
+grid_away x y swap c zero = true
+grid_away x y swap c (suc zero) = x.border c
+grid_away x y swap c (suc (suc zero)) = cond (swap c) (y.border c) true
+grid_away x y swap c (suc (suc (suc j))) = cond (swap c) true (y.border c)
+
+@@ meshes/grid/specs/Shape.antt | crossed
+abbrev pub crossed : (n m k : ℕ) (x y : Way) (ax ay ex ey : List Float) (measure : ℝ) (swap : ℕ → Bool) → Shape
+crossed n m k x y ax ay ex ey measure swap = record {
+  cells = n;
+  faces = n +ℕ n +ℕ m +ℕ k;
+  sides = 4;
+  owner = pick n m (λ i. i) (λ i. i) x.start y.start;
+  neighbor = pick n m x.next y.next (λ _. none) (λ _. none);
+  area = λ f. exact (pick n m (λ _. ax) (λ _. ay) (λ _. ex) (λ _. ey) f);
+  measure = λ _. measure;
+  face_at = grid_face n m x y swap;
+  away = grid_away x y swap;
+}
+
+@@ meshes/grid/specs/Shape.antt | minus_zero
+abbrev pub minus_zero : Float
+minus_zero = Bits.of_bits binary64 9223372036854775808
+
+@@ meshes/grid/specs/Shape.antt | area_x
+abbrev pub area_x : (hy : Float) → List Float
+area_x hy = hy ∷ minus_zero ∷ []
+
+@@ meshes/grid/specs/Shape.antt | area_y
+abbrev pub area_y : (hx : Float) → List Float
+area_y hx = zero_f ∷ hx ∷ []
+
+@@ meshes/grid/specs/Shape.antt | end_x
+abbrev pub end_x : (hy : Float) → List Float
+end_x hy = neg_ieee hy ∷ zero_f ∷ []
+
+@@ meshes/grid/specs/Shape.antt | end_y
+abbrev pub end_y : (hx : Float) → List Float
+end_y hx = zero_f ∷ neg_ieee hx ∷ []
+
+@@ meshes/grid/specs/Shape.antt | ends
+abbrev pub ends : (ring : Bool) → ℕ → ℕ
+ends ring n = cond ring 0 n
+
+@@ meshes/grid/specs/Shape.antt | grid_area
+abbrev pub grid_area : (nx ny : ℕ) (ring_x : Bool) (hx hy : Float) → ℕ → List Float
+grid_area nx ny ring_x hx hy =
+    pick (nx *ℕ ny) (ends ring_x ny) (λ _. area_x hy) (λ _. area_y hx) (λ _. end_x hy) (λ _. end_y hx)
+
+@@ meshes/grid/specs/Shape.antt | grid
+abbrev pub grid : (nx ny : ℕ) (ring_x ring_y : Bool) (hx hy : Float) (swap : ℕ → Bool) → Shape
+grid nx ny ring_x ring_y hx hy swap =
+    crossed (nx *ℕ ny) (ends ring_x ny) (ends ring_y nx) (along nx ring_x) (across nx (nx *ℕ ny) ring_y)
+      (area_x hy) (area_y hx) (end_x hy) (end_y hx) (real (mul_ieee hx hy)) swap
+
+@@ meshes/grid/specs/Shape.antt | UnitOk
+abbrev pub UnitOk : Float → Type 0
+UnitOk h = IsFinite h × (rat (nat 0) ≤ real h) × (real h ≤ rat (nat 1))
+
+@@ meshes/grid/specs/Shape.antt | longer
+abbrev pub longer : (hx hy : Float) → Float
+longer hx hy = cond (Compare.le hx hy) hy hx
+
+@@ meshes/grid/specs/Lemmas.antt | crossed_mesh
+    pub crossed_mesh : MeshContract s
+
+@@ meshes/grid/specs/Lemmas.antt | crossed_count
+  pub crossed_count : SidesCount s
+
+@@ meshes/grid/specs/Lib.antt | GridOk
+abbrev pub GridOk : (nx ny : ℕ) (hx hy : Float) → Type 0
+GridOk nx ny hx hy = (1 ≤ nx) × (nx ≤ 2 ^ 20) × (1 ≤ ny) × (ny ≤ 2 ^ 20) × UnitOk hx × UnitOk hy × WidthOk (mul_ieee hx hy)
+
+@@ meshes/grid/src/lib.rt | pub trait Order
+pub trait Order {
+    ghost swap: { Self → (nx c : specs.ℕ) → specs.Bool };
+
+    fn swap(&self, nx: usize, c: usize) -> bool
+        ensures { result ≡ swap self.now nx c };
+}
+
+@@ meshes/grid/src/lib.rt | impl Order for ByFace
+impl Order for ByFace {
+    ghost swap = { λ _ nx c. specs.cond (specs.ltb c nx) specs.false specs.true };
+
+    #[total]
+    fn swap(&self, nx: usize, c: usize) -> bool {
+        if c < nx { false } else { true }
+    }
+}
+
+@@ meshes/grid/src/lib.rt | impl Order for ByPair
+impl Order for ByPair {
+    ghost swap = { λ _ _ _. specs.false };
+
+    #[total]
+    fn swap(&self, nx: usize, c: usize) -> bool {
+        false
+    }
+}
+
+@@ meshes/grid/src/lib.rt | pub struct Grid
+pub struct Grid<O> {
+    pub nx: usize,
+    pub ny: usize,
+    pub ring_x: bool,
+    pub ring_y: bool,
+    pub hx: f64,
+    pub hy: f64,
+    pub order: O,
+}
+
+@@ meshes/grid/src/lib.rt | impl<O: Order> Mesh<2> for Grid<O>
+impl<O: Order> Mesh<2> for Grid<O> {
+    ghost valid = { λ it. specs.GridOk it.nx it.ny it.hx it.hy };
+    ghost shape = { λ it. specs.grid it.nx it.ny it.ring_x it.ring_y it.hx it.hy (λ c. O-Order.swap it.order it.nx c) };
+    ghost area_ieee = { λ it f. specs.grid_area it.nx it.ny it.ring_x it.hx it.hy f };
+    ghost new_ieee = { λ it dt _ u out. specs.quotient_ieee (specs.mul_ieee it.hx it.hy) dt u out };
+
+    #[total]
+    fn check(&self) -> bool {
+        if self.nx < 1 {
+            return false;
+        }
+        if self.ny < 1 {
+            return false;
+        }
+        if self.nx > 1048576 {
+            return false;
+        }
+        if self.ny > 1048576 {
+            return false;
+        }
+        if !(0.0 <= self.hx) {
+            return false;
+        }
+        if !(self.hx <= 1.0) {
+            return false;
+        }
+        if !(0.0 <= self.hy) {
+            return false;
+        }
+        if !(self.hy <= 1.0) {
+            return false;
+        }
+        Equal { width: self.hx * self.hy }.check(1)
+    }
+
+    #[total]
+    fn cells(&self) -> usize {
+        self.nx * self.ny
+    }
+
+    #[total]
+    fn faces(&self) -> usize {
+        let n = self.nx * self.ny;
+        n + n + (if self.ring_x { 0 } else { self.ny }) + (if self.ring_y { 0 } else { self.nx })
+    }
+
+    #[total]
+    fn sides(&self) -> usize {
+        4
+    }
+
+    #[total]
+    fn owner(&self, f: usize) -> usize {
+        let n = self.nx * self.ny;
+        if f < n {
+            return f;
+        }
+        if f < n + n {
+            return f - n;
+        }
+        let m = if self.ring_x { 0 } else { self.ny };
+        if f < n + n + m {
+            return (f - (n + n)) * self.nx;
+        }
+        f - (n + n + m)
+    }
+
+    #[total]
+    fn neighbor(&self, f: usize) -> Option<usize> {
+        let n = self.nx * self.ny;
+        if f < n {
+            return next_along(self.nx, self.ring_x, f);
+        }
+        if f < n + n {
+            return next_across(self.nx, n, self.ring_y, f - n);
+        }
+        None
+    }
+
+    #[total]
+    fn area(&self, f: usize) -> [f64; 2] {
+        let n = self.nx * self.ny;
+        if f < n {
+            return [self.hy, -0.0];
+        }
+        if f < n + n {
+            return [0.0, self.hx];
+        }
+        let m = if self.ring_x { 0 } else { self.ny };
+        if f < n + n + m {
+            return [-self.hy, 0.0];
+        }
+        [0.0, -self.hx]
+    }
+
+    #[total]
+    fn side(&self, c: usize, j: usize) -> Side {
+        if j == 0 {
+            return Side { face: c, away: true };
+        }
+        let n = self.nx * self.ny;
+        if j == 1 {
+            return behind_along(self.nx, n, self.ring_x, c);
+        }
+        let swap = self.order.swap(self.nx, c);
+        let ahead = if j == 2 { !swap } else { swap };
+        if ahead {
+            return Side { face: n + c, away: true };
+        }
+        let m = if self.ring_x { 0 } else { self.ny };
+        behind_across(self.nx, n, m, self.ring_y, c)
+    }
+
+    #[total]
+    fn advance(&self, dt: f64, c: usize, u: f64, out: f64) -> f64 {
+        Equal { width: self.hx * self.hy }.advance(1, dt, 0, u, out)
+    }
+}
+
+@@ meshes/grid/src/lib.rt | impl<O: Order> NearMesh<2> for Grid<O>
+impl<O: Order> NearMesh<2> for Grid<O> {
+    ghost measure_ieee = { λ it _. specs.mul_ieee it.hx it.hy };
+    ghost span_ieee = { λ it _. specs.longer it.hx it.hy };
+
+    #[total]
+    fn measure(&self, c: usize) -> f64 {
+        self.hx * self.hy
+    }
+
+    #[total]
+    fn span(&self, f: usize) -> f64 {
+        if self.hx <= self.hy { self.hy } else { self.hx }
+    }
+}
+
+@@ meshes/grid/proofs/Impls.antt | Ok
+  abbrev Ok : Grid O → Type 0
+  Ok it = GridOk it.nx it.ny it.hx it.hy
+
+@@ meshes/grid/proofs/Impls.antt | shape_of
+  abbrev shape_of : Grid O → Shape
+  shape_of it = grid it.nx it.ny it.ring_x it.ring_y it.hx it.hy (λ c. O-Order.swap it.order it.nx c)
+
+@@ meshes/grid/proofs/Impls.antt | impl-Mesh-2-for-Grid-O-mesh
+  pub impl-Mesh-2-for-Grid-O-mesh : (it : Grid O) → Ok it → MeshContract (shape_of it)
+
+@@ meshes/grid/proofs/Impls.antt | impl-Mesh-2-for-Grid-O-count
+  pub impl-Mesh-2-for-Grid-O-count : (it : Grid O) → Ok it → SidesCount (shape_of it)
+
+@@ meshes/grid/proofs/Impls.antt | impl-NearMesh-2-for-Grid-O-near
+  pub impl-NearMesh-2-for-Grid-O-near : (it : Grid O) → Ok it
+      → UpdateNear (shape_of it) (λ dt _ u out. quotient_ieee (mul_ieee it.hx it.hy) dt u out)
+
+@@ meshes/grid/proofs/Impls.antt | impl-NearMesh-2-for-Grid-O-measure_is
+  pub impl-NearMesh-2-for-Grid-O-measure_is : (it : Grid O) → Ok it → MeasureIs (shape_of it) (λ _. mul_ieee it.hx it.hy)
+
+@@ meshes/grid/proofs/Impls.antt | impl-NearMesh-2-for-Grid-O-span_is
+  pub impl-NearMesh-2-for-Grid-O-span_is : (it : Grid O) → Ok it → SpanIs 2 (shape_of it) (λ _. longer it.hx it.hy)
+
+@@ rates/specs/Lib.antt | two_f
+abbrev pub two_f : Float
+two_f = Bits.of_bits binary64 4611686018427387904
+
+@@ rates/specs/Lib.antt | side_sum
+unfoldable pub side_sum : (face_at : ℕ → ℕ) → (s : List Float) → (j : ℕ) → Float
+side_sum face_at s zero = zero_f
+side_sum face_at s (suc j) = add_ieee (side_sum face_at s j) (at s (face_at j))
+
+@@ rates/specs/Lib.antt | rate_ieee
+abbrev pub rate_ieee : (mesh : Shape) → (measure : ℕ → Float) → (s : List Float) → (c : ℕ) → Float
+rate_ieee mesh measure s c = div_ieee (side_sum (face_at_of mesh c) s (sides_of mesh)) (mul_ieee two_f (measure c))
+
+@@ rates/specs/Lib.antt | top
+unfoldable pub top : (rate : ℕ → Float) → (n : ℕ) → Float
+top rate zero = zero_f
+top rate (suc n) = cond (less_ieee (top rate n) (rate n)) (rate n) (top rate n)
+
+@@ rates/src/lib.rt | pub fn cell_rate
+pub fn cell_rate<const D: usize, G: NearMesh<D>>(mesh: &G, s: &[f64], c: usize) -> f64
+    requires {
+        G-Mesh.valid mesh.now × (length s.now ≡ specs.faces_of (G-Mesh.shape mesh.now)) × specs.AllSize (2 ^ 42) (length s.now) s.now
+          × (c < specs.cells_of (G-Mesh.shape mesh.now))
+    }
+    ensures { result ≡ specs.rate_ieee (G-Mesh.shape mesh.now) (G-NearMesh.measure_ieee mesh.now) s.now c }
+{
+    let mut sum = 0.0;
+    for j in 0..mesh.sides() {
+        sum += s[mesh.side(c, j).face];
+    }
+    sum / (2.0 * mesh.measure(c))
+}
+
+@@ rates/src/lib.rt | impl<const D: usize, G: NearMesh<D>> Pace<D, G> for CellRates
+impl<const D: usize, G: NearMesh<D>> Pace<D, G> for CellRates {
+    ghost pace_ieee = {
+        λ _ mesh s. specs.top (specs.rate_ieee (G-Mesh.shape mesh) (G-NearMesh.measure_ieee mesh) s) (specs.cells_of (G-Mesh.shape mesh))
+    };
+
+    #[total]
+    fn pace(&self, mesh: &G, s: &[f64]) -> f64 {
+        let mut most = 0.0;
+        for c in 0..mesh.cells() {
+            let rate = cell_rate::<D, G>(mesh, s, c);
+            if most < rate {
+                most = rate;
+            }
+        }
+        most
+    }
+}
+
+@@ models/burgers2/specs/Exact.antt | summed
+abbrev pub summed : State → State
+summed a _ = a 0 + a 1
+
+@@ models/burgers2/specs/Exact.antt | diagonal_flux
+abbrev pub diagonal_flux : (lo hi : ℝ) → FluxOf (Between lo hi)
+diagonal_flux lo hi a u h k = burgers_flux lo hi (summed a) u h k
+
+@@ models/burgers2/specs/Exact.antt | diagonal_wave
+abbrev pub diagonal_wave : (lo hi : ℝ) → (a u : State) → Between lo hi u → ℝ
+diagonal_wave lo hi a u h = burgers_wave lo hi (summed a) u h
+
+@@ models/burgers2/specs/Exact.antt | diagonal_signal
+abbrev pub diagonal_signal : (lo hi : ℝ) → (a u : State) → Between lo hi u → ℝ
+diagonal_signal lo hi a u h = burgers_signal lo hi (summed a) u h
+
+@@ models/burgers2/specs/Exact.antt | diagonal_model
+pub diagonal_model : (lo hi : ℝ) → ModelContract (Between lo hi) (BetweenCone lo hi) (diagonal_flux lo hi)
+
+@@ models/burgers2/specs/Exact.antt | diagonal_waves
+pub diagonal_waves : (lo hi : ℝ) → WaveContract (Between lo hi) (BetweenCone lo hi) (diagonal_flux lo hi) (diagonal_wave lo hi) 𝟙
+
+@@ models/burgers2/specs/Exact.antt | diagonal_fan
+pub diagonal_fan : (lo hi : ℝ)
+    → FanContract (Between lo hi) (BetweenCone lo hi) (diagonal_flux lo hi) (diagonal_signal lo hi) (diagonal_signal lo hi) 𝟙
+
+@@ models/burgers2/specs/Lib.antt | both
+abbrev pub both : List Float → Float
+both a = add_ieee (at a 0) (at a 1)
+
+@@ models/burgers2/specs/Lib.antt | plane_flux
+abbrev pub plane_flux : (a u : List Float) → Float
+plane_flux a u = mul_ieee (both a) (burgers_ieee (at u 0))
+
+@@ models/burgers2/specs/Lib.antt | plane_wave
+abbrev pub plane_wave : (a u : List Float) → Float
+plane_wave a u = mul_ieee (abs_ieee (both a)) (abs_ieee (at u 0))
+
+@@ models/burgers2/specs/Lib.antt | plane_signal
+abbrev pub plane_signal : (a u : List Float) → Float
+plane_signal a u = mul_ieee (both a) (at u 0)
+
+@@ models/burgers2/src/lib.rt | pub struct Burgers2
+pub struct Burgers2 {
+    pub low: f64,
+    pub high: f64,
+}
+
+@@ models/burgers2/src/lib.rt | impl Model<1, 2> for Burgers2
+impl Model<1, 2> for Burgers2 {
+    ghost valid = { λ _. ⊤ };
+    ghost safe = { λ it u. specs.Between (specs.real it.low) (specs.real it.high) u };
+    ghost cone = { λ it r x. specs.BetweenCone (specs.real it.low) (specs.real it.high) r x };
+    ghost flux = { λ it a u h k. specs.diagonal_flux (specs.real it.low) (specs.real it.high) a u h k };
+    ghost wave = { λ it a u h. specs.diagonal_wave (specs.real it.low) (specs.real it.high) a u h };
+    ghost central = { λ _. specs.one };
+    ghost good = { λ it u. specs.InBox it.low it.high u };
+    ghost flux_ieee = { λ _ a u _. specs.plane_flux a u };
+    ghost wave_ieee = { λ _ a u. specs.plane_wave a u };
+}
+
+@@ models/burgers2/src/lib.rt | impl<const W: usize, V: Wide<W>> ModelCode<1, 2, W, V> for Burgers2
+impl<const W: usize, V: Wide<W>> ModelCode<1, 2, W, V> for Burgers2 {
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; 1]) -> bool {
+        if -1024.0 <= self.low && self.low <= 1024.0 && -1024.0 <= self.high && self.high <= 1024.0 {
+            u[0].within(-1024.0, 1024.0) && u[0].within(self.low, self.high)
+        } else {
+            false
+        }
+    }
+
+    #[inline]
+    #[total]
+    fn cells(&self, a: &[V; 2], u: &[V; 1]) -> Moved<1, V> {
+        let s = a[0].plus(a[1]);
+        let flux = s.times(burgers_flux::<W, V>(u[0]));
+        Moved { flux: [flux], speed: s.size().times(u[0].size()) }
+    }
+}
+
+@@ models/burgers2/src/lib.rt | impl Signals<1, 2> for Burgers2
+impl Signals<1, 2> for Burgers2 {
+    ghost slow = { λ it a u h. specs.diagonal_signal (specs.real it.low) (specs.real it.high) a u h };
+    ghost fast = { λ it a u h. specs.diagonal_signal (specs.real it.low) (specs.real it.high) a u h };
+    ghost slow_ieee = { λ _ a u. specs.plane_signal a u };
+    ghost fast_ieee = { λ _ a u. specs.plane_signal a u };
+}
+
+@@ models/burgers2/src/lib.rt | impl<const W: usize, V: Wide<W>> SignalsCode<1, 2, W, V> for Burgers2
+impl<const W: usize, V: Wide<W>> SignalsCode<1, 2, W, V> for Burgers2 {
+    #[inline]
+    #[total]
+    fn ends(&self, a: &[V; 2], u: &[V; 1]) -> Ends<V> {
+        let s = a[0].plus(a[1]).times(u[0]);
+        Ends { slow: s, fast: s }
+    }
+}
+
+@@ programs/plane_run/src/main.rt | fn wave<
+fn wave<const W: usize, V: Wide<W>>() -> bool {
+    let scheme = Scheme {
+        flux: Rusanov { model: Burgers2 { low: 0.75, high: 1.25 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.125 };
+    reaches::<1, 2, W, V, Rusanov<Burgers2>, Constant<Outflow>, Grid<ByFace>, SspRk3, Cfl<CellRates>>(
+        &March { scheme, method: SspRk3 {}, clock }, &mut cells(&waves_first()), 20, 0.125, &cells(&waves_last()),
+    )
+}
+
+@@ programs/plane_run/src/main.rt | fn any_size<
+fn any_size<O: Order + Copy>(nx: usize, ny: usize, ring_x: bool, ring_y: bool, order: O) -> bool {
+    let n = nx.wrapping_mul(ny);
+    if n > 256 {
+        return false;
+    }
+    let mut u = vec![[1.0; 1]; n];
+    for i in 0..n {
+        if i < u.len() && i % 3 == 0 {
+            u[i] = [0.8];
+        }
+    }
+    let scheme = Scheme {
+        flux: Rusanov { model: Burgers2 { low: 0.75, high: 1.25 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Grid { nx, ny, ring_x, ring_y, hx: 0.0625, hy: 0.125, order },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.0625 };
+    let done = go::<1, 2, 4, Simd<f64, 4>, Rusanov<Burgers2>, Constant<Outflow>, Grid<O>, SspRk3, Cfl<CellRates>>(
+        &March { scheme, method: SspRk3 {}, clock }, 0.0, &mut u, 100,
+    );
+    done.ok
+}
+
+@@ programs/plane_run/src/main.rt | fn main
+fn main() -> u8 {
+    if !wave::<1, f64>() {
+        return 1;
+    }
+    if !wave::<4, Simd<f64, 4>>() {
+        return 2;
+    }
+    if !any_size::<ByFace>(1, 1, true, true, ByFace {}) {
+        return 3;
+    }
+    if !any_size::<ByFace>(5, 3, true, true, ByFace {}) {
+        return 4;
+    }
+    if !any_size::<ByPair>(16, 2, true, false, ByPair {}) {
+        return 5;
+    }
+    if !any_size::<ByFace>(1, 7, false, true, ByFace {}) {
+        return 6;
+    }
+    if !any_size::<ByPair>(9, 4, false, false, ByPair {}) {
+        return 7;
+    }
+    0
+}
+
+@@bin programs/plane_run:blocks_plane_run
+
+@@neg meshes/grid:blocks_grid.bad_owner | meshes/grid/bad_owner/lib.rt | meshes/grid/src/lib.rt | return (f - (n + n)) * self.nx; | return f - (n + n); | meshes/grid/bad_owner/lib.rt | impl<O: Order> Mesh<2> for Grid<O> {
+@@neg meshes/grid:blocks_grid.bad_turn | meshes/grid/bad_turn/lib.rt | meshes/grid/src/lib.rt | return [-self.hy, 0.0]; | return [self.hy, 0.0]; | meshes/grid/bad_turn/lib.rt | impl<O: Order> Mesh<2> for Grid<O> {
+@@neg rates:blocks_rates.bad_most | rates/bad_most/lib.rt | rates/src/lib.rt | most = rate; | most = 1.0; | rates/proofs/Lib.antt | impl-Pace-D-G-for-CellRates-pace-loop-c-preserved
+@@neg models/burgers2:blocks_burgers2.bad_test | models/burgers2/bad_test/lib.rt | models/burgers2/src/lib.rt | u[0].within(self.low, self.high) | u[0].within(-1024.0, self.high) | models/burgers2/proofs/Lib.antt | impl-ModelCode-1-2-W-V-for-Burgers2-tests-returns

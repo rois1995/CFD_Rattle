@@ -1,0 +1,86 @@
+//! Phase 2A: the reference case burgers2d-sine of CFD_Lean on the one solver. A grid of 16 x 16 cells, periodic in both directions, flux
+//! of Rusanov, first order, SSP-RK3, a CFL time step from the rates of the cells. The solver is that of phase 1R.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+
+use blocks1d_lanes::Wide;
+use blocks1d_unlimited::cells;
+use blocks_boundaries::{Constant, Outflow};
+use blocks_burgers2::Burgers2;
+use blocks_cases2::{waves_first, waves_last};
+use blocks_clocks::Cfl;
+use blocks_grid::{ByFace, ByPair, Grid, Order};
+use blocks_march::{March, go, reaches};
+use blocks_methods::SspRk3;
+use blocks_rates::CellRates;
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+
+/// `true` only if 20 steps lead from the first table to the last one at t = 0.125, bit by bit.
+#[total]
+fn wave<const W: usize, V: Wide<W>>() -> bool {
+    let scheme = Scheme {
+        flux: Rusanov { model: Burgers2 { low: 0.75, high: 1.25 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.125 };
+    reaches::<1, 2, W, V, Rusanov<Burgers2>, Constant<Outflow>, Grid<ByFace>, SspRk3, Cfl<CellRates>>(
+        &March { scheme, method: SspRk3 {}, clock }, &mut cells(&waves_first()), 20, 0.125, &cells(&waves_last()),
+    )
+}
+
+/// `true` only if a run on nx x ny cells passes all tests. The numbers of rows and columns are chosen here, at run time.
+#[total]
+fn any_size<O: Order + Copy>(nx: usize, ny: usize, ring_x: bool, ring_y: bool, order: O) -> bool {
+    let n = nx.wrapping_mul(ny);
+    if n > 256 {
+        return false;
+    }
+    let mut u = vec![[1.0; 1]; n];
+    for i in 0..n {
+        if i < u.len() && i % 3 == 0 {
+            u[i] = [0.8];
+        }
+    }
+    let scheme = Scheme {
+        flux: Rusanov { model: Burgers2 { low: 0.75, high: 1.25 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Grid { nx, ny, ring_x, ring_y, hx: 0.0625, hy: 0.125, order },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.0625 };
+    let done = go::<1, 2, 4, Simd<f64, 4>, Rusanov<Burgers2>, Constant<Outflow>, Grid<O>, SspRk3, Cfl<CellRates>>(
+        &March { scheme, method: SspRk3 {}, clock }, 0.0, &mut u, 100,
+    );
+    done.ok
+}
+
+/// 0: all runs are as promised. 1: the case with 1 lane is not. 2: with 4 lanes. 3 to 7: another grid does not pass its tests.
+#[total]
+fn main() -> u8 {
+    if !wave::<1, f64>() {
+        return 1;
+    }
+    if !wave::<4, Simd<f64, 4>>() {
+        return 2;
+    }
+    if !any_size::<ByFace>(1, 1, true, true, ByFace {}) {
+        return 3;
+    }
+    if !any_size::<ByFace>(5, 3, true, true, ByFace {}) {
+        return 4;
+    }
+    if !any_size::<ByPair>(16, 2, true, false, ByPair {}) {
+        return 5;
+    }
+    if !any_size::<ByFace>(1, 7, false, true, ByFace {}) {
+        return 6;
+    }
+    if !any_size::<ByPair>(9, 4, false, false, ByPair {}) {
+        return 7;
+    }
+    0
+}

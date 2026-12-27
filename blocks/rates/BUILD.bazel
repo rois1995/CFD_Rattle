@@ -1,0 +1,30 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_rates",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_rates.bad_most",
+    proofs = [
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_most/lib.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_most/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)

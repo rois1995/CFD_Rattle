@@ -1,0 +1,51 @@
+-- For the proofs of this crate: the sizes of the f64 results. The sum of the two components of an area is at most 4.
+from Prim.Native.Nat use ℕ, ◌^◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Proofs.FloatOps use abs_val
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleFloats.Value use val
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from reals.Rational.RatLaws use ℚ_algebra
+from reals.Solver.Order use abs-≤, abs_nonneg
+from std.Path use subst, sym
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, Within, add_sized, half_sized, mul_sized, size_of, sized_of, wider
+from Rattle.blocks1d_simd.specs use burgers_ieee
+from Rattle.blocks_interfaces.specs use Size, abs_ieee, add_ieee, mul_ieee
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abs_same : (n : ℕ) (a : Float) → Sized a (nat n) → Sized (abs_ieee a) (nat n)
+abs_same n a (a_fin, low, high) =
+    let (b_fin, b_val) = abs_val a a_fin in
+    let size = abs-≤ ℚ_algebra (val a) (nat n) high (lin low (reify atom) unfold follows in tt) in
+    let nonneg = abs_nonneg ℚ_algebra (val a) in
+    let both = subst (λ z. Within z (nat n)) (sym b_val) (lin (nonneg & size) (reify atom) unfold follows in tt, size) in
+    (b_fin, both.0, both.1)
+
+pub sum_small : (a b : Float) → Size 1 a → Size 1 b → Size 4 (add_ieee a b)
+sum_small a b a_in b_in =
+    size_of 4 _
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (add_sized a b _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (sized_of 1 a a_in) (sized_of 1 b b_in)))
+
+pub flux_small : (a u : Float) → Size 4 a → Size 1024 u → Size (2 ^ 42) (mul_ieee a (burgers_ieee u))
+flux_small a u a_in u_in =
+    let u' = sized_of 1024 u u_in in
+    size_of (2 ^ 42) _
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (mul_sized a _ (nat 4) _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (sized_of 4 a a_in)
+          (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+            (mul_sized u u _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) u' u') half_sized)))
+
+pub wave_small : (a u : Float) → Size 4 a → Size 1024 u → Size (2 ^ 42) (mul_ieee (abs_ieee a) (abs_ieee u))
+wave_small a u a_in u_in =
+    size_of (2 ^ 42) _
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (abs_same 4 a (sized_of 4 a a_in)) (abs_same 1024 u (sized_of 1024 u u_in))))
+
+pub signal_small : (a u : Float) → Size 4 a → Size 1024 u → Size (2 ^ 42) (mul_ieee a u)
+signal_small a u a_in u_in =
+    size_of (2 ^ 42) _
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (sized_of 4 a a_in) (sized_of 1024 u u_in)))

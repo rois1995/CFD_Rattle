@@ -1,0 +1,21 @@
+pub mod Exact
+pub mod Lemmas
+pub from Rattle.blocks_burgers.specs use InBox, burgers_ieee
+pub from Rattle.blocks_burgers.specs.Exact use Between, BetweenCone
+pub from Rattle.blocks_interfaces.specs use
+    AreaOk, EachSize, Float, LaneHolds, LaneIs, List, ModelContract, Size, State, WaveContract, FanContract, abs_ieee, add_ieee, at, exact, mul_ieee,
+    real, ℕ, ℝ
+pub from Rattle.blocks_interfaces.specs.Exact.Contracts use one
+pub from Rattle.blocks_burgers2.specs.Exact use diagonal_flux, diagonal_signal, diagonal_wave
+
+abbrev pub both : List Float → Float
+both a = add_ieee (at a 0) (at a 1)
+
+abbrev pub plane_flux : (a u : List Float) → Float
+plane_flux a u = mul_ieee (both a) (burgers_ieee (at u 0))
+
+abbrev pub plane_wave : (a u : List Float) → Float
+plane_wave a u = mul_ieee (abs_ieee (both a)) (abs_ieee (at u 0))
+
+abbrev pub plane_signal : (a u : List Float) → Float
+plane_signal a u = mul_ieee (both a) (at u 0)

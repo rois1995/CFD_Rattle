@@ -1,0 +1,131 @@
+-- Phase 2A: proofs for blocks/rates.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ◌+◌, ◌*◌, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌, ◌^◌
+from native.List use length
+from RattleFloats.Ieee use Float
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌
+from RattleFloats.Value use HasVal, val
+from RattleLanguage.Target use address_space
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use rat, ◌≤◌, ◌*◌ as ◌*ʳ◌
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat, ◌//◌
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use not_nan_T, size_of
+from Rattle.blocks_interfaces.specs.Blocks use grow
+from Rattle.blocks_interfaces.specs.Rounding use div_near, fair, mul_near
+from Rattle.blocks_rates.crate.needs {𝓁} use
+    cell_rate-loop-j-init-goal, cell_rate-loop-j-preserved-goal, cell_rate-not_nan_add-sum-goal, cell_rate-not_nan_div-result-goal,
+    cell_rate-returns-goal, impl-Pace-D-G-for-CellRates-pace-loop-c-init-goal, impl-Pace-D-G-for-CellRates-pace-loop-c-preserved-goal,
+    impl-Pace-D-G-for-CellRates-pace-returns-goal
+from Rattle.blocks_rates.specs use
+    Size, add_ieee, at, face_at_of, less_ieee, mul_ieee, rate_ieee, side_sum, top, top_no, top_yes, two_f, zero_f, ℕ
+from Rattle.blocks_solver.specs.Lemmas use grow_high, inside_of, size_up, sum_sized
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+zero_in : Size (2 ^ 60) zero_f
+unfolding val
+zero_in = size_of (2 ^ 60) zero_f (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+two_is : HasVal two_f (nat 2)
+unfolding val
+two_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+two_real : real two_f ≡ rat (nat 2)
+two_real = ap rat two_is.1
+
+two_in : Size 1024 two_f
+two_in = (two_is.0, RS.lin (RS.of_≡ two_real) (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ two_real) (reify RS.atom) unfold RS.follows in tt)
+
+-- Two times a measure is a good divisor
+twice : (m : Float) → Size 1024 m → rat (1 // (2 ^ 40)) ≤ real m → Size (2 ^ 40) (mul_ieee two_f m) × (rat (1 // (2 ^ 40)) ≤ real (mul_ieee two_f m))
+twice m m_in low =
+    let (fin, is) = mul_near two_f m (fair 1024 _ omega two_in) (fair 1024 _ omega m_in) in
+    let twice_m = RS.of_≡ (ap (λ z. z *ʳ real m) two_real) in
+    let (a, b) = is (rat (nat 2) *ʳ real m)
+          (RS.lin (twice_m & low) (reify RS.atom) unfold RS.follows in tt, RS.lin (twice_m & low) (reify RS.atom) unfold RS.follows in tt) in
+    ( (fin, RS.lin (a & twice_m & low) (reify RS.atom) unfold RS.follows in tt, RS.lin (b & twice_m & m_in.2) (reify RS.atom) unfold RS.follows in tt),
+      RS.lin (a & twice_m & low) (reify RS.atom) unfold RS.follows in tt )
+
+pub cell_rate-loop-j-init : cell_rate-loop-j-init-goal
+unfolding side_sum grow
+cell_rate-loop-j-init generics known = (omega tt, zero_in, refl)
+
+-- The next speed is small enough
+next_in : (s : _) (f : ℕ) (x : Float) → ((i : ℕ) → i <ℕ length s → Size (2 ^ 42) (at s i)) → f <ℕ length s → at s f ≡ x → Size (2 ^ 60) x
+next_in s f x small lt is = subst (Size (2 ^ 60)) is (size_up (2 ^ 42) (2 ^ 60) _ omega (small f lt))
+
+pub cell_rate-not_nan_add-sum : cell_rate-not_nan_add-sum-goal
+cell_rate-not_nan_add-sum generics known =
+    let (valid, _, small, _) = known.requires in
+    let few = generics.G-Mesh.few known.args.mesh.now valid in
+    let s = known.args.s.now in
+    let f = known.side.result.face in
+    let inside = inside_of s f known.element-s.is in
+    not_nan_T _ (sum_sized known.loop-j.j (omega (known.loop-j-test.is, known.sides.ensures.value, few)) _ _ known.loop-j.invariant.1
+      (next_in s f _ small inside (read s f _ known.element-s.is inside refl))).0
+
+pub cell_rate-loop-j-preserved : cell_rate-loop-j-preserved-goal
+unfolding side_sum grow
+cell_rate-loop-j-preserved generics known =
+    let (valid, _, small, _) = known.requires in
+    let few = generics.G-Mesh.few known.args.mesh.now valid in
+    let s = known.args.s.now in
+    let f = known.side.result.face in
+    let j = known.loop-j.j in
+    let j_in = known.loop-j-test.is in
+    let inside = inside_of s f known.element-s.is in
+    let here = read s f _ known.element-s.is inside refl in
+    let face = face_at_of (generics.G-Mesh.shape known.args.mesh.now) known.args.c in
+    let next_j = count_up j known.sides.result (address_space known.target) j_in known.sides.range in
+    let (_, sum_in, sum_is) = known.loop-j.invariant in
+    let new_in : Size (grow (suc j)) known.sum.result =
+          subst (Size (4 * grow j)) (sym known.sum.is)
+            (size_of _ _ (sum_sized j (omega (j_in, known.sides.ensures.value, few)) _ _ sum_in (next_in s f _ small inside here))) in
+    let new_is : known.sum.result ≡ side_sum face s (suc j) =
+          known.sum.is ∙ ap₂ add_ieee sum_is (sym here ∙ ap (at s) known.side.ensures.value.0) in
+    ( omega (next_j, j_in, known.sides.ensures.value),
+      subst (λ z. Size (grow z) known.sum.result) (sym next_j) new_in,
+      new_is ∙ ap (side_sum face s) (sym next_j) )
+
+pub cell_rate-not_nan_div-result : cell_rate-not_nan_div-result-goal
+cell_rate-not_nan_div-result generics known =
+    let (valid, _, _, c_in) = known.requires in
+    let mesh = known.args.mesh.now in
+    let few = generics.G-Mesh.few mesh valid in
+    let (m_in, _, m_low) = generics.G-NearMesh.measure_is mesh valid known.args.c c_in in
+    let m_is = sym known.measure.ensures.value in
+    let (d_in, d_low) = twice _ (subst (Size 1024) m_is m_in) (subst (λ z. rat (1 // (2 ^ 40)) ≤ real z) m_is m_low) in
+    let j = known.loop-j.j in
+    let sum_in = size_up (grow j) (2 ^ 100) _
+          (omega (grow_high j (omega (known.loop-j.invariant.0, few)))) known.loop-j.invariant.1 in
+    not_nan_T _ (div_near _ _ sum_in d_in d_low).0
+
+pub cell_rate-returns : cell_rate-returns-goal
+cell_rate-returns generics known = grind_qf (known.loop-j.invariant, known.loop-j-test.is, known.loop-j.is-between, known.sides.ensures.value, known.measure.ensures.value)
+
+pub impl-Pace-D-G-for-CellRates-pace-loop-c-init : impl-Pace-D-G-for-CellRates-pace-loop-c-init-goal
+unfolding top
+impl-Pace-D-G-for-CellRates-pace-loop-c-init generics known = (omega tt, refl)
+
+pub impl-Pace-D-G-for-CellRates-pace-loop-c-preserved : impl-Pace-D-G-for-CellRates-pace-loop-c-preserved-goal
+impl-Pace-D-G-for-CellRates-pace-loop-c-preserved generics known =
+    let c = known.loop-c.c in
+    let mesh = known.args.mesh.now in
+    let rate = rate_ieee (generics.G-Mesh.shape mesh) (generics.G-NearMesh.measure_ieee mesh) known.args.s.now in
+    let c_in = known.loop-c-test.is in
+    let next_c = count_up c known.cells.result (address_space known.target) c_in known.cells.range in
+    let here = sym known.cell_rate-rate.ensures.value in
+    let before = known.loop-c.invariant.1 in
+    let step : known.if-most-rate.most ≡ top rate (suc c) =
+          elim known.if-most-rate.branch [
+          | inl p ↦ p.most-is ∙ sym here ∙ sym (top_yes rate c (ap₂ less_ieee (sym before) here ∙ p.if-most-rate.is))
+          | inr p ↦ p.most-is ∙ before ∙ sym (top_no rate c (ap₂ less_ieee (sym before) here ∙ p.if-most-rate.is))
+          ] in
+    (omega (next_c, c_in, known.cells.ensures.value), step ∙ ap (top rate) (sym next_c))

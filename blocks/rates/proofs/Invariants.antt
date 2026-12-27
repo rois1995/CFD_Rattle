@@ -1,0 +1,21 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌≤◌
+from std.Path use ◌≡◌
+use Rattle.blocks_rates.crate.given {𝓁} as given
+from Rattle.blocks_interfaces.specs.Blocks use grow
+from Rattle.blocks_rates.specs use Size, cells_of, face_at_of, rate_ieee, side_sum, sides_of, top
+
+abbrev pub cell_rate : (generics : _) → given.cell_rate-given generics
+cell_rate generics = record {
+  loop-j = λ now.
+      let shape = generics.G-Mesh.shape now.mesh.now in
+      (now.j ≤ sides_of shape) × Size (grow now.j) now.sum × (now.sum ≡ side_sum (face_at_of shape now.c) now.s.now now.j);
+}
+
+abbrev pub impl-Pace-D-G-for-CellRates-pace : (generics : _) → given.impl-Pace-D-G-for-CellRates-pace-given generics
+impl-Pace-D-G-for-CellRates-pace generics = record {
+  loop-c = λ now.
+      let shape = generics.G-Mesh.shape now.mesh.now in
+      (now.c ≤ cells_of shape) × (now.most ≡ top (rate_ieee shape (generics.G-NearMesh.measure_ieee now.mesh.now) now.s.now) now.c);
+}

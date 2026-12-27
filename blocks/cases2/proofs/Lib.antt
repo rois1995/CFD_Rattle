@@ -1,0 +1,16 @@
+-- Phase 2A: proofs for blocks/cases2.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.Path use refl
+from Rattle.blocks_cases2.crate.needs {𝓁} use waves_first-returns-goal, waves_last-returns-goal
+from Rattle.blocks_cases2.specs use waves_first, waves_last
+from Rattle.blocks1d_unlimited.specs use floats
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub waves_first-returns : waves_first-returns-goal
+unfolding waves_first floats
+waves_first-returns _ = refl
+
+pub waves_last-returns : waves_last-returns-goal
+unfolding waves_last floats
+waves_last-returns _ = refl

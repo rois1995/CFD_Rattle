@@ -1,0 +1,10 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_cases2",
+    deps = [
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/unlimited:blocks1d_unlimited",
+        "@rattle//library/std",
+    ],
+)

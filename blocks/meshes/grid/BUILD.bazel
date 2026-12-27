@@ -1,0 +1,64 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_grid",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/line:blocks_line",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_grid.bad_owner",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_owner/lib.rt",
+    specs = [
+        "specs/Ends.antt",
+        "specs/Lemmas.antt",
+        "specs/Lib.antt",
+        "specs/Shape.antt",
+        "specs/Spans.antt",
+        "specs/Way.antt",
+        "specs/WayLemmas.antt",
+    ],
+    srcs = ["bad_owner/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/line:blocks_line",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_grid.bad_turn",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_turn/lib.rt",
+    specs = [
+        "specs/Ends.antt",
+        "specs/Lemmas.antt",
+        "specs/Lib.antt",
+        "specs/Shape.antt",
+        "specs/Spans.antt",
+        "specs/Way.antt",
+        "specs/WayLemmas.antt",
+    ],
+    srcs = ["bad_turn/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/line:blocks_line",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)

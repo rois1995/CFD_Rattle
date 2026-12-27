@@ -1,0 +1,80 @@
+-- The areas of a grid: each one is at most 1, and the area of an end face is the opposite of that of the face it stands for.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Proofs.FloatOps use neg_val
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌ as ◌&ʳ◌
+from RattleFloats.Value use HasVal, IsFinite, val
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use rat, 𝟘, ◌-◌
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use rat-neg
+from Rattle.blocks1d_scheme.specs use neg_ieee
+from Rattle.blocks_grid.specs.Shape use UnitOk, area_x, area_y, end_x, end_y, minus_zero, pick
+from Rattle.blocks_interfaces.specs use AreaOk, Size, exact, zero_f
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+val_zero : HasVal zero_f (nat 0)
+unfolding val
+val_zero = (tt, lin tt (reify atom) unfold follows in tt)
+
+val_minus : HasVal minus_zero (nat 0)
+unfolding val
+val_minus = (tt, lin tt (reify atom) unfold follows in tt)
+
+pub zero_real : real zero_f ≡ 𝟘
+zero_real = ap rat val_zero.1
+
+pub minus_real : real minus_zero ≡ 𝟘
+minus_real = ap rat val_minus.1
+
+pub neg_real : (h : Float) → IsFinite h → IsFinite (neg_ieee h) × (real (neg_ieee h) ≡ 𝟘 - real h)
+neg_real h h_fin =
+    let (n_fin, n_val) = neg_val h h_fin in (n_fin, ap rat n_val ∙ rat-neg (val h) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt))
+
+zero_size : Size 1 zero_f
+zero_size = (val_zero.0, RS.lin (RS.of_≡ zero_real) (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ zero_real) (reify RS.atom) unfold RS.follows in tt)
+
+minus_size : Size 1 minus_zero
+minus_size = (val_minus.0, RS.lin (RS.of_≡ minus_real) (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ minus_real) (reify RS.atom) unfold RS.follows in tt)
+
+pub unit_size : (h : Float) → UnitOk h → Size 1 h
+unit_size h (h_fin, low, high) = (h_fin, RS.lin low (reify RS.atom) unfold RS.follows in tt, RS.lin high (reify RS.atom) unfold RS.follows in tt)
+
+neg_size : (h : Float) → UnitOk h → Size 1 (neg_ieee h)
+neg_size h (h_fin, low, high) =
+    let (n_fin, n_is) = neg_real h h_fin in
+    ( n_fin, RS.lin (RS.of_≡ n_is &ʳ high) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (RS.of_≡ n_is &ʳ low) (reify RS.atom) unfold RS.follows in tt )
+
+two : (x y : Float) → Size 1 x → Size 1 y → AreaOk 2 (x ∷ y ∷ [])
+two x y x_in y_in zero _ = x_in
+two x y x_in y_in (suc zero) _ = y_in
+two x y x_in y_in (suc (suc k)) lt = absurd (omega lt)
+
+pub areas_ok : (n m : ℕ) (hx hy : Float) → UnitOk hx → UnitOk hy → (f : ℕ)
+    → AreaOk 2 (pick n m (λ _. area_x hy) (λ _. area_y hx) (λ _. end_x hy) (λ _. end_y hx) f)
+areas_ok n m hx hy hx_in hy_in f = go _ _ _
+  where
+    go : (a b c : Bool) → AreaOk 2 (cond a (area_x hy) (cond b (area_y hx) (cond c (end_x hy) (end_y hx))))
+    go true _ _ = two _ _ (unit_size hy hy_in) minus_size
+    go false true _ = two _ _ zero_size (unit_size hx hx_in)
+    go false false true = two _ _ (neg_size hy hy_in) zero_size
+    go false false false = two _ _ zero_size (neg_size hx hx_in)
+
+pub ends_x : (h : Float) → UnitOk h → (d : ℕ) → exact (end_x h) d ≡ 𝟘 - exact (area_x h) d
+ends_x h h_in zero = (neg_real h h_in.0).1
+ends_x h h_in (suc zero) = zero_real ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt) ∙ ap (λ z. 𝟘 - z) (sym minus_real)
+ends_x h h_in (suc (suc d)) = zero_real ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt) ∙ ap (λ z. 𝟘 - z) (sym zero_real)
+
+pub ends_y : (h : Float) → UnitOk h → (d : ℕ) → exact (end_y h) d ≡ 𝟘 - exact (area_y h) d
+ends_y h h_in zero = zero_real ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt) ∙ ap (λ z. 𝟘 - z) (sym zero_real)
+ends_y h h_in (suc zero) = (neg_real h h_in.0).1
+ends_y h h_in (suc (suc d)) = zero_real ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt) ∙ ap (λ z. 𝟘 - z) (sym zero_real)

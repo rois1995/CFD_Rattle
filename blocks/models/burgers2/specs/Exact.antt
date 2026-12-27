@@ -1,0 +1,50 @@
+-- Burgers in two dimensions is Burgers on a line, with the sum of the two components of the area.
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use 𝟙, ◌+◌
+from Rattle.blocks_burgers.specs.Exact use
+    Between, BetweenCone, burgers_fan, burgers_flux, burgers_model, burgers_signal, burgers_wave, burgers_waves
+from Rattle.blocks_interfaces.specs.Exact.Contracts use FluxOf, ModelContract, WaveContract
+from Rattle.blocks_interfaces.specs.Exact.Fan use FanContract
+from Rattle.blocks_interfaces.specs.Exact.Sum use State
+
+abbrev pub summed : State → State
+summed a _ = a 0 + a 1
+
+abbrev pub diagonal_flux : (lo hi : ℝ) → FluxOf (Between lo hi)
+diagonal_flux lo hi a u h k = burgers_flux lo hi (summed a) u h k
+
+abbrev pub diagonal_wave : (lo hi : ℝ) → (a u : State) → Between lo hi u → ℝ
+diagonal_wave lo hi a u h = burgers_wave lo hi (summed a) u h
+
+abbrev pub diagonal_signal : (lo hi : ℝ) → (a u : State) → Between lo hi u → ℝ
+diagonal_signal lo hi a u h = burgers_signal lo hi (summed a) u h
+
+pub diagonal_model : (lo hi : ℝ) → ModelContract (Between lo hi) (BetweenCone lo hi) (diagonal_flux lo hi)
+diagonal_model lo hi = record {
+  safe = (burgers_model lo hi).safe;
+  once = (burgers_model lo hi).once;
+  flux_add = λ a b u h k. RS.ring (reify RS.atom) unfold RS.alike in tt;
+}
+
+pub diagonal_waves : (lo hi : ℝ) → WaveContract (Between lo hi) (BetweenCone lo hi) (diagonal_flux lo hi) (diagonal_wave lo hi) 𝟙
+diagonal_waves lo hi =
+    let line = burgers_waves lo hi in
+    record {
+      wave_nonneg = λ a u h. line.wave_nonneg (summed a) u h;
+      central_nonneg = line.central_nonneg;
+      bar_owner = λ a l r hl hr s wl wr. line.bar_owner (summed a) l r hl hr s wl wr;
+      bar_neighbor = λ a l r hl hr s wl wr. line.bar_neighbor (summed a) l r hl hr s wl wr;
+    }
+
+pub diagonal_fan : (lo hi : ℝ)
+    → FanContract (Between lo hi) (BetweenCone lo hi) (diagonal_flux lo hi) (diagonal_signal lo hi) (diagonal_signal lo hi) 𝟙
+diagonal_fan lo hi =
+    let line = burgers_fan lo hi in
+    record {
+      weight = line.weight;
+      fan = λ a l r hl hr sl sr sl0 sr0 sl_l sl_r sr_l sr_r. line.fan (summed a) l r hl hr sl sr sl0 sr0 sl_l sl_r sr_l sr_r;
+      high = λ a u h s s0 b. line.high (summed a) u h s s0 b;
+      low = λ a u h s s0 b. line.low (summed a) u h s s0 b;
+    }

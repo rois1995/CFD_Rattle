@@ -1,0 +1,33 @@
+from Prim.Native.Nat use suc, zero
+use RattleIeee.Bits as Bits
+from RattleFloats.Ieee use binary64
+from std.Bool use cond, false, true
+from std.Path use ap, ◌≡◌
+pub from Rattle.blocks1d_core.specs use less_ieee
+pub from Rattle.blocks1d_scheme.specs use div_ieee
+pub from Rattle.blocks_interfaces.specs use
+    AllSize, Float, List, Shape, Size, add_ieee, at, cells_of, face_at_of, faces_of, mul_ieee, sides_of, zero_f, ℕ
+
+abbrev pub two_f : Float
+two_f = Bits.of_bits binary64 4611686018427387904
+
+-- The sum of the speeds of the first j sides of a cell, one after the other
+unfoldable pub side_sum : (face_at : ℕ → ℕ) → (s : List Float) → (j : ℕ) → Float
+side_sum face_at s zero = zero_f
+side_sum face_at s (suc j) = add_ieee (side_sum face_at s j) (at s (face_at j))
+
+abbrev pub rate_ieee : (mesh : Shape) → (measure : ℕ → Float) → (s : List Float) → (c : ℕ) → Float
+rate_ieee mesh measure s c = div_ieee (side_sum (face_at_of mesh c) s (sides_of mesh)) (mul_ieee two_f (measure c))
+
+-- The largest of 0 and the first n rates, compared one after the other
+unfoldable pub top : (rate : ℕ → Float) → (n : ℕ) → Float
+top rate zero = zero_f
+top rate (suc n) = cond (less_ieee (top rate n) (rate n)) (rate n) (top rate n)
+
+pub top_yes : (rate : ℕ → Float) (n : ℕ) → less_ieee (top rate n) (rate n) ≡ true → top rate (suc n) ≡ rate n
+unfolding top
+top_yes rate n is = ap (λ z. cond z (rate n) (top rate n)) is
+
+pub top_no : (rate : ℕ → Float) (n : ℕ) → less_ieee (top rate n) (rate n) ≡ false → top rate (suc n) ≡ top rate n
+unfolding top
+top_no rate n is = ap (λ z. cond z (rate n) (top rate n)) is

@@ -1,0 +1,124 @@
+-- Phase 2A: proofs for blocks/meshes/grid.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌
+use RattleIeee.Bits as Bits
+from RattleFloats.Ieee use binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use HasVal, val
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from std.Bool use Bool, cond, false, not, true
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use between
+from Rattle.blocks_grid.crate.needs {𝓁} use
+    impl-Mesh-2-for-Grid-O-check-returns-goal, impl-Mesh-2-for-Grid-O-side-returns-goal, impl-Mesh-2-for-Grid-O-side-returns-then-ahead-goal,
+    impl-Mesh-2-for-Grid-O-side-returns-then-j-eq0-goal, impl-Mesh-2-for-Grid-O-side-returns-then-j-eq1-goal
+from Rattle.blocks_grid.specs.Shape use behind_x, behind_y, ends, grid_away, grid_face
+from Rattle.blocks_grid.specs.Way use Way, across, along
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+zero_is : HasVal (Bits.of_bits binary64 0) (nat 0)
+unfolding val
+zero_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+one_is : HasVal (Bits.of_bits binary64 4607182418800017408) (nat 1)
+unfolding val
+one_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+pub impl-Mesh-2-for-Grid-O-check-returns : impl-Mesh-2-for-Grid-O-check-returns-goal
+impl-Mesh-2-for-Grid-O-check-returns generics known passed =
+    ( known.if-nx-lt1.is, omega known.if-nx-gt1048576.is, known.if-ny-lt1.is, omega known.if-ny-gt1048576.is,
+      between _ _ _ _ _ zero_is one_is known.if-not-hx.is known.if-not-hx-le.is,
+      between _ _ _ _ _ zero_is one_is known.if-not-hy.is known.if-not-hy-le.is,
+      known.check.ensures.value passed )
+
+-- The four sides, by their number j
+mod _ (n m : ℕ) (x y : Way) (swap : ℕ → Bool) (c : ℕ) where
+  first : (j : ℕ) → j ≡ 0 → (c ≡ grid_face n m x y swap c j) × (true ≡ grid_away x y swap c j)
+  unfolding grid_face grid_away
+  first zero _ = (refl, refl)
+  first (suc j) is = absurd (omega is)
+
+  second : (j : ℕ) → j ≡ 1 → (behind_x n x c ≡ grid_face n m x y swap c j) × (x.border c ≡ grid_away x y swap c j)
+  unfolding grid_face grid_away
+  second zero is = absurd (omega is)
+  second (suc zero) _ = (refl, refl)
+  second (suc (suc j)) is = absurd (omega is)
+
+  -- Sides 2 and 3: `ahead` is true for one of them
+  ahead_side : (j : ℕ) → ¬ (j ≡ 0) → ¬ (j ≡ 1) → (b : Bool) → swap c ≡ b
+      → ((j ≡ 2) × (not b ≡ true) ⊎ ¬ (j ≡ 2) × (b ≡ true)) → (n + c ≡ grid_face n m x y swap c j) × (true ≡ grid_away x y swap c j)
+  unfolding grid_face grid_away
+  ahead_side zero a _ _ _ _ = absurd (a refl)
+  ahead_side (suc zero) _ a _ _ _ = absurd (a refl)
+  ahead_side (suc (suc zero)) _ _ b is (inl (_, e)) =
+      let no_swap : swap c ≡ false = is ∙ grind e in
+      (ap (λ z. cond z (behind_y n m y c) (n + c)) (sym no_swap), ap (λ z. cond z (y.border c) true) (sym no_swap))
+  ahead_side (suc (suc zero)) _ _ b is (inr (a, _)) = absurd (a refl)
+  ahead_side (suc (suc (suc j))) _ _ b is (inl (a, _)) = absurd (omega a)
+  ahead_side (suc (suc (suc j))) _ _ b is (inr (_, e)) =
+      (ap (λ z. cond z (n + c) (behind_y n m y c)) (sym (is ∙ e)), ap (λ z. cond z true (y.border c)) (sym (is ∙ e)))
+
+  behind_side : (j : ℕ) → ¬ (j ≡ 0) → ¬ (j ≡ 1) → (b : Bool) → swap c ≡ b
+      → ((j ≡ 2) × (not b ≡ false) ⊎ ¬ (j ≡ 2) × (b ≡ false))
+      → (behind_y n m y c ≡ grid_face n m x y swap c j) × (y.border c ≡ grid_away x y swap c j)
+  unfolding grid_face grid_away
+  behind_side zero a _ _ _ _ = absurd (a refl)
+  behind_side (suc zero) _ a _ _ _ = absurd (a refl)
+  behind_side (suc (suc zero)) _ _ b is (inl (_, e)) =
+      let swapped : swap c ≡ true = is ∙ grind e in
+      (ap (λ z. cond z (behind_y n m y c) (n + c)) (sym swapped), ap (λ z. cond z (y.border c) true) (sym swapped))
+  behind_side (suc (suc zero)) _ _ b is (inr (a, _)) = absurd (a refl)
+  behind_side (suc (suc (suc j))) _ _ b is (inl (a, _)) = absurd (omega a)
+  behind_side (suc (suc (suc j))) _ _ b is (inr (_, e)) =
+      (ap (λ z. cond z (n + c) (behind_y n m y c)) (sym (is ∙ e)), ap (λ z. cond z true (y.border c)) (sym (is ∙ e)))
+
+pub impl-Mesh-2-for-Grid-O-side-returns-then-j-eq0 : impl-Mesh-2-for-Grid-O-side-returns-then-j-eq0-goal
+impl-Mesh-2-for-Grid-O-side-returns-then-j-eq0 generics known =
+    let it = known.args.self.now in
+    first (it.nx * it.ny) (ends it.ring_x it.ny) (along it.nx it.ring_x) (across it.nx (it.nx * it.ny) it.ring_y)
+      (generics.O-Order.swap it.order it.nx) known.args.c known.args.j known.if-j-eq0.is
+
+pub impl-Mesh-2-for-Grid-O-side-returns-then-j-eq1 : impl-Mesh-2-for-Grid-O-side-returns-then-j-eq1-goal
+impl-Mesh-2-for-Grid-O-side-returns-then-j-eq1 generics known =
+    let it = known.args.self.now in
+    let c = known.args.c in
+    let (face_is, away_is) = known.behind_along.ensures.value in
+    let (f, a) = second (it.nx * it.ny) (ends it.ring_x it.ny) (along it.nx it.ring_x) (across it.nx (it.nx * it.ny) it.ring_y)
+          (generics.O-Order.swap it.order it.nx) c known.args.j known.if-j-eq1.is in
+    (face_is ∙ ap (λ z. behind_x z (along it.nx it.ring_x) c) known.n.is ∙ f, away_is ∙ a)
+
+pub impl-Mesh-2-for-Grid-O-side-returns-then-ahead : impl-Mesh-2-for-Grid-O-side-returns-then-ahead-goal
+impl-Mesh-2-for-Grid-O-side-returns-then-ahead generics known =
+    let it = known.args.self.now in
+    let c = known.args.c in
+    let way : (known.args.j ≡ 2) × (not known.swap-swap.result ≡ true) ⊎ ¬ (known.args.j ≡ 2) × (known.swap-swap.result ≡ true) =
+          elim known.if-j-eq2.branch [
+          | inl w ↦ inl (w.if-j-eq2.is, sym w.ahead.is ∙ sym w.ahead-is ∙ known.if-ahead.is)
+          | inr w ↦ inr (w.if-j-eq2.is, sym w.ahead-is ∙ known.if-ahead.is)
+          ] in
+    let (f, a) = ahead_side (it.nx * it.ny) (ends it.ring_x it.ny) (along it.nx it.ring_x) (across it.nx (it.nx * it.ny) it.ring_y)
+          (generics.O-Order.swap it.order it.nx) c known.args.j known.if-j-eq0.is known.if-j-eq1.is _ (sym known.swap-swap.ensures.value) way in
+    (ap (λ z. z + c) known.n.is ∙ f, a)
+
+pub impl-Mesh-2-for-Grid-O-side-returns : impl-Mesh-2-for-Grid-O-side-returns-goal
+impl-Mesh-2-for-Grid-O-side-returns generics known =
+    let it = known.args.self.now in
+    let c = known.args.c in
+    let way : (known.args.j ≡ 2) × (not known.swap-swap.result ≡ false) ⊎ ¬ (known.args.j ≡ 2) × (known.swap-swap.result ≡ false) =
+          elim known.if-j-eq2.branch [
+          | inl w ↦ inl (w.if-j-eq2.is, sym w.ahead.is ∙ sym w.ahead-is ∙ known.if-ahead.is)
+          | inr w ↦ inr (w.if-j-eq2.is, sym w.ahead-is ∙ known.if-ahead.is)
+          ] in
+    let m_is : known.if-ring_x.m ≡ ends it.ring_x it.ny =
+          elim known.if-ring_x.branch [
+          | inl w ↦ w.m-is ∙ ap (λ b. ends b it.ny) (sym w.if-ring_x.is)
+          | inr w ↦ w.m-is ∙ ap (λ b. ends b it.ny) (sym w.if-ring_x.is)
+          ] in
+    let (face_is, away_is) = known.behind_across.ensures.value in
+    let (f, a) = behind_side (it.nx * it.ny) (ends it.ring_x it.ny) (along it.nx it.ring_x) (across it.nx (it.nx * it.ny) it.ring_y)
+          (generics.O-Order.swap it.order it.nx) c known.args.j known.if-j-eq0.is known.if-j-eq1.is _ (sym known.swap-swap.ensures.value) way in
+    ( face_is ∙ ap₂ (λ z m. behind_y z m (across it.nx z it.ring_y) c) known.n.is m_is ∙ f,
+      away_is ∙ ap (λ z. (across it.nx z it.ring_y).border c) known.n.is ∙ a )

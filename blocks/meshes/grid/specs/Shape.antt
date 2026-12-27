@@ -1,0 +1,98 @@
+-- The shape of a grid, from its two directions.
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌ as ◌*ℕ◌, ◌+◌ as ◌+ℕ◌, ◌-◌ as ◌-ℕ◌
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Rounds use real
+from RattleFloats.Value use IsFinite
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use rat, ◌≤◌
+from reals.Rational.Rat use nat
+from native.Bool use ltb
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none
+from Rattle.blocks1d_scheme.specs use neg_ieee
+from Rattle.blocks_grid.specs.Way use Way, across, along
+from Rattle.blocks_interfaces.specs use exact, mul_ieee, zero_f
+from Rattle.blocks_interfaces.specs.Exact.Mesh use Shape
+
+-- A table over all faces: n faces of the first direction, n faces of the second one, m end faces of the first one, and those of the second one
+abbrev pub pick : {A : Type 0} (n m : ℕ) (a b c d : ℕ → A) (f : ℕ) → A
+pick n m a b c d f =
+    cond (ltb f n) (a f)
+      (cond (ltb f (n +ℕ n)) (b (f -ℕ n)) (cond (ltb f (n +ℕ n +ℕ m)) (c (f -ℕ (n +ℕ n))) (d (f -ℕ (n +ℕ n +ℕ m)))))
+
+-- The number of the face behind cell c, in the first and in the second direction
+abbrev pub behind_x : (n : ℕ) (x : Way) → ℕ → ℕ
+behind_x n x c = cond (x.border c) (n +ℕ n +ℕ x.back c) (x.back c)
+
+abbrev pub behind_y : (n m : ℕ) (y : Way) → ℕ → ℕ
+behind_y n m y c = cond (y.border c) (n +ℕ n +ℕ m +ℕ y.back c) (n +ℕ y.back c)
+
+-- The sides of a cell: ahead and behind in the first direction, then ahead and behind in the second one, or the other way round
+-- if `swap c` is true
+unfoldable pub grid_face : (n m : ℕ) (x y : Way) (swap : ℕ → Bool) → (c j : ℕ) → ℕ
+grid_face n m x y swap c zero = c
+grid_face n m x y swap c (suc zero) = behind_x n x c
+grid_face n m x y swap c (suc (suc zero)) = cond (swap c) (behind_y n m y c) (n +ℕ c)
+grid_face n m x y swap c (suc (suc (suc j))) = cond (swap c) (n +ℕ c) (behind_y n m y c)
+
+unfoldable pub grid_away : (x y : Way) (swap : ℕ → Bool) → (c j : ℕ) → Bool
+grid_away x y swap c zero = true
+grid_away x y swap c (suc zero) = x.border c
+grid_away x y swap c (suc (suc zero)) = cond (swap c) (y.border c) true
+grid_away x y swap c (suc (suc (suc j))) = cond (swap c) true (y.border c)
+
+-- Two directions x and y on n cells, with m and k end faces. The areas are those of a face ahead of its cell; an end face has the
+-- areas `ex` and `ey`.
+abbrev pub crossed : (n m k : ℕ) (x y : Way) (ax ay ex ey : List Float) (measure : ℝ) (swap : ℕ → Bool) → Shape
+crossed n m k x y ax ay ex ey measure swap = record {
+  cells = n;
+  faces = n +ℕ n +ℕ m +ℕ k;
+  sides = 4;
+  owner = pick n m (λ i. i) (λ i. i) x.start y.start;
+  neighbor = pick n m x.next y.next (λ _. none) (λ _. none);
+  area = λ f. exact (pick n m (λ _. ax) (λ _. ay) (λ _. ex) (λ _. ey) f);
+  measure = λ _. measure;
+  face_at = grid_face n m x y swap;
+  away = grid_away x y swap;
+}
+
+-- ---- The grid of nx columns and ny rows, cells of width hx and height hy. Cell c is in column c % nx and row c / nx.
+
+abbrev pub minus_zero : Float
+minus_zero = Bits.of_bits binary64 9223372036854775808
+
+abbrev pub area_x : (hy : Float) → List Float
+area_x hy = hy ∷ minus_zero ∷ []
+
+abbrev pub area_y : (hx : Float) → List Float
+area_y hx = zero_f ∷ hx ∷ []
+
+abbrev pub end_x : (hy : Float) → List Float
+end_x hy = neg_ieee hy ∷ zero_f ∷ []
+
+abbrev pub end_y : (hx : Float) → List Float
+end_y hx = zero_f ∷ neg_ieee hx ∷ []
+
+abbrev pub ends : (ring : Bool) → ℕ → ℕ
+ends ring n = cond ring 0 n
+
+abbrev pub grid_area : (nx ny : ℕ) (ring_x : Bool) (hx hy : Float) → ℕ → List Float
+grid_area nx ny ring_x hx hy =
+    pick (nx *ℕ ny) (ends ring_x ny) (λ _. area_x hy) (λ _. area_y hx) (λ _. end_x hy) (λ _. end_y hx)
+
+abbrev pub grid : (nx ny : ℕ) (ring_x ring_y : Bool) (hx hy : Float) (swap : ℕ → Bool) → Shape
+grid nx ny ring_x ring_y hx hy swap =
+    crossed (nx *ℕ ny) (ends ring_x ny) (ends ring_y nx) (along nx ring_x) (across nx (nx *ℕ ny) ring_y)
+      (area_x hy) (area_y hx) (end_x hy) (end_y hx) (real (mul_ieee hx hy)) swap
+
+-- A width or a height: between 0 and 1
+abbrev pub UnitOk : Float → Type 0
+UnitOk h = IsFinite h × (rat (nat 0) ≤ real h) × (real h ≤ rat (nat 1))
+
+-- The larger one of the two
+abbrev pub longer : (hx hy : Float) → Float
+longer hx hy = cond (Compare.le hx hy) hy hx

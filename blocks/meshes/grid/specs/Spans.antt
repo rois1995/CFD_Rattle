@@ -1,0 +1,70 @@
+-- The larger one of the width and the height is not below the size of any area.
+from Prim.Native.Nat use ℕ
+from RattleFloats.Ieee use Float
+from RattleFloats.Proofs.Bounds use T_of_true
+from RattleFloats.Proofs.Compare use le_iff
+from RattleFloats.Proofs.Real use rat_mono, rat_reflects
+from RattleFloats.Rounds use real
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌
+from RattleFloats.Support.Numbers use T
+from RattleFloats.Value use val
+use RattleIeee.Compare as Compare
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, ◌+◌, ◌-◌, ◌≤◌
+from reals.Field.FieldLaws use ≤_of_<, ≤_of_not-lt
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Path use refl, subst, sym, ◌≡◌
+from Rattle.blocks_grid.specs.Ends use minus_real, neg_real, unit_size, zero_real
+from Rattle.blocks_grid.specs.Shape use UnitOk, area_x, area_y, end_x, end_y, longer, minus_zero, pick
+from Rattle.blocks1d_scheme.specs use neg_ieee
+from Rattle.blocks_interfaces.specs use Size, exact, span, zero_f
+from Rattle.blocks_interfaces.specs.Exact.Sum use total
+from Rattle.blocks_interfaces.specs.Rounding use small
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub not_above : (x y : Float) → UnitOk x → UnitOk y → Compare.le x y ≡ false → real y ≤ real x
+not_above x y x_in y_in is = ≤_of_not-lt (real y) (real x) λ less.
+    subst T is ((le_iff x y x_in.0 y_in.0).1 (rat_reflects _ _ (≤_of_< _ _ less)))
+
+most : (hx hy : Float) → UnitOk hx → UnitOk hy → (b : Bool) → Compare.le hx hy ≡ b
+    → Size 1024 (cond b hy hx) × (real hx ≤ real (cond b hy hx)) × (real hy ≤ real (cond b hy hx))
+most hx hy hx_in hy_in true is =
+    ( wide hy hy_in, rat_mono _ _ ((le_iff hx hy hx_in.0 hy_in.0).0 (T_of_true _ is)), RS.lin tt (reify RS.atom) unfold RS.follows in tt )
+  where
+    wide : (h : Float) → UnitOk h → Size 1024 h
+    wide h (h_fin, low, high) = (h_fin, RS.lin low (reify RS.atom) unfold RS.follows in tt, RS.lin high (reify RS.atom) unfold RS.follows in tt)
+most hx hy hx_in hy_in false is =
+    ( (hx_in.0, RS.lin hx_in.1 (reify RS.atom) unfold RS.follows in tt, RS.lin hx_in.2 (reify RS.atom) unfold RS.follows in tt),
+      RS.lin tt (reify RS.atom) unfold RS.follows in tt, not_above hx hy hx_in hy_in is )
+
+-- The size of an area with one component between -h and h, and one that is 0
+two : (x y : Float) (p q e : ℝ) → Real.abs (real x) ≤ p → Real.abs (real y) ≤ q → p + q ≤ e → span 2 (exact (x ∷ y ∷ [])) ≤ e
+unfolding total
+two x y p q e x_in y_in sum = RS.lin (x_in & y_in & sum) (reify RS.atom) unfold RS.follows in tt
+
+none : (x : Float) → real x ≡ 𝟘 → Real.abs (real x) ≤ 𝟘
+none x is = small _ _ (RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt)
+
+own : (h : Float) → UnitOk h → Real.abs (real h) ≤ real h
+own h (_, low, _) = small _ _ (RS.lin low (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+
+turned : (h : Float) → UnitOk h → Real.abs (real (neg_ieee h)) ≤ real h
+turned h (h_fin, low, _) =
+    let is = (neg_real h h_fin).1 in
+    small _ _ (RS.lin (RS.of_≡ is & low) (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ is & low) (reify RS.atom) unfold RS.follows in tt)
+
+pub longer_covers : (n m : ℕ) (hx hy : Float) → UnitOk hx → UnitOk hy → (f : ℕ)
+    → Size 1024 (longer hx hy) × (span 2 (exact (pick n m (λ _. area_x hy) (λ _. area_y hx) (λ _. end_x hy) (λ _. end_y hx) f)) ≤ real (longer hx hy))
+longer_covers n m hx hy hx_in hy_in f =
+    let (size, x_le, y_le) = most hx hy hx_in hy_in _ refl in (size, go x_le y_le _ _ _)
+  where
+    go : real hx ≤ real (longer hx hy) → real hy ≤ real (longer hx hy) → (a b c : Bool)
+        → span 2 (exact (cond a (area_x hy) (cond b (area_y hx) (cond c (end_x hy) (end_y hx))))) ≤ real (longer hx hy)
+    go x_le y_le true _ _ = two _ _ _ _ _ (own hy hy_in) (none _ minus_real) (RS.lin y_le (reify RS.atom) unfold RS.follows in tt)
+    go x_le y_le false true _ = two _ _ _ _ _ (none _ zero_real) (own hx hx_in) (RS.lin x_le (reify RS.atom) unfold RS.follows in tt)
+    go x_le y_le false false true = two _ _ _ _ _ (turned hy hy_in) (none _ zero_real) (RS.lin y_le (reify RS.atom) unfold RS.follows in tt)
+    go x_le y_le false false false = two _ _ _ _ _ (none _ zero_real) (turned hx hx_in) (RS.lin x_le (reify RS.atom) unfold RS.follows in tt)

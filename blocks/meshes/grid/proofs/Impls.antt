@@ -1,0 +1,60 @@
+-- The laws of the grid.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌*◌, ◌≤◌
+use native.Nat as Nat
+from std.Bool use Bool, cond, false, true
+from std.Path use refl, ◌≡◌
+from Rattle.blocks_grid.crate.declarations {𝓁} use Order-Members
+from Rattle.blocks_grid.specs use GridOk, exact, grid, grid_area, longer, mul_ieee, quotient_ieee
+from Rattle.blocks_grid.specs.Ends use areas_ok, ends_x, ends_y
+from Rattle.blocks_grid.specs.Lemmas use crossed_count, crossed_mesh
+from Rattle.blocks_grid.specs.WayLemmas use column_laws, row_laws
+from Rattle.blocks_grid.specs.Spans use longer_covers
+from Rattle.blocks_grid.types use Grid
+from Rattle.blocks_interfaces.specs use AreaOk, MeasureIs, MeshContract, Shape, SidesCount, SpanIs, UpdateNear, area_of
+from Rattle.blocks_line.specs.Lemmas use width_pos
+from Rattle.blocks_line.specs.Update use quotient_near, width_fine
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- A row is not longer than the whole grid
+fits : (nx ny : ℕ) → 1 ≤ ny → nx ≤ nx * ny
+fits nx ny some_y = omega (Nat.mul-le-mul_right nx some_y, Nat.mul_comm nx ny)
+
+mod _ (O : Type 0) (O-Order : Order-Members O) where
+  abbrev Ok : Grid O → Type 0
+  Ok it = GridOk it.nx it.ny it.hx it.hy
+
+  abbrev shape_of : Grid O → Shape
+  shape_of it = grid it.nx it.ny it.ring_x it.ring_y it.hx it.hy (λ c. O-Order.swap it.order it.nx c)
+
+  pub impl-Mesh-2-for-Grid-O-mesh : (it : Grid O) → Ok it → MeshContract (shape_of it)
+  impl-Mesh-2-for-Grid-O-mesh it (some_x, _, some_y, _, hx_in, hy_in, v_in) =
+      crossed_mesh _ _ _ _ _ _ _ _ _ _ _ (row_laws it.nx it.ny it.ring_x some_x)
+        (column_laws it.nx (it.nx * it.ny) it.ring_y some_x (fits it.nx it.ny some_y)) (width_pos _ v_in) (ends_x it.hy hy_in) (ends_y it.hx hx_in)
+
+  pub impl-Mesh-2-for-Grid-O-count : (it : Grid O) → Ok it → SidesCount (shape_of it)
+  impl-Mesh-2-for-Grid-O-count it (some_x, _, some_y, _, _, _, _) =
+      crossed_count _ _ _ _ _ _ _ _ _ _ _ (row_laws it.nx it.ny it.ring_x some_x)
+        (column_laws it.nx (it.nx * it.ny) it.ring_y some_x (fits it.nx it.ny some_y))
+
+  pub impl-Mesh-2-for-Grid-O-few : (it : Grid O) → Ok it → 4 ≤ 8
+  impl-Mesh-2-for-Grid-O-few it _ = omega tt
+
+  pub impl-Mesh-2-for-Grid-O-area_is : (it : Grid O) (f : ℕ)
+      → area_of (shape_of it) f ≡ exact (grid_area it.nx it.ny it.ring_x it.hx it.hy f)
+  impl-Mesh-2-for-Grid-O-area_is it f = refl
+
+  pub impl-Mesh-2-for-Grid-O-area_ok : (it : Grid O) (f : ℕ) → Ok it → AreaOk 2 (grid_area it.nx it.ny it.ring_x it.hx it.hy f)
+  impl-Mesh-2-for-Grid-O-area_ok it f (_, _, _, _, hx_in, hy_in, _) = areas_ok _ _ it.hx it.hy hx_in hy_in f
+
+  pub impl-NearMesh-2-for-Grid-O-near : (it : Grid O) → Ok it
+      → UpdateNear (shape_of it) (λ dt _ u out. quotient_ieee (mul_ieee it.hx it.hy) dt u out)
+  impl-NearMesh-2-for-Grid-O-near it (_, _, _, _, _, _, v_in) dt c u out c_in = quotient_near (mul_ieee it.hx it.hy) v_in dt u out
+
+  pub impl-NearMesh-2-for-Grid-O-measure_is : (it : Grid O) → Ok it → MeasureIs (shape_of it) (λ _. mul_ieee it.hx it.hy)
+  impl-NearMesh-2-for-Grid-O-measure_is it (_, _, _, _, _, _, v_in) c c_in =
+      let (size, low) = width_fine _ v_in in (size, refl, low)
+
+  pub impl-NearMesh-2-for-Grid-O-span_is : (it : Grid O) → Ok it → SpanIs 2 (shape_of it) (λ _. longer it.hx it.hy)
+  impl-NearMesh-2-for-Grid-O-span_is it (_, _, _, _, hx_in, hy_in, _) f _ = longer_covers _ _ it.hx it.hy hx_in hy_in f

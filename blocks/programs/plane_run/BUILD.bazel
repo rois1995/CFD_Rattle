@@ -1,0 +1,25 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "blocks_plane_run",
+    fallback = False,
+    o3 = True,
+    deps = [
+        "//blocks/boundaries:blocks_boundaries",
+        "//blocks/cases2:blocks_cases2",
+        "//blocks/clocks:blocks_clocks",
+        "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/march:blocks_march",
+        "//blocks/meshes/grid:blocks_grid",
+        "//blocks/methods:blocks_methods",
+        "//blocks/models/burgers2:blocks_burgers2",
+        "//blocks/rates:blocks_rates",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/unlimited:blocks1d_unlimited",
+        "@rattle//library/std",
+    ],
+)

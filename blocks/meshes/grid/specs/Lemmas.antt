@@ -1,0 +1,302 @@
+-- Two directions with their laws make a mesh with its laws.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌, ◌+◌ as ◌+ℕ◌, ◌-◌ as ◌-ℕ◌
+use native.Nat as Nat
+from native.Bool use ltb
+from std.Logic use inl, inr, ◌⊎◌
+from RattleFloats.Ieee use Float
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Rounds use real
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌+◌, ◌-◌, ◌<◌
+from std.Bool use Bool, cond, false, true, true≢false
+from std.List use List
+from std.Option use Option, none, some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_grid.specs.Shape use behind_x, behind_y, crossed, grid_away, grid_face, pick
+from Rattle.blocks_grid.specs.Way use Way, WayLaws
+from Rattle.blocks_grid.specs.WayLemmas use below, no, not_some, yes
+from Rattle.blocks_interfaces.specs use exact
+from Rattle.blocks_interfaces.specs.Exact.Mesh use MeshContract, Shape, SidesCount, Touches, is_cell, only, orient, same, scatter
+from Rattle.blocks_interfaces.specs.Exact.Pick use not_true, same_is, same_refl, total_minus, total_none, total_pick
+from Rattle.blocks_interfaces.specs.Exact.Sum use total, total_same
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- ---- The four parts of a table over the faces
+
+mod _ {A : Type 0} (n m : ℕ) (a b c d : ℕ → A) where
+  pub pick_a : (i : ℕ) → i <ℕ n → pick n m a b c d i ≡ a i
+  pick_a i lt = yes _ _ _ _ lt
+
+  pub pick_b : (i : ℕ) → i <ℕ n → pick n m a b c d (n +ℕ i) ≡ b i
+  pick_b i lt = no (n +ℕ i) n _ _ (omega tt) ∙ yes (n +ℕ i) (n +ℕ n) _ _ (omega lt) ∙ ap b (omega tt)
+
+  pub pick_c : (i : ℕ) → i <ℕ m → pick n m a b c d (n +ℕ n +ℕ i) ≡ c i
+  pick_c i lt =
+      no (n +ℕ n +ℕ i) n _ _ (omega tt) ∙ no (n +ℕ n +ℕ i) (n +ℕ n) _ _ (omega tt) ∙ yes (n +ℕ n +ℕ i) (n +ℕ n +ℕ m) _ _ (omega lt)
+      ∙ ap c (omega tt)
+
+  pub pick_d : (i : ℕ) → pick n m a b c d (n +ℕ n +ℕ m +ℕ i) ≡ d i
+  pick_d i =
+      no (n +ℕ n +ℕ m +ℕ i) n _ _ (omega tt) ∙ no (n +ℕ n +ℕ m +ℕ i) (n +ℕ n) _ _ (omega tt) ∙ no (n +ℕ n +ℕ m +ℕ i) (n +ℕ n +ℕ m) _ _ (omega tt)
+      ∙ ap d (omega tt)
+
+-- A statement about every face, from the four parts
+pub each_part : (P : ℕ → Type 0) (n m k : ℕ)
+    → ((i : ℕ) → i <ℕ n → P i) → ((i : ℕ) → i <ℕ n → P (n +ℕ i)) → ((i : ℕ) → i <ℕ m → P (n +ℕ n +ℕ i))
+    → ((i : ℕ) → i <ℕ k → P (n +ℕ n +ℕ m +ℕ i)) → (f : ℕ) → f <ℕ n +ℕ n +ℕ m +ℕ k → P f
+each_part P n m k p1 p2 p3 p4 f f_in = elim (split f n) [
+  | inl lt ↦ p1 f lt
+  | inr ge ↦
+      elim (split f (n +ℕ n)) [
+      | inl lt ↦ subst P {x = n +ℕ (f -ℕ n)} {y = f} (omega ge) (p2 (f -ℕ n) (omega (ge, lt)))
+      | inr ge ↦
+          elim (split f (n +ℕ n +ℕ m)) [
+          | inl lt ↦ subst P {x = n +ℕ n +ℕ (f -ℕ (n +ℕ n))} {y = f} (omega ge) (p3 (f -ℕ (n +ℕ n)) (omega (ge, lt)))
+          | inr ge ↦ subst P {x = n +ℕ n +ℕ m +ℕ (f -ℕ (n +ℕ n +ℕ m))} {y = f} (omega ge) (p4 (f -ℕ (n +ℕ n +ℕ m)) (omega (ge, f_in)))
+          ]
+      ]
+  ]
+  where
+    split : (a b : ℕ) → (a <ℕ b) ⊎ (b ≤ℕ a)
+    split a b = elim (below a b) [
+      | inl (lt, _) ↦ inl lt
+      | inr (ge, _) ↦ inr ge
+      ]
+
+pub total_split : (a b : ℕ) (q : ℕ → ℝ) → total (a +ℕ b) q ≡ total a q + total b (λ i. q (a +ℕ i))
+unfolding total
+total_split a zero q = ap (λ z. total z q) {x = a +ℕ 0} {y = a} (omega tt) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+total_split a (suc b) q =
+    ap (λ z. total z q) {x = a +ℕ suc b} {y = suc (a +ℕ b)} (omega tt)
+    ∙ ap (λ z. z + q (a +ℕ b)) (total_split a b q) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+-- ---- The faces of one direction count for cell c: the one ahead of it, and the one behind it
+
+mod _ (n m : ℕ) (w : Way) (laws : WayLaws n m w) where
+  is_cell_is : (o : Option ℕ) (c : ℕ) → is_cell o c ≡ true → o ≡ some c
+  unfolding is_cell
+  is_cell_is none c e = absurd (true≢false (sym e))
+  is_cell_is (some a) c e = ap some (same_is a c e)
+
+  is_cell_at : (c : ℕ) → is_cell (some c) c ≡ true
+  unfolding is_cell
+  is_cell_at c = same_refl c
+
+  own : (c : ℕ) (z : ℕ → ℝ) → c <ℕ n → total n (λ f. only (same f c) (z f)) ≡ z c
+  own c z c_in = total_pick n c (λ f. same f c) z c_in (same_refl c) (λ f _ e. same_is f c e)
+
+  nothing : (c k : ℕ) (z : ℕ → ℝ) → total k (λ g. only (is_cell none c) (z g)) ≡ 𝟘
+  unfolding is_cell
+  nothing c k z = total_none k (λ _. false) z (λ _ _. refl)
+
+  -- z are the values on the faces, e those on the end faces
+  pub one_way : (c : ℕ) (z e : ℕ → ℝ) → c <ℕ n → (b : Bool) → w.border c ≡ b
+      → total n (λ f. only (same f c) (z f) - only (is_cell (w.next f) c) (z f))
+          + total m (λ g. only (same (w.start g) c) (e g) - only (is_cell none c) (e g))
+        ≡ z c + orient b (cond b (e (w.back c)) (z (w.back c)))
+  unfolding orient
+  one_way c z e c_in false is =
+      let (back_lt, back_is) = laws.back_in c c_in is in
+      ap₂ ◌+◌
+        (total_minus n _ _ ∙ ap₂ ◌-◌ (own c z c_in)
+          (total_pick n (w.back c) (λ f. is_cell (w.next f) c) z back_lt (ap (λ o. is_cell o c) back_is ∙ is_cell_at c)
+            (λ f f_in t. (laws.back_only f c f_in (is_cell_is _ c t)).0)))
+        (total_minus m _ _ ∙ ap₂ ◌-◌
+          (total_none m (λ g. same (w.start g) c) e (λ g g_in. not_true _ λ t. true≢false (sym (laws.end_only g c g_in (same_is _ c t)).1 ∙ is)))
+          (nothing c m e))
+      ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+  one_way c z e c_in true is =
+      let (back_lt, back_is) = laws.end_in c c_in is in
+      ap₂ ◌+◌
+        (total_minus n _ _ ∙ ap₂ ◌-◌ (own c z c_in)
+          (total_none n (λ f. is_cell (w.next f) c) z
+            (λ f f_in. not_true _ λ t. true≢false (sym is ∙ (laws.back_only f c f_in (is_cell_is _ c t)).1))))
+        (total_minus m _ _ ∙ ap₂ ◌-◌
+          (total_pick m (w.back c) (λ g. same (w.start g) c) e back_lt (ap (λ z. same z c) back_is ∙ same_refl c)
+            (λ g g_in t. (laws.end_only g c g_in (same_is _ c t)).0))
+          (nothing c m e))
+      ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+-- ---- The mesh
+
+mod _ (n m k : ℕ) (x y : Way) (ax ay ex ey : List Float) (measure : ℝ) (swap : ℕ → Bool)
+    (x_laws : WayLaws n m x) (y_laws : WayLaws n k y) where
+  abbrev s : Shape
+  s = crossed n m k x y ax ay ex ey measure swap
+
+  -- The tables of owners, neighbours and areas, in the four parts
+  own_x : (c : ℕ) → c <ℕ n → s.owner c ≡ c
+  own_x = pick_a n m (λ i. i) (λ i. i) x.start y.start
+
+  own_y : (c : ℕ) → c <ℕ n → s.owner (n +ℕ c) ≡ c
+  own_y = pick_b n m (λ i. i) (λ i. i) x.start y.start
+
+  own_ex : (i : ℕ) → i <ℕ m → s.owner (n +ℕ n +ℕ i) ≡ x.start i
+  own_ex = pick_c n m (λ i. i) (λ i. i) x.start y.start
+
+  own_ey : (i : ℕ) → s.owner (n +ℕ n +ℕ m +ℕ i) ≡ y.start i
+  own_ey = pick_d n m (λ i. i) (λ i. i) x.start y.start
+
+  next_x : (c : ℕ) → c <ℕ n → s.neighbor c ≡ x.next c
+  next_x = pick_a n m x.next y.next (λ _. none) (λ _. none)
+
+  next_y : (c : ℕ) → c <ℕ n → s.neighbor (n +ℕ c) ≡ y.next c
+  next_y = pick_b n m x.next y.next (λ _. none) (λ _. none)
+
+  next_ex : (i : ℕ) → i <ℕ m → s.neighbor (n +ℕ n +ℕ i) ≡ none
+  next_ex = pick_c n m x.next y.next (λ _. none) (λ _. none)
+
+  next_ey : (i : ℕ) → s.neighbor (n +ℕ n +ℕ m +ℕ i) ≡ none
+  next_ey = pick_d n m x.next y.next (λ _. none) (λ _. none)
+
+  abbrev faces : ℕ → List Float
+  faces = pick n m (λ _. ax) (λ _. ay) (λ _. ex) (λ _. ey)
+
+  face_x : (c : ℕ) → c <ℕ n → faces c ≡ ax
+  face_x = pick_a n m (λ _. ax) (λ _. ay) (λ _. ex) (λ _. ey)
+
+  face_y : (c : ℕ) → c <ℕ n → faces (n +ℕ c) ≡ ay
+  face_y = pick_b n m (λ _. ax) (λ _. ay) (λ _. ex) (λ _. ey)
+
+  face_ex : (i : ℕ) → i <ℕ m → faces (n +ℕ n +ℕ i) ≡ ex
+  face_ex = pick_c n m (λ _. ax) (λ _. ay) (λ _. ex) (λ _. ey)
+
+  face_ey : (i : ℕ) → faces (n +ℕ n +ℕ m +ℕ i) ≡ ey
+  face_ey = pick_d n m (λ _. ax) (λ _. ay) (λ _. ex) (λ _. ey)
+
+  -- Side by side: is the face behind c a face of the mesh, and does it touch c
+  touch_x : (c : ℕ) → c <ℕ n → (b : Bool) → x.border c ≡ b
+      → (cond b (n +ℕ n +ℕ x.back c) (x.back c) <ℕ s.faces) × Touches s b c (cond b (n +ℕ n +ℕ x.back c) (x.back c))
+  unfolding Touches
+  touch_x c c_in false is =
+      let (lt, e) = x_laws.back_in c c_in is in (omega lt, next_x _ lt ∙ e)
+  touch_x c c_in true is =
+      let (lt, e) = x_laws.end_in c c_in is in (omega lt, own_ex _ lt ∙ e)
+
+  touch_y : (c : ℕ) → c <ℕ n → (b : Bool) → y.border c ≡ b
+      → (cond b (n +ℕ n +ℕ m +ℕ y.back c) (n +ℕ y.back c) <ℕ s.faces) × Touches s b c (cond b (n +ℕ n +ℕ m +ℕ y.back c) (n +ℕ y.back c))
+  unfolding Touches
+  touch_y c c_in false is =
+      let (lt, e) = y_laws.back_in c c_in is in (omega lt, next_y _ lt ∙ e)
+  touch_y c c_in true is =
+      let (lt, e) = y_laws.end_in c c_in is in (omega lt, own_ey _ ∙ e)
+
+  -- The four sides of c, one after the other; q gives a number for a side
+  pub four : (q : Bool → ℕ → ℝ) (c : ℕ)
+      → total 4 (λ j. q (grid_away x y swap c j) (grid_face n m x y swap c j))
+        ≡ q true c + q (x.border c) (behind_x n x c) + (q true (n +ℕ c) + q (y.border c) (behind_y n m y c))
+  unfolding total grid_away grid_face
+  four q c = go (swap c)
+    where
+      go : (b : Bool)
+          → 𝟘 + q true c + q (x.border c) (behind_x n x c) + q (cond b (y.border c) true) (cond b (behind_y n m y c) (n +ℕ c))
+              + q (cond b true (y.border c)) (cond b (n +ℕ c) (behind_y n m y c))
+            ≡ q true c + q (x.border c) (behind_x n x c) + (q true (n +ℕ c) + q (y.border c) (behind_y n m y c))
+      go false = RS.ring (reify RS.atom) unfold RS.alike in tt
+      go true = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+  mod _ (positive : 𝟘 < measure) (x_ends : (d : ℕ) → exact ex d ≡ 𝟘 - exact ax d) (y_ends : (d : ℕ) → exact ey d ≡ 𝟘 - exact ay d) where
+    pub closed_x : (c d : ℕ) → c <ℕ n → (b : Bool) → x.border c ≡ b
+        → orient true (s.area c d) + orient b (s.area (cond b (n +ℕ n +ℕ x.back c) (x.back c)) d) ≡ 𝟘
+    unfolding orient
+    closed_x c d c_in false is =
+        ap₂ (λ p q. exact p d + (𝟘 - exact q d)) (face_x c c_in) (face_x _ (x_laws.back_in c c_in is).0)
+        ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+    closed_x c d c_in true is =
+        ap₂ (λ p q. exact p d + exact q d) (face_x c c_in) (face_ex _ (x_laws.end_in c c_in is).0)
+        ∙ ap (λ z. exact ax d + z) (x_ends d) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+    pub closed_y : (c d : ℕ) → c <ℕ n → (b : Bool) → y.border c ≡ b
+        → orient true (s.area (n +ℕ c) d) + orient b (s.area (cond b (n +ℕ n +ℕ m +ℕ y.back c) (n +ℕ y.back c)) d) ≡ 𝟘
+    unfolding orient
+    closed_y c d c_in false is =
+        ap₂ (λ p q. exact p d + (𝟘 - exact q d)) (face_y c c_in) (face_y _ (y_laws.back_in c c_in is).0)
+        ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+    closed_y c d c_in true is =
+        ap₂ (λ p q. exact p d + exact q d) (face_y c c_in) (face_ey _)
+        ∙ ap (λ z. exact ay d + z) (y_ends d) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+    pub crossed_mesh : MeshContract s
+    unfolding Touches grid_face grid_away
+    crossed_mesh = record {
+      positive = λ _ _. positive;
+      closed = λ c d c_in.
+        four (λ b f. orient b (s.area f d)) c ∙ ap₂ ◌+◌ (closed_x c d c_in _ refl) (closed_y c d c_in _ refl)
+        ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt);
+      owner_in = each_part (λ f. s.owner f <ℕ n) n m k
+        (λ i lt. subst (λ z. z <ℕ n) (sym (own_x i lt)) lt)
+        (λ i lt. subst (λ z. z <ℕ n) (sym (own_y i lt)) lt)
+        (λ i lt. subst (λ z. z <ℕ n) (sym (own_ex i lt)) (x_laws.start_in i lt))
+        (λ i lt. subst (λ z. z <ℕ n) (sym (own_ey i)) (y_laws.start_in i lt));
+      neighbor_in = λ f c f_in.
+        each_part (λ f. s.neighbor f ≡ some c → c <ℕ n) n m k
+          (λ i lt e. x_laws.next_in i c lt (sym (next_x i lt) ∙ e))
+          (λ i lt e. y_laws.next_in i c lt (sym (next_y i lt) ∙ e))
+          (λ i lt e. not_some c (sym (next_ex i lt) ∙ e))
+          (λ i lt e. not_some c (sym (next_ey i) ∙ e)) f f_in;
+      hit = hit;
+    }
+      where
+        Hit : Bool → ℕ → ℕ → Type 0
+        Hit b f c = (f <ℕ s.faces) × Touches s b c f
+
+        ahead_x : (c : ℕ) → c <ℕ n → (c <ℕ s.faces) × Touches s true c c
+        ahead_x c c_in = (omega c_in, own_x c c_in)
+
+        ahead_y : (c : ℕ) → c <ℕ n → (n +ℕ c <ℕ s.faces) × Touches s true c (n +ℕ c)
+        ahead_y c c_in = (omega c_in, own_y c c_in)
+
+        third : (c : ℕ) → c <ℕ n → (b : Bool)
+            → (cond b (behind_y n m y c) (n +ℕ c) <ℕ s.faces) × Touches s (cond b (y.border c) true) c (cond b (behind_y n m y c) (n +ℕ c))
+        third c c_in false = ahead_y c c_in
+        third c c_in true = touch_y c c_in _ refl
+
+        fourth : (c : ℕ) → c <ℕ n → (b : Bool)
+            → (cond b (n +ℕ c) (behind_y n m y c) <ℕ s.faces) × Touches s (cond b true (y.border c)) c (cond b (n +ℕ c) (behind_y n m y c))
+        fourth c c_in false = touch_y c c_in _ refl
+        fourth c c_in true = ahead_y c c_in
+
+        hit : (c j : ℕ) → c <ℕ n → j <ℕ 4
+            → (grid_face n m x y swap c j <ℕ s.faces) × Touches s (grid_away x y swap c j) c (grid_face n m x y swap c j)
+        hit c zero c_in _ = ahead_x c c_in
+        hit c (suc zero) c_in _ = touch_x c c_in _ refl
+        hit c (suc (suc zero)) c_in _ = third c c_in (swap c)
+        hit c (suc (suc (suc j))) c_in _ = fourth c c_in (swap c)
+
+  pub crossed_count : SidesCount s
+  unfolding orient
+  crossed_count = record { counted = count; }
+    where
+      -- What face f does to cell c
+      does : (c : ℕ) (z : ℕ → ℝ) (o : ℕ) (e : Option ℕ) (f : ℕ) → ℝ
+      does c z o e f = only (same o c) (z f) - only (is_cell e c) (z f)
+
+      tidy : (c : ℕ) (z : ℕ → ℝ) → (b : Bool) (u v : ℕ) → orient b (cond b (z u) (z v)) ≡ orient b (z (cond b u v))
+      tidy c z false u v = refl
+      tidy c z true u v = refl
+
+      count : (c : ℕ) (z : ℕ → ℝ) → c <ℕ n → total 4 (λ j. orient (grid_away x y swap c j) (z (grid_face n m x y swap c j))) ≡ scatter s c z
+      count c z c_in =
+          let q : ℕ → ℝ = λ f. does c z (s.owner f) (s.neighbor f) f in
+          let parts : total (n +ℕ n +ℕ m +ℕ k) q
+                ≡ total n q + total n (λ i. q (n +ℕ i)) + total m (λ i. q (n +ℕ n +ℕ i)) + total k (λ i. q (n +ℕ n +ℕ m +ℕ i)) =
+                total_split (n +ℕ n +ℕ m) k q
+                ∙ ap (λ t. t + total k (λ i. q (n +ℕ n +ℕ m +ℕ i)))
+                    (total_split (n +ℕ n) m q ∙ ap (λ t. t + total m (λ i. q (n +ℕ n +ℕ i))) (total_split n n q)) in
+          let p1 = total_same n q (λ i. does c z i (x.next i) i)
+                (λ i lt. ap₂ (λ o e. does c z o e i) (own_x i lt) (next_x i lt)) in
+          let p2 = total_same n (λ i. q (n +ℕ i)) (λ i. does c z i (y.next i) (n +ℕ i))
+                (λ i lt. ap₂ (λ o e. does c z o e (n +ℕ i)) (own_y i lt) (next_y i lt)) in
+          let p3 = total_same m (λ i. q (n +ℕ n +ℕ i)) (λ i. does c z (x.start i) none (n +ℕ n +ℕ i))
+                (λ i lt. ap₂ (λ o e. does c z o e (n +ℕ n +ℕ i)) (own_ex i lt) (next_ex i lt)) in
+          let p4 = total_same k (λ i. q (n +ℕ n +ℕ m +ℕ i)) (λ i. does c z (y.start i) none (n +ℕ n +ℕ m +ℕ i))
+                (λ i lt. ap₂ (λ o e. does c z o e (n +ℕ n +ℕ m +ℕ i)) (own_ey i) (next_ey i)) in
+          let in_x = one_way n m x x_laws c z (λ i. z (n +ℕ n +ℕ i)) c_in _ refl ∙ ap (λ t. z c + t) (tidy c z (x.border c) _ _) in
+          let in_y = one_way n k y y_laws c (λ i. z (n +ℕ i)) (λ i. z (n +ℕ n +ℕ m +ℕ i)) c_in _ refl
+                ∙ ap (λ t. z (n +ℕ c) + t) (tidy c z (y.border c) _ _) in
+          four (λ b f. orient b (z f)) c
+          ∙ ap₂ ◌+◌ (sym in_x) (sym in_y)
+          ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+          ∙ sym (parts ∙ ap₂ ◌+◌ (ap₂ ◌+◌ (ap₂ ◌+◌ p1 p2) p3) p4)

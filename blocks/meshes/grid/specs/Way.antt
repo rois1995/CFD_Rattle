@@ -1,0 +1,41 @@
+-- One direction of a grid: for each cell the next cell and the face behind it. An open side has end faces.
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌ as ◌*ℕ◌, ◌+◌ as ◌+ℕ◌, ◌-◌ as ◌-ℕ◌, ◌<◌ as ◌<ℕ◌, ◌/◌, ◌%◌
+from native.Bool use ltb
+from std.Bool use Bool, cond, false, true
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+-- Face f of the direction is between cell f and `next f`. If `border c` is false, face `back c` is the face behind cell c.
+-- If `border c` is true, the cell is on the border and `back c` is the number of its end face. `start g` is the cell of end face g.
+pub record Way : Type 0 where
+  pub next : ℕ → Option ℕ
+  pub back : ℕ → ℕ
+  pub border : ℕ → Bool
+  pub start : ℕ → ℕ
+
+-- The laws, for n cells and m end faces
+pub record WayLaws (n m : ℕ) (w : Way) : Type 0 where
+  pub next_in : (f c : ℕ) → f <ℕ n → w.next f ≡ some c → c <ℕ n
+  pub back_in : (c : ℕ) → c <ℕ n → w.border c ≡ false → (w.back c <ℕ n) × (w.next (w.back c) ≡ some c)
+  pub back_only : (f c : ℕ) → f <ℕ n → w.next f ≡ some c → (f ≡ w.back c) × (w.border c ≡ false)
+  pub end_in : (c : ℕ) → c <ℕ n → w.border c ≡ true → (w.back c <ℕ m) × (w.start (w.back c) ≡ c)
+  pub end_only : (g c : ℕ) → g <ℕ m → w.start g ≡ c → (g ≡ w.back c) × (w.border c ≡ true)
+  pub start_in : (g : ℕ) → g <ℕ m → w.start g <ℕ n
+
+-- Along a row: cells c and c + 1. A row has nx cells.
+abbrev pub along : (nx : ℕ) (ring : Bool) → Way
+along nx ring = record {
+  next = λ f. cond (ltb (suc (f % nx)) nx) (some (suc f)) (cond ring (some (suc f -ℕ nx)) none);
+  back = λ c. cond (ltb 0 (c % nx)) (c -ℕ 1) (cond ring (c +ℕ nx -ℕ 1) (c / nx));
+  border = λ c. cond (ltb 0 (c % nx)) false (cond ring false true);
+  start = λ g. g *ℕ nx;
+}
+
+-- From row to row: cells c and c + nx, for n cells in all
+abbrev pub across : (nx n : ℕ) (ring : Bool) → Way
+across nx n ring = record {
+  next = λ f. cond (ltb (f +ℕ nx) n) (some (f +ℕ nx)) (cond ring (some (f +ℕ nx -ℕ n)) none);
+  back = λ c. cond (ltb c nx) (cond ring (c +ℕ n -ℕ nx) c) (c -ℕ nx);
+  border = λ c. cond (ltb c nx) (cond ring false true) false;
+  start = λ g. g;
+}

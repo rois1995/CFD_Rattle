@@ -1,0 +1,249 @@
+-- The two directions of a grid have the laws of a direction.
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌/◌, ◌%◌
+use native.Nat as Nat
+from native.Bool use ltb, ltb-eq-false_iff, ltb-eq-true_iff
+from std.Bool use Bool, cond, false, true, true≢false
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_grid.specs.Way use Way, WayLaws, across, along
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+some_is : (a b : ℕ) → some a ≡ some b → a ≡ b
+some_is a b e = grind e
+
+pub not_some : (b : ℕ) → {A : Type 0} → none ≡ some b → A
+not_some b e = absurd (grind e)
+
+-- Both cases of a test
+pub below : (a b : ℕ) → (a < b) × (ltb a b ≡ true) ⊎ (b ≤ a) × (ltb a b ≡ false)
+below a b = go (ltb a b) refl
+  where
+    go : (t : Bool) → ltb a b ≡ t → (a < b) × (ltb a b ≡ true) ⊎ (b ≤ a) × (ltb a b ≡ false)
+    go true e = inl ((ltb-eq-true_iff a b).0 e, e)
+    go false e = inr ((ltb-eq-false_iff a b).0 e, e)
+
+pub yes : {A : Type 0} (a b : ℕ) (x y : A) → a < b → cond (ltb a b) x y ≡ x
+yes a b x y lt = ap (λ z. cond z x y) ((ltb-eq-true_iff a b).1 lt)
+
+pub no : {A : Type 0} (a b : ℕ) (x y : A) → b ≤ a → cond (ltb a b) x y ≡ y
+no a b x y ge = ap (λ z. cond z x y) ((ltb-eq-false_iff a b).1 ge)
+
+-- ---- Rows
+
+mod _ (nx : ℕ) (some_x : 1 ≤ nx) where
+  col_in : (c : ℕ) → c % nx < nx
+  col_in c = Nat.mod-lt c (omega some_x)
+
+  -- The column of the cell after c
+  after_mid : (c : ℕ) → suc (c % nx) < nx → suc c % nx ≡ suc (c % nx)
+  after_mid c lt = Nat.suc-mod c nx ∙ Nat.mod-eq_of_lt lt
+
+  after_end : (c : ℕ) → nx ≤ suc (c % nx) → suc c % nx ≡ 0
+  after_end c ge =
+      let is : suc (c % nx) ≡ nx = omega (ge, col_in c) in
+      Nat.suc-mod c nx ∙ ap (λ z. z % nx) is ∙ Nat.mod_self nx
+
+  before : (c : ℕ) → 0 < suc c % nx → (suc (c % nx) < nx) × (suc c % nx ≡ suc (c % nx))
+  before c pos = elim (below (suc (c % nx)) nx) [
+    | inl (lt, _) ↦ (lt, after_mid c lt)
+    | inr (ge, _) ↦ absurd (omega (pos, after_end c ge))
+    ]
+
+  -- The last cell of the row of a first cell c
+  last_col : (c : ℕ) → c % nx ≡ 0 → (c + (nx - 1)) % nx ≡ nx - 1
+  last_col c is =
+      sym (Nat.mod-add-mod c nx (nx - 1)) ∙ ap (λ z. (z + (nx - 1)) % nx) is
+      ∙ ap (λ z. z % nx) {x = 0 + (nx - 1)} {y = nx - 1} (omega tt) ∙ Nat.mod-eq_of_lt {n = nx - 1} {m = nx} (omega some_x)
+
+  -- The row of c is inside the grid
+  row_in : (ny c : ℕ) → c < nx * ny → c / nx < ny
+  row_in ny c c_in = (Nat.div-lt_iff_lt-mul {k = nx} {x = c} {y = ny} (omega some_x)).1 (subst (λ z. c < z) (Nat.mul_comm nx ny) c_in)
+
+  row_fits : (ny c : ℕ) → c < nx * ny → c / nx * nx + nx ≤ nx * ny
+  row_fits ny c c_in =
+      let up : suc (c / nx) * nx ≤ ny * nx = Nat.mul-le-mul_right nx (row_in ny c c_in) in
+      let is : suc (c / nx) * nx ≡ c / nx * nx + nx = Nat.suc-mul (c / nx) nx in
+      omega (up, is, Nat.mul_comm nx ny)
+
+  along_laws : (ny : ℕ) (ring : Bool) → WayLaws (nx * ny) (cond ring 0 ny) (along nx ring)
+  along_laws ny ring = record {
+    next_in = next_in ring;
+    back_in = back_in ring;
+    back_only = back_only ring;
+    end_in = end_in ring;
+    end_only = end_only ring;
+    start_in = start_in ring;
+  }
+    where
+      parts : (c : ℕ) → c / nx * nx + c % nx ≡ c
+      parts c = Nat.div-add-mod' c nx
+
+      next_in : (ring : Bool) (f c : ℕ) → f < nx * ny → (along nx ring).next f ≡ some c → c < nx * ny
+      next_in ring f c f_in e = elim (below (suc (f % nx)) nx) [
+        | inl (lt, t) ↦
+            let is = some_is (suc f) c (sym (yes _ _ _ _ lt) ∙ e) in
+            omega (is, lt, parts f, row_fits ny f f_in)
+        | inr (ge, t) ↦ at_end ring (sym (no _ _ _ _ ge) ∙ e)
+        ]
+        where
+          at_end : (b : Bool) → cond b (some (suc f - nx)) none ≡ some c → c < nx * ny
+          at_end true e = omega (some_is _ c e, f_in, some_x)
+          at_end false e = not_some c e
+
+      back_in : (ring : Bool) (c : ℕ) → c < nx * ny → (along nx ring).border c ≡ false
+          → ((along nx ring).back c < nx * ny) × ((along nx ring).next ((along nx ring).back c) ≡ some c)
+      back_in ring c c_in e = elim (below 0 (c % nx)) [
+        | inl (pos, t) ↦
+            let is : (along nx ring).back c ≡ c - 1 = yes _ _ _ _ pos in
+            subst (λ z. (z < nx * ny) × ((along nx ring).next z ≡ some c)) (sym is) (inner c c_in pos)
+        | inr (ge, t) ↦ at_first ring c c_in (omega ge) (sym (no _ _ _ _ ge) ∙ e)
+        ]
+        where
+          inner : (c : ℕ) → c < nx * ny → 0 < c % nx → (c - 1 < nx * ny) × ((along nx ring).next (c - 1) ≡ some c)
+          inner zero c_in pos = absurd (omega (pos, Nat.zero-mod nx))
+          inner (suc c) c_in pos =
+              subst (λ z. (z < nx * ny) × ((along nx ring).next z ≡ some (suc c))) {x = c} {y = suc c - 1} (omega tt)
+                (omega c_in, yes (suc (c % nx)) nx _ _ (before c pos).0)
+
+          at_first : (b : Bool) (c : ℕ) → c < nx * ny → c % nx ≡ 0 → cond b false true ≡ false
+              → ((along nx b).back c < nx * ny) × ((along nx b).next ((along nx b).back c) ≡ some c)
+          at_first true c c_in zero_is _ =
+              let is : (along nx true).back c ≡ c + (nx - 1) =
+                    no 0 (c % nx) _ _ (omega zero_is) ∙ (let same : c + nx - 1 ≡ c + (nx - 1) = omega some_x in same) in
+              let col = last_col c zero_is in
+              subst (λ z. (z < nx * ny) × ((along nx true).next z ≡ some c)) (sym is)
+                ( omega (parts c, zero_is, row_fits ny c c_in, some_x),
+                  no (suc ((c + (nx - 1)) % nx)) nx _ _ (omega (col, some_x)) ∙ ap some (omega some_x) )
+          at_first false c c_in _ e = absurd (true≢false e)
+
+      back_only : (ring : Bool) (f c : ℕ) → f < nx * ny → (along nx ring).next f ≡ some c
+          → (f ≡ (along nx ring).back c) × ((along nx ring).border c ≡ false)
+      back_only ring f c f_in e = elim (below (suc (f % nx)) nx) [
+        | inl (lt, t) ↦
+            let is = some_is (suc f) c (sym (yes _ _ _ _ lt) ∙ e) in
+            let pos : 0 < suc f % nx = omega (after_mid f lt) in
+            subst (λ z. (f ≡ (along nx ring).back z) × ((along nx ring).border z ≡ false)) is
+              ((let same : f ≡ suc f - 1 = omega tt in same) ∙ sym (yes 0 (suc f % nx) _ _ pos), yes 0 (suc f % nx) _ _ pos)
+        | inr (ge, t) ↦ at_end ring (sym (no _ _ _ _ ge) ∙ e) ge
+        ]
+        where
+          at_end : (b : Bool) → cond b (some (suc f - nx)) none ≡ some c → nx ≤ suc (f % nx)
+              → (f ≡ (along nx b).back c) × ((along nx b).border c ≡ false)
+          at_end true e ge =
+              let is = some_is _ c e in
+              let long : nx ≤ suc f = omega (ge, Nat.mod-le f nx) in
+              let zero_is : (suc f - nx) % nx ≡ 0 = sym (Nat.mod-eq-sub-mod long) ∙ after_end f ge in
+              subst (λ z. (f ≡ (along nx true).back z) × ((along nx true).border z ≡ false)) is
+                ( (let same : f ≡ suc f - nx + nx - 1 = omega (long, some_x) in same) ∙ sym (no 0 ((suc f - nx) % nx) _ _ (omega zero_is)),
+                  no 0 ((suc f - nx) % nx) _ _ (omega zero_is) )
+          at_end false e _ = not_some c e
+
+      end_in : (ring : Bool) (c : ℕ) → c < nx * ny → (along nx ring).border c ≡ true
+          → ((along nx ring).back c < cond ring 0 ny) × ((along nx ring).back c * nx ≡ c)
+      end_in ring c c_in e = elim (below 0 (c % nx)) [
+        | inl (pos, t) ↦ absurd (true≢false (sym e ∙ yes _ _ _ _ pos))
+        | inr (ge, t) ↦ at_first ring (sym (no _ _ _ _ ge) ∙ e) ge
+        ]
+        where
+          at_first : (b : Bool) → cond b false true ≡ true → c % nx ≤ 0
+              → ((along nx b).back c < cond b 0 ny) × ((along nx b).back c * nx ≡ c)
+          at_first true e _ = absurd (true≢false (sym e))
+          at_first false _ ge =
+              subst (λ z. (z < ny) × (z * nx ≡ c)) (sym (no _ _ _ _ ge)) (row_in ny c c_in, omega (parts c, ge))
+
+      end_only : (ring : Bool) (g c : ℕ) → g < cond ring 0 ny → g * nx ≡ c
+          → (g ≡ (along nx ring).back c) × ((along nx ring).border c ≡ true)
+      end_only true g c g_in _ = absurd (omega g_in)
+      end_only false g c g_in is =
+          let row : g * nx / nx ≡ g = Nat.mul-div_cancel g (omega some_x) in
+          let zero_is : g * nx % nx ≤ 0 = omega (parts (g * nx), ap (λ z. z * nx) row) in
+          subst (λ z. (g ≡ (along nx false).back z) × ((along nx false).border z ≡ true)) is
+            (sym row ∙ sym (no _ _ _ _ zero_is), no _ _ _ _ zero_is)
+
+      start_in : (ring : Bool) (g : ℕ) → g < cond ring 0 ny → g * nx < nx * ny
+      start_in true g g_in = absurd (omega g_in)
+      start_in false g g_in =
+          let up : suc g * nx ≤ ny * nx = Nat.mul-le-mul_right nx g_in in
+          omega (up, Nat.suc-mul g nx, Nat.mul_comm nx ny, some_x)
+
+pub row_laws : (nx ny : ℕ) (ring : Bool) → 1 ≤ nx → WayLaws (nx * ny) (cond ring 0 ny) (along nx ring)
+row_laws nx ny ring some_x = along_laws nx some_x ny ring
+
+-- ---- Columns
+
+pub column_laws : (nx n : ℕ) (ring : Bool) → 1 ≤ nx → nx ≤ n → WayLaws n (cond ring 0 nx) (across nx n ring)
+column_laws nx n ring some_x fits = record {
+  next_in = next_in ring;
+  back_in = back_in ring;
+  back_only = back_only ring;
+  end_in = end_in ring;
+  end_only = end_only ring;
+  start_in = start_in ring;
+}
+  where
+    next_in : (ring : Bool) (f c : ℕ) → f < n → (across nx n ring).next f ≡ some c → c < n
+    next_in ring f c f_in e = elim (below (f + nx) n) [
+      | inl (lt, t) ↦ omega (some_is _ c (sym (yes _ _ _ _ lt) ∙ e), lt)
+      | inr (ge, t) ↦ at_end ring (sym (no _ _ _ _ ge) ∙ e)
+      ]
+      where
+        at_end : (b : Bool) → cond b (some (f + nx - n)) none ≡ some c → c < n
+        at_end true e = omega (some_is _ c e, f_in, fits)
+        at_end false e = not_some c e
+
+    back_in : (ring : Bool) (c : ℕ) → c < n → (across nx n ring).border c ≡ false
+        → ((across nx n ring).back c < n) × ((across nx n ring).next ((across nx n ring).back c) ≡ some c)
+    back_in ring c c_in e = elim (below c nx) [
+      | inl (lt, t) ↦ at_first ring lt (sym (yes _ _ _ _ lt) ∙ e)
+      | inr (ge, t) ↦
+          subst (λ z. (z < n) × ((across nx n ring).next z ≡ some c)) (sym (no _ _ _ _ ge))
+            (omega (c_in, some_x), yes (c - nx + nx) n _ _ (omega (ge, c_in)) ∙ ap some (omega ge))
+      ]
+      where
+        at_first : (b : Bool) → c < nx → cond b false true ≡ false
+            → ((across nx n b).back c < n) × ((across nx n b).next ((across nx n b).back c) ≡ some c)
+        at_first true lt _ =
+            subst (λ z. (z < n) × ((across nx n true).next z ≡ some c)) (sym (yes _ _ _ _ lt))
+              (omega (lt, fits), no (c + n - nx + nx) n _ _ (omega fits) ∙ ap some (omega fits))
+        at_first false _ e = absurd (true≢false e)
+
+    back_only : (ring : Bool) (f c : ℕ) → f < n → (across nx n ring).next f ≡ some c
+        → (f ≡ (across nx n ring).back c) × ((across nx n ring).border c ≡ false)
+    back_only ring f c f_in e = elim (below (f + nx) n) [
+      | inl (lt, t) ↦
+          let is = some_is _ c (sym (yes _ _ _ _ lt) ∙ e) in
+          let ge : nx ≤ c = omega is in
+          (omega is ∙ sym (no _ _ _ _ ge), no _ _ _ _ ge)
+      | inr (ge, t) ↦ at_end ring (sym (no _ _ _ _ ge) ∙ e) ge
+      ]
+      where
+        at_end : (b : Bool) → cond b (some (f + nx - n)) none ≡ some c → n ≤ f + nx
+            → (f ≡ (across nx n b).back c) × ((across nx n b).border c ≡ false)
+        at_end true e ge =
+            let is = some_is _ c e in
+            let lt : c < nx = omega (is, f_in, some_x) in
+            (omega (is, ge, fits) ∙ sym (yes _ _ _ _ lt), yes _ _ _ _ lt)
+        at_end false e _ = not_some c e
+
+    end_in : (ring : Bool) (c : ℕ) → c < n → (across nx n ring).border c ≡ true
+        → ((across nx n ring).back c < cond ring 0 nx) × ((across nx n ring).back c ≡ c)
+    end_in ring c c_in e = elim (below c nx) [
+      | inl (lt, t) ↦ at_first ring lt (sym (yes _ _ _ _ lt) ∙ e)
+      | inr (ge, t) ↦ absurd (true≢false (sym e ∙ no _ _ _ _ ge))
+      ]
+      where
+        at_first : (b : Bool) → c < nx → cond b false true ≡ true
+            → ((across nx n b).back c < cond b 0 nx) × ((across nx n b).back c ≡ c)
+        at_first true _ e = absurd (true≢false (sym e))
+        at_first false lt _ = subst (λ z. (z < nx) × (z ≡ c)) (sym (yes _ _ _ _ lt)) (lt, refl)
+
+    end_only : (ring : Bool) (g c : ℕ) → g < cond ring 0 nx → g ≡ c → (g ≡ (across nx n ring).back c) × ((across nx n ring).border c ≡ true)
+    end_only true g c g_in _ = absurd (omega g_in)
+    end_only false g c g_in is =
+        let lt : c < nx = omega (is, g_in) in
+        (is ∙ sym (yes _ _ _ _ lt), yes _ _ _ _ lt)
+
+    start_in : (ring : Bool) (g : ℕ) → g < cond ring 0 nx → g < n
+    start_in true g g_in = absurd (omega g_in)
+    start_in false g g_in = omega (g_in, fits)
