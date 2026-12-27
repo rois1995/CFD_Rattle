@@ -1,0 +1,109 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (12 files)
+CONTRACTS_AND_SPECS_OK=PASS (57 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/parts_run:blocks_parts_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/parts_run:blocks_parts_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/parts_run:blocks_parts_run (2 packages loaded, 205 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/parts_run:blocks_parts_run up-to-date:
+  bazel-bin/blocks/programs/parts_run/blocks_parts_run
+INFO: Elapsed time: 0.705s, Critical Path: 0.08s
+INFO: 1 process: 153 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/parts_run:blocks_parts_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=1109372
+NEGATIVE_TEST[theory:blocks_theory.bad_theta]=PASS (rc=1, proof impl<const C: usize, const D: usize, F: Flux<C, D>, G: Mesh<D>, E: Keeps<C, D, F>, T: Method> ExactScheme<C, D> for Parts<F, G, E, T> {, theory/bad_theta/lib.rt:62-71)
+error: as printed, the two types first differ where one has `Parts-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_theory.types.Parts` (found)
+  --> blocks/theory/bad_theta/lib.rt:62:1
+found 1 error
+NEGATIVE_TEST[theory:blocks_theory.bad_outside]=PASS (rc=1, proof impl<const C: usize, const D: usize, F: Flux<C, D>, G: Mesh<D>, E: Keeps<C, D, F>, T: Method> ExactScheme<C, D> for Parts<F, G, E, T> {, theory/bad_outside/lib.rt:62-71)
+error: as printed, the two types first differ where one has `Parts-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_theory.types.Parts` (found)
+  --> blocks/theory/bad_outside/lib.rt:62:1
+found 1 error
+NEGATIVE_TEST[methods:blocks_methods.bad_weights]=PASS (rc=1, proof impl-Method-for-SspRk3-weights-returns, methods/proofs/Lib.antt:24-35)
+error: as printed, the two types first differ where one has `4598175219545276416` (expected), right after `Weights known.args.s (Bits.of_bits binary64`, and the other has `4604930618986332160` (found)
+  --> blocks/methods/proofs/Lib.antt:30:12
+found 1 error
+NEGATIVE_TEST[methods:blocks_methods.bad_sum]=PASS (rc=1, proof impl Method for SspRk2 {, methods/bad_sum/lib.rt:34-49)
+error: as printed, the two types first differ where one has `SspRk2-Value` (expected), at the start, and the other has `Rattle.blocks_methods.types.SspRk2` (found)
+  --> blocks/methods/bad_sum/lib.rt:34:1
+found 1 error
+S1_DISK: free_4tb_start=39073951744 free_4tb_end=39073951744 free_ssd_start=61735211008 free_ssd_end=61735170048
+S1_STATUS[R1-3]=PASS
+BUILD_BAZEL_OK=PASS (12 files)
+CONTRACTS_AND_SPECS_OK=PASS (68 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/line_run:blocks_line_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/line_run:blocks_line_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/line_run:blocks_line_run (2 packages loaded, 203 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/line_run:blocks_line_run up-to-date:
+  bazel-bin/blocks/programs/line_run/blocks_line_run
+INFO: Elapsed time: 0.786s, Critical Path: 0.07s
+INFO: 1 process: 147 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/line_run:blocks_line_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=1112564
+NEGATIVE_TEST[meshes/line:blocks_line.bad_sign]=PASS (rc=1, proof impl-Mesh-1-for-Line-S-area-returns, meshes/line/proofs/Faces.antt:29-34)
+error: `record {if-f-n : record {is : Equal Natural known.args.f known.args.self.now.n}}` has no field `value-is` — its fields are `if-f-n`
+  --> blocks/meshes/line/proofs/Faces.antt:31:14
+found 1 error
+NEGATIVE_TEST[meshes/line:blocks_line.bad_left]=PASS (rc=1, proof impl-Mesh-1-for-Line-S-side-returns, meshes/line/proofs/Faces.antt:80-108)
+error: expected type `true ≡ ?0 this_target generics known w v`, but this has type `false ≡ line_away known.args.self.now.ring known.args.c known.args.j`
+  --> blocks/meshes/line/proofs/Faces.antt:94:111
+found 1 error
+NEGATIVE_TEST[boundaries:blocks_boundaries.bad_edge]=PASS (rc=1, proof impl-Traces-C-D-G-for-Constant-E-pair-returns, boundaries/proofs/Lib.antt:12-30)
+error: `record {in-None : record {is : Equal (option-Option-Value ℕ) known.neighbor.result (option-Option-make-None {𝓁} ℕ)}; right-is : Equal (ListOf Float) known.match-neighbor.right known.element-u.value}`
+  --> blocks/boundaries/proofs/Lib.antt:27:25
+found 1 error
+NEGATIVE_TEST[solver:blocks_solver.bad_enter]=PASS (rc=1, proof leaves-loop-j-preserved, solver/proofs/Cells.antt:107-127)
+error: as printed, the two types first differ where one has `true` (expected), right after `signed_ieee`, and the other has `known.side-side.result.away` (found)
+   --> blocks/solver/proofs/Cells.antt:125:18
+found 1 error
+S1_DISK: free_4tb_start=39073951744 free_4tb_end=39073947648 free_ssd_start=61735186432 free_ssd_end=61734952960
+S1_STATUS[R1-2]=PASS
+BUILD_BAZEL_OK=PASS (12 files)
+CONTRACTS_AND_SPECS_OK=PASS (57 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/faces_run:blocks_faces_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/faces_run:blocks_faces_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/faces_run:blocks_faces_run (2 packages loaded, 197 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/faces_run:blocks_faces_run up-to-date:
+  bazel-bin/blocks/programs/faces_run/blocks_faces_run
+INFO: Elapsed time: 0.571s, Critical Path: 0.09s
+INFO: 1 process: 129 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/faces_run:blocks_faces_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=1113496
+NEGATIVE_TEST[models/burgers:blocks_burgers.bad_central]=PASS (rc=1, proof impl Model<1, 1> for Burgers {, models/burgers/bad_central/lib.rt:18-27)
+error: as printed, the two types first differ where one has `Burgers-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_burgers.types.Burgers` (found)
+  --> blocks/models/burgers/bad_central/lib.rt:18:1
+found 1 error
+NEGATIVE_TEST[models/burgers:blocks_burgers.bad_test]=PASS (rc=1, proof impl-ModelCode-1-1-W-V-for-Burgers-tests-returns, models/burgers/proofs/Lib.antt:24-41)
+error: as printed, the two types differ only where one has `known.args.self.now.low` (expected), right after `le`, and the other has `(of_bits binary64 13875590451928498176)` (found)
+  --> blocks/models/burgers/proofs/Lib.antt:38:47
+found 1 error
+NEGATIVE_TEST[models/gas:blocks_gas.bad_area]=PASS (rc=1, proof impl-ModelCode-3-1-W-V-for-GasLine-cells-returns, models/gas/proofs/Lib.antt:52-74)
+error: expected type `LaneHolds (2 ^ 42) generics.V-Lanes.lane 3 known.cells-it.result.flux k (impl-Model-3-1-for-GasLine-members.flux_ieee known.args.self.now s v)`
+  --> blocks/models/gas/proofs/Lib.antt:58:7
+found 1 error
+NEGATIVE_TEST[fluxes/rusanov:blocks_rusanov.bad_rate]=PASS (rc=1, proof impl<const C: usize, const D: usize, M: Model<C, D>> Flux<C, D> for Rusanov<M> {, fluxes/rusanov/bad_rate/lib.rt:16-29)
+error: as printed, the two types first differ where one has `Rusanov-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_rusanov.types.Rusanov` (found)
+  --> blocks/fluxes/rusanov/bad_rate/lib.rt:16:1
+found 1 error
+S1_DISK: free_4tb_start=39073947648 free_4tb_end=39073947648 free_ssd_start=61734969344 free_ssd_end=61734711296
+S1_STATUS[R1-1]=PASS

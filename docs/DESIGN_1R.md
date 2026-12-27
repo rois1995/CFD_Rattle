@@ -86,13 +86,13 @@ Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - w
 | `core`: `TimeRule`, `Plan`, `FixedStep` | used | `R1-7` |
 | `scheme`: `Mesh`, `Uniform`, `Spaced`, `Widths` | replaced by `meshes/line` (faces with area) | `R1-2` |
 | `scheme`: `Ends`, `Periodic`, `Outflow` | replaced by `boundaries` | `R1-2` |
-| `scheme`: `Method`, `ForwardEuler`, `SspRk2`, `SspRk3` | the code is used; the law of `TimeContract` is new | `R1-3` |
+| `scheme`: `Method`, `ForwardEuler`, `SspRk2`, `SspRk3` | replaced by `methods` (see section 10) | `R1-3` |
 | `scheme`: `Reconstruction`, `Constant`, `Minmod`; `unlimited` | replaced by `reconstructions` | `R1-5` |
 | `hll`: `Signals`, `Hll` | replaced by `fluxes/hll`, with a law on the signals | `R1-5` |
 | `gas`: `Gas`; `lanes`: `LaneModel` and its `impl` for the gas | used inside `models/gas` for the `f64` formulas and the test of a cell; no other new code sees them | `R1-1` |
 | `lanes`: `LaneFlux` | replaced by `FluxCode` | `R1-1` |
 | `euler`, `gas`: the number formulas (`pressure_f64`, `gas_flux`) | used | `R1-1` |
-| `gas`: `CflRule`; `unlimited`: `Adaptive` | used, or replaced if the rule needs the area | `R1-3` |
+| `gas`: `CflRule`; `unlimited`: `Adaptive` | used, or replaced if the rule needs the area (not in `R1-3`: see section 10) | `R1-7` |
 | `scheme`: `tab` (a list from a function); `simd`: `Lanes`, and the formulas `rusanov` and `burgers_flux`; `lanes`: `Wide`, `Roots`, `Choose`, `fetch`, `put`, `cell_of`, `divides` | used (they are about numbers and lanes, not about a physics or a mesh) | `R1-1`, `R1-6` |
 | `bounds`: `NearModel`, `NearFlux`, `run_near` | the bounds of the number formulas are used (`gas_near` already in `R1-1`); the step and the run are replaced by `near` | `R1-1`, `R1-4` |
 | `positive`, `euler_bounds` | replaced by the law in `K` and `near` | `R1-4` |
