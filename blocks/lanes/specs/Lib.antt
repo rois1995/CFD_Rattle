@@ -1,0 +1,11 @@
+pub mod Lemmas
+from Prim.Native.Nat use ◌<◌ as ◌<ℕ◌
+pub from Rattle.blocks_interfaces.specs use AllGood, EachSize, Float, List, Size, at, cells_of, faces_of, row, ℕ
+from std.Path use ◌≡◌
+
+-- The first n rows of a and b have the same c numbers
+abbrev pub SameRows : (c n : ℕ) (a b : List (List Float)) → Type 0
+SameRows c n a b = (i k : ℕ) → i <ℕ n → k <ℕ c → at (row a i) k ≡ at (row b i) k
+
+abbrev pub SameList : (n : ℕ) (a b : List Float) → Type 0
+SameList n a b = (i : ℕ) → i <ℕ n → at a i ≡ at b i

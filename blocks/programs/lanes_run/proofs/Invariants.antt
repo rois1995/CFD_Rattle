@@ -1,0 +1,11 @@
+from RattleGenerated.Prelude use ThisTarget, ⊤
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌≤◌
+use Rattle.blocks_lanes_run.crate.given {𝓁} as given
+from Rattle.blocks_lanes_run.specs use SameRows, cells_of
+
+abbrev pub go : (generics : _) → given.go-given generics
+go generics = record {
+  loop-m = λ now. 1 ≤ now.m → SameRows generics.C (cells_of (generics.G-Mesh.shape now.it.now.mesh)) now.next.old now.next2.old;
+  loop-i = λ now. ⊤;
+}

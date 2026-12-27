@@ -1,0 +1,57 @@
+-- The cells pass the test of the flux before each step, and all arrays have the lengths of the mesh.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌^◌
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use HasVal, val
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from std.Bool use true
+from std.Path use subst, sym, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use between
+from Rattle.blocks_interfaces.specs use Size
+from Rattle.blocks_lanes_run.specs use SameRows
+from Rattle.blocks_lanes_run.crate.needs {𝓁} use
+    go-loop-m-init-goal, go-loop-m-preserved-goal, go-returns-goal, go-step_twice-requires-goal
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+zero_is : HasVal (Bits.of_bits binary64 0) (nat 0)
+unfolding val
+zero_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+one_is : HasVal (Bits.of_bits binary64 4607182418800017408) (nat 1)
+unfolding val
+one_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+-- A step size between 0 and 1
+step_ok : (dt : Float) → Compare.le (Bits.of_bits binary64 0) dt ≡ true → Compare.le dt (Bits.of_bits binary64 4607182418800017408) ≡ true
+    → Size 1024 dt
+step_ok dt low high =
+    let (fin, a, b) = between _ _ _ _ _ zero_is one_is low high in
+    (fin, RS.lin a (reify RS.atom) unfold RS.follows in tt, RS.lin b (reify RS.atom) unfold RS.follows in tt)
+
+pub go-loop-m-init : go-loop-m-init-goal
+go-loop-m-init generics known one = absurd (omega one)
+
+pub go-step_twice-requires : go-step_twice-requires-goal
+go-step_twice-requires generics known =
+    let valid = known.check.ensures.value known.if-not-check.is in
+    let n_is = known.cells-n.ensures.value in
+    let faces_is = known.faces-faces.ensures.value.0 in
+    ( valid, omega (known, n_is), omega (known, faces_is), omega (known, faces_is), omega (known, n_is), omega (known, faces_is),
+      omega (known, faces_is), omega (known, n_is), step_ok known.args.dt known.if-not-dt.is known.if-not-dt-le.is,
+      λ i i_in. generics.F-Flux.small known.args.it.now.flux _ (known.all_ok.ensures.value known.if-not-all_ok.is i i_in) )
+
+pub go-loop-m-preserved : go-loop-m-preserved-goal
+go-loop-m-preserved generics known _ = (known.step_twice.ensures.value known.if-not-step_twice.is).2
+
+pub go-returns : go-returns-goal
+go-returns generics known _ one =
+    subst (λ z. SameRows generics.C (generics.G-Mesh.shape known.args.it.now.mesh).cells z known.args.next2.new) (sym known.end-next)
+      (subst (SameRows generics.C (generics.G-Mesh.shape known.args.it.now.mesh).cells known.loop-m.next) (sym known.end-next2)
+        (known.loop-m.invariant (omega (one, known.loop-m-test.is))))

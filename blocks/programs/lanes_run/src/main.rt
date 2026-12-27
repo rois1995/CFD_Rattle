@@ -1,0 +1,162 @@
+//! The same steps with 1 lane and with 4: all numbers are equal, bit by bit. This is in the contract of `go`, for every flux,
+//! mesh and kind of states at the faces. The runs show that the tests pass for the same cells.
+
+#![targets("x86_64-linux")]
+
+use std::hint::black_box;
+use std::simd::Simd;
+
+use blocks1d_lanes::{Choose, Roots, Wide};
+use blocks_boundaries::{Constant, Outflow};
+use blocks_burgers::Burgers;
+use blocks_gas::GasLine;
+use blocks_hll::Hll;
+use blocks_interfaces::{FluxCode, Mesh, Traces};
+use blocks_lanes::step_twice;
+use blocks_line::{Equal, Line, Widths};
+use blocks_reconstructions::{Minmod, Sloped};
+use blocks_rusanov::Rusanov;
+use blocks_solver::{Scheme, all_ok};
+
+/// `steps` steps of size dt from the cells `u`, each one with W lanes (to `next`) and with X lanes (to `next2`). `true` only if all
+/// tests pass; then the cells of the last step are equal.
+#[total]
+pub fn go<const C: usize, const W: usize, V: Wide<W>, const X: usize, Z: Wide<X>, F: FluxCode<C, 1, W, V> + FluxCode<C, 1, X, Z>,
+    G: Mesh<1>, T: Traces<C, 1, G>>(
+    it: &Scheme<F, T, G>, dt: f64, steps: usize, u: &mut [[f64; C]], g: &mut [[f64; C]], s: &mut [f64], next: &mut [[f64; C]],
+    g2: &mut [[f64; C]], s2: &mut [f64], next2: &mut [[f64; C]],
+) -> bool
+    ensures {
+        result ≡ true → 1 ≤ steps → specs.SameRows C (specs.cells_of (G-Mesh.shape it.now.mesh)) next.new next2.new
+    }
+{
+    if !it.mesh.check() {
+        return false;
+    }
+    if !(0.0 <= dt) {
+        return false;
+    }
+    if !(dt <= 1.0) {
+        return false;
+    }
+    let n = it.mesh.cells();
+    let faces = it.mesh.faces();
+    if u.len() != n {
+        return false;
+    }
+    if next.len() != n {
+        return false;
+    }
+    if next2.len() != n {
+        return false;
+    }
+    if g.len() != faces {
+        return false;
+    }
+    if g2.len() != faces {
+        return false;
+    }
+    if s.len() != faces {
+        return false;
+    }
+    if s2.len() != faces {
+        return false;
+    }
+    for m in 0..steps {
+        if !all_ok::<C, 1, W, V, F>(&it.flux, u) {
+            return false;
+        }
+        if !all_ok::<C, 1, X, Z, F>(&it.flux, u) {
+            return false;
+        }
+        if !step_twice::<C, 1, W, V, X, Z, F, G, T>(it, dt, u, g, s, next, g2, s2, next2) {
+            return false;
+        }
+        for i in 0..n {
+            u[i] = next[i];
+        }
+    }
+    true
+}
+
+/// 6 steps from the cells `start`, which stay as they are.
+#[total]
+pub fn run<const C: usize, const W: usize, V: Wide<W>, const X: usize, Z: Wide<X>, F: FluxCode<C, 1, W, V> + FluxCode<C, 1, X, Z>,
+    G: Mesh<1>, T: Traces<C, 1, G>>(it: &Scheme<F, T, G>, dt: f64, start: &[[f64; C]]) -> bool {
+    let n = start.len();
+    if n > 1024 || !it.mesh.check() {
+        return false;
+    }
+    let faces = it.mesh.faces();
+    if faces > 1025 {
+        return false;
+    }
+    go::<C, W, V, X, Z, F, G, T>(it, dt, 6, &mut start.to_vec(), &mut vec![[0.0; C]; faces], &mut vec![0.0; faces], &mut vec![[0.0; C]; n],
+        &mut vec![[0.0; C]; faces], &mut vec![0.0; faces], &mut vec![[0.0; C]; n])
+}
+
+/// First order and slopes, on a ring of equal cells and on an open line of different cells.
+#[total]
+pub fn four<'a, const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 1, 1, f64> + FluxCode<C, 1, W, V> + Copy>(
+    flux: F, start: &[[f64; C]], w: &'a [f64], dt: f64,
+) -> bool {
+    let n = start.len();
+    let flat = Constant { edge: Outflow {} };
+    let sloped = Sloped { slope: Minmod {}, edge: Outflow {} };
+    let ring = Line { n, ring: true, sizes: Equal { width: 1.0 } };
+    let open = Line { n, ring: false, sizes: Widths { w } };
+    run::<C, 1, f64, W, V, F, Line<Equal>, Constant<Outflow>>(&Scheme { flux, traces: flat, mesh: ring }, dt, start)
+        && run::<C, 1, f64, W, V, F, Line<Widths<'a>>, Constant<Outflow>>(&Scheme { flux, traces: flat, mesh: open }, dt, start)
+        && run::<C, 1, f64, W, V, F, Line<Equal>, Sloped<Minmod, Outflow>>(&Scheme { flux, traces: sloped, mesh: ring }, dt, start)
+        && run::<C, 1, f64, W, V, F, Line<Widths<'a>>, Sloped<Minmod, Outflow>>(&Scheme { flux, traces: sloped, mesh: open }, dt, start)
+}
+
+/// Burgers and the gas with Rusanov and HLL, with 1 lane and with W.
+#[total]
+pub fn lanes<const W: usize, V: Choose<W> + Roots<W>>(b: &[[f64; 1]], g: &[[f64; 3]], w: &[f64]) -> bool {
+    let burgers = Burgers { low: -2.0, high: 2.0 };
+    let gas = GasLine { gamma: 1.4 };
+    four::<1, W, V, Rusanov<Burgers>>(Rusanov { model: burgers }, b, w, 0.0625)
+        && four::<1, W, V, Hll<Burgers>>(Hll { model: burgers }, b, w, 0.0625)
+        && four::<3, W, V, Rusanov<GasLine>>(Rusanov { model: gas }, g, w, 0.0078125)
+        && four::<3, W, V, Hll<GasLine>>(Hll { model: gas }, g, w, 0.0078125)
+}
+
+/// The first cells of Burgers and of the gas, and the widths. Each number comes back after 7, 5, 8 or 3 cells.
+#[total]
+pub fn fill(b: &mut [[f64; 1]], g: &mut [[f64; 3]], w: &mut [f64]) {
+    let speeds = [0.3, -1.1, 1.7, 0.0, -0.4, 1.9, -1.6];
+    let dense = [1.0, 0.6, 0.8, 1.7, 2.9];
+    let momenta = [0.1, -0.7, 0.0, 1.2, -0.3, 0.6, -1.3];
+    let energies = [2.5, 3.1, 7.7, 9.3, 4.6, 12.1, 8.2, 5.9];
+    let widths = [1.0, 0.8, 1.3];
+    for j in 0..b.len() {
+        b[j] = [speeds[j % 7]];
+    }
+    for j in 0..g.len() {
+        g[j] = [dense[j % 5], momenta[j % 7], energies[j % 8]];
+    }
+    for j in 0..w.len() {
+        w[j] = widths[j % 3];
+    }
+}
+
+/// All cases.
+#[total]
+pub fn all_cases(b: &mut [[f64; 1]], g: &mut [[f64; 3]], w: &mut [f64]) -> bool {
+    fill(b, g, w);
+    lanes::<4, Simd<f64, 4>>(b, g, w)
+}
+
+/// Sizes that fill the last group of lanes and sizes that do not. The exit code names the first size that fails.
+#[total]
+fn main() -> u8 {
+    let sizes: [usize; 5] = black_box([1, 2, 7, 32, 81]);
+    for i in 0..5 {
+        let n = sizes[i];
+        if !all_cases(&mut vec![[0.0; 1]; n], &mut vec![[0.0; 3]; n], &mut vec![0.0; n]) {
+            return i as u8 + 1;
+        }
+    }
+    0
+}

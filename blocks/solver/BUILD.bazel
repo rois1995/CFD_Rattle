@@ -34,3 +34,27 @@ rattle_library(
         "@rattle//library/std",
     ],
 )
+
+rattle_library(
+    name = "blocks_solver.bad_group",
+    proofs = [
+        "proofs/Cells.antt",
+        "proofs/Columns.antt",
+        "proofs/Faces.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_group/lib.rt",
+    specs = [
+        "specs/Lemmas.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_group/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)

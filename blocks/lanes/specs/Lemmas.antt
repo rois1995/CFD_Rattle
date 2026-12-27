@@ -1,0 +1,41 @@
+-- Two results with the contract of the solver are equal: the contract gives one number for each place.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+from std.Bool use Bool
+from std.List use List
+from std.Path use ap₂, refl, sym, ◌∙◌, ◌≡◌
+from RattleFloats.Ieee use Float
+from Rattle.blocks_interfaces.specs use Shape, at, row
+from Rattle.blocks_interfaces.specs.Blocks use leaves_ieee, signed_ieee
+from Rattle.blocks_interfaces.specs.Exact.Mesh use MeshContract
+from Rattle.blocks_lanes.specs use SameList, SameRows
+from Rattle.blocks_solver.specs use FacesHold, StepIs
+
+leaves_same : (face_at : ℕ → ℕ) (away : ℕ → Bool) (g h : List (List Float)) (k n : ℕ)
+    → ((j : ℕ) → j <ℕ n → at (row g (face_at j)) k ≡ at (row h (face_at j)) k) → leaves_ieee face_at away g k n ≡ leaves_ieee face_at away h k n
+unfolding leaves_ieee
+leaves_same face_at away g h k zero same = refl
+leaves_same face_at away g h k (suc j) same =
+    ap₂ (signed_ieee (away j)) (leaves_same face_at away g h k j λ i lt. same i (omega lt)) (same j (omega tt))
+
+pub faces_same : (c n : ℕ) (good : List Float → Type 0) (face : (a l r : List Float) → ℕ → Float) (speed : (a l r : List Float) → Float)
+    (area l r : ℕ → List Float) (g h : List (List Float)) (s t : List Float)
+    → FacesHold c n good face speed area l r g s → FacesHold c n good face speed area l r h t → SameRows c n g h × SameList n s t
+faces_same c n good face speed area l r g h s t one two =
+    ( λ f k f_in k_in.
+        let (_, _, a, _, _) = one f f_in in
+        let (_, _, b, _, _) = two f f_in in
+        (a k k_in).1 ∙ sym (b k k_in).1,
+      λ f f_in.
+        let (_, _, _, _, a) = one f f_in in
+        let (_, _, _, _, b) = two f f_in in
+        a ∙ sym b )
+
+pub cells_same : (c : ℕ) (s : Shape) → MeshContract s → (new : (cell : ℕ) → (u out : Float) → Float) (u g h v w : List (List Float))
+    → SameRows c s.faces g h → StepIs c s new u g v → StepIs c s new u h w → SameRows c s.cells v w
+cells_same c s mesh new u g h v w same one two i k i_in k_in =
+    (one i i_in k k_in).1
+    ∙ ap₂ new_at (refl {a = at (row u i) k}) (leaves_same (s.face_at i) (s.away i) g h k s.sides λ j j_in. same _ k (mesh.hit i j i_in j_in).0 k_in)
+    ∙ sym (two i i_in k k_in).1
+  where
+    new_at : Float → Float → Float
+    new_at = new i

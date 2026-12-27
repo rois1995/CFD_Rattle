@@ -1,0 +1,188 @@
+# R1-6: texts, program and negative tests. Read by scripts/blocks_check.sh.
+
+@@ lanes/specs/Lib.antt | SameRows
+abbrev pub SameRows : (c n : ℕ) (a b : List (List Float)) → Type 0
+SameRows c n a b = (i k : ℕ) → i <ℕ n → k <ℕ c → at (row a i) k ≡ at (row b i) k
+
+@@ lanes/specs/Lib.antt | SameList
+abbrev pub SameList : (n : ℕ) (a b : List Float) → Type 0
+SameList n a b = (i : ℕ) → i <ℕ n → at a i ≡ at b i
+
+@@ lanes/specs/Lemmas.antt | faces_same
+pub faces_same : (c n : ℕ) (good : List Float → Type 0) (face : (a l r : List Float) → ℕ → Float) (speed : (a l r : List Float) → Float)
+    (area l r : ℕ → List Float) (g h : List (List Float)) (s t : List Float)
+    → FacesHold c n good face speed area l r g s → FacesHold c n good face speed area l r h t → SameRows c n g h × SameList n s t
+
+@@ lanes/specs/Lemmas.antt | cells_same
+pub cells_same : (c : ℕ) (s : Shape) → MeshContract s → (new : (cell : ℕ) → (u out : Float) → Float) (u g h v w : List (List Float))
+    → SameRows c s.faces g h → StepIs c s new u g v → StepIs c s new u h w → SameRows c s.cells v w
+
+@@ lanes/src/lib.rt | pub fn step_twice
+pub fn step_twice<const C: usize, const D: usize, const W: usize, V: Wide<W>, const X: usize, Z: Wide<X>,
+    F: FluxCode<C, D, W, V> + FluxCode<C, D, X, Z>, G: Mesh<D>, T: Traces<C, D, G>>(
+    it: &Scheme<F, T, G>, dt: f64, u: &[[f64; C]], g: &mut [[f64; C]], s: &mut [f64], out: &mut [[f64; C]],
+    g2: &mut [[f64; C]], s2: &mut [f64], out2: &mut [[f64; C]],
+) -> bool
+    requires {
+        G-Mesh.valid it.now.mesh × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.mesh))
+          × (length g.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh)) × (length s.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh))
+          × (length out.old ≡ length u.now) × (length g2.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh))
+          × (length s2.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh)) × (length out2.old ≡ length u.now)
+          × specs.Size 1024 dt × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures {
+        result ≡ true
+          → specs.SameRows C (specs.faces_of (G-Mesh.shape it.now.mesh)) g.new g2.new
+            × specs.SameList (specs.faces_of (G-Mesh.shape it.now.mesh)) s.new s2.new
+            × specs.SameRows C (specs.cells_of (G-Mesh.shape it.now.mesh)) out.new out2.new
+    }
+{
+    if !step::<C, D, W, V, F, G, T>(it, dt, u, g, s, out) {
+        return false;
+    }
+    if !step::<C, D, X, Z, F, G, T>(it, dt, u, g2, s2, out2) {
+        return false;
+    }
+    true
+}
+
+@@ programs/lanes_run/src/main.rt | pub fn go
+pub fn go<const C: usize, const W: usize, V: Wide<W>, const X: usize, Z: Wide<X>, F: FluxCode<C, 1, W, V> + FluxCode<C, 1, X, Z>,
+    G: Mesh<1>, T: Traces<C, 1, G>>(
+    it: &Scheme<F, T, G>, dt: f64, steps: usize, u: &mut [[f64; C]], g: &mut [[f64; C]], s: &mut [f64], next: &mut [[f64; C]],
+    g2: &mut [[f64; C]], s2: &mut [f64], next2: &mut [[f64; C]],
+) -> bool
+    ensures {
+        result ≡ true → 1 ≤ steps → specs.SameRows C (specs.cells_of (G-Mesh.shape it.now.mesh)) next.new next2.new
+    }
+{
+    if !it.mesh.check() {
+        return false;
+    }
+    if !(0.0 <= dt) {
+        return false;
+    }
+    if !(dt <= 1.0) {
+        return false;
+    }
+    let n = it.mesh.cells();
+    let faces = it.mesh.faces();
+    if u.len() != n {
+        return false;
+    }
+    if next.len() != n {
+        return false;
+    }
+    if next2.len() != n {
+        return false;
+    }
+    if g.len() != faces {
+        return false;
+    }
+    if g2.len() != faces {
+        return false;
+    }
+    if s.len() != faces {
+        return false;
+    }
+    if s2.len() != faces {
+        return false;
+    }
+    for m in 0..steps {
+        if !all_ok::<C, 1, W, V, F>(&it.flux, u) {
+            return false;
+        }
+        if !all_ok::<C, 1, X, Z, F>(&it.flux, u) {
+            return false;
+        }
+        if !step_twice::<C, 1, W, V, X, Z, F, G, T>(it, dt, u, g, s, next, g2, s2, next2) {
+            return false;
+        }
+        for i in 0..n {
+            u[i] = next[i];
+        }
+    }
+    true
+}
+
+@@ programs/lanes_run/src/main.rt | pub fn run
+pub fn run<const C: usize, const W: usize, V: Wide<W>, const X: usize, Z: Wide<X>, F: FluxCode<C, 1, W, V> + FluxCode<C, 1, X, Z>,
+    G: Mesh<1>, T: Traces<C, 1, G>>(it: &Scheme<F, T, G>, dt: f64, start: &[[f64; C]]) -> bool {
+    let n = start.len();
+    if n > 1024 || !it.mesh.check() {
+        return false;
+    }
+    let faces = it.mesh.faces();
+    if faces > 1025 {
+        return false;
+    }
+    go::<C, W, V, X, Z, F, G, T>(it, dt, 6, &mut start.to_vec(), &mut vec![[0.0; C]; faces], &mut vec![0.0; faces], &mut vec![[0.0; C]; n],
+        &mut vec![[0.0; C]; faces], &mut vec![0.0; faces], &mut vec![[0.0; C]; n])
+}
+
+@@ programs/lanes_run/src/main.rt | pub fn four
+pub fn four<'a, const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 1, 1, f64> + FluxCode<C, 1, W, V> + Copy>(
+    flux: F, start: &[[f64; C]], w: &'a [f64], dt: f64,
+) -> bool {
+    let n = start.len();
+    let flat = Constant { edge: Outflow {} };
+    let sloped = Sloped { slope: Minmod {}, edge: Outflow {} };
+    let ring = Line { n, ring: true, sizes: Equal { width: 1.0 } };
+    let open = Line { n, ring: false, sizes: Widths { w } };
+    run::<C, 1, f64, W, V, F, Line<Equal>, Constant<Outflow>>(&Scheme { flux, traces: flat, mesh: ring }, dt, start)
+        && run::<C, 1, f64, W, V, F, Line<Widths<'a>>, Constant<Outflow>>(&Scheme { flux, traces: flat, mesh: open }, dt, start)
+        && run::<C, 1, f64, W, V, F, Line<Equal>, Sloped<Minmod, Outflow>>(&Scheme { flux, traces: sloped, mesh: ring }, dt, start)
+        && run::<C, 1, f64, W, V, F, Line<Widths<'a>>, Sloped<Minmod, Outflow>>(&Scheme { flux, traces: sloped, mesh: open }, dt, start)
+}
+
+@@ programs/lanes_run/src/main.rt | pub fn lanes
+pub fn lanes<const W: usize, V: Choose<W> + Roots<W>>(b: &[[f64; 1]], g: &[[f64; 3]], w: &[f64]) -> bool {
+    let burgers = Burgers { low: -2.0, high: 2.0 };
+    let gas = GasLine { gamma: 1.4 };
+    four::<1, W, V, Rusanov<Burgers>>(Rusanov { model: burgers }, b, w, 0.0625)
+        && four::<1, W, V, Hll<Burgers>>(Hll { model: burgers }, b, w, 0.0625)
+        && four::<3, W, V, Rusanov<GasLine>>(Rusanov { model: gas }, g, w, 0.0078125)
+        && four::<3, W, V, Hll<GasLine>>(Hll { model: gas }, g, w, 0.0078125)
+}
+
+@@ programs/lanes_run/src/main.rt | pub fn fill
+pub fn fill(b: &mut [[f64; 1]], g: &mut [[f64; 3]], w: &mut [f64]) {
+    let speeds = [0.3, -1.1, 1.7, 0.0, -0.4, 1.9, -1.6];
+    let dense = [1.0, 0.6, 0.8, 1.7, 2.9];
+    let momenta = [0.1, -0.7, 0.0, 1.2, -0.3, 0.6, -1.3];
+    let energies = [2.5, 3.1, 7.7, 9.3, 4.6, 12.1, 8.2, 5.9];
+    let widths = [1.0, 0.8, 1.3];
+    for j in 0..b.len() {
+        b[j] = [speeds[j % 7]];
+    }
+    for j in 0..g.len() {
+        g[j] = [dense[j % 5], momenta[j % 7], energies[j % 8]];
+    }
+    for j in 0..w.len() {
+        w[j] = widths[j % 3];
+    }
+}
+
+@@ programs/lanes_run/src/main.rt | pub fn all_cases
+pub fn all_cases(b: &mut [[f64; 1]], g: &mut [[f64; 3]], w: &mut [f64]) -> bool {
+    fill(b, g, w);
+    lanes::<4, Simd<f64, 4>>(b, g, w)
+}
+
+@@ programs/lanes_run/src/main.rt | fn main
+fn main() -> u8 {
+    let sizes: [usize; 5] = black_box([1, 2, 7, 32, 81]);
+    for i in 0..5 {
+        let n = sizes[i];
+        if !all_cases(&mut vec![[0.0; 1]; n], &mut vec![[0.0; 3]; n], &mut vec![0.0; n]) {
+            return i as u8 + 1;
+        }
+    }
+    0
+}
+
+@@bin programs/lanes_run:blocks_lanes_run
+
+@@neg fluxes/rusanov:blocks_rusanov.bad_lanes | fluxes/rusanov/bad_lanes/lib.rt | fluxes/rusanov/src/lib.rt | Moved { flux, speed } | Moved { flux: if W == 1 { flux } else { p.flux }, speed } | fluxes/rusanov/proofs/Lib.antt | impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-returns
+@@neg solver:blocks_solver.bad_group | solver/bad_group/lib.rt | solver/src/lib.rt | g[first + k] = column_of::<C, W>(&x, k); | g[first + k] = column_of::<C, W>(&x, 0); | solver/proofs/Faces.antt | fluxes-loop-k-2-preserved
+@@neg lanes:blocks_lanes.bad_order | lanes/bad_order/lib.rt | lanes/src/lib.rt | if !step::<C, D, X, Z, F, G, T>(it, dt, u, g2, s2, out2) { | if step::<C, D, X, Z, F, G, T>(it, dt, u, g2, s2, out2) { | lanes/proofs/Lib.antt | step_twice-returns

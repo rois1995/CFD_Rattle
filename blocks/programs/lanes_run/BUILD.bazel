@@ -1,0 +1,22 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "blocks_lanes_run",
+    fallback = False,
+    o3 = True,
+    deps = [
+        "//blocks/boundaries:blocks_boundaries",
+        "//blocks/fluxes/hll:blocks_hll",
+        "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/lanes:blocks_lanes",
+        "//blocks/meshes/line:blocks_line",
+        "//blocks/models/burgers:blocks_burgers",
+        "//blocks/models/gas:blocks_gas",
+        "//blocks/reconstructions:blocks_reconstructions",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
