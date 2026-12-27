@@ -1,0 +1,114 @@
+# Design of Phase 1R (`R1-0`): One Solver, with the Safe Set in the Interface
+
+Written on 2026-12-27, before the code of Phase 1R enters the repository. Owner text: `docs/STATUS.md`, "Phase 1R and Phase 2A Milestone Plan". Pin of `CFD_Lean`: `ae314335`, folder `CFDLean/Exec/FV/Contracts/Blocks/`.
+
+This is a plan. It is not evidence: only the record of a milestone says what is proved. If a later milestone must change the plan, its record says so.
+
+## 1. The Idea in Five Lines
+
+1. A **model** names a safe set `K` of exact states (for the gas: density and pressure positive).
+2. A **flux** has a law: what a face takes from a cell, plus `rate` times the cell, is still "`rate` times a state of `K`".
+3. A **mesh** says that the oriented areas of each cell add to zero. A **boundary** says that the value outside is in `K`.
+4. One theorem uses only these laws: if `dt * (sum of the rates of the cell) <= measure`, the new exact cell is in `K`.
+5. The `f64` code of each block is tied to the exact block by a second set of laws, so the theorem speaks about the solver that runs.
+
+## 2. The Folders
+
+```
+blocks/
+  interfaces/        the traits (Model, Flux, Mesh, Boundary, Reconstruction, Method) and their laws in real numbers
+  models/burgers/    models/gas/       one library for each physics
+  fluxes/rusanov/    fluxes/hll/       one library for each numerical flux
+  meshes/line/                         cells and faces of a line, equal or different widths (Phase 2A: meshes/plane/)
+  boundaries/                          periodic, free outflow (Phase 2A: wall)
+  reconstructions/                     constant, MUSCL with minmod
+  solver/            the one solver: the step, the stages, the run, and the theorem
+  near/              from exact numbers to f64, once for every flux
+  programs/          one folder for each program that runs a case
+  timing/            programs that only measure time
+  checks/            what scripts/blocks_check.sh ID reads
+```
+A folder appears when its milestone needs it. No model and no flux is written inside a program.
+
+## 3. Contract of `CFD_Lean` -> Law in Rattle
+
+"Followed": same meaning. "Changed": the same job with another form. "Left out": not there.
+
+| Contract, field | Here | How, and why |
+|---|---|---|
+| `StateOps` `zero`, `add`, `sub`, `scale` | left out | In `CFD_Lean` a model brings its own operations, so a law must say that they are the usual ones. Here a state is a function from the number of the component to a real number, and the operations are always those of the real numbers. There is nothing to prove. |
+| `ModelContract.ops` | left out | Same reason. |
+| `ModelContract.convex` | changed | `Safe K Cone`. The model gives `K` and its cone (`Cone r x`, for `r > 0`: `x` is `r` times a state of `K`). The laws: enter the cone, multiply, add, zero, come back to `K`. That `K` is convex (two points) is a theorem from these laws, `convex`. Why: the theorem adds one term for each face, some with weight zero. With convex sums one must divide by the weight and ask "is it zero?", and for real numbers that question needs the axiom `lem`. With the cone no division and no axiom is needed. |
+| `ModelContract.fluxAdd` | followed | `flux_add`: the flux through `a + b` is the sum of the fluxes. |
+| (new) `ModelContract.once` | added | `K u` has at most one proof. The exact flux takes the proof that `u` is in `K` (the gas divides by the density), and this law says that the value does not depend on the proof. |
+| `FluxContract.rate_nonneg` | followed | Same name, same meaning. |
+| `FluxContract.owner` | changed | `CFD_Lean`: there are `μ` in `[0, rate]` and `w` in `K` with `flux = central F(L) + μ (L - w)`. Here: `central F(L) + rate L - flux` is in the cone of `rate`. For `rate > 0` the two say the same (from the first: the left side is `(rate - μ) L + μ w`; back: take `μ = rate`). For `rate = 0` the first says `flux = central F(L)`; here the difference must be in `Cone 0`, which for the gas also holds limits, so there the law is a little weaker. The theorem needs only this form. Why: no "there is", no division. |
+| `FluxContract.neighbor` | changed | The same with the other sign: `flux - central F(R) + rate R` is in the cone. |
+| `FluxContract` parameter `central` | followed | Burgers `1`, gas `1/2`, as in `Instances/Fluxes.lean` and `Instances/Euler2D.lean`. |
+| (new) `FluxContract.consistent` | added | The flux between two equal states is the exact flux. Needed for "a constant state does not change", once for every flux. |
+| (new) `WaveContract` | added | What Rusanov asks of a model: a wave speed `>= 0`, and the two mean states of a face are in the cone. `CFD_Lean` gives the same fact to `rusanov_fluxContract` as a hypothesis for each model (`faceBar` in `K`). Here it is a law of the model, so Rusanov is proved once. |
+| `MeshContract.positive` | followed (`R1-2`) | The measure of each cell is positive. |
+| `MeshContract.closed` | followed (`R1-2`) | The oriented areas of the sides of a cell add to zero. The sum goes over the numbers of the sides of the cell, not over a `Finset` chosen with a classical axiom. A second law ties this list to the order in which the solver adds the faces. |
+| `BoundaryContract.inK` | followed (`R1-2`) | If the inner value is in `K`, the outer value is in `K`. Time and tag are arguments only if a boundary needs them. |
+| `TimeContract.convexBlends` | followed (`R1-3`) | Each blend has weights `a, b >= 0` with `a + b = 1`. |
+| `ReconstructionContract.weights_nonneg`, `weights_sum`, `mean`, `samples_mem` | followed (`R1-5`) | The samples of a cell have weights that add to 1, their mean is the cell, each one is in `K`. |
+| `ReconstructionContract.selected` | followed (`R1-5`) | The value at a face is one of the samples. |
+| `ReconstructionContract.count_pos`, `multipliers_nonneg` | left out | They are for more than one point on a face. Here each face has one point with weight 1. |
+| `SubcellPartitionContract` (all fields) | changed (`R1-5`) | Only the case that MUSCL needs: two samples for each direction, each one with its own closed part of the cell. |
+
+Each theorem in exact numbers is proved in Rattle, not taken over the Architecture B bridge. Why: the proofs then speak about the same definitions as the solver, and they use no axiom (over the bridge, `lem` and `eps` would come in).
+
+## 4. The Theorem (`R1-3`)
+
+For each cell: let `m` be its measure, `rate_j` the rates of its sides, `dt >= 0`.
+If `dt * (rate_1 + ... + rate_n) <= m`, every cell is in `K` and the outer values are in `K`, then the new cell is in `K`.
+
+Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - what leaves at side j)`. The first part is in the cone because of the condition, the second because of the flux law. The parts `central F(u)` cancel because the cell is closed (`fluxAdd`).
+
+`CFD_Lean` calls it `firstOrder_mem`. The number of cells and faces is free.
+
+## 5. From Exact Numbers to `f64` (`R1-4`)
+
+- `K` is about exact states. A cell of `f64` numbers is also an exact state (each `f64` number is a rational), so "the new `f64` cell is in `K`" has a meaning.
+- Before the step, a stricter test asks for room: `dt * sum rate_j <= (1 - θ) m`. Then `new exact = θ u + (part in the cone)`, so the new exact cell keeps a part `θ` of the room of `u`.
+- The rounding error of the step has a bound (`NearFlux` of `P1-7`). If the room is larger than the bound, the `f64` cell is in `K`. The formula of the margin goes into the record of `R1-4`.
+
+## 6. Each Old Piece -> the New Piece
+
+"Used": a library of `blocks1d/` that the new code calls and does not copy. "Replaced": the new solver does not use it. No file of `blocks1d/`, `euler1d/` or `burgers1d/` changes.
+
+| Old piece in `blocks1d/` | New piece | Milestone |
+|---|---|---|
+| `core`: `ModelBlock`, `Cell` | replaced by `Model`, `ModelCode`, `Moved` | `R1-1` |
+| `core`: `FluxBlock`, `Rusanov` | replaced by `Flux`, `FluxCode` and `fluxes/rusanov` | `R1-1` |
+| `core`: `Burgers` | replaced by `models/burgers` | `R1-1` |
+| `core`: `faces`, `update`, `step`, `run`; `cells`: the same; `scheme`: `Scheme`, `run`; `lanes`: `Blocks`; `lanes_muscl`: `SideBlocks` | replaced by the one `solver` | `R1-2` to `R1-6` |
+| `core`: `TimeRule`, `Plan`, `FixedStep` | used | `R1-2` |
+| `scheme`: `Mesh`, `Uniform`, `Spaced`, `Widths` | replaced by `meshes/line` (faces with area) | `R1-2` |
+| `scheme`: `Ends`, `Periodic`, `Outflow` | replaced by `boundaries` | `R1-2` |
+| `scheme`: `Method`, `ForwardEuler`, `SspRk2`, `SspRk3` | the code is used; the law of `TimeContract` is new | `R1-3` |
+| `scheme`: `Reconstruction`, `Constant`, `Minmod`; `unlimited` | replaced by `reconstructions` | `R1-5` |
+| `hll`: `Signals`, `Hll` | replaced by `fluxes/hll`, with a law on the signals | `R1-5` |
+| `gas`: `Gas`; `lanes`: `LaneModel`, `LaneFlux`; `lanes_euler`: the gas with lanes | replaced by `models/gas`, which calls the `f64` formulas of the old gas with lanes | `R1-1` |
+| `euler`, `gas`: the number formulas (`pressure_f64`, `gas_flux`) | used | `R1-1` |
+| `gas`: `CflRule`; `unlimited`: `Adaptive` | used, or replaced if the rule needs the area | `R1-3` |
+| `simd`: `Lanes`; `lanes`: `Wide`, `Roots`, `fetch`, `put`; `lanes_muscl`: `Choose` | used (they are about numbers and lanes, not about a physics or a mesh) | `R1-1`, `R1-6` |
+| `bounds`: `NearModel`, `NearFlux`, `run_near` | the bounds of the number formulas are used; the step and the run are replaced by `near` | `R1-4` |
+| `positive`, `euler_bounds` | replaced by the law in `K` and `near` | `R1-4` |
+| `lax` | not replaced (Lax-Friedrichs is not in the owner's list); it stays in `blocks1d/` | none |
+| `ring`, `steps`, `*_run` | replaced by `programs/` | each one |
+| `same`, `cost`, `concrete`, `burgers_concrete`, `face_lanes`, `*_turns` | not replaced: they measure or compare old code. New times go to `timing/` | `R1-7` |
+| `burgers`, `whole_*`, `lanes_whole_*`, `scheme_burgers` | replaced by `programs/` with the same cases and the same bits | `R1-7` |
+
+## 7. How 2D Fits (Phase 2A)
+
+- The flux already takes an area with `D` components. In 1D `D = 1` and the area is `1` or `-1`; in 2D `D = 2`.
+- The mesh gives cells, faces, owner, neighbour, area and measure. A Cartesian 2D mesh is another library with the same laws.
+- The gas in 2D is another model, with four components.
+- The goal is zero changed lines in `interfaces/` and `solver/`.
+
+## 8. Choices with a Price
+
+1. **One face at a time.** The model computes the exact flux of both cells of each face. The old code shared the work of a cell between its two faces. This is simpler and slower. The owner said that speed does not matter in these phases; the times are measured in `R1-7`.
+2. **Area components between -1 and 1.** The size bounds of the `f64` numbers need a limit. The cases of the plan are inside it (`1` in 1D, `1/N` in 2D).
+3. **The cone is one more thing to write for each model.** For an interval it takes a few lines; for the gas it is most of the work.
