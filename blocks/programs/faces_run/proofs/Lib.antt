@@ -3,17 +3,15 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌/◌, ◌<◌ as ◌<ℕ◌, ◌≤◌
 use native.Nat as Nat
-from native.List use get_elem?
 use RattleIeee.Bits as Bits
 from RattleFloats.Ieee use Float, binary64
 from RattleFloats.Solve.Rat use atom, follows, lin
-from RattleFloats.Value use HasVal, val
+from RattleFloats.Value use val
 from reals.Field.RatField use ℚ_field
 use reals.Rational.Rat as Q
 from reals.Rational.Rat use nat
-from std.List use List, [], ◌∷◌
-from std.Option use some
-from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+from std.List use [], ◌∷◌
+from std.Path use refl, subst, ◌∙◌, ◌≡◌
 from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, size_of
 from Rattle.blocks1d_lanes.specs use Divides
 from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use group_in

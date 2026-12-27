@@ -1,23 +1,19 @@
 -- A cell that passes the f64 test has a positive exact pressure, not below 2^-11.
 -- Up to `exact_sizes` the text is that of blocks1d/bounds/specs/Lemmas/Gas.antt, where these lemmas are private.
-from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌ as ◌<ℕ◌, ◌^◌
-from Rattle.blocks1d_euler.specs use GammaDomain, StateBox, StateDomain, cell, cell_en_flux, cell_mom_flux, cell_wave, en_flux_ieee, mom_flux_ieee, one_f, pressure_ieee, sound_ieee, two_f, velocity_ieee, wave_end_ieee
+from Prim.Native.Nat use ◌+◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+from Rattle.blocks1d_euler.specs use GammaDomain, StateBox, StateDomain, one_f, pressure_ieee, two_f
 use Rattle.blocks1d_core.specs.Blocks as B
-from RattleFloats.Ieee use Float, binary64, with_sign
-from RattleFloats.Proofs.FloatOps use abs_val, add_val, div_val, mul_val, root_nonneg, root_squares, root_to_round_near, sqrt_val, sub_val
-from RattleFloats.Proofs.Real use abs_le, of_abs_le, rat-add, rat-mul, rat-sub, stable as r_stable, total as r_total, rat_mono, rat_nonneg, rat_reflects, ≤_refl as r_refl, ≤_trans as r_trans
-from RattleFloats.Proofs.Rounding use fl_nonneg
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.FloatOps use div_val, mul_val, sub_val
+from RattleFloats.Proofs.Real use rat-mul, rat-sub, rat_mono, rat_reflects
 from RattleFloats.Rounds use real
 use RattleFloats.Solve.Rat as QS
 from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
 use RattleFloats.Solve.Real as RS
-from RattleFloats.Value use HasVal, IsFinite, fl, root, root_to_round, val
+from RattleFloats.Value use HasVal, IsFinite, fl, val
 use RattleIeee.Arithmetic as Ieee
-from reals.Analysis.Sqrt use sqrt, sqrt-mul-sqrt_of_nonneg, sqrt_nonneg
-from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
-from reals.Field.CompleteField use operations
 from reals.Field.FieldLaws use ≤_of_<
 use reals.Field.RatField
 from reals.Field.RatField use ℚ_field
@@ -25,15 +21,11 @@ use reals.Rational.Rat as Q
 from reals.Rational.Rat use inv, nat, ℚ, ◌//◌
 from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
 from reals.Rational.RatLaws use stable, ℚ_algebra
-from reals.Solver.Order use abs-add, abs-≤, abs_nonneg
-from std.Bool use false
-from std.List use List
+from reals.Solver.Order use abs-≤
 from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
-from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, Sized, Within, add_sized, in_range, mul_sized, near_fl, product_within, rat-neg, rounded, sub_sized, wider
-from Rattle.blocks1d_gas.specs use cell_prs, cell_vel, en_real, gas_flux, gas_flux_real, gas_good, gas_wave, mom_real
-from Rattle.blocks1d_gas.specs.Lemmas.Sound use Pos, box, sound_pos, velocity_sized
-from Rattle.blocks1d_bounds.specs.Bounds use Apart, FluxOk, ModelNear, Range, gas_error, gas_ratio, gas_size
-from Rattle.blocks1d_bounds.specs.Lemmas.Round use near_real, real_error, size_real, turned
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use
+    Bound, Sized, Within, in_range, mul_sized, near_fl, product_within, rounded, sub_sized, wider
+from Rattle.blocks1d_gas.specs.Lemmas.Sound use box
 from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
 div_sized : (x y : Float) (a d : ℚ)

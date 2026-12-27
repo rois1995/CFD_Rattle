@@ -2,23 +2,20 @@
 from Prim.Native.Nat use suc, zero, ℕ
 use RattleFloats.Solve.Real as RS
 from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
-from reals.Analysis.Sqrt use sqrt, sqrt-mul-sqrt_of_nonneg, sqrt_nonneg
+from reals.Analysis.Sqrt use sqrt, sqrt_nonneg
 from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
 from reals.Field.CompleteField use inv, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
-from reals.Field.FieldLaws use mul-inv, ≤_of_<
+from reals.Field.FieldLaws use mul-inv
 from std.Logic use inr
 from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
 from Rattle.blocks_interfaces.specs.Exact.Abs use abs-mul, abs-neg, abs-square, abs_nonneg, abs_of_nonneg
 from Rattle.blocks_interfaces.specs.Exact.Contracts use FluxOf, ModelContract, WaveContract, half
-from Rattle.blocks_gas.specs.Exact.Half use Side, gas_wave, half_split, normal, pressure
-from Rattle.blocks_gas.specs.Exact.Cone use GasCone, Open, gas_add, gas_back, gas_empty, gas_enter, gas_times, inner, open_prop
+from Rattle.blocks_gas.specs.Exact.Half use half_split, normal, pressure
+from Rattle.blocks_gas.specs.Exact.Cone use GasCone, Open, gas_add, gas_back, gas_empty, gas_enter, gas_times, open_prop
 from Rattle.blocks_interfaces.specs.Exact.Safe use Safe, moved
 from Rattle.blocks_interfaces.specs.Exact.Sum use State
-
-pub less_or : (x y z : ℝ) → x ≡ y → x ≤ z → y ≤ z
-less_or x y z e h = subst (λ w. w ≤ z) e h
 
 moved_cone : (s r m n e r' m' n' e' : ℝ) → r ≡ r' → m ≡ m' → n ≡ n' → e ≡ e' → GasCone s r m n e → GasCone s r' m' n' e'
 moved_cone s r m n e r' m' n' e' p q o w = subst (λ z. z) (λ i. GasCone s (p i) (q i) (o i) (w i))

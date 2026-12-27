@@ -1,22 +1,18 @@
 -- The gas in two dimensions (density, two momenta, energy) and in one (density, momentum, energy), any gamma g >= 1 with g - 1 > 0.
-from Prim.Native.Nat use suc, zero, ℕ
 use RattleFloats.Solve.Real as RS
 from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
-from reals.Analysis.Sqrt use sqrt, sqrt-mul-sqrt_of_nonneg, sqrt-pos, sqrt_nonneg
+from reals.Analysis.Sqrt use sqrt, sqrt-mul-sqrt_of_nonneg, sqrt-pos
 from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
-from reals.Field.CompleteField use inv, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
-from reals.Field.FieldLaws use <_of_gap, max-le, mul-inv, mul-pos, ≤_of_<, ≤_refl
-from reals.Field.Strict use inv-pos, pos_of_mul-pos
-from std.Logic use inr
-from std.Path use refl, sym, ◌≡◌
-from Rattle.blocks_interfaces.specs.Exact.Abs use abs-square, abs_nonneg
-from Rattle.blocks_interfaces.specs.Exact.Contracts use FluxOf, ModelContract, WaveContract, half
-from Rattle.blocks_gas.specs.Exact.Cone use GasCone, Open, gas_add, gas_back, gas_empty, gas_enter, gas_times, inner, open_prop
-from Rattle.blocks_gas.specs.Exact.Split use en_of, split
-from Rattle.blocks_interfaces.specs.Exact.Safe use Safe, ext, moved
-from Rattle.blocks_interfaces.specs.Exact.Sum use State
+from reals.Field.CompleteField use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.FieldLaws use <_of_gap, max-le, mul-pos, ≤_of_<, ≤_refl
+from reals.Field.Strict use pos_of_mul-pos
+from std.Path use ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Abs use abs_nonneg
+from Rattle.blocks_interfaces.specs.Exact.Contracts use half
+from Rattle.blocks_gas.specs.Exact.Cone use GasCone, gas_times, inner
+from Rattle.blocks_gas.specs.Exact.Split use split
 
 -- ---- Scalars: j is 1 / r
 abbrev pub pressure : (g j m n e : ℝ) → ℝ

@@ -5,12 +5,12 @@ from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
 from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
-from reals.Field.FieldLaws use <_of_gap, <_prop, lt_of_add, mul-pos, not-lt_of_≤, ≤_of_<, ≤_of_not-lt
+from reals.Field.FieldLaws use <_of_gap, <_prop, lt_of_add, mul-pos, not-lt_of_≤, ≤_of_<
 from reals.Field.Strict use pos_of_mul-pos, zero-lt-one
 from reals.Rational.Rat use ◌//◌
 from std.HLevel use ×_prop
 from std.Logic use inl, inr, ∥∥₁_elim
-from std.Path use subst, ◌≡◌
+from std.Path use ◌≡◌
 from Rattle.blocks_interfaces.specs.Exact.Abs use of_squares
 
 -- r times the internal energy

@@ -7,11 +7,11 @@ from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
 from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from reals.Field.FieldLaws use <_cotrans, <_of_<_of_≤, <_of_gap, <_prop, mul-pos, ≤_of_<
-from reals.Field.Strict use pos_of_mul-pos, square-pos, sub-pos, zero-lt-one
+from reals.Field.Strict use pos_of_mul-pos, sub-pos, zero-lt-one
 from reals.Rational.Rat use ◌//◌
 from std.Logic use inl, inr, ∥∥₁_elim
 from std.Path use refl, ◌≡◌
-from Rattle.blocks_gas.specs.Exact.Cone use Closed, GasCone, Open, inner
+from Rattle.blocks_gas.specs.Exact.Cone use GasCone, inner
 from Rattle.blocks_interfaces.specs.Exact.Abs use of_squares
 
 abbrev pub en_of : (r v y i : ℝ) → ℝ

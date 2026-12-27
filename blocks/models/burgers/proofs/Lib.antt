@@ -9,7 +9,6 @@ from std.Logic use inl, inr
 from std.Option use some
 from std.Path use ap, ap₂, subst, sym, ◌∙◌, ◌≡◌
 from RattleFloats.Rounds use real
-from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
 from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box
@@ -18,7 +17,7 @@ from Rattle.blocks_burgers.crate.needs {𝓁} use
     impl-ModelCode-1-1-W-V-for-Burgers-tests-returns-goal, impl-ModelCode-1-1-W-V-for-Burgers-cells-burgers_flux-requires-goal,
     impl-ModelCode-1-1-W-V-for-Burgers-cells-times-flux-requires-goal, impl-ModelCode-1-1-W-V-for-Burgers-cells-times-requires-goal,
     impl-ModelCode-1-1-W-V-for-Burgers-cells-returns-goal
-from Rattle.blocks_burgers.specs use InBox, Size, abs_ieee, burgers_ieee, line_flux, mul_ieee
+from Rattle.blocks_burgers.specs use Size, abs_ieee, burgers_ieee, line_flux, mul_ieee
 from Rattle.blocks_burgers.specs.Lemmas use flux_small, passed, wave_small
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 

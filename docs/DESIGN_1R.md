@@ -93,7 +93,7 @@ Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - w
 | `lanes`: `LaneFlux` | replaced by `FluxCode` | `R1-1` |
 | `euler`, `gas`: the number formulas (`pressure_f64`, `gas_flux`) | used | `R1-1` |
 | `gas`: `CflRule`; `unlimited`: `Adaptive` | used, or replaced if the rule needs the area | `R1-3` |
-| `simd`: `Lanes`; `lanes`: `Wide`, `Roots`, `Choose`, `fetch`, `put`, `cell_of`, `divides` | used (they are about numbers and lanes, not about a physics or a mesh) | `R1-1`, `R1-6` |
+| `simd`: `Lanes`, and the formulas `rusanov` and `burgers_flux`; `lanes`: `Wide`, `Roots`, `Choose`, `fetch`, `put`, `cell_of`, `divides` | used (they are about numbers and lanes, not about a physics or a mesh) | `R1-1`, `R1-6` |
 | `bounds`: `NearModel`, `NearFlux`, `run_near` | the bounds of the number formulas are used; the step and the run are replaced by `near` | `R1-4` |
 | `positive`, `euler_bounds` | replaced by the law in `K` and `near` | `R1-4` |
 | `lax` | not replaced (Lax-Friedrichs is not in the owner's list); it stays in `blocks1d/` | none |
