@@ -24,3 +24,20 @@ The rule of this phase: 2D is a new mesh and a new model, not a new solver. Each
 | Burgers in 2D: flux `(u^2/2, u^2/2)` | `Burgers2` | followed, bit by bit |
 
 **Lines that changed in the interfaces and in the solver for this milestone: 0.**
+
+## 2. What `A2-2` Adds: the Gas in 2D
+
+`GasPlane` (`blocks/models/gas2`) is a model with four components and two directions. The hard part, the split of one cell into two halves (`Half`), was already written in `R1-1` with two momenta. So the laws of `K` in 2D are short: the 1D gas is the same split with the second momentum equal to zero.
+
+| `CFD_Lean` (`Exec/Euler2D.lean`, `Exec/FV/Contracts/Blocks/Instances/Euler2D.lean`) | Rattle | Status |
+|---|---|---|
+| state: density, two momenta, energy | the same order | followed |
+| pressure `(gamma - 1) (E - (m1^2 + m2^2) / (2 rho))` | `press2` | followed, bit by bit in the reference case |
+| flux through `(a1, a2)`: momentum through the area, then the velocity, then the four fluxes | `plane_flux` | followed, bit by bit in the reference case |
+| wave speed `abs(v.a) + c * length`, with `length = sqrt(a1^2 + a2^2)` | `plane_wave`; the length is not below `0.4 (abs(a1) + abs(a2) + max)` | changed: for an area below about `2^-512` the squares are zero in `f64`, and the wave speed would be too small. On all areas of the reference case the square root is the larger number, so the bits are the same |
+| `K`: positive density and positive pressure | `Gas2`: positive density and positive internal energy | changed in form only: for `gamma > 1` the two say the same |
+| `euler2D_fluxContract`: Rusanov for this gas, `central = 1/2` | `rusanov_contract` of `R1-1` with the two laws of the model | changed: no new proof for the flux |
+| step size: CFL number over the largest rate of the cells | `Cfl` with `CellRates` | followed |
+| any `f64` state may start a run; a bad state gives a NaN | a run-time test of the box before each stage | changed: the run stops with an error code |
+
+**Lines that changed in the interfaces and in the solver for this milestone: 0.**
