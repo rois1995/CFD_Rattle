@@ -1,0 +1,45 @@
+//! Phase 1R: the ideal gas in one dimension, for any gamma. K: the density and the pressure are positive.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_gas::Gas;
+use blocks1d_lanes::{LaneModel, Roots, Wide};
+use blocks_interfaces::{Model, ModelCode, Moved};
+
+/// Density, momentum and total energy. The f64 formulas and the test of a cell are those of blocks1d/gas.
+#[derive(Clone, Copy)]
+pub struct GasLine {
+    pub gamma: f64,
+}
+
+impl Model<3, 1> for GasLine {
+    ghost valid = { λ it. specs.GammaDomain it.gamma };
+    ghost safe = { λ _ u. specs.Gas1 u };
+    ghost cone = { λ _ r x. specs.Gas1Cone r x };
+    ghost flux = { λ it a u h k. specs.flux1 (specs.real it.gamma) a u h k };
+    ghost wave = { λ it a u h. specs.wave1 (specs.real it.gamma) a u h };
+    ghost central = { λ _. specs.half };
+    ghost good = { λ it u. specs.gas_good it.gamma u };
+    ghost flux_ieee = { λ it a u k. specs.line_flux it.gamma a u k };
+    ghost wave_ieee = { λ it a u. specs.line_wave it.gamma a u };
+}
+
+impl<const W: usize, V: Roots<W>> ModelCode<3, 1, W, V> for GasLine {
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; 3]) -> bool {
+        let gas = Gas { gamma: self.gamma };
+        LaneModel::<3, W, V>::tests(&gas, u)
+    }
+
+    #[inline]
+    #[total]
+    fn cells(&self, a: &[V; 1], u: &[V; 3]) -> Moved<3, V> {
+        let gas = Gas { gamma: self.gamma };
+        let it = LaneModel::<3, W, V>::cells(&gas, u);
+        let area = a[0];
+        let flux = [area.times(it.flux[0]), area.times(it.flux[1]), area.times(it.flux[2])];
+        Moved { flux, speed: area.size().times(it.wave) }
+    }
+}

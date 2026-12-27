@@ -1,0 +1,30 @@
+-- The laws of Rusanov, from the laws of the model.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ
+from std.List use List
+from Rattle.blocks_interfaces.crate.declarations {𝓁} use Model-Members
+from Rattle.blocks_interfaces.specs.Exact.Contracts use rusanov_contract
+from Rattle.blocks_rusanov.specs use EachSize, Float, FluxContract, ModelContract, exact, rusanov_face, rusanov_rate
+from Rattle.blocks_rusanov.types use Rusanov
+
+mod _ (C D : ℕ) (M : Type 0) (M-Model : Model-Members M C D) where
+  pub impl-Flux-C-D-for-Rusanov-M-model : (it : Rusanov M) → M-Model.valid it.model
+      → ModelContract (M-Model.safe it.model) (M-Model.cone it.model) (M-Model.flux it.model)
+  impl-Flux-C-D-for-Rusanov-M-model it ok = M-Model.model it.model ok
+
+  pub impl-Flux-C-D-for-Rusanov-M-transfer : (it : Rusanov M) → M-Model.valid it.model
+      → FluxContract (M-Model.safe it.model) (M-Model.cone it.model) (M-Model.flux it.model)
+          (rusanov_face (M-Model.flux it.model) (M-Model.wave it.model))
+          (rusanov_rate (M-Model.central it.model) (M-Model.wave it.model))
+          (M-Model.central it.model)
+  impl-Flux-C-D-for-Rusanov-M-transfer it ok = rusanov_contract (M-Model.model it.model ok) (M-Model.waves it.model ok)
+
+  pub impl-Flux-C-D-for-Rusanov-M-small : (it : Rusanov M) (u : List Float) → M-Model.good it.model u → EachSize 1024 C u
+  impl-Flux-C-D-for-Rusanov-M-small it = M-Model.small it.model
+
+  pub impl-Flux-C-D-for-Rusanov-M-good_valid : (it : Rusanov M) (u : List Float) → M-Model.good it.model u → M-Model.valid it.model
+  impl-Flux-C-D-for-Rusanov-M-good_valid it = M-Model.good_valid it.model
+
+  pub impl-Flux-C-D-for-Rusanov-M-good_safe : (it : Rusanov M) (u : List Float) → M-Model.good it.model u → M-Model.safe it.model (exact u)
+  impl-Flux-C-D-for-Rusanov-M-good_safe it = M-Model.good_safe it.model

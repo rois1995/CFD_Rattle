@@ -1,0 +1,17 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "blocks_faces_run",
+    fallback = False,
+    o3 = True,
+    deps = [
+        "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/models/burgers:blocks_burgers",
+        "//blocks/models/gas:blocks_gas",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/gas:blocks1d_gas",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)

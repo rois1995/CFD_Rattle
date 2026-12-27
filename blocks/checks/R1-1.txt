@@ -1,0 +1,490 @@
+# R1-1 (with the design R1-0): texts, program and negative tests. Read by scripts/blocks_check.sh.
+
+@@ interfaces/specs/Exact/Sum.antt | State
+abbrev pub State : Type 1
+State = ℕ → ℝ
+
+@@ interfaces/specs/Exact/Safe.antt | Safe
+pub record Safe (K : State → Type 0) (Cone : ℝ → State → Type 0) : Type 1 where
+  pub enter : (u : State) → K u → Cone 𝟙 u
+  pub times : (a r : ℝ) (x : State) → 𝟘 ≤ a → Cone r x → Cone (a * r) (λ k. a * x k)
+  pub add : (r s : ℝ) (x y : State) → Cone r x → Cone s y → Cone (r + s) (λ k. x k + y k)
+  pub empty : Cone 𝟘 (λ k. 𝟘)
+  pub back : (r : ℝ) (u : State) → 𝟘 < r → Cone r (λ k. r * u k) → K u
+
+@@ interfaces/specs/Exact/Safe.antt | convex
+pub convex : {K : State → Type 0} {Cone : ℝ → State → Type 0} → Safe K Cone
+    → (a b : ℝ) (u v : State) → 𝟘 ≤ a → 𝟘 ≤ b → a + b ≡ 𝟙 → K u → K v → K (λ k. a * u k + b * v k)
+
+@@ interfaces/specs/Exact/Contracts.antt | half
+abbrev pub half : ℝ
+half = rat (1 // 2)
+
+@@ interfaces/specs/Exact/Contracts.antt | one
+abbrev pub one : ℝ
+one = 𝟙
+
+@@ interfaces/specs/Exact/Contracts.antt | FluxOf
+abbrev pub FluxOf : (State → Type 0) → Type 1
+FluxOf K = (a u : State) → K u → State
+
+@@ interfaces/specs/Exact/Contracts.antt | ModelContract
+pub record ModelContract (K : State → Type 0) (Cone : ℝ → State → Type 0) (flux : FluxOf K) : Type 1 where
+  pub safe : Safe K Cone
+  pub once : (u : State) → IsProp (K u)
+  pub flux_add : (a b u : State) (h : K u) (k : ℕ) → flux (λ d. a d + b d) u h k ≡ flux a u h k + flux b u h k
+
+@@ interfaces/specs/Exact/Contracts.antt | FaceOf
+abbrev pub FaceOf : (State → Type 0) → Type 1
+FaceOf K = (a l r : State) → K l → K r → State
+
+@@ interfaces/specs/Exact/Contracts.antt | RateOf
+abbrev pub RateOf : (State → Type 0) → Type 1
+RateOf K = (a l r : State) → K l → K r → ℝ
+
+@@ interfaces/specs/Exact/Contracts.antt | FluxContract
+pub record FluxContract (K : State → Type 0) (Cone : ℝ → State → Type 0) (flux : FluxOf K) (face : FaceOf K)
+    (rate : RateOf K) (central : ℝ) : Type 1 where
+  pub consistent : (a u : State) (h h' : K u) (k : ℕ) → face a u u h h' k ≡ flux a u h k
+  pub rate_nonneg : (a l r : State) (hl : K l) (hr : K r) → 𝟘 ≤ rate a l r hl hr
+  pub owner : (a l r : State) (hl : K l) (hr : K r)
+      → Cone (rate a l r hl hr) (λ k. central * flux a l hl k + rate a l r hl hr * l k - face a l r hl hr k)
+  pub neighbor : (a l r : State) (hl : K l) (hr : K r)
+      → Cone (rate a l r hl hr) (λ k. face a l r hl hr k - central * flux a r hr k + rate a l r hl hr * r k)
+
+@@ interfaces/specs/Exact/Contracts.antt | WaveContract
+pub record WaveContract (K : State → Type 0) (Cone : ℝ → State → Type 0) (flux : FluxOf K)
+    (wave : (a u : State) → K u → ℝ) (central : ℝ) : Type 1 where
+  pub wave_nonneg : (a u : State) (h : K u) → 𝟘 ≤ wave a u h
+  pub central_nonneg : 𝟘 ≤ central
+  pub bar_owner : (a l r : State) (hl : K l) (hr : K r) (s : ℝ) → wave a l hl ≤ s → wave a r hr ≤ s
+      → Cone (central * s) (λ k. (central - half) * (s * l k + flux a l hl k) + half * (s * r k - flux a r hr k))
+  pub bar_neighbor : (a l r : State) (hl : K l) (hr : K r) (s : ℝ) → wave a l hl ≤ s → wave a r hr ≤ s
+      → Cone (central * s) (λ k. half * (s * l k + flux a l hl k) + (central - half) * (s * r k - flux a r hr k))
+
+@@ interfaces/specs/Exact/Contracts.antt | rusanov_form
+abbrev pub rusanov_form : (s f_l f_r u_l u_r : ℝ) → ℝ
+rusanov_form s f_l f_r u_l u_r = half * (f_l + f_r) - s * half * (u_r - u_l)
+
+@@ interfaces/specs/Exact/Contracts.antt | rusanov_speed
+abbrev pub rusanov_speed : {K : State → Type 0} (wave : (a u : State) → K u → ℝ) → RateOf K
+rusanov_speed wave a l r hl hr = Real.max (wave a l hl) (wave a r hr)
+
+@@ interfaces/specs/Exact/Contracts.antt | rusanov_face
+abbrev pub rusanov_face : {K : State → Type 0} (flux : FluxOf K) (wave : (a u : State) → K u → ℝ) → FaceOf K
+rusanov_face flux wave a l r hl hr k =
+    rusanov_form (rusanov_speed wave a l r hl hr) (flux a l hl k) (flux a r hr k) (l k) (r k)
+
+@@ interfaces/specs/Exact/Contracts.antt | rusanov_rate
+abbrev pub rusanov_rate : {K : State → Type 0} (central : ℝ) (wave : (a u : State) → K u → ℝ) → RateOf K
+rusanov_rate central wave a l r hl hr = central * rusanov_speed wave a l r hl hr
+
+@@ interfaces/specs/Exact/Contracts.antt | rusanov_contract
+pub rusanov_contract : {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} {wave : (a u : State) → K u → ℝ} {central : ℝ}
+    → ModelContract K Cone flux → WaveContract K Cone flux wave central
+    → FluxContract K Cone flux (rusanov_face flux wave) (rusanov_rate central wave) central
+
+@@ interfaces/specs/Blocks.antt | exact
+abbrev pub exact : List Float → State
+exact u k = real (at u k)
+
+@@ interfaces/specs/Blocks.antt | AreaOk
+abbrev pub AreaOk : ℕ → List Float → Type 0
+AreaOk d a = EachSize 1 d a
+
+@@ interfaces/src/lib.rt | pub trait Model<
+pub trait Model<const C: usize, const D: usize> {
+    ghost valid: { Self → Type 0 };
+    ghost safe: { Self → specs.State → Type 0 };
+    ghost cone: { Self → specs.ℝ → specs.State → Type 0 };
+    ghost flux: { (self : Self) → specs.FluxOf (safe self) };
+    ghost wave: { (self : Self) → (a u : specs.State) → safe self u → specs.ℝ };
+    ghost central: { Self → specs.ℝ };
+    ghost model: { (self : Self) → valid self → specs.ModelContract (safe self) (cone self) (flux self) };
+    ghost waves: { (self : Self) → valid self → specs.WaveContract (safe self) (cone self) (flux self) (wave self) (central self) };
+
+    ghost good: { Self → specs.List specs.Float → Type 0 };
+    ghost flux_ieee: { Self → (a u : specs.List specs.Float) → specs.ℕ → specs.Float };
+    ghost wave_ieee: { Self → (a u : specs.List specs.Float) → specs.Float };
+    ghost small: { (self : Self) (u : specs.List specs.Float) → good self u → specs.EachSize 1024 C u };
+    ghost good_valid: { (self : Self) (u : specs.List specs.Float) → good self u → valid self };
+    ghost good_safe: { (self : Self) (u : specs.List specs.Float) → good self u → safe self (specs.exact u) };
+}
+
+@@ interfaces/src/lib.rt | pub struct Moved
+pub struct Moved<const C: usize, V> {
+    pub flux: [V; C],
+    pub speed: V,
+}
+
+@@ interfaces/src/lib.rt | pub trait ModelCode
+pub trait ModelCode<const C: usize, const D: usize, const W: usize, V: Wide<W>>: Model<C, D> {
+    fn tests(&self, u: &[V; C]) -> bool
+        ensures {
+            result ≡ specs.true
+              → (k : specs.ℕ) (v : specs.List specs.Float) → k < W → specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+              → Self-Model.good self.now v
+        };
+
+    fn cells(&self, a: &[V; D], u: &[V; C]) -> Moved<C, V>
+        requires {
+            (k : specs.ℕ) → k < W
+              → (s v : specs.List specs.Float)
+                × specs.AreaOk D s × specs.LaneIs V-Lanes.lane D a.now k (specs.at s)
+                × Self-Model.good self.now v × specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+        }
+        ensures {
+            (k : specs.ℕ) (s v : specs.List specs.Float) → k < W
+              → specs.AreaOk D s → specs.LaneIs V-Lanes.lane D a.now k (specs.at s)
+              → Self-Model.good self.now v → specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+              → specs.LaneHolds (2 ^ 42) V-Lanes.lane C result.flux k (Self-Model.flux_ieee self.now s v)
+                × specs.Size (2 ^ 42) (V-Lanes.lane result.speed k)
+                × (V-Lanes.lane result.speed k ≡ Self-Model.wave_ieee self.now s v)
+        };
+}
+
+@@ interfaces/src/lib.rt | pub trait Flux<
+pub trait Flux<const C: usize, const D: usize> {
+    ghost valid: { Self → Type 0 };
+    ghost safe: { Self → specs.State → Type 0 };
+    ghost cone: { Self → specs.ℝ → specs.State → Type 0 };
+    ghost flux: { (self : Self) → specs.FluxOf (safe self) };
+    ghost face: { (self : Self) → specs.FaceOf (safe self) };
+    ghost rate: { (self : Self) → specs.RateOf (safe self) };
+    ghost central: { Self → specs.ℝ };
+    ghost model: { (self : Self) → valid self → specs.ModelContract (safe self) (cone self) (flux self) };
+    ghost transfer: {
+        (self : Self) → valid self
+          → specs.FluxContract (safe self) (cone self) (flux self) (face self) (rate self) (central self)
+    };
+
+    ghost good: { Self → specs.List specs.Float → Type 0 };
+    ghost face_ieee: { Self → (a l r : specs.List specs.Float) → specs.ℕ → specs.Float };
+    ghost speed_ieee: { Self → (a l r : specs.List specs.Float) → specs.Float };
+    ghost small: { (self : Self) (u : specs.List specs.Float) → good self u → specs.EachSize 1024 C u };
+    ghost good_valid: { (self : Self) (u : specs.List specs.Float) → good self u → valid self };
+    ghost good_safe: { (self : Self) (u : specs.List specs.Float) → good self u → safe self (specs.exact u) };
+}
+
+@@ interfaces/src/lib.rt | pub trait FluxCode
+pub trait FluxCode<const C: usize, const D: usize, const W: usize, V: Wide<W>>: Flux<C, D> {
+    fn tests(&self, u: &[V; C]) -> bool
+        ensures {
+            result ≡ specs.true
+              → (k : specs.ℕ) (v : specs.List specs.Float) → k < W → specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+              → Self-Flux.good self.now v
+        };
+
+    fn faces(&self, a: &[V; D], l: &[V; C], r: &[V; C]) -> Moved<C, V>
+        requires {
+            (k : specs.ℕ) → k < W
+              → (s p q : specs.List specs.Float)
+                × specs.AreaOk D s × specs.LaneIs V-Lanes.lane D a.now k (specs.at s)
+                × Self-Flux.good self.now p × specs.LaneIs V-Lanes.lane C l.now k (specs.at p)
+                × Self-Flux.good self.now q × specs.LaneIs V-Lanes.lane C r.now k (specs.at q)
+        }
+        ensures {
+            (k : specs.ℕ) (s p q : specs.List specs.Float) → k < W
+              → specs.AreaOk D s → specs.LaneIs V-Lanes.lane D a.now k (specs.at s)
+              → Self-Flux.good self.now p → specs.LaneIs V-Lanes.lane C l.now k (specs.at p)
+              → Self-Flux.good self.now q → specs.LaneIs V-Lanes.lane C r.now k (specs.at q)
+              → specs.LaneHolds (2 ^ 60) V-Lanes.lane C result.flux k (Self-Flux.face_ieee self.now s p q)
+                × specs.Size (2 ^ 42) (V-Lanes.lane result.speed k)
+                × (V-Lanes.lane result.speed k ≡ Self-Flux.speed_ieee self.now s p q)
+        };
+}
+
+@@ fluxes/rusanov/src/lib.rt | pub struct Rusanov
+pub struct Rusanov<M> {
+    pub model: M,
+}
+
+@@ fluxes/rusanov/src/lib.rt | impl<const C: usize, const D: usize, M: Model
+impl<const C: usize, const D: usize, M: Model<C, D>> Flux<C, D> for Rusanov<M> {
+    ghost valid = { λ it. M-Model.valid it.model };
+    ghost safe = { λ it u. M-Model.safe it.model u };
+    ghost cone = { λ it r x. M-Model.cone it.model r x };
+    ghost flux = { λ it a u h k. M-Model.flux it.model a u h k };
+    ghost face = { λ it a l r hl hr k. specs.rusanov_face (M-Model.flux it.model) (M-Model.wave it.model) a l r hl hr k };
+    ghost rate = { λ it a l r hl hr. specs.rusanov_rate (M-Model.central it.model) (M-Model.wave it.model) a l r hl hr };
+    ghost central = { λ it. M-Model.central it.model };
+    ghost good = { λ it u. M-Model.good it.model u };
+    ghost face_ieee = {
+        λ it a l r k. specs.rusanov_ieee (specs.larger_ieee (M-Model.wave_ieee it.model a l) (M-Model.wave_ieee it.model a r))
+        (M-Model.flux_ieee it.model a l k) (M-Model.flux_ieee it.model a r k) (specs.at l k) (specs.at r k)
+    };
+    ghost speed_ieee = { λ it a l r. specs.larger_ieee (M-Model.wave_ieee it.model a l) (M-Model.wave_ieee it.model a r) };
+}
+
+@@ fluxes/rusanov/src/lib.rt | impl<const C: usize, const D: usize, const W
+impl<const C: usize, const D: usize, const W: usize, V: Wide<W>, M: ModelCode<C, D, W, V>> FluxCode<C, D, W, V> for Rusanov<M> {
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; C]) -> bool {
+        self.model.tests(u)
+    }
+
+    #[inline]
+    #[total]
+    fn faces(&self, a: &[V; D], l: &[V; C], r: &[V; C]) -> Moved<C, V> {
+        let p = self.model.cells(a, l);
+        let q = self.model.cells(a, r);
+        let speed = p.speed.larger(q.speed);
+        let mut flux = p.flux;
+        for c in 0..C {
+            flux[c] = rusanov::<W, V>(speed, p.flux[c], q.flux[c], l[c], r[c]);
+        }
+        Moved { flux, speed }
+    }
+}
+
+@@ models/burgers/specs/Exact.antt | Between
+abbrev pub Between : (lo hi : ℝ) → State → Type 0
+Between lo hi u = (lo ≤ u 0) × (u 0 ≤ hi)
+
+@@ models/burgers/specs/Exact.antt | BetweenCone
+abbrev pub BetweenCone : (lo hi r : ℝ) → State → Type 0
+BetweenCone lo hi r x = (𝟘 ≤ r) × (r * lo ≤ x 0) × (x 0 ≤ r * hi)
+
+@@ models/burgers/specs/Exact.antt | burgers_flux
+abbrev pub burgers_flux : (lo hi : ℝ) → FluxOf (Between lo hi)
+burgers_flux lo hi a u h k = a 0 * (u 0 * u 0 * half)
+
+@@ models/burgers/specs/Exact.antt | burgers_wave
+abbrev pub burgers_wave : (lo hi : ℝ) → (a u : State) → Between lo hi u → ℝ
+burgers_wave lo hi a u h = Real.abs (a 0) * Real.abs (u 0)
+
+@@ models/burgers/specs/Exact.antt | burgers_model
+pub burgers_model : (lo hi : ℝ) → ModelContract (Between lo hi) (BetweenCone lo hi) (burgers_flux lo hi)
+
+@@ models/burgers/specs/Exact.antt | burgers_waves
+pub burgers_waves : (lo hi : ℝ) → WaveContract (Between lo hi) (BetweenCone lo hi) (burgers_flux lo hi) (burgers_wave lo hi) 𝟙
+
+@@ models/burgers/specs/Lib.antt | InBox
+abbrev pub InBox : (low high : Float) → List Float → Type 0
+InBox low high u = Size 1024 (at u 0) × (real low ≤ real (at u 0)) × (real (at u 0) ≤ real high)
+
+@@ models/burgers/specs/Lib.antt | line_flux
+abbrev pub line_flux : (a u : List Float) → Float
+line_flux a u = mul_ieee (at a 0) (burgers_ieee (at u 0))
+
+@@ models/burgers/specs/Lib.antt | line_wave
+abbrev pub line_wave : (a u : List Float) → Float
+line_wave a u = mul_ieee (abs_ieee (at a 0)) (abs_ieee (at u 0))
+
+@@ models/burgers/src/lib.rt | pub struct Burgers
+pub struct Burgers {
+    pub low: f64,
+    pub high: f64,
+}
+
+@@ models/burgers/src/lib.rt | impl Model
+impl Model<1, 1> for Burgers {
+    ghost valid = { λ _. ⊤ };
+    ghost safe = { λ it u. specs.Between (specs.real it.low) (specs.real it.high) u };
+    ghost cone = { λ it r x. specs.BetweenCone (specs.real it.low) (specs.real it.high) r x };
+    ghost flux = { λ it a u h k. specs.burgers_flux (specs.real it.low) (specs.real it.high) a u h k };
+    ghost wave = { λ it a u h. specs.burgers_wave (specs.real it.low) (specs.real it.high) a u h };
+    ghost central = { λ _. specs.one };
+    ghost good = { λ it u. specs.InBox it.low it.high u };
+    ghost flux_ieee = { λ _ a u _. specs.line_flux a u };
+    ghost wave_ieee = { λ _ a u. specs.line_wave a u };
+}
+
+@@ models/burgers/src/lib.rt | impl<const W
+impl<const W: usize, V: Wide<W>> ModelCode<1, 1, W, V> for Burgers {
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; 1]) -> bool {
+        if -1024.0 <= self.low && self.low <= 1024.0 && -1024.0 <= self.high && self.high <= 1024.0 {
+            u[0].within(-1024.0, 1024.0) && u[0].within(self.low, self.high)
+        } else {
+            false
+        }
+    }
+
+    #[inline]
+    #[total]
+    fn cells(&self, a: &[V; 1], u: &[V; 1]) -> Moved<1, V> {
+        let flux = a[0].times(burgers_flux::<W, V>(u[0]));
+        Moved { flux: [flux], speed: a[0].size().times(u[0].size()) }
+    }
+}
+
+@@ models/gas/specs/Exact/Cone.antt | inner
+abbrev pub inner : (r m n e : ℝ) → ℝ
+inner r m n e = r * e - (m * m + n * n) * rat (1 // 2)
+
+@@ models/gas/specs/Exact/Cone.antt | Closed
+abbrev pub Closed : (r m n e : ℝ) → Type 0
+Closed r m n e = (𝟘 ≤ r) × (𝟘 ≤ e) × (𝟘 ≤ inner r m n e)
+
+@@ models/gas/specs/Exact/Cone.antt | Open
+abbrev pub Open : (r m n e : ℝ) → Type 0
+Open r m n e = (𝟘 < r) × (𝟘 < inner r m n e)
+
+@@ models/gas/specs/Exact/Cone.antt | GasCone
+abbrev pub GasCone : (s r m n e : ℝ) → Type 0
+GasCone s r m n e = (𝟘 ≤ s) × Closed r m n e × (𝟘 < s → Open r m n e)
+
+@@ models/gas/specs/Exact/Line.antt | Gas1
+abbrev pub Gas1 : State → Type 0
+Gas1 u = Open (u 0) (u 1) 𝟘 (u 2)
+
+@@ models/gas/specs/Exact/Line.antt | Gas1Cone
+abbrev pub Gas1Cone : ℝ → State → Type 0
+Gas1Cone s x = GasCone s (x 0) (x 1) 𝟘 (x 2)
+
+@@ models/gas/specs/Exact/Line.antt | over1
+abbrev pub over1 : (u : State) → Gas1 u → ℝ
+over1 u h = inv (u 0) (inr h.0)
+
+@@ models/gas/specs/Exact/Line.antt | pressure1
+abbrev pub pressure1 : (g : ℝ) (u : State) → Gas1 u → ℝ
+pressure1 g u h = (g - 𝟙) * (u 2 - u 1 * u 1 * half * over1 u h)
+
+@@ models/gas/specs/Exact/Line.antt | flux1
+unfoldable pub flux1 : (g : ℝ) → FluxOf Gas1
+flux1 g a u h zero = a 0 * u 1
+flux1 g a u h (suc zero) = a 0 * (u 1 * (u 1 * over1 u h) + pressure1 g u h)
+flux1 g a u h (suc (suc zero)) = a 0 * ((u 2 + pressure1 g u h) * (u 1 * over1 u h))
+flux1 g a u h (suc (suc (suc _))) = 𝟘
+
+@@ models/gas/specs/Exact/Line.antt | wave1
+abbrev pub wave1 : (g : ℝ) → (a u : State) → Gas1 u → ℝ
+wave1 g a u h = Real.abs (a 0) * (Real.abs (u 1 * over1 u h) + sqrt (g * pressure1 g u h * over1 u h))
+
+@@ models/gas/specs/Exact/Line.antt | gas1_model
+pub gas1_model : (g : ℝ) → ModelContract Gas1 Gas1Cone (flux1 g)
+
+@@ models/gas/specs/Exact/Line.antt | gas1_waves
+pub gas1_waves : (g : ℝ) → 𝟘 < g - 𝟙 → WaveContract Gas1 Gas1Cone (flux1 g) (wave1 g) half
+
+@@ models/gas/specs/Lib.antt | line_flux
+abbrev pub line_flux : (gamma : Float) → (a u : List Float) → ℕ → Float
+line_flux gamma a u k = mul_ieee (at a 0) (gas_flux gamma u k)
+
+@@ models/gas/specs/Lib.antt | line_wave
+abbrev pub line_wave : (gamma : Float) → (a u : List Float) → Float
+line_wave gamma a u = mul_ieee (abs_ieee (at a 0)) (gas_wave gamma u)
+
+@@ models/gas/src/lib.rt | pub struct GasLine
+pub struct GasLine {
+    pub gamma: f64,
+}
+
+@@ models/gas/src/lib.rt | impl Model
+impl Model<3, 1> for GasLine {
+    ghost valid = { λ it. specs.GammaDomain it.gamma };
+    ghost safe = { λ _ u. specs.Gas1 u };
+    ghost cone = { λ _ r x. specs.Gas1Cone r x };
+    ghost flux = { λ it a u h k. specs.flux1 (specs.real it.gamma) a u h k };
+    ghost wave = { λ it a u h. specs.wave1 (specs.real it.gamma) a u h };
+    ghost central = { λ _. specs.half };
+    ghost good = { λ it u. specs.gas_good it.gamma u };
+    ghost flux_ieee = { λ it a u k. specs.line_flux it.gamma a u k };
+    ghost wave_ieee = { λ it a u. specs.line_wave it.gamma a u };
+}
+
+@@ models/gas/src/lib.rt | impl<const W
+impl<const W: usize, V: Roots<W>> ModelCode<3, 1, W, V> for GasLine {
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; 3]) -> bool {
+        let gas = Gas { gamma: self.gamma };
+        LaneModel::<3, W, V>::tests(&gas, u)
+    }
+
+    #[inline]
+    #[total]
+    fn cells(&self, a: &[V; 1], u: &[V; 3]) -> Moved<3, V> {
+        let gas = Gas { gamma: self.gamma };
+        let it = LaneModel::<3, W, V>::cells(&gas, u);
+        let area = a[0];
+        let flux = [area.times(it.flux[0]), area.times(it.flux[1]), area.times(it.flux[2])];
+        Moved { flux, speed: area.size().times(it.wave) }
+    }
+}
+
+@@ programs/faces_run/src/main.rt | pub fn same
+pub fn same<const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 1, W, V>, G: FluxBlock<C>>(
+    flux: &F, old: &G, u: &[[f64; 72]; C],
+) -> bool {
+    if !divides(W) {
+        return false;
+    }
+    let mut ahead = [[0.0; 64]; C];
+    let mut back = [[0.0; 64]; C];
+    let mut speed = [[0.0; 64]; 2];
+    let mut l = [[0.0; 64]; C];
+    let mut r = [[0.0; 64]; C];
+    for g in 0..64 / W {
+        let i = g * W;
+        let p = fetch::<C, 72, W, V>(u, i);
+        let q = fetch::<C, 72, W, V>(u, i + 1);
+        if !flux.tests(&p) || !flux.tests(&q) {
+            return false;
+        }
+        let a = flux.faces(&[V::all(1.0)], &p, &q);
+        let b = flux.faces(&[V::all(-1.0)], &q, &p);
+        put::<C, 64, W, V>(&a.flux, &mut ahead, i);
+        put::<C, 64, W, V>(&b.flux, &mut back, i);
+        put::<2, 64, W, V>(&[a.speed, b.speed], &mut speed, i);
+        put::<C, 64, W, V>(&p, &mut l, i);
+        put::<C, 64, W, V>(&q, &mut r, i);
+    }
+    let mut ok = true;
+    for j in 0..64 {
+        let p = cell_of::<C>(&l, j);
+        let q = cell_of::<C>(&r, j);
+        if !old.check(&p) || !old.check(&q) {
+            return false;
+        }
+        let e = old.face(&p, &q);
+        ok = ok && speed[0][j].to_bits() == e.wave.to_bits() && speed[1][j].to_bits() == e.wave.to_bits();
+        for c in 0..C {
+            ok = ok && ahead[c][j].to_bits() == e.flux[c].to_bits() && back[c][j] == -e.flux[c];
+        }
+    }
+    ok
+}
+
+@@ programs/faces_run/src/main.rt | fn main
+fn main() -> u8 {
+    let speeds = [0.3, -1.1, 1.7, 0.0, -0.4, 1.9, -1.6];
+    let dense = [1.0, 0.6, 0.8, 1.7, 2.9];
+    let momenta = [0.1, -0.7, 0.0, 1.2, -0.3, 0.6, -1.3];
+    let energies = [2.5, 3.1, 7.7, 9.3, 4.6, 12.1, 8.2, 5.9];
+    let mut b = [[0.0; 72]; 1];
+    let mut g = [[0.0; 72]; 3];
+    for j in 0..72 {
+        b[0][j] = speeds[j % 7];
+        g[0][j] = dense[j % 5];
+        g[1][j] = momenta[j % 7];
+        g[2][j] = energies[j % 8];
+    }
+    let burgers = Rusanov { model: Burgers { low: -2.0, high: 2.0 } };
+    let gas = Rusanov { model: GasLine { gamma: 1.4 } };
+    let old_burgers = blocks1d_core::Rusanov { model: blocks1d_core::Burgers {} };
+    let old_gas = blocks1d_core::Rusanov { model: blocks1d_gas::Gas { gamma: 1.4 } };
+    if !same::<1, 1, f64, Rusanov<Burgers>, blocks1d_core::Rusanov<blocks1d_core::Burgers>>(&burgers, &old_burgers, &b) {
+        return 1;
+    }
+    if !same::<1, 4, Simd<f64, 4>, Rusanov<Burgers>, blocks1d_core::Rusanov<blocks1d_core::Burgers>>(&burgers, &old_burgers, &b) {
+        return 2;
+    }
+    if !same::<3, 1, f64, Rusanov<GasLine>, blocks1d_core::Rusanov<blocks1d_gas::Gas>>(&gas, &old_gas, &g) {
+        return 3;
+    }
+    if !same::<3, 4, Simd<f64, 4>, Rusanov<GasLine>, blocks1d_core::Rusanov<blocks1d_gas::Gas>>(&gas, &old_gas, &g) {
+        return 4;
+    }
+    0
+}
+
+@@bin programs/faces_run:blocks_faces_run
+
+@@neg models/burgers:blocks_burgers.bad_central | models/burgers/bad_central/lib.rt | models/burgers/src/lib.rt | λ _. specs.one } | λ _. specs.half } | models/burgers/bad_central/lib.rt | impl Model<1, 1> for Burgers {
+@@neg models/burgers:blocks_burgers.bad_test | models/burgers/bad_test/lib.rt | models/burgers/src/lib.rt | u[0].within(self.low, self.high) | u[0].within(-1024.0, self.high) | models/burgers/proofs/Lib.antt | impl-ModelCode-1-1-W-V-for-Burgers-tests-returns
+@@neg models/gas:blocks_gas.bad_area | models/gas/bad_area/lib.rt | models/gas/src/lib.rt | Moved { flux, speed | Moved { flux: it.flux, speed | models/gas/proofs/Lib.antt | impl-ModelCode-3-1-W-V-for-GasLine-cells-returns
+@@neg fluxes/rusanov:blocks_rusanov.bad_rate | fluxes/rusanov/bad_rate/lib.rt | fluxes/rusanov/src/lib.rt | specs.rusanov_rate (M-Model.central it.model) (M-Model.wave it.model) | specs.rusanov_speed (M-Model.wave it.model) | fluxes/rusanov/bad_rate/lib.rt | impl<const C: usize, const D: usize, M: Model<C, D>> Flux<C, D> for Rusanov<M> {

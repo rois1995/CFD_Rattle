@@ -1,0 +1,25 @@
+-- The laws of the gas in one dimension.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.List use List
+from Rattle.blocks_gas.specs use
+    EachSize, Float, Gas1, Gas1Cone, GammaDomain, ModelContract, WaveContract, exact, flux1, gas_good, half, real, wave1
+from Rattle.blocks_gas.specs.Exact.Line use gas1_model, gas1_waves
+from Rattle.blocks_gas.specs.Lemmas.Line use cell_small, gamma_above, line_safe
+from Rattle.blocks_gas.types use GasLine
+
+pub impl-Model-3-1-for-GasLine-model : (it : GasLine) → GammaDomain it.gamma → ModelContract Gas1 Gas1Cone (flux1 (real it.gamma))
+impl-Model-3-1-for-GasLine-model it _ = gas1_model (real it.gamma)
+
+pub impl-Model-3-1-for-GasLine-waves : (it : GasLine) → GammaDomain it.gamma
+    → WaveContract Gas1 Gas1Cone (flux1 (real it.gamma)) (wave1 (real it.gamma)) half
+impl-Model-3-1-for-GasLine-waves it g_in = gas1_waves (real it.gamma) (gamma_above it.gamma g_in)
+
+pub impl-Model-3-1-for-GasLine-small : (it : GasLine) (u : List Float) → gas_good it.gamma u → EachSize 1024 3 u
+impl-Model-3-1-for-GasLine-small it u = cell_small it.gamma u
+
+pub impl-Model-3-1-for-GasLine-good_valid : (it : GasLine) (u : List Float) → gas_good it.gamma u → GammaDomain it.gamma
+impl-Model-3-1-for-GasLine-good_valid _ _ good = good.0
+
+pub impl-Model-3-1-for-GasLine-good_safe : (it : GasLine) (u : List Float) → gas_good it.gamma u → Gas1 (exact u)
+impl-Model-3-1-for-GasLine-good_safe it u = line_safe it.gamma u

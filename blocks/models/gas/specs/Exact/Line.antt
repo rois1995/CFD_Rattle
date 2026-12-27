@@ -1,0 +1,109 @@
+-- The contracts of the gas in one dimension. K: density and pressure are positive.
+from Prim.Native.Nat use suc, zero, ℕ
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Analysis.Sqrt use sqrt, sqrt-mul-sqrt_of_nonneg, sqrt_nonneg
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use inv, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.FieldLaws use mul-inv, ≤_of_<
+from std.Logic use inr
+from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Abs use abs-mul, abs-neg, abs-square, abs_nonneg, abs_of_nonneg
+from Rattle.blocks_interfaces.specs.Exact.Contracts use FluxOf, ModelContract, WaveContract, half
+from Rattle.blocks_gas.specs.Exact.Half use Side, gas_wave, half_split, normal, pressure
+from Rattle.blocks_gas.specs.Exact.Cone use GasCone, Open, gas_add, gas_back, gas_empty, gas_enter, gas_times, inner, open_prop
+from Rattle.blocks_interfaces.specs.Exact.Safe use Safe, moved
+from Rattle.blocks_interfaces.specs.Exact.Sum use State
+
+pub less_or : (x y z : ℝ) → x ≡ y → x ≤ z → y ≤ z
+less_or x y z e h = subst (λ w. w ≤ z) e h
+
+moved_cone : (s r m n e r' m' n' e' : ℝ) → r ≡ r' → m ≡ m' → n ≡ n' → e ≡ e' → GasCone s r m n e → GasCone s r' m' n' e'
+moved_cone s r m n e r' m' n' e' p q o w = subst (λ z. z) (λ i. GasCone s (p i) (q i) (o i) (w i))
+
+size_one : Real.abs {R = ℝ} 𝟙 ≡ 𝟙
+size_one = abs_of_nonneg 𝟙 (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+
+-- ---- One dimension: r, m, e; the area is a 0
+abbrev pub Gas1 : State → Type 0
+Gas1 u = Open (u 0) (u 1) 𝟘 (u 2)
+
+abbrev pub Gas1Cone : ℝ → State → Type 0
+Gas1Cone s x = GasCone s (x 0) (x 1) 𝟘 (x 2)
+
+abbrev pub over1 : (u : State) → Gas1 u → ℝ
+over1 u h = inv (u 0) (inr h.0)
+
+abbrev pub pressure1 : (g : ℝ) (u : State) → Gas1 u → ℝ
+pressure1 g u h = (g - 𝟙) * (u 2 - u 1 * u 1 * half * over1 u h)
+
+unfoldable pub flux1 : (g : ℝ) → FluxOf Gas1
+flux1 g a u h zero = a 0 * u 1
+flux1 g a u h (suc zero) = a 0 * (u 1 * (u 1 * over1 u h) + pressure1 g u h)
+flux1 g a u h (suc (suc zero)) = a 0 * ((u 2 + pressure1 g u h) * (u 1 * over1 u h))
+flux1 g a u h (suc (suc (suc _))) = 𝟘
+
+abbrev pub wave1 : (g : ℝ) → (a u : State) → Gas1 u → ℝ
+wave1 g a u h = Real.abs (a 0) * (Real.abs (u 1 * over1 u h) + sqrt (g * pressure1 g u h * over1 u h))
+
+pub gas1_safe : Safe Gas1 Gas1Cone
+gas1_safe = record {
+  enter = λ u h. gas_enter _ _ _ _ h;
+  times = λ a r x a0 h.
+    moved_cone _ _ _ _ _ _ _ _ _ refl refl (RS.ring (reify RS.atom) unfold RS.alike in tt) refl (gas_times a r _ _ _ _ a0 h);
+  add = λ r s x y h k.
+    moved_cone _ _ _ _ _ _ _ _ _ refl refl (RS.ring (reify RS.atom) unfold RS.alike in tt) refl (gas_add r _ _ _ _ s _ _ _ _ h k);
+  empty = gas_empty;
+  back = λ r u r_pos h.
+    gas_back r _ _ _ _ r_pos (moved_cone _ _ _ _ _ _ _ _ _ refl refl (RS.ring (reify RS.atom) unfold RS.alike in tt) refl h);
+}
+
+add1 : (g : ℝ) (a b u : State) (h : Gas1 u) (k : ℕ) → flux1 g (λ d. a d + b d) u h k ≡ flux1 g a u h k + flux1 g b u h k
+unfolding flux1
+add1 g a b u h zero = RS.ring (reify RS.atom) unfold RS.alike in tt
+add1 g a b u h (suc zero) = RS.ring (reify RS.atom) unfold RS.alike in tt
+add1 g a b u h (suc (suc zero)) = RS.ring (reify RS.atom) unfold RS.alike in tt
+add1 g a b u h (suc (suc (suc _))) = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+pub gas1_model : (g : ℝ) → ModelContract Gas1 Gas1Cone (flux1 g)
+gas1_model g = record {
+  safe = gas1_safe;
+  once = λ u. open_prop _ _ _ _;
+  flux_add = add1 g;
+}
+
+turn1 : (j m d a : ℝ) → normal j m 𝟘 (d * a) 𝟘 ≡ d * (a * (m * j))
+turn1 j m d a = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+-- d is 1 or -1: the area as it is, or turned
+one1 : (g d : ℝ) → 𝟘 < g - 𝟙 → d * d ≡ 𝟙 → Real.abs d ≡ 𝟙 → (a u : State) (h : Gas1 u) (s : ℝ) → wave1 g a u h ≤ s
+    → Gas1Cone (half * s) (λ k. half * (s * u k + d * flux1 g a u h k))
+unfolding flux1
+one1 g d g_pos dd size a u h s fast =
+    let j = over1 u h in
+    let press : pressure g j (u 1) 𝟘 (u 2) ≡ pressure1 g u h = RS.ring (reify RS.atom) unfold RS.alike in tt in
+    let vel : Real.abs (normal j (u 1) 𝟘 (d * a 0) 𝟘) ≡ Real.abs (a 0) * Real.abs (u 1 * j) =
+          ap Real.abs (turn1 j (u 1) d (a 0))
+          ∙ abs-mul _ _ ∙ (λ i. size i * abs-mul (a 0) (u 1 * j) i) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt) in
+    let root = ap (λ z. sqrt (g * z * j)) press in
+    let it = half_split g (u 0) j (u 1) 𝟘 (u 2) (d * a 0) 𝟘 (Real.abs (a 0)) s (g_pos, h.0, mul-inv (u 0) (inr h.0)) h.1
+          (abs_nonneg (a 0))
+          (RS.to_≡ (RS.lin (RS.of_≡ (abs-square (a 0)) & RS.multiple (𝟘 - a 0 * a 0) (RS.of_≡ dd)) (reify RS.atom) unfold RS.follows in tt))
+          (RS.lin (fast & RS.of_≡ vel & RS.multiple (Real.abs (a 0)) (RS.of_≡ root)) (reify RS.atom) unfold RS.follows in tt) in
+    moved_cone _ _ _ _ _ _ _ _ _
+      (RS.ring (reify RS.atom) unfold RS.alike in tt) (RS.ring (reify RS.atom) unfold RS.alike in tt)
+      (RS.ring (reify RS.atom) unfold RS.alike in tt) (RS.ring (reify RS.atom) unfold RS.alike in tt) it
+
+pub gas1_waves : (g : ℝ) → 𝟘 < g - 𝟙 → WaveContract Gas1 Gas1Cone (flux1 g) (wave1 g) half
+gas1_waves g g_pos = record {
+  wave_nonneg = λ a u h. RS.lin (abs_nonneg (a 0) ✕ abs_nonneg (u 1 * over1 u h) & abs_nonneg (a 0) ✕ sqrt_nonneg (g * pressure1 g u h * over1 u h)) (reify RS.atom) unfold RS.follows in tt;
+  central_nonneg = RS.lin tt (reify RS.atom) unfold RS.follows in tt;
+  bar_owner = λ a l r hl hr s wl wr.
+    moved gas1_safe _ _ (λ k. half * (s * r k + Real.neg 𝟙 * flux1 g a r hr k)) (λ k. (half - half) * (s * l k + flux1 g a l hl k) + half * (s * r k - flux1 g a r hr k)) refl (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt)
+      (one1 g (Real.neg 𝟙) g_pos (RS.ring (reify RS.atom) unfold RS.alike in tt) (abs-neg 𝟙 ∙ size_one) a r hr s wr);
+  bar_neighbor = λ a l r hl hr s wl wr.
+    moved gas1_safe _ _ (λ k. half * (s * l k + 𝟙 * flux1 g a l hl k)) (λ k. half * (s * l k + flux1 g a l hl k) + (half - half) * (s * r k - flux1 g a r hr k)) refl (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt)
+      (one1 g 𝟙 g_pos (RS.ring (reify RS.atom) unfold RS.alike in tt) size_one a l hl s wl);
+}

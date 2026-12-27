@@ -1,0 +1,29 @@
+-- The laws of Burgers.
+from RattleGenerated.Prelude use ThisTarget, ⊤
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero
+from std.List use List
+from Rattle.blocks_burgers.specs use
+    Between, BetweenCone, EachSize, Float, InBox, ModelContract, WaveContract, burgers_flux, burgers_wave, exact, one, real
+from Rattle.blocks_burgers.specs.Exact use burgers_model, burgers_waves
+from Rattle.blocks_burgers.types use Burgers
+
+pub impl-Model-1-1-for-Burgers-model : (it : Burgers) → ⊤
+    → ModelContract (Between (real it.low) (real it.high)) (BetweenCone (real it.low) (real it.high)) (burgers_flux (real it.low) (real it.high))
+impl-Model-1-1-for-Burgers-model it _ = burgers_model (real it.low) (real it.high)
+
+pub impl-Model-1-1-for-Burgers-waves : (it : Burgers) → ⊤
+    → WaveContract (Between (real it.low) (real it.high)) (BetweenCone (real it.low) (real it.high)) (burgers_flux (real it.low) (real it.high))
+        (burgers_wave (real it.low) (real it.high)) one
+impl-Model-1-1-for-Burgers-waves it _ = burgers_waves (real it.low) (real it.high)
+
+pub impl-Model-1-1-for-Burgers-small : (it : Burgers) (u : List Float) → InBox it.low it.high u → EachSize 1024 1 u
+impl-Model-1-1-for-Burgers-small it u u_in zero lt = u_in.0
+impl-Model-1-1-for-Burgers-small it u u_in (suc k) lt = absurd (omega lt)
+
+pub impl-Model-1-1-for-Burgers-good_valid : (it : Burgers) (u : List Float) → InBox it.low it.high u → ⊤
+impl-Model-1-1-for-Burgers-good_valid _ _ _ = tt
+
+pub impl-Model-1-1-for-Burgers-good_safe : (it : Burgers) (u : List Float) → InBox it.low it.high u
+    → Between (real it.low) (real it.high) (exact u)
+impl-Model-1-1-for-Burgers-good_safe it u u_in = (u_in.1, u_in.2)

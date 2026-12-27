@@ -1,0 +1,18 @@
+-- For the proofs of the crates above: a lane as a cell.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+from RattleFloats.Ieee use Float
+from std.List use List
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_lanes.specs use LaneIs, at
+from Rattle.blocks1d_scheme.specs.Blocks use tab
+
+pub tab_at : (n : ℕ) (f : ℕ → Float) (k : ℕ) → k <ℕ n → at (tab n f) k ≡ f k
+unfolding tab
+tab_at zero f k lt = absurd (omega lt)
+tab_at (suc n) f zero lt = refl
+tab_at (suc n) f (suc k) lt = tab_at n (λ i. f (suc i)) k (omega lt)
+
+-- The numbers in lane k are a cell
+pub lane_cell : {V : Type 0} (lane : V → ℕ → Float) (c : ℕ) (xs : List V) (k : ℕ) (f : ℕ → Float)
+    → LaneIs lane c xs k f → LaneIs lane c xs k (at (tab c f))
+lane_cell lane c xs k f is j x j_in seen = is j x j_in seen ∙ sym (tab_at c f j j_in)

@@ -1,0 +1,46 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_gas",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/bounds:blocks1d_bounds",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/euler:blocks1d_euler",
+        "//blocks1d/gas:blocks1d_gas",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_gas.bad_area",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_area/lib.rt",
+    specs = [
+        "specs/Exact.antt",
+        "specs/Exact/Cone.antt",
+        "specs/Exact/Half.antt",
+        "specs/Exact/Line.antt",
+        "specs/Exact/Split.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Line.antt",
+        "specs/Lemmas/Pressure.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_area/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/bounds:blocks1d_bounds",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/euler:blocks1d_euler",
+        "//blocks1d/gas:blocks1d_gas",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)

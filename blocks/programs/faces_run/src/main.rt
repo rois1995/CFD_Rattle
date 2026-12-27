@@ -1,0 +1,92 @@
+//! The faces of blocks/ against those of blocks1d/, with 1 lane and with 4: equal numbers, bit by bit. The same face seen
+//! from the other cell gives the opposite flux.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+
+use blocks1d_core::FluxBlock;
+use blocks1d_lanes::{Wide, cell_of, divides, fetch, put};
+use blocks_burgers::Burgers;
+use blocks_gas::GasLine;
+use blocks_interfaces::FluxCode;
+use blocks_rusanov::Rusanov;
+
+/// 64 faces between the cells 0 .. 64. `true` if each one passes all comparisons.
+#[total]
+pub fn same<const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 1, W, V>, G: FluxBlock<C>>(
+    flux: &F, old: &G, u: &[[f64; 72]; C],
+) -> bool {
+    if !divides(W) {
+        return false;
+    }
+    let mut ahead = [[0.0; 64]; C];
+    let mut back = [[0.0; 64]; C];
+    let mut speed = [[0.0; 64]; 2];
+    let mut l = [[0.0; 64]; C];
+    let mut r = [[0.0; 64]; C];
+    for g in 0..64 / W {
+        let i = g * W;
+        let p = fetch::<C, 72, W, V>(u, i);
+        let q = fetch::<C, 72, W, V>(u, i + 1);
+        if !flux.tests(&p) || !flux.tests(&q) {
+            return false;
+        }
+        let a = flux.faces(&[V::all(1.0)], &p, &q);
+        let b = flux.faces(&[V::all(-1.0)], &q, &p);
+        put::<C, 64, W, V>(&a.flux, &mut ahead, i);
+        put::<C, 64, W, V>(&b.flux, &mut back, i);
+        put::<2, 64, W, V>(&[a.speed, b.speed], &mut speed, i);
+        put::<C, 64, W, V>(&p, &mut l, i);
+        put::<C, 64, W, V>(&q, &mut r, i);
+    }
+    let mut ok = true;
+    for j in 0..64 {
+        let p = cell_of::<C>(&l, j);
+        let q = cell_of::<C>(&r, j);
+        if !old.check(&p) || !old.check(&q) {
+            return false;
+        }
+        let e = old.face(&p, &q);
+        ok = ok && speed[0][j].to_bits() == e.wave.to_bits() && speed[1][j].to_bits() == e.wave.to_bits();
+        for c in 0..C {
+            ok = ok && ahead[c][j].to_bits() == e.flux[c].to_bits() && back[c][j] == -e.flux[c];
+        }
+    }
+    ok
+}
+
+#[total]
+fn main() -> u8 {
+    // Each number comes back after 7, 5 or 8 cells, so 64 faces have many different pairs
+    let speeds = [0.3, -1.1, 1.7, 0.0, -0.4, 1.9, -1.6];
+    let dense = [1.0, 0.6, 0.8, 1.7, 2.9];
+    let momenta = [0.1, -0.7, 0.0, 1.2, -0.3, 0.6, -1.3];
+    let energies = [2.5, 3.1, 7.7, 9.3, 4.6, 12.1, 8.2, 5.9];
+    let mut b = [[0.0; 72]; 1];
+    let mut g = [[0.0; 72]; 3];
+    for j in 0..72 {
+        b[0][j] = speeds[j % 7];
+        g[0][j] = dense[j % 5];
+        g[1][j] = momenta[j % 7];
+        g[2][j] = energies[j % 8];
+    }
+    let burgers = Rusanov { model: Burgers { low: -2.0, high: 2.0 } };
+    let gas = Rusanov { model: GasLine { gamma: 1.4 } };
+    let old_burgers = blocks1d_core::Rusanov { model: blocks1d_core::Burgers {} };
+    let old_gas = blocks1d_core::Rusanov { model: blocks1d_gas::Gas { gamma: 1.4 } };
+    if !same::<1, 1, f64, Rusanov<Burgers>, blocks1d_core::Rusanov<blocks1d_core::Burgers>>(&burgers, &old_burgers, &b) {
+        return 1;
+    }
+    if !same::<1, 4, Simd<f64, 4>, Rusanov<Burgers>, blocks1d_core::Rusanov<blocks1d_core::Burgers>>(&burgers, &old_burgers, &b) {
+        return 2;
+    }
+    if !same::<3, 1, f64, Rusanov<GasLine>, blocks1d_core::Rusanov<blocks1d_gas::Gas>>(&gas, &old_gas, &g) {
+        return 3;
+    }
+    if !same::<3, 4, Simd<f64, 4>, Rusanov<GasLine>, blocks1d_core::Rusanov<blocks1d_gas::Gas>>(&gas, &old_gas, &g) {
+        return 4;
+    }
+    0
+}

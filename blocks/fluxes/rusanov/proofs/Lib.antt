@@ -1,0 +1,72 @@
+-- The code of Rusanov gives the f64 formula in every lane.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌ as ◌<ℕ◌, ◌≤◌, ◌^◌
+from RattleLanguage.Target use address_space
+from std.Bool use Bool, cond, false, true
+from std.List use List
+from std.Path use ap₂, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use set_lane
+from Rattle.blocks_rusanov.crate.needs {𝓁} use
+    impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-rusanov-flux-requires-goal,
+    impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-loop-c-preserved-goal, impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-returns-goal
+from Rattle.blocks_rusanov.specs use Float, Size, at, larger_ieee, rusanov_ieee
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+one_of : (b : Bool) (x y : Float) → Size (2 ^ 42) x → Size (2 ^ 42) y → Size (2 ^ 42) (cond b y x)
+one_of true _ _ _ y_in = y_in
+one_of false _ _ x_in _ = x_in
+
+face_same : (a a' f f' g g' l l' r r' : Float) → a ≡ a' → f ≡ f' → g ≡ g' → l ≡ l' → r ≡ r'
+    → rusanov_ieee a f g l r ≡ rusanov_ieee a' f' g' l' r'
+face_same _ _ _ _ _ _ _ _ _ _ a_is f_is g_is l_is r_is = cc (a_is, f_is, g_is, l_is, r_is)
+
+pub impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-rusanov-flux-requires : impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-rusanov-flux-requires-goal
+impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-rusanov-flux-requires generics known k lt =
+    let c = known.loop-c.c in
+    let c_in = known.loop-c-test.is in
+    let (s, p, q, s_in, s_is, p_good, p_is, q_good, q_is) = known.requires k lt in
+    let (p_flux, p_in, _) = known.cells-p.ensures.value k s p lt s_in s_is p_good p_is in
+    let (q_flux, q_in, _) = known.cells-q.ensures.value k s q lt s_in s_is q_good q_is in
+    let small = generics.M-Model.small known.args.self.now.model in
+    ( subst (Size (2 ^ 42)) (sym (known.larger-speed.ensures.value k lt)) (one_of _ _ _ p_in q_in),
+      (p_flux c _ c_in known.element-p-flux.is).0, (q_flux c _ c_in known.element-q-flux.is).0,
+      subst (Size 1024) (sym (p_is c _ c_in known.element-l.is)) (small p p_good c c_in),
+      subst (Size 1024) (sym (q_is c _ c_in known.element-r.is)) (small q q_good c c_in) )
+
+pub impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-loop-c-preserved : impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-loop-c-preserved-goal
+impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-loop-c-preserved generics known =
+    let c = known.loop-c.c in
+    let c_in = known.loop-c-test.is in
+    let next_c = count_up c generics.C (address_space known.target) c_in known.ranges.generics-C in
+    ( omega (next_c, c_in),
+      λ k s p q lt s_in s_is p_good p_is q_good q_is j x j_in seen.
+        let (p_flux, _, p_wave) = known.cells-p.ensures.value k s p lt s_in s_is p_good p_is in
+        let (q_flux, _, q_wave) = known.cells-q.ensures.value k s q lt s_in s_is q_good q_is in
+        let (made_in, made_is) = known.rusanov-flux.ensures.value k lt in
+        let wave_is = known.larger-speed.ensures.value k lt ∙ ap₂ larger_ieee p_wave q_wave in
+        set_lane
+          (λ d y. Size (2 ^ 60) (generics.V-Lanes.lane y k) × (generics.V-Lanes.lane y k ≡ formula s p q d))
+          known.loop-c.flux c known.rusanov-flux.result
+          ( made_in,
+            made_is ∙ face_same _ _ _ _ _ _ _ _ _ _ wave_is (p_flux c _ c_in known.element-p-flux.is).1 (q_flux c _ c_in known.element-q-flux.is).1
+              (p_is c _ c_in known.element-l.is) (q_is c _ c_in known.element-r.is) )
+          (known.loop-c.invariant.1 k s p q lt s_in s_is p_good p_is q_good q_is) j x (omega (j_in, next_c)) seen )
+  where
+    formula : (s p q : List Float) → ℕ → Float
+    formula s p q d =
+        rusanov_ieee
+          (larger_ieee (generics.M-Model.wave_ieee known.args.self.now.model s p) (generics.M-Model.wave_ieee known.args.self.now.model s q))
+          (generics.M-Model.flux_ieee known.args.self.now.model s p d) (generics.M-Model.flux_ieee known.args.self.now.model s q d)
+          (at p d) (at q d)
+
+pub impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-returns : impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-returns-goal
+impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-returns generics known k s p q lt s_in s_is p_good p_is q_good q_is =
+    let end_c : known.loop-c.c ≡ generics.C = omega (known.loop-c.invariant.0, known.loop-c-test.is) in
+    let (_, p_in, p_wave) = known.cells-p.ensures.value k s p lt s_in s_is p_good p_is in
+    let (_, q_in, q_wave) = known.cells-q.ensures.value k s q lt s_in s_is q_good q_is in
+    let speed_is = known.larger-speed.ensures.value k lt in
+    ( λ j x j_in seen. known.loop-c.invariant.1 k s p q lt s_in s_is p_good p_is q_good q_is j x (omega (j_in, end_c)) seen,
+      subst (Size (2 ^ 42)) (sym speed_is) (one_of _ _ _ p_in q_in),
+      speed_is ∙ ap₂ larger_ieee p_wave q_wave )

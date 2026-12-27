@@ -1,0 +1,49 @@
+-- Finite sums in real numbers, and states of a cell as functions of the component.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from std.Path use ap₂, refl, ◌∙◌, ◌≡◌
+
+abbrev pub State : Type 1
+State = ℕ → ℝ
+
+unfoldable pub total : ℕ → (ℕ → ℝ) → ℝ
+total zero q = 𝟘
+total (suc n) q = total n q + q n
+
+pub total_add : (n : ℕ) (p q : ℕ → ℝ) → total n (λ i. p i + q i) ≡ total n p + total n q
+unfolding total
+total_add zero p q = RS.ring (reify RS.atom) unfold RS.alike in tt
+total_add (suc n) p q =
+    ap₂ ◌+◌ (total_add n p q) refl ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+pub total_times : (n : ℕ) (a : ℝ) (q : ℕ → ℝ) → total n (λ i. a * q i) ≡ a * total n q
+unfolding total
+total_times zero a q = RS.ring (reify RS.atom) unfold RS.alike in tt
+total_times (suc n) a q =
+    ap₂ ◌+◌ (total_times n a q) refl ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+pub total_same : (n : ℕ) (p q : ℕ → ℝ) → ((i : ℕ) → i <ℕ n → p i ≡ q i) → total n p ≡ total n q
+unfolding total
+total_same zero p q h = refl
+total_same (suc n) p q h =
+    ap₂ ◌+◌ (total_same n p q λ i inside. h i (omega inside)) (h n omega)
+
+split_open : (out part rate w : ℕ → ℝ) (u : ℝ) (m : ℕ) → ((j : ℕ) → j <ℕ m → out j ≡ part j + rate j * u - w j)
+    → total m out ≡ total m part + total m rate * u - total m w
+unfolding total
+split_open out part rate w u zero form = RS.ring (reify RS.atom) unfold RS.alike in tt
+split_open out part rate w u (suc m) form =
+    ap₂ ◌+◌ (split_open out part rate w u m λ j inside. form j (omega inside)) (form m omega)
+    ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+pub total_split : (n : ℕ) (out part rate w : ℕ → ℝ) (u : ℝ)
+    → ((j : ℕ) → j <ℕ n → out j ≡ part j + rate j * u - w j) → total n part ≡ 𝟘
+    → total n out ≡ total n rate * u - total n w
+total_split n out part rate w u form closed =
+    let go : (m : ℕ) → ((j : ℕ) → j <ℕ m → out j ≡ part j + rate j * u - w j)
+              → total m out ≡ total m part + total m rate * u - total m w = split_open out part rate w u in
+    go n form ∙ (RS.to_≡ (RS.lin (RS.of_≡ closed) (reify RS.atom) unfold RS.follows in tt))

@@ -1,0 +1,108 @@
+-- Burgers: K is an interval. The flux through an area with first component a is a u² / 2, the wave speed |a| |u|.
+from Prim.Native.Nat use ℕ
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.FieldLaws use max-le, mul_nonneg, not-lt_of_≤, ≤_of_not-lt, ≤_prop, ≤_refl
+from reals.Rational.Rat use ◌//◌
+from Rattle.blocks_interfaces.specs.Exact.Abs use abs-square, abs_nonneg, of_squares
+from std.HLevel use ×_prop
+from std.Path use ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Contracts use FluxOf, ModelContract, WaveContract, half
+from Rattle.blocks_interfaces.specs.Exact.Safe use Safe
+from Rattle.blocks_interfaces.specs.Exact.Sum use State
+
+abbrev pub Between : (lo hi : ℝ) → State → Type 0
+Between lo hi u = (lo ≤ u 0) × (u 0 ≤ hi)
+
+abbrev pub BetweenCone : (lo hi r : ℝ) → State → Type 0
+BetweenCone lo hi r x = (𝟘 ≤ r) × (r * lo ≤ x 0) × (x 0 ≤ r * hi)
+
+abbrev pub burgers_flux : (lo hi : ℝ) → FluxOf (Between lo hi)
+burgers_flux lo hi a u h k = a 0 * (u 0 * u 0 * half)
+
+abbrev pub burgers_wave : (lo hi : ℝ) → (a u : State) → Between lo hi u → ℝ
+burgers_wave lo hi a u h = Real.abs (a 0) * Real.abs (u 0)
+
+-- r x <= r y gives x <= y
+pub less_of_scaled : (r x y : ℝ) → 𝟘 < r → r * x ≤ r * y → x ≤ y
+less_of_scaled r x y r_pos h = ≤_of_not-lt x y λ less.
+    not-lt_of_≤ _ _ h (scale_less r y x r_pos less)
+  where
+    scale_less : (r x y : ℝ) → 𝟘 < r → x < y → r * x < r * y
+    scale_less r x y r_pos less =
+        reals.Field.Strict.<_of_same_gap 𝟘 _ _ _ (reals.Field.FieldLaws.mul-pos r (y - x) r_pos (reals.Field.Strict.sub-pos x y less))
+          (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+
+pub burgers_safe : (lo hi : ℝ) → Safe (Between lo hi) (BetweenCone lo hi)
+burgers_safe lo hi = record {
+  enter = λ u h.
+    ( RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin h.0 (reify RS.atom) unfold RS.follows in tt,
+      RS.lin h.1 (reify RS.atom) unfold RS.follows in tt );
+  times = λ a r x a0 h.
+    ( RS.lin (a0 ✕ h.0) (reify RS.atom) unfold RS.follows in tt, RS.lin (a0 ✕ h.1) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (a0 ✕ h.2) (reify RS.atom) unfold RS.follows in tt );
+  add = λ r s x y h k.
+    ( RS.lin (h.0 & k.0) (reify RS.atom) unfold RS.follows in tt, RS.lin (h.1 & k.1) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (h.2 & k.2) (reify RS.atom) unfold RS.follows in tt );
+  empty =
+    ( RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt,
+      RS.lin tt (reify RS.atom) unfold RS.follows in tt );
+  back = λ r u r_pos h. (less_of_scaled r _ _ r_pos h.1, less_of_scaled r _ _ r_pos h.2);
+}
+
+pub burgers_model : (lo hi : ℝ) → ModelContract (Between lo hi) (BetweenCone lo hi) (burgers_flux lo hi)
+burgers_model lo hi = record {
+  safe = burgers_safe lo hi;
+  once = λ u. ×_prop (≤_prop lo (u 0)) (≤_prop (u 0) hi);
+  flux_add = λ a b u h k. RS.ring (reify RS.atom) unfold RS.alike in tt;
+}
+
+-- |a| |u| <= s gives - s <= a u <= s
+pub size_mul : (a u s : ℝ) → Real.abs a * Real.abs u ≤ s → (𝟘 ≤ s - a * u) × (𝟘 ≤ s + a * u)
+size_mul a u s h =
+    let p = mul_nonneg _ _ (abs_nonneg a) (abs_nonneg u) in
+    let s0 : 𝟘 ≤ s = RS.lin (p & h) (reify RS.atom) unfold RS.follows in tt in
+    let gap : 𝟘 ≤ s - Real.abs a * Real.abs u = RS.lin h (reify RS.atom) unfold RS.follows in tt in
+    let sum : 𝟘 ≤ s + Real.abs a * Real.abs u = RS.lin (p & s0) (reify RS.atom) unfold RS.follows in tt in
+    let sq : a * u * (a * u) ≤ s * s =
+          RS.lin
+            (gap ✕ sum & RS.multiple (Real.abs u * Real.abs u) (RS.of_≡ (abs-square a)) & RS.multiple (a * a) (RS.of_≡ (abs-square u)))
+            (reify RS.atom) unfold RS.follows in tt in
+    let up = of_squares s (a * u) s0 sq in
+    let down = of_squares s (𝟘 - a * u) s0 (RS.lin sq (reify RS.atom) unfold RS.follows in tt) in
+    (RS.lin up (reify RS.atom) unfold RS.follows in tt, RS.lin down (reify RS.atom) unfold RS.follows in tt)
+
+bar : (lo hi a l r s : ℝ) → lo ≤ l → l ≤ hi → lo ≤ r → r ≤ hi → 𝟘 ≤ s → Real.abs a * Real.abs l ≤ s → Real.abs a * Real.abs r ≤ s
+    → (s * lo ≤ half * (s * l + a * (l * l * half)) + half * (s * r - a * (r * r * half)))
+      × (half * (s * l + a * (l * l * half)) + half * (s * r - a * (r * r * half)) ≤ s * hi)
+bar lo hi a l r s l0 l1 r0 r1 s0 hl hr =
+    let (lm, lp) = size_mul a l s hl in
+    let (rm, rp) = size_mul a r s hr in
+    let up : 𝟘 ≤ s + a * (l + r) * half = RS.lin (lp & rp) (reify RS.atom) unfold RS.follows in tt in
+    let down : 𝟘 ≤ s - a * (l + r) * half = RS.lin (lm & rm) (reify RS.atom) unfold RS.follows in tt in
+    let ll : 𝟘 ≤ l - lo = RS.lin l0 (reify RS.atom) unfold RS.follows in tt in
+    let rl : 𝟘 ≤ r - lo = RS.lin r0 (reify RS.atom) unfold RS.follows in tt in
+    let lh : 𝟘 ≤ hi - l = RS.lin l1 (reify RS.atom) unfold RS.follows in tt in
+    let rh : 𝟘 ≤ hi - r = RS.lin r1 (reify RS.atom) unfold RS.follows in tt in
+    ( RS.lin (up ✕ ll & down ✕ rl) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (up ✕ lh & down ✕ rh) (reify RS.atom) unfold RS.follows in tt )
+
+pub burgers_waves : (lo hi : ℝ) → WaveContract (Between lo hi) (BetweenCone lo hi) (burgers_flux lo hi) (burgers_wave lo hi) 𝟙
+burgers_waves lo hi = record {
+  wave_nonneg = λ a u h. mul_nonneg _ _ (abs_nonneg (a 0)) (abs_nonneg (u 0));
+  central_nonneg = RS.lin tt (reify RS.atom) unfold RS.follows in tt;
+  bar_owner = λ a l r hl hr s wl wr. 
+    let s0 : 𝟘 ≤ s = RS.lin (mul_nonneg _ _ (abs_nonneg (a 0)) (abs_nonneg (l 0)) & wl) (reify RS.atom) unfold RS.follows in tt in
+    let (low, high) = bar lo hi (a 0) (l 0) (r 0) s hl.0 hl.1 hr.0 hr.1 s0 wl wr in
+    ( RS.lin s0 (reify RS.atom) unfold RS.follows in tt, RS.lin low (reify RS.atom) unfold RS.follows in tt,
+      RS.lin high (reify RS.atom) unfold RS.follows in tt );
+  bar_neighbor = λ a l r hl hr s wl wr. 
+    let s0 : 𝟘 ≤ s = RS.lin (mul_nonneg _ _ (abs_nonneg (a 0)) (abs_nonneg (l 0)) & wl) (reify RS.atom) unfold RS.follows in tt in
+    let (low, high) = bar lo hi (a 0) (l 0) (r 0) s hl.0 hl.1 hr.0 hr.1 s0 wl wr in
+    ( RS.lin s0 (reify RS.atom) unfold RS.follows in tt, RS.lin low (reify RS.atom) unfold RS.follows in tt,
+      RS.lin high (reify RS.atom) unfold RS.follows in tt );
+}

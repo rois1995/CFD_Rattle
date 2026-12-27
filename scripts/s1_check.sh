@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 1S: checks one milestone of blocks1d/.
+# Phase 1S: checks one milestone of blocks1d/ (or of blocks/, see scripts/blocks_check.sh).
 #   s1_check.sh ID [--warm]
 # blocks1d/checks/ID.txt holds the exact texts that must be in the sources, the programs to build, the
 # negative tests, the machine-code checks and the time limits. See the parser below for the format.
@@ -25,7 +25,7 @@ source "$SCRIPT_DIR/phase0a_guard.sh"
 
 free_bytes() { df -B1 --output=avail "$1" | tail -n 1 | tr -dc '0-9'; }
 
-PKG="blocks1d"
+PKG="${S1_PKG:-blocks1d}"  # scripts/blocks_check.sh sets it to blocks
 SPEC="$PKG/checks/$ID.txt"
 [ -f "$SPEC" ] || { echo "ERROR: no $SPEC" >&2; exit 2; }
 GUARD_DIRS=("$TOOLCHAIN_DIR/bazel-cache")
@@ -183,7 +183,7 @@ while read -r target; do
 done < "$WORK/bin"
 T1="$(date +%s)"
 stop_sampler
-echo "METRIC[blocks1d_build]: elapsed=$((T1 - T0))s peak_combined_rss_kb=$(cat "$WORK/rss")"
+echo "METRIC[${PKG}_build]: elapsed=$((T1 - T0))s peak_combined_rss_kb=$(cat "$WORK/rss")"
 
 # 2. Each negative source must fail in the proving steps, inside the named proof and nowhere else
 while read -r target first last proofs proof; do

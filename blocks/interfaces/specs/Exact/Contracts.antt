@@ -1,0 +1,88 @@
+-- The contracts of a model and of a numerical flux, in real numbers, and Rusanov once for every model.
+from Prim.Native.Nat use ℕ
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Field.FieldLaws use max-le, ≤_refl, ≤_trans
+from reals.Rational.Rat use ◌//◌
+from std.Path use ap, refl, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Safe use Safe, moved
+from Rattle.blocks_interfaces.specs.Exact.Sum use State
+
+abbrev pub half : ℝ
+half = rat (1 // 2)
+
+abbrev pub one : ℝ
+one = 𝟙
+
+-- flux a u h k: component k of the flux of the state u through the oriented area a
+abbrev pub FluxOf : (State → Type 0) → Type 1
+FluxOf K = (a u : State) → K u → State
+
+pub record ModelContract (K : State → Type 0) (Cone : ℝ → State → Type 0) (flux : FluxOf K) : Type 1 where
+  pub safe : Safe K Cone
+  pub once : (u : State) → IsProp (K u)
+  pub flux_add : (a b u : State) (h : K u) (k : ℕ) → flux (λ d. a d + b d) u h k ≡ flux a u h k + flux b u h k
+
+-- A face: the two states and the oriented area, from the owner (l) to the neighbour (r)
+abbrev pub FaceOf : (State → Type 0) → Type 1
+FaceOf K = (a l r : State) → K l → K r → State
+
+abbrev pub RateOf : (State → Type 0) → Type 1
+RateOf K = (a l r : State) → K l → K r → ℝ
+
+pub record FluxContract (K : State → Type 0) (Cone : ℝ → State → Type 0) (flux : FluxOf K) (face : FaceOf K)
+    (rate : RateOf K) (central : ℝ) : Type 1 where
+  pub consistent : (a u : State) (h h' : K u) (k : ℕ) → face a u u h h' k ≡ flux a u h k
+  pub rate_nonneg : (a l r : State) (hl : K l) (hr : K r) → 𝟘 ≤ rate a l r hl hr
+  pub owner : (a l r : State) (hl : K l) (hr : K r)
+      → Cone (rate a l r hl hr) (λ k. central * flux a l hl k + rate a l r hl hr * l k - face a l r hl hr k)
+  pub neighbor : (a l r : State) (hl : K l) (hr : K r)
+      → Cone (rate a l r hl hr) (λ k. face a l r hl hr k - central * flux a r hr k + rate a l r hl hr * r k)
+
+-- What Rusanov asks of a model: a wave speed, and the two mean states of a face for every speed s that is large enough
+pub record WaveContract (K : State → Type 0) (Cone : ℝ → State → Type 0) (flux : FluxOf K)
+    (wave : (a u : State) → K u → ℝ) (central : ℝ) : Type 1 where
+  pub wave_nonneg : (a u : State) (h : K u) → 𝟘 ≤ wave a u h
+  pub central_nonneg : 𝟘 ≤ central
+  pub bar_owner : (a l r : State) (hl : K l) (hr : K r) (s : ℝ) → wave a l hl ≤ s → wave a r hr ≤ s
+      → Cone (central * s) (λ k. (central - half) * (s * l k + flux a l hl k) + half * (s * r k - flux a r hr k))
+  pub bar_neighbor : (a l r : State) (hl : K l) (hr : K r) (s : ℝ) → wave a l hl ≤ s → wave a r hr ≤ s
+      → Cone (central * s) (λ k. half * (s * l k + flux a l hl k) + (central - half) * (s * r k - flux a r hr k))
+
+abbrev pub rusanov_form : (s f_l f_r u_l u_r : ℝ) → ℝ
+rusanov_form s f_l f_r u_l u_r = half * (f_l + f_r) - s * half * (u_r - u_l)
+
+abbrev pub rusanov_speed : {K : State → Type 0} (wave : (a u : State) → K u → ℝ) → RateOf K
+rusanov_speed wave a l r hl hr = Real.max (wave a l hl) (wave a r hr)
+
+abbrev pub rusanov_face : {K : State → Type 0} (flux : FluxOf K) (wave : (a u : State) → K u → ℝ) → FaceOf K
+rusanov_face flux wave a l r hl hr k =
+    rusanov_form (rusanov_speed wave a l r hl hr) (flux a l hl k) (flux a r hr k) (l k) (r k)
+
+-- The rate of a face: the central weight of the model times the larger wave speed
+abbrev pub rusanov_rate : {K : State → Type 0} (central : ℝ) (wave : (a u : State) → K u → ℝ) → RateOf K
+rusanov_rate central wave a l r hl hr = central * rusanov_speed wave a l r hl hr
+
+pub max_low : (x y : ℝ) → (x ≤ Real.max x y) × (y ≤ Real.max x y)
+max_low x y = (max-le x y (Real.max x y)).0 (≤_refl _)
+
+pub rusanov_contract : {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} {wave : (a u : State) → K u → ℝ} {central : ℝ}
+    → ModelContract K Cone flux → WaveContract K Cone flux wave central
+    → FluxContract K Cone flux (rusanov_face flux wave) (rusanov_rate central wave) central
+rusanov_contract {flux} {wave} {central} model it = record {
+  consistent = λ a u h h' k.
+    RS.to_≡ (RS.lin (RS.multiple half (RS.of_≡ (ap (λ z. flux a u z k) (model.once u h h')))) (reify RS.atom) unfold RS.follows in tt);
+  rate_nonneg = λ a l r hl hr.
+    let s0 = ≤_trans _ _ _ (it.wave_nonneg a l hl) (max_low (wave a l hl) (wave a r hr)).0 in
+    RS.lin (it.central_nonneg ✕ s0) (reify RS.atom) unfold RS.follows in tt;
+  owner = λ a l r hl hr.
+    let (low, high) = max_low (wave a l hl) (wave a r hr) in
+    moved model.safe _ _ _ _ refl (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt) (it.bar_owner a l r hl hr _ low high);
+  neighbor = λ a l r hl hr.
+    let (low, high) = max_low (wave a l hl) (wave a r hr) in
+    moved model.safe _ _ _ _ refl (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt) (it.bar_neighbor a l r hl hr _ low high);
+}

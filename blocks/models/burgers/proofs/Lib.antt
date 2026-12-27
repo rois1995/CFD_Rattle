@@ -1,0 +1,80 @@
+-- The code of Burgers gives the f64 formulas in every lane.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from native.List use get_elem?
+from std.Bool use true, true≢false
+from std.List use [], ◌∷◌
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, subst, sym, ◌∙◌, ◌≡◌
+from RattleFloats.Rounds use real
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box
+from Rattle.blocks1d_simd.specs use IsFinite
+from Rattle.blocks_burgers.crate.needs {𝓁} use
+    impl-ModelCode-1-1-W-V-for-Burgers-tests-returns-goal, impl-ModelCode-1-1-W-V-for-Burgers-cells-burgers_flux-requires-goal,
+    impl-ModelCode-1-1-W-V-for-Burgers-cells-times-flux-requires-goal, impl-ModelCode-1-1-W-V-for-Burgers-cells-times-requires-goal,
+    impl-ModelCode-1-1-W-V-for-Burgers-cells-returns-goal
+from Rattle.blocks_burgers.specs use InBox, Size, abs_ieee, burgers_ieee, line_flux, mul_ieee
+from Rattle.blocks_burgers.specs.Lemmas use flux_small, passed, wave_small
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub impl-ModelCode-1-1-W-V-for-Burgers-tests-returns : impl-ModelCode-1-1-W-V-for-Burgers-tests-returns-goal
+impl-ModelCode-1-1-W-V-for-Burgers-tests-returns generics known ok k v lt is =
+    let it = known.args.self.now in
+    elim known.after-if-low.branch [
+    | inr w ↦ absurd (true≢false (sym ok ∙ w.value-is))
+    | inl w ↦ elim w.after-if-within.branch [
+      | inr z ↦ absurd (true≢false (sym ok ∙ w.value-is ∙ z.value-is))
+      | inl z ↦
+          let (a, b) = w.within.ensures.value z.if-within.is k lt in
+          let (c, d) = z.within-then-within.ensures.value z.if-within-then-within.is k lt in
+          let x_in = in_box _ a b in
+          let low_in = in_box it.low w.if-low.is w.if-low-le.is in
+          let high_in = in_box it.high w.if-high.is w.if-high-le.is in
+          subst (λ x. Size 1024 x × Real.◌≤◌ (real it.low) (real x) × Real.◌≤◌ (real x) (real it.high)) (is 0 _ omega w.element-u.is)
+            (x_in, passed _ _ low_in.0 x_in.0 c, passed _ _ x_in.0 high_in.0 d)
+      ]
+    ]
+
+pub impl-ModelCode-1-1-W-V-for-Burgers-cells-burgers_flux-requires : impl-ModelCode-1-1-W-V-for-Burgers-cells-burgers_flux-requires-goal
+impl-ModelCode-1-1-W-V-for-Burgers-cells-burgers_flux-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    subst (Size 1024) (sym (is 0 _ omega known.element-u.is)) good.0
+
+pub impl-ModelCode-1-1-W-V-for-Burgers-cells-times-flux-requires : impl-ModelCode-1-1-W-V-for-Burgers-cells-times-flux-requires-goal
+impl-ModelCode-1-1-W-V-for-Burgers-cells-times-flux-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    subst IsFinite
+      (sym (ap₂ mul_ieee (s_is 0 _ omega known.element-a.is)
+        ((known.burgers_flux.ensures.value k lt).1 ∙ ap burgers_ieee (is 0 _ omega known.element-u.is))))
+      (flux_small _ _ (s_in 0 omega) good.0).0
+
+pub impl-ModelCode-1-1-W-V-for-Burgers-cells-times-requires : impl-ModelCode-1-1-W-V-for-Burgers-cells-times-requires-goal
+impl-ModelCode-1-1-W-V-for-Burgers-cells-times-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    subst IsFinite
+      (sym (ap₂ mul_ieee (known.size.ensures.value k lt ∙ ap abs_ieee (s_is 0 _ omega known.element-a.is))
+        (known.size-2.ensures.value k lt ∙ ap abs_ieee (is 0 _ omega known.element-u.is))))
+      (wave_small _ _ (s_in 0 omega) good.0).0
+
+pub impl-ModelCode-1-1-W-V-for-Burgers-cells-returns : impl-ModelCode-1-1-W-V-for-Burgers-cells-returns-goal
+impl-ModelCode-1-1-W-V-for-Burgers-cells-returns generics known k s v lt s_in s_is good is =
+    let a_is = s_is 0 _ omega known.element-a.is in
+    let u_is = is 0 _ omega known.element-u.is in
+    let flux_is = known.times-flux.ensures.value k lt
+          ∙ ap₂ mul_ieee a_is ((known.burgers_flux.ensures.value k lt).1 ∙ ap burgers_ieee u_is) in
+    let wave_is = known.times.ensures.value k lt
+          ∙ ap₂ mul_ieee (known.size.ensures.value k lt ∙ ap abs_ieee a_is) (known.size-2.ensures.value k lt ∙ ap abs_ieee u_is) in
+    ( λ j x j_in seen.
+        subst (λ z. Size (2 ^ 42) (generics.V-Lanes.lane z k) × (generics.V-Lanes.lane z k ≡ line_flux s v)) (only j x j_in seen)
+          (subst (Size (2 ^ 42)) (sym flux_is) (flux_small _ _ (s_in 0 omega) good.0), flux_is),
+      subst (Size (2 ^ 42)) (sym wave_is) (wave_small _ _ (s_in 0 omega) good.0),
+      wave_is )
+  where
+    only : (j : ℕ) (x : _) → j <ℕ 1 → get_elem? (known.times-flux.result ∷ []) j ≡ some x → known.times-flux.result ≡ x
+    only zero x _ seen = grind seen
+    only (suc j) x j_in _ = absurd (omega j_in)

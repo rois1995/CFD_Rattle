@@ -1,0 +1,50 @@
+-- For the proofs of this crate: the sizes of the f64 results, and the test of a cell.
+from Prim.Native.Nat use ℕ, ◌^◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Proofs.Bounds use T_of_true
+from RattleFloats.Proofs.Compare use le_iff
+from RattleFloats.Proofs.FloatOps use abs_val
+from RattleFloats.Proofs.Real use rat_mono
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleFloats.Value use IsFinite, val
+use RattleIeee.Compare as Compare
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat, ℚ, ◌//◌
+from reals.Rational.RatLaws use ℚ_algebra
+from reals.Solver.Order use abs-≤, abs_nonneg
+from std.Bool use true
+from std.Path use subst, sym, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, Within, half_sized, mul_sized, size_of, sized_of, wider
+from Rattle.blocks1d_simd.specs use burgers_ieee, mul_ieee
+from Rattle.blocks_interfaces.specs use Size, abs_ieee
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abs_same : (n : ℕ) (a : Float) → Sized a (nat n) → Sized (abs_ieee a) (nat n)
+abs_same n a (a_fin, low, high) =
+    let (b_fin, b_val) = abs_val a a_fin in
+    let size = abs-≤ ℚ_algebra (val a) (nat n) high (lin low (reify atom) unfold follows in tt) in
+    let nonneg = abs_nonneg ℚ_algebra (val a) in
+    let both = subst (λ z. Within z (nat n)) (sym b_val) (lin (nonneg & size) (reify atom) unfold follows in tt, size) in
+    (b_fin, both.0, both.1)
+
+pub flux_small : (a u : Float) → Size 1 a → Size 1024 u → Size (2 ^ 42) (mul_ieee a (burgers_ieee u))
+flux_small a u a_in u_in =
+    let u' = sized_of 1024 u u_in in
+    size_of (2 ^ 42) _
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (mul_sized a _ (nat 1) _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (sized_of 1 a a_in)
+          (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+            (mul_sized u u _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) u' u') half_sized)))
+
+pub wave_small : (a u : Float) → Size 1 a → Size 1024 u → Size (2 ^ 42) (mul_ieee (abs_ieee a) (abs_ieee u))
+wave_small a u a_in u_in =
+    size_of (2 ^ 42) _
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (abs_same 1 a (sized_of 1 a a_in)) (abs_same 1024 u (sized_of 1024 u u_in))))
+
+pub passed : (x y : Float) → IsFinite x → IsFinite y → Compare.le x y ≡ true → Real.◌≤◌ (real x) (real y)
+passed x y x_fin y_fin le_is = rat_mono _ _ ((le_iff x y x_fin y_fin).0 (T_of_true _ le_is))

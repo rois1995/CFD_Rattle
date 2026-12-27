@@ -1,0 +1,117 @@
+//! Phase 1R: the interfaces of the solver. The laws are in real numbers (`specs/Exact`), the code is in f64, W cells at a time.
+//! A model and a flux are written once: one lane (`W = 1`) is the scalar case.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_lanes::Wide;
+
+/// What a model says: a state has C components and an area D components.
+pub trait Model<const C: usize, const D: usize> {
+    /// The data of the model make sense, for example gamma > 1.
+    ghost valid: { Self → Type 0 };
+    /// The safe set K, and its cone: for r > 0, `cone r x` says that x is r times a state of K. No division, so r may be 0.
+    ghost safe: { Self → specs.State → Type 0 };
+    ghost cone: { Self → specs.ℝ → specs.State → Type 0 };
+    /// The exact flux of a state of K through an oriented area, and a bound of the wave speeds times the area.
+    ghost flux: { (self : Self) → specs.FluxOf (safe self) };
+    ghost wave: { (self : Self) → (a u : specs.State) → safe self u → specs.ℝ };
+    ghost central: { Self → specs.ℝ };
+    ghost model: { (self : Self) → valid self → specs.ModelContract (safe self) (cone self) (flux self) };
+    ghost waves: { (self : Self) → valid self → specs.WaveContract (safe self) (cone self) (flux self) (wave self) (central self) };
+
+    /// The f64 cells that pass the run-time test. Each one is in K.
+    ghost good: { Self → specs.List specs.Float → Type 0 };
+    ghost flux_ieee: { Self → (a u : specs.List specs.Float) → specs.ℕ → specs.Float };
+    ghost wave_ieee: { Self → (a u : specs.List specs.Float) → specs.Float };
+    ghost small: { (self : Self) (u : specs.List specs.Float) → good self u → specs.EachSize 1024 C u };
+    ghost good_valid: { (self : Self) (u : specs.List specs.Float) → good self u → valid self };
+    ghost good_safe: { (self : Self) (u : specs.List specs.Float) → good self u → safe self (specs.exact u) };
+}
+
+/// W cells or W faces: C fluxes and a speed.
+#[derive(Clone, Copy)]
+pub struct Moved<const C: usize, V> {
+    pub flux: [V; C],
+    pub speed: V,
+}
+
+/// The code of a model, for W cells at a time.
+pub trait ModelCode<const C: usize, const D: usize, const W: usize, V: Wide<W>>: Model<C, D> {
+    /// The run-time test of W cells.
+    fn tests(&self, u: &[V; C]) -> bool
+        ensures {
+            result ≡ specs.true
+              → (k : specs.ℕ) (v : specs.List specs.Float) → k < W → specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+              → Self-Model.good self.now v
+        };
+
+    /// The fluxes of W cells through W areas, and their wave speeds times the size of the area.
+    fn cells(&self, a: &[V; D], u: &[V; C]) -> Moved<C, V>
+        requires {
+            (k : specs.ℕ) → k < W
+              → (s v : specs.List specs.Float)
+                × specs.AreaOk D s × specs.LaneIs V-Lanes.lane D a.now k (specs.at s)
+                × Self-Model.good self.now v × specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+        }
+        ensures {
+            (k : specs.ℕ) (s v : specs.List specs.Float) → k < W
+              → specs.AreaOk D s → specs.LaneIs V-Lanes.lane D a.now k (specs.at s)
+              → Self-Model.good self.now v → specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+              → specs.LaneHolds (2 ^ 42) V-Lanes.lane C result.flux k (Self-Model.flux_ieee self.now s v)
+                × specs.Size (2 ^ 42) (V-Lanes.lane result.speed k)
+                × (V-Lanes.lane result.speed k ≡ Self-Model.wave_ieee self.now s v)
+        };
+}
+
+/// A flux between two cells, through the area of their face. The area points from the owner l to the neighbour r.
+pub trait Flux<const C: usize, const D: usize> {
+    ghost valid: { Self → Type 0 };
+    ghost safe: { Self → specs.State → Type 0 };
+    ghost cone: { Self → specs.ℝ → specs.State → Type 0 };
+    ghost flux: { (self : Self) → specs.FluxOf (safe self) };
+    ghost face: { (self : Self) → specs.FaceOf (safe self) };
+    ghost rate: { (self : Self) → specs.RateOf (safe self) };
+    ghost central: { Self → specs.ℝ };
+    ghost model: { (self : Self) → valid self → specs.ModelContract (safe self) (cone self) (flux self) };
+    ghost transfer: {
+        (self : Self) → valid self
+          → specs.FluxContract (safe self) (cone self) (flux self) (face self) (rate self) (central self)
+    };
+
+    ghost good: { Self → specs.List specs.Float → Type 0 };
+    ghost face_ieee: { Self → (a l r : specs.List specs.Float) → specs.ℕ → specs.Float };
+    ghost speed_ieee: { Self → (a l r : specs.List specs.Float) → specs.Float };
+    ghost small: { (self : Self) (u : specs.List specs.Float) → good self u → specs.EachSize 1024 C u };
+    ghost good_valid: { (self : Self) (u : specs.List specs.Float) → good self u → valid self };
+    ghost good_safe: { (self : Self) (u : specs.List specs.Float) → good self u → safe self (specs.exact u) };
+}
+
+/// The code of a flux, for W faces at a time.
+pub trait FluxCode<const C: usize, const D: usize, const W: usize, V: Wide<W>>: Flux<C, D> {
+    fn tests(&self, u: &[V; C]) -> bool
+        ensures {
+            result ≡ specs.true
+              → (k : specs.ℕ) (v : specs.List specs.Float) → k < W → specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+              → Self-Flux.good self.now v
+        };
+
+    /// The fluxes through W faces, and the speeds for the step size.
+    fn faces(&self, a: &[V; D], l: &[V; C], r: &[V; C]) -> Moved<C, V>
+        requires {
+            (k : specs.ℕ) → k < W
+              → (s p q : specs.List specs.Float)
+                × specs.AreaOk D s × specs.LaneIs V-Lanes.lane D a.now k (specs.at s)
+                × Self-Flux.good self.now p × specs.LaneIs V-Lanes.lane C l.now k (specs.at p)
+                × Self-Flux.good self.now q × specs.LaneIs V-Lanes.lane C r.now k (specs.at q)
+        }
+        ensures {
+            (k : specs.ℕ) (s p q : specs.List specs.Float) → k < W
+              → specs.AreaOk D s → specs.LaneIs V-Lanes.lane D a.now k (specs.at s)
+              → Self-Flux.good self.now p → specs.LaneIs V-Lanes.lane C l.now k (specs.at p)
+              → Self-Flux.good self.now q → specs.LaneIs V-Lanes.lane C r.now k (specs.at q)
+              → specs.LaneHolds (2 ^ 60) V-Lanes.lane C result.flux k (Self-Flux.face_ieee self.now s p q)
+                × specs.Size (2 ^ 42) (V-Lanes.lane result.speed k)
+                × (V-Lanes.lane result.speed k ≡ Self-Flux.speed_ieee self.now s p q)
+        };
+}

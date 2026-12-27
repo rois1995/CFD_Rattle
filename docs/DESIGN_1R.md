@@ -46,7 +46,7 @@ A folder appears when its milestone needs it. No model and no flux is written in
 | `FluxContract.neighbor` | changed | The same with the other sign: `flux - central F(R) + rate R` is in the cone. |
 | `FluxContract` parameter `central` | followed | Burgers `1`, gas `1/2`, as in `Instances/Fluxes.lean` and `Instances/Euler2D.lean`. |
 | (new) `FluxContract.consistent` | added | The flux between two equal states is the exact flux. Needed for "a constant state does not change", once for every flux. |
-| (new) `WaveContract` | added | What Rusanov asks of a model: a wave speed `>= 0`, and the two mean states of a face are in the cone. `CFD_Lean` gives the same fact to `rusanov_fluxContract` as a hypothesis for each model (`faceBar` in `K`). Here it is a law of the model, so Rusanov is proved once. |
+| (new) `WaveContract` | added | What Rusanov asks of a model: a wave speed `>= 0`, and the two mean states of a face are in the cone. At the pin, `rusanov_fluxContract` is only for `central = 1` and has three hypotheses (`rate`, `compatible`, `bar`); the gas, with `central = 1/2`, has its own proof, `euler2D_fluxContract`. Here one law of the model covers both, so Rusanov is proved once. |
 | `MeshContract.positive` | followed (`R1-2`) | The measure of each cell is positive. |
 | `MeshContract.closed` | followed (`R1-2`) | The oriented areas of the sides of a cell add to zero. The sum goes over the numbers of the sides of the cell, not over a `Finset` chosen with a classical axiom. A second law ties this list to the order in which the solver adds the faces. |
 | `BoundaryContract.inK` | followed (`R1-2`) | If the inner value is in `K`, the outer value is in `K`. Time and tag are arguments only if a boundary needs them. |
@@ -93,7 +93,7 @@ Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - w
 | `lanes`: `LaneFlux` | replaced by `FluxCode` | `R1-1` |
 | `euler`, `gas`: the number formulas (`pressure_f64`, `gas_flux`) | used | `R1-1` |
 | `gas`: `CflRule`; `unlimited`: `Adaptive` | used, or replaced if the rule needs the area | `R1-3` |
-| `simd`: `Lanes`; `lanes`: `Wide`, `Roots`, `Choose`, `fetch`, `put`, `cell_of`, `divides` `lanes_muscl`: `Choose` | used (they are about numbers and lanes, not about a physics or a mesh) | `R1-1`, `R1-6` |
+| `simd`: `Lanes`; `lanes`: `Wide`, `Roots`, `Choose`, `fetch`, `put`, `cell_of`, `divides` | used (they are about numbers and lanes, not about a physics or a mesh) | `R1-1`, `R1-6` |
 | `bounds`: `NearModel`, `NearFlux`, `run_near` | the bounds of the number formulas are used; the step and the run are replaced by `near` | `R1-4` |
 | `positive`, `euler_bounds` | replaced by the law in `K` and `near` | `R1-4` |
 | `lax` | not replaced (Lax-Friedrichs is not in the owner's list); it stays in `blocks1d/` | none |

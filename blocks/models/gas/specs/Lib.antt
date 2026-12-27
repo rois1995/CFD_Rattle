@@ -1,0 +1,16 @@
+pub mod Exact
+pub mod Lemmas
+pub from Rattle.blocks1d_euler.specs use GammaDomain, StateDomain
+pub from Rattle.blocks1d_gas.specs use gas_flux, gas_good, gas_wave
+pub from Rattle.blocks1d_simd.specs use mul_ieee
+pub from Rattle.blocks_interfaces.specs use
+    AreaOk, EachSize, Float, LaneHolds, LaneIs, List, ModelContract, Size, State, WaveContract, abs_ieee, at, exact, real, ℕ, ℝ
+pub from Rattle.blocks_gas.specs.Exact.Line use Gas1, Gas1Cone, flux1, wave1
+pub from Rattle.blocks_interfaces.specs.Exact.Contracts use half
+
+-- The f64 flux and wave speed of blocks1d/gas, times the area and times its size
+abbrev pub line_flux : (gamma : Float) → (a u : List Float) → ℕ → Float
+line_flux gamma a u k = mul_ieee (at a 0) (gas_flux gamma u k)
+
+abbrev pub line_wave : (gamma : Float) → (a u : List Float) → Float
+line_wave gamma a u = mul_ieee (abs_ieee (at a 0)) (gas_wave gamma u)

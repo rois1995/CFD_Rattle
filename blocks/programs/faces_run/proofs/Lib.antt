@@ -1,0 +1,112 @@
+-- The groups of W faces are inside the arrays, and the cells pass the test before the faces are computed.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌/◌, ◌<◌ as ◌<ℕ◌, ◌≤◌
+use native.Nat as Nat
+from native.List use get_elem?
+use RattleIeee.Bits as Bits
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use HasVal, val
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat
+from std.List use List, [], ◌∷◌
+from std.Option use some
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, size_of
+from Rattle.blocks1d_lanes.specs use Divides
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use group_in
+from Rattle.blocks_interfaces.specs use AreaOk, LaneIs, Size, at
+from Rattle.blocks_interfaces.specs.Lemmas use lane_cell
+from Rattle.blocks_faces_run.crate.needs {𝓁} use
+    same-nonzero_div-goal,
+    same-overflow_mul-i-goal,
+    same-fetch-p-requires-goal,
+    same-overflow_add-q-goal,
+    same-fetch-q-requires-goal,
+    same-put-requires-goal,
+    same-put-2-requires-goal,
+    same-put-3-requires-goal,
+    same-put-4-requires-goal,
+    same-put-5-requires-goal,
+    same-faces-a-requires-goal,
+    same-faces-b-requires-goal,
+    same-face-e-requires-goal
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- Group g of the groups of W entries
+inside : (g i W : ℕ) → Divides W → g <ℕ 64 / W → i ≡ g * W → i + W ≤ 64
+inside g i W (_, _, whole) g_in i_is = omega (group_in g (64 / W) W g_in, whole, i_is)
+
+one_in : Size 1 (Bits.of_bits binary64 4607182418800017408)
+one_in = size_of 1 _ one_sized
+  where
+    one_sized : Sized (Bits.of_bits binary64 4607182418800017408) (nat 1)
+    one_sized = unfold val in (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+minus_in : Size 1 (Bits.of_bits binary64 13830554455654793216)
+minus_in = size_of 1 _ minus_sized
+  where
+    minus_sized : Sized (Bits.of_bits binary64 13830554455654793216) (nat 1)
+    minus_sized = unfold val in (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+-- An area with one component, the same in all lanes
+area_ok : (x : Float) → Size 1 x → AreaOk 1 (x ∷ [])
+area_ok x x_in zero _ = x_in
+area_ok x x_in (suc k) lt = absurd (omega lt)
+
+area_is : {V : Type 0} (lane : V → ℕ → Float) (v : V) (k : ℕ) (x : Float) → lane v k ≡ x → LaneIs lane 1 (v ∷ []) k (at (x ∷ []))
+area_is lane v k x is zero w _ seen = (let same : v ≡ w = grind seen in subst (λ z. lane z k ≡ x) same is)
+area_is lane v k x is (suc j) w j_in _ = absurd (omega j_in)
+
+pub same-nonzero_div : same-nonzero_div-goal
+same-nonzero_div generics known = omega (known.divides.ensures.value known.if-not-divides.is).0
+
+pub same-overflow_mul-i : same-overflow_mul-i-goal
+same-overflow_mul-i generics known =
+    let d = known.divides.ensures.value known.if-not-divides.is in
+    omega (inside known.loop-g.g (known.loop-g.g * generics.W) generics.W d known.loop-g-test.is refl, known.wide_words.address_space)
+
+pub same-fetch-p-requires : same-fetch-p-requires-goal
+same-fetch-p-requires generics known = omega (inside known.loop-g.g known.i.result generics.W (known.divides.ensures.value known.if-not-divides.is) known.loop-g-test.is known.i.is)
+
+pub same-overflow_add-q : same-overflow_add-q-goal
+same-overflow_add-q generics known = omega (inside known.loop-g.g known.i.result generics.W (known.divides.ensures.value known.if-not-divides.is) known.loop-g-test.is known.i.is, known.wide_words.address_space)
+
+pub same-fetch-q-requires : same-fetch-q-requires-goal
+same-fetch-q-requires generics known = omega (inside known.loop-g.g known.i.result generics.W (known.divides.ensures.value known.if-not-divides.is) known.loop-g-test.is known.i.is)
+
+pub same-put-requires : same-put-requires-goal
+same-put-requires generics known = inside known.loop-g.g known.i.result generics.W (known.divides.ensures.value known.if-not-divides.is) known.loop-g-test.is known.i.is
+
+pub same-put-2-requires : same-put-2-requires-goal
+same-put-2-requires generics known = inside known.loop-g.g known.i.result generics.W (known.divides.ensures.value known.if-not-divides.is) known.loop-g-test.is known.i.is
+
+pub same-put-3-requires : same-put-3-requires-goal
+same-put-3-requires generics known = inside known.loop-g.g known.i.result generics.W (known.divides.ensures.value known.if-not-divides.is) known.loop-g-test.is known.i.is
+
+pub same-put-4-requires : same-put-4-requires-goal
+same-put-4-requires generics known = inside known.loop-g.g known.i.result generics.W (known.divides.ensures.value known.if-not-divides.is) known.loop-g-test.is known.i.is
+
+pub same-put-5-requires : same-put-5-requires-goal
+same-put-5-requires generics known = inside known.loop-g.g known.i.result generics.W (known.divides.ensures.value known.if-not-divides.is) known.loop-g-test.is known.i.is
+
+pub same-faces-a-requires : same-faces-a-requires-goal
+same-faces-a-requires generics known k lt =
+    let l_is = lane_cell generics.V-Lanes.lane generics.C _ k _ (known.fetch-p.ensures.value k lt) in
+    let r_is = lane_cell generics.V-Lanes.lane generics.C _ k _ (known.fetch-q.ensures.value k lt) in
+    ( _ ∷ [], _, _, area_ok _ one_in, area_is generics.V-Lanes.lane _ k _ (known.all.ensures.value k lt),
+      known.tests.ensures.value known.if-not-tests.is k _ lt l_is, l_is, known.tests-else-not-tests.ensures.value known.if-not-tests-else-not-tests.is k _ lt r_is, r_is )
+
+pub same-faces-b-requires : same-faces-b-requires-goal
+same-faces-b-requires generics known k lt =
+    let l_is = lane_cell generics.V-Lanes.lane generics.C _ k _ (known.fetch-q.ensures.value k lt) in
+    let r_is = lane_cell generics.V-Lanes.lane generics.C _ k _ (known.fetch-p.ensures.value k lt) in
+    ( _ ∷ [], _, _, area_ok _ minus_in, area_is generics.V-Lanes.lane _ k _ (known.all-2.ensures.value k lt),
+      known.tests-else-not-tests.ensures.value known.if-not-tests-else-not-tests.is k _ lt l_is, l_is, known.tests.ensures.value known.if-not-tests.is k _ lt r_is, r_is )
+
+pub same-face-e-requires : same-face-e-requires-goal
+same-face-e-requires generics known =
+    ( known.check.ensures.value known.if-not-check.is, known.check-else-not-check.ensures.value known.if-not-check-else-not-check.is )
+

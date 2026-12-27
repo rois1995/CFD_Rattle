@@ -1,0 +1,105 @@
+-- The cone of the gas: density r, momenta m and n, energy e. In one dimension n is 0.
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.FieldLaws use <_of_gap, <_prop, lt_of_add, mul-pos, not-lt_of_≤, ≤_of_<, ≤_of_not-lt
+from reals.Field.Strict use pos_of_mul-pos, zero-lt-one
+from reals.Rational.Rat use ◌//◌
+from std.HLevel use ×_prop
+from std.Logic use inl, inr, ∥∥₁_elim
+from std.Path use subst, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Abs use of_squares
+
+-- r times the internal energy
+abbrev pub inner : (r m n e : ℝ) → ℝ
+inner r m n e = r * e - (m * m + n * n) * rat (1 // 2)
+
+abbrev pub Closed : (r m n e : ℝ) → Type 0
+Closed r m n e = (𝟘 ≤ r) × (𝟘 ≤ e) × (𝟘 ≤ inner r m n e)
+
+abbrev pub Open : (r m n e : ℝ) → Type 0
+Open r m n e = (𝟘 < r) × (𝟘 < inner r m n e)
+
+abbrev pub GasCone : (s r m n e : ℝ) → Type 0
+GasCone s r m n e = (𝟘 ≤ s) × Closed r m n e × (𝟘 < s → Open r m n e)
+
+pub plus_pos : (a b : ℝ) → 𝟘 < a → 𝟘 ≤ b → 𝟘 < a + b
+plus_pos a b h k = <_of_gap 𝟘 (a + b) a h (RS.lin k (reify RS.atom) unfold RS.follows in tt)
+
+pub open_en : (r m n e : ℝ) → Open r m n e → 𝟘 < e
+open_en r m n e (r0, i0) =
+    pos_of_mul-pos r e (≤_of_< _ _ r0)
+      (<_of_gap 𝟘 (r * e) _ i0 (RS.lin (RS.square m & RS.square n) (reify RS.atom) unfold RS.follows in tt))
+
+-- The mixed term: (r e' + r' e)^2 is at least (m m' + n n')^2.
+pub mixed : (r m n e r' m' n' e' : ℝ) → Closed r m n e → Closed r' m' n' e' → m * m' + n * n' ≤ r * e' + r' * e
+mixed r m n e r' m' n' e' (r0, e0, i0) (r0', e0', i0') =
+    let a0 : 𝟘 ≤ r * e' = RS.lin (r0 ✕ e0') (reify RS.atom) unfold RS.follows in tt in
+    let b0 : 𝟘 ≤ r' * e = RS.lin (r0' ✕ e0) (reify RS.atom) unfold RS.follows in tt in
+    let re : 𝟘 ≤ r * e = RS.lin (r0 ✕ e0) (reify RS.atom) unfold RS.follows in tt in
+    let half : 𝟘 ≤ m' * m' + n' * n' = RS.lin (RS.square m' & RS.square n') (reify RS.atom) unfold RS.follows in tt in
+    let sum : 𝟘 ≤ r * e' + r' * e = RS.lin (a0 & b0) (reify RS.atom) unfold RS.follows in tt in
+    of_squares _ _ sum
+      (RS.lin (re ✕ i0' & i0 ✕ half & RS.square (r * e' - r' * e) & RS.square (m * n' - n * m')) (reify RS.atom) unfold RS.follows in tt)
+
+pub closed_add : (r m n e r' m' n' e' : ℝ) → Closed r m n e → Closed r' m' n' e' → Closed (r + r') (m + m') (n + n') (e + e')
+closed_add r m n e r' m' n' e' c c' =
+    ( RS.lin (c.0 & c'.0) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (c.1 & c'.1) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (c.2 & c'.2 & mixed r m n e r' m' n' e' c c') (reify RS.atom) unfold RS.follows in tt )
+
+pub open_add : (r m n e r' m' n' e' : ℝ) → Open r m n e → Closed r' m' n' e' → Open (r + r') (m + m') (n + n') (e + e')
+open_add r m n e r' m' n' e' o c' =
+    let c : Closed r m n e = (≤_of_< _ _ o.0, ≤_of_< _ _ (open_en r m n e o), ≤_of_< _ _ o.1) in
+    ( plus_pos r r' o.0 c'.0,
+      <_of_gap 𝟘 _ _ o.1 (RS.lin (c'.2 & mixed r m n e r' m' n' e' c c') (reify RS.atom) unfold RS.follows in tt) )
+
+pub gas_enter : (r m n e : ℝ) → Open r m n e → GasCone 𝟙 r m n e
+gas_enter r m n e o =
+    (≤_of_< _ _ (zero-lt-one ℝ), (≤_of_< _ _ o.0, ≤_of_< _ _ (open_en r m n e o), ≤_of_< _ _ o.1), λ _. o)
+
+pub gas_empty : GasCone 𝟘 𝟘 𝟘 𝟘 𝟘
+gas_empty =
+    ( RS.lin tt (reify RS.atom) unfold RS.follows in tt,
+      ( RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt,
+        RS.lin tt (reify RS.atom) unfold RS.follows in tt ),
+      λ h. absurd (not-lt_of_≤ 𝟘 𝟘 (RS.lin tt (reify RS.atom) unfold RS.follows in tt) h) )
+
+pub gas_times : (a s r m n e : ℝ) → 𝟘 ≤ a → GasCone s r m n e → GasCone (a * s) (a * r) (a * m) (a * n) (a * e)
+gas_times a s r m n e a0 (s0, (r0, e0, i0), strict) =
+    ( RS.lin (a0 ✕ s0) (reify RS.atom) unfold RS.follows in tt,
+      ( RS.lin (a0 ✕ r0) (reify RS.atom) unfold RS.follows in tt, RS.lin (a0 ✕ e0) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (RS.square a ✕ i0) (reify RS.atom) unfold RS.follows in tt ),
+      λ h.
+        let s_pos : 𝟘 < s = pos_of_mul-pos a s a0 h in
+        let a_pos : 𝟘 < a = pos_of_mul-pos s a s0 (<_of_gap 𝟘 (s * a) (a * s) h (RS.lin tt (reify RS.atom) unfold RS.follows in tt)) in
+        let (r1, i1) = strict s_pos in
+        ( mul-pos a r a_pos r1,
+          <_of_gap 𝟘 _ (a * a * inner r m n e) (mul-pos _ _ (mul-pos a a a_pos a_pos) i1)
+            (RS.lin tt (reify RS.atom) unfold RS.follows in tt) ) )
+
+pub open_prop : (r m n e : ℝ) → IsProp (Open r m n e)
+open_prop r m n e = ×_prop (<_prop 𝟘 r) (<_prop 𝟘 _)
+
+pub gas_add : (s r m n e s' r' m' n' e' : ℝ) → GasCone s r m n e → GasCone s' r' m' n' e'
+    → GasCone (s + s') (r + r') (m + m') (n + n') (e + e')
+gas_add s r m n e s' r' m' n' e' (s0, c, strict) (s0', c', strict') =
+    ( RS.lin (s0 & s0') (reify RS.atom) unfold RS.follows in tt,
+      closed_add r m n e r' m' n' e' c c',
+      λ h. ∥∥₁_elim (lt_of_add s s' h) (open_prop _ _ _ _) λ w. elim w [
+        | inl p ↦ open_add r m n e r' m' n' e' (strict p) c'
+        | inr p ↦
+            let (r1, i1) = open_add r' m' n' e' r m n e (strict' p) c in
+            ( <_of_gap 𝟘 _ _ r1 (RS.lin tt (reify RS.atom) unfold RS.follows in tt),
+              <_of_gap 𝟘 _ _ i1 (RS.lin tt (reify RS.atom) unfold RS.follows in tt) )
+      ] )
+
+pub gas_back : (s r m n e : ℝ) → 𝟘 < s → GasCone s (s * r) (s * m) (s * n) (s * e) → Open r m n e
+gas_back s r m n e h (_, _, strict) =
+    let (r1, i1) = strict h in
+    let ss = mul-pos s s h h in
+    ( pos_of_mul-pos s r (≤_of_< _ _ h) r1,
+      pos_of_mul-pos (s * s) _ (≤_of_< _ _ ss) (<_of_gap 𝟘 _ _ i1 (RS.lin tt (reify RS.atom) unfold RS.follows in tt)) )

@@ -1,0 +1,16 @@
+-- What the interfaces say about f64 numbers, and how a cell of f64 numbers is an exact state.
+from Prim.Native.Nat use ◌<◌ as ◌<ℕ◌, ◌^◌
+pub from std.Bool use true
+pub from std.Path use ◌≡◌
+pub from Rattle.blocks1d_lanes.specs use EachSize, Float, LaneHolds, LaneIs, List, Size, at, larger_ieee, real, ℕ, ℝ
+pub from Rattle.blocks1d_simd.specs use abs_ieee, mul_ieee, rusanov_ieee
+pub from Rattle.blocks_interfaces.specs.Exact.Sum use State
+pub from Rattle.blocks_interfaces.specs.Exact.Contracts use FaceOf, FluxContract, FluxOf, ModelContract, RateOf, WaveContract
+
+-- The exact state of a cell of f64 numbers, and the exact area of a face
+abbrev pub exact : List Float → State
+exact u k = real (at u k)
+
+-- An oriented area with d components, each one between -1 and 1
+abbrev pub AreaOk : ℕ → List Float → Type 0
+AreaOk d a = EachSize 1 d a

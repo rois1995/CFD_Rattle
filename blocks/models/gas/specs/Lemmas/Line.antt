@@ -1,0 +1,102 @@
+-- From the f64 cells to K, and the sizes of the f64 results.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Proofs.Real use of_abs_le, rat_mono
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Proofs.FloatOps use abs_val
+from RattleFloats.Value use IsFinite, val
+from reals.Rational.RatLaws use ℚ_algebra
+from reals.Solver.Order use abs-≤, abs_nonneg
+from std.Path use subst, sym
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, 𝟙, ◌-◌, ◌<◌
+from reals.Field.FieldLaws use <_of_gap, rat-pos
+from reals.Field.Strict use sub-pos
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ◌//◌
+from std.List use List
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Within, mul_sized, size_of, sized_of, wider
+from Rattle.blocks1d_bounds.specs use ModelNear, SpeedOk, gas_error, gas_ratio, gas_size
+from Rattle.blocks1d_bounds.specs.Lemmas.Gas use gas_near
+from Rattle.blocks1d_gas.specs use gas_flux_real
+from Rattle.blocks_gas.specs.Exact.Line use Gas1
+from Rattle.blocks_gas.specs.Lemmas.Pressure use inner_low
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.blocks1d_euler.specs use GammaDomain
+from Rattle.blocks1d_gas.specs use gas_flux, gas_good, gas_wave
+from Rattle.blocks1d_simd.specs use mul_ieee
+from Rattle.blocks_interfaces.specs use EachSize, Size, abs_ieee, at, exact
+
+pub gamma_above : (gamma : Float) → GammaDomain gamma → 𝟘 < real gamma - 𝟙
+gamma_above gamma (_, low, _) = sub-pos _ _ low
+
+tiny : (x : ℝ) → Real.◌≤◌ (Real.rat (1 // (2 ^ 19))) x → 𝟘 < x
+tiny x low =
+    <_of_gap 𝟘 x _ (rat-pos ℝ (1 // (2 ^ 19)) (lin tt (reify atom) unfold follows in tt)) (RS.lin low (reify RS.atom) unfold RS.follows in tt)
+
+pub line_safe : (gamma : Float) (u : List Float) → gas_good gamma u → Gas1 (exact u)
+line_safe gamma u (g_in, s_in) =
+    let ((_, r_low, _), _, _) = s_in.0 in
+    let room = inner_low gamma (at u 0) (at u 1) (at u 2) g_in s_in in
+    ( tiny _ (RS.lin r_low (reify RS.atom) unfold RS.follows in tt), tiny _ (RS.lin room (reify RS.atom) unfold RS.follows in tt) )
+
+-- An area between -1 and 1 times a number that is not large
+pub area_small : (a x : Float) → Size 1 a → Size (2 ^ 30) x → Size (2 ^ 42) (mul_ieee a x)
+area_small a x a_in x_in =
+    size_of (2 ^ 42) _
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (mul_sized a x (nat 1) (nat (2 ^ 30)) (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (sized_of 1 a a_in) (sized_of (2 ^ 30) x x_in)))
+
+pub size_one : (a : Float) → Size 1 a → Size 1 (abs_ieee a)
+size_one a a_in =
+    size_of 1 _
+      (let (a_fin, low, high) = sized_of 1 a a_in in
+       let (b_fin, b_val) = abs_val a a_fin in
+       let size = abs-≤ ℚ_algebra (val a) (nat 1) high (lin low (reify atom) unfold follows in tt) in
+       let nonneg = abs_nonneg ℚ_algebra (val a) in
+       let both = subst (λ z. Within z (nat 1)) (sym b_val) (lin (nonneg & size) (reify atom) unfold follows in tt, size) in
+       (b_fin, both.0, both.1))
+
+-- The fluxes and the wave speed of a cell, from the bounds of blocks1d/bounds
+pub gas_sizes : (gamma : Float) (u : List Float) → gas_good gamma u
+    → ((k : ℕ) → k <ℕ 3 → Size (2 ^ 30) (gas_flux gamma u k)) × Size (2 ^ 30) (gas_wave gamma u)
+gas_sizes gamma u good = (each, (w_fin, RS.lin w0 (reify RS.atom) unfold RS.follows in tt, RS.lin w1 (reify RS.atom) unfold RS.follows in tt))
+  where
+    law : ModelNear 3 (gas_good gamma) (gas_flux gamma) (gas_wave gamma) (gas_flux_real gamma) gas_size gas_ratio gas_error
+    law = gas_near gamma
+    speed : SpeedOk (gas_wave gamma u)
+    speed = law.waves u good
+    w_fin : IsFinite (gas_wave gamma u)
+    w_fin = speed.0
+    w0 : Real.◌≤◌ Real.𝟘 (real (gas_wave gamma u))
+    w0 = speed.1
+    w1 : Real.◌≤◌ (real (gas_wave gamma u)) (Real.rat (nat (2 ^ 13)))
+    w1 = speed.2
+
+    each : (k : ℕ) → k <ℕ 3 → Size (2 ^ 30) (gas_flux gamma u k)
+    each k lt =
+        let ok = law.fluxes u good k lt in
+        let (_, (r0, r1), (_, e1)) = law.ranges k lt in
+        let (x0, x1) = of_abs_le _ _ ok.below in
+        let (d0, d1) = of_abs_le _ _ ok.close in
+        let a = rat_mono _ _ r0 in
+        let b = rat_mono _ _ r1 in
+        let c = rat_mono _ _ e1 in
+        ( ok.finite,
+          RS.lin (x0 RS.& d0 RS.& c RS.& b ✕ w0 RS.& a ✕ w0 RS.& w1) (reify RS.atom) unfold RS.follows in tt,
+          RS.lin (x1 RS.& d1 RS.& c RS.& b ✕ w0 RS.& a ✕ w0 RS.& w1) (reify RS.atom) unfold RS.follows in tt )
+
+pub cell_small : (gamma : Float) (u : List Float) → gas_good gamma u → EachSize 1024 3 u
+cell_small gamma u (_, (((r_fin, r1, r2), (m_fin, m1, m2), (e_fin, e1, e2)), _)) = all
+  where
+    all : EachSize 1024 3 u
+    all zero _ = (r_fin, RS.lin r1 (reify RS.atom) unfold RS.follows in tt, RS.lin r2 (reify RS.atom) unfold RS.follows in tt)
+    all (suc zero) _ = (m_fin, RS.lin m1 (reify RS.atom) unfold RS.follows in tt, RS.lin m2 (reify RS.atom) unfold RS.follows in tt)
+    all (suc (suc zero)) _ = (e_fin, RS.lin e1 (reify RS.atom) unfold RS.follows in tt, RS.lin e2 (reify RS.atom) unfold RS.follows in tt)
+    all (suc (suc (suc k))) lt = absurd (omega lt)

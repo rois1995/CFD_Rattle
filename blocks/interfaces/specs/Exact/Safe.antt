@@ -1,0 +1,70 @@
+-- The safe set K of a model, its cone, and the theorem: one step of one cell stays in K.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+use native.Nat as Nat
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.FieldLaws use mul-one
+from reals.Field.Strict use zero-lt-one
+from std.Path use ap, ap₂, refl, subst, subst₂, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Sum use State, total, total_split
+
+-- Cone r x, for r > 0: x is r times a state of K. It does not divide, so r may be 0; for r = 0 it may also hold limits.
+pub record Safe (K : State → Type 0) (Cone : ℝ → State → Type 0) : Type 1 where
+  pub enter : (u : State) → K u → Cone 𝟙 u
+  pub times : (a r : ℝ) (x : State) → 𝟘 ≤ a → Cone r x → Cone (a * r) (λ k. a * x k)
+  pub add : (r s : ℝ) (x y : State) → Cone r x → Cone s y → Cone (r + s) (λ k. x k + y k)
+  pub empty : Cone 𝟘 (λ k. 𝟘)
+  pub back : (r : ℝ) (u : State) → 𝟘 < r → Cone r (λ k. r * u k) → K u
+
+pub ext : {x y : State} → ((k : ℕ) → x k ≡ y k) → x ≡ y
+ext h = λ i k. h k i
+
+mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} (safe : Safe K Cone) where
+  pub moved : (r s : ℝ) (x y : State) → r ≡ s → ((k : ℕ) → x k ≡ y k) → Cone r x → Cone s y
+  moved r s x y rs xy = subst₂ Cone rs (ext xy)
+
+  pub scaled : (a : ℝ) (u : State) → 𝟘 ≤ a → K u → Cone a (λ k. a * u k)
+  scaled a u a0 ku = subst (λ z. Cone z (λ k. a * u k)) (mul-one a) (safe.times a 𝟙 u a0 (safe.enter u ku))
+
+  sum_cone : (n : ℕ) (r : ℝ) (x : State) (rate : ℕ → ℝ) (w : ℕ → State) → Cone r x
+      → ((j : ℕ) → j <ℕ n → Cone (rate j) (w j)) → Cone (r + total n rate) (λ k. x k + total n (λ j. w j k))
+  unfolding total
+  sum_cone zero r x rate w start sides =
+      moved _ _ _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt) (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt) start
+  sum_cone (suc n) r x rate w start sides =
+      moved _ _ _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt) (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt)
+        (safe.add _ _ _ _
+          (sum_cone n r x rate w start λ j inside. sides j (omega inside))
+          (sides n omega))
+
+  -- The new value v of a cell u with volume m and n sides. What leaves at side j is part + rate u - w, with w in the
+  -- cone of the rate; the parts cancel, because the cell is closed.
+  pub cell_stays : (n : ℕ) (m dt : ℝ) (u v : State) (rate : ℕ → ℝ) (out part w : ℕ → State)
+      → 𝟘 < m → 𝟘 ≤ dt → K u → dt * total n rate ≤ m
+      → ((j : ℕ) → j <ℕ n → Cone (rate j) (w j))
+      → ((j k : ℕ) → j <ℕ n → out j k ≡ part j k + rate j * u k - w j k)
+      → ((k : ℕ) → total n (λ j. part j k) ≡ 𝟘)
+      → ((k : ℕ) → m * v k ≡ m * u k - dt * total n (λ j. out j k))
+      → K v
+  cell_stays n m dt u v rate out part w m_pos dt0 ku cfl sides form closed new =
+      let r = total n rate in
+      let stay : 𝟘 ≤ m - dt * r = RS.lin cfl (reify RS.atom) unfold RS.follows in tt in
+      let split : (k : ℕ) → total n (λ j. out j k) ≡ r * u k - total n (λ j. w j k) = λ k.
+            total_split n (λ j. out j k) (λ j. part j k) rate (λ j. w j k) (u k) (λ j. form j k) (closed k) in
+      safe.back m v m_pos
+        (moved _ _ _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+          (λ k. RS.to_≡ (RS.lin (RS.of_≡ (new k) & RS.multiple dt (RS.of_≡ (split k))) (reify RS.atom) unfold RS.follows in tt))
+          (safe.add _ _ _ _ (scaled (m - dt * r) u stay ku)
+            (safe.times dt _ _ dt0 (sum_cone n 𝟘 (λ k. 𝟘) rate w safe.empty sides))))
+
+-- K is convex: with two states it holds each mean of them
+pub convex : {K : State → Type 0} {Cone : ℝ → State → Type 0} → Safe K Cone
+    → (a b : ℝ) (u v : State) → 𝟘 ≤ a → 𝟘 ≤ b → a + b ≡ 𝟙 → K u → K v → K (λ k. a * u k + b * v k)
+convex safe a b u v a0 b0 one ku kv =
+    safe.back 𝟙 _ (zero-lt-one ℝ)
+      (moved safe _ _ _ _ one (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt)
+        (safe.add a b _ _ (scaled safe a u a0 ku) (scaled safe b v b0 kv)))

@@ -1,0 +1,74 @@
+-- The code of the gas gives the f64 formulas in every lane.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from native.List use get_elem?
+from std.List use List, [], ◌∷◌
+from std.Option use some
+from std.Path use ap, ap₂, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_simd.specs use IsFinite
+from Rattle.blocks_gas.crate.needs {𝓁} use
+    impl-ModelCode-3-1-W-V-for-GasLine-cells-times-requires-goal, impl-ModelCode-3-1-W-V-for-GasLine-cells-times-2-requires-goal,
+    impl-ModelCode-3-1-W-V-for-GasLine-cells-times-3-requires-goal, impl-ModelCode-3-1-W-V-for-GasLine-cells-times-4-requires-goal,
+    impl-ModelCode-3-1-W-V-for-GasLine-cells-returns-goal
+from Rattle.blocks_gas.specs use Float, Size, abs_ieee, at, gas_flux, gas_good, gas_wave, line_flux, line_wave, mul_ieee
+from Rattle.blocks_gas.specs.Lemmas.Line use area_small, gas_sizes, size_one
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+flux_in : (gamma : Float) (s v : List Float) (k : ℕ) → k <ℕ 3 → Size 1 (at s 0) → gas_good gamma v → Size (2 ^ 42) (line_flux gamma s v k)
+flux_in gamma s v k k_in s_in good = area_small _ _ s_in ((gas_sizes gamma v good).0 k k_in)
+
+wave_in : (gamma : Float) (s v : List Float) → Size 1 (at s 0) → gas_good gamma v → Size (2 ^ 42) (line_wave gamma s v)
+wave_in gamma s v s_in good = area_small _ _ (size_one _ s_in) (gas_sizes gamma v good).1
+
+pub impl-ModelCode-3-1-W-V-for-GasLine-cells-times-requires : impl-ModelCode-3-1-W-V-for-GasLine-cells-times-requires-goal
+impl-ModelCode-3-1-W-V-for-GasLine-cells-times-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    let (held, _, _) = known.cells-it.ensures.value k v lt good is in
+    subst IsFinite (sym (ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (held 0 _ omega known.element-it-flux.is).1))
+      (flux_in known.args.self.now.gamma s v 0 omega (s_in 0 omega) good).0
+
+pub impl-ModelCode-3-1-W-V-for-GasLine-cells-times-2-requires : impl-ModelCode-3-1-W-V-for-GasLine-cells-times-2-requires-goal
+impl-ModelCode-3-1-W-V-for-GasLine-cells-times-2-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    let (held, _, _) = known.cells-it.ensures.value k v lt good is in
+    subst IsFinite (sym (ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (held 1 _ omega known.element-it-flux-2.is).1))
+      (flux_in known.args.self.now.gamma s v 1 omega (s_in 0 omega) good).0
+
+pub impl-ModelCode-3-1-W-V-for-GasLine-cells-times-3-requires : impl-ModelCode-3-1-W-V-for-GasLine-cells-times-3-requires-goal
+impl-ModelCode-3-1-W-V-for-GasLine-cells-times-3-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    let (held, _, _) = known.cells-it.ensures.value k v lt good is in
+    subst IsFinite (sym (ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (held 2 _ omega known.element-it-flux-3.is).1))
+      (flux_in known.args.self.now.gamma s v 2 omega (s_in 0 omega) good).0
+
+pub impl-ModelCode-3-1-W-V-for-GasLine-cells-times-4-requires : impl-ModelCode-3-1-W-V-for-GasLine-cells-times-4-requires-goal
+impl-ModelCode-3-1-W-V-for-GasLine-cells-times-4-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    let (_, _, wave_is) = known.cells-it.ensures.value k v lt good is in
+    subst IsFinite (sym (ap₂ mul_ieee (known.size.ensures.value k lt ∙ ap abs_ieee (s_is 0 _ omega known.element-a.is)) wave_is))
+      (wave_in known.args.self.now.gamma s v (s_in 0 omega) good).0
+
+pub impl-ModelCode-3-1-W-V-for-GasLine-cells-returns : impl-ModelCode-3-1-W-V-for-GasLine-cells-returns-goal
+impl-ModelCode-3-1-W-V-for-GasLine-cells-returns generics known k s v lt s_in s_is good is =
+    let gamma = known.args.self.now.gamma in
+    let (held, _, wave_is) = known.cells-it.ensures.value k v lt good is in
+    let a_is = s_is 0 _ omega known.element-a.is in
+    let speed_is = known.times-4.ensures.value k lt ∙ ap₂ mul_ieee (known.size.ensures.value k lt ∙ ap abs_ieee a_is) wave_is in
+    ( three _ _ _ (part 0 omega (known.times.ensures.value k lt ∙ ap₂ mul_ieee a_is (held 0 _ omega known.element-it-flux.is).1))
+        (part 1 omega (known.times-2.ensures.value k lt ∙ ap₂ mul_ieee a_is (held 1 _ omega known.element-it-flux-2.is).1))
+        (part 2 omega (known.times-3.ensures.value k lt ∙ ap₂ mul_ieee a_is (held 2 _ omega known.element-it-flux-3.is).1)),
+      subst (Size (2 ^ 42)) (sym speed_is) (wave_in gamma s v (s_in 0 omega) good),
+      speed_is )
+  where
+    Q : ℕ → generics.V.Value → Type 0
+    Q j z = Size (2 ^ 42) (generics.V-Lanes.lane z k) × (generics.V-Lanes.lane z k ≡ line_flux known.args.self.now.gamma s v j)
+
+    part : (j : ℕ) → j <ℕ 3 → {z : generics.V.Value} → generics.V-Lanes.lane z k ≡ line_flux known.args.self.now.gamma s v j → Q j z
+    part j j_in z_is = (subst (Size (2 ^ 42)) (sym z_is) (flux_in known.args.self.now.gamma s v j j_in (s_in 0 omega) good), z_is)
+
+    three : (x y z : generics.V.Value) → Q 0 x → Q 1 y → Q 2 z → (j : ℕ) (w : generics.V.Value) → j <ℕ 3 → get_elem? (x ∷ y ∷ z ∷ []) j ≡ some w → Q j w
+    three x y z a b c zero w _ seen = (let same : x ≡ w = grind seen in subst (Q 0) same a)
+    three x y z a b c (suc zero) w _ seen = (let same : y ≡ w = grind seen in subst (Q 1) same b)
+    three x y z a b c (suc (suc zero)) w _ seen = (let same : z ≡ w = grind seen in subst (Q 2) same c)
+    three x y z a b c (suc (suc (suc j))) w j_in _ = absurd (omega j_in)

@@ -1,0 +1,20 @@
+pub mod Exact
+pub mod Lemmas
+from Prim.Native.Nat use ◌<◌ as ◌<ℕ◌
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use ◌≤◌
+pub from Rattle.blocks1d_simd.specs use burgers_ieee, mul_ieee
+pub from Rattle.blocks_interfaces.specs use
+    AreaOk, EachSize, Float, LaneHolds, LaneIs, List, ModelContract, Size, State, WaveContract, abs_ieee, at, exact, real, ℕ, ℝ
+pub from Rattle.blocks_burgers.specs.Exact use Between, BetweenCone, burgers_flux, burgers_wave
+pub from Rattle.blocks_interfaces.specs.Exact.Contracts use half, one
+
+-- A cell between low and high, and between -1024 and 1024
+abbrev pub InBox : (low high : Float) → List Float → Type 0
+InBox low high u = Size 1024 (at u 0) × (real low ≤ real (at u 0)) × (real (at u 0) ≤ real high)
+
+abbrev pub line_flux : (a u : List Float) → Float
+line_flux a u = mul_ieee (at a 0) (burgers_ieee (at u 0))
+
+abbrev pub line_wave : (a u : List Float) → Float
+line_wave a u = mul_ieee (abs_ieee (at a 0)) (abs_ieee (at u 0))

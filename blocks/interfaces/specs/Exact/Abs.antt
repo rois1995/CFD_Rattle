@@ -1,0 +1,41 @@
+-- The size of a real number, and comparing by squares
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌*◌, ◌-◌, ◌<◌, ◌≤◌
+use reals.Solver.Order
+from reals.Field.FieldLaws use <_of_gap, mul-pos, not-lt_of_≤, ≤_of_<, ≤_of_not-lt
+from std.Path use ◌≡◌
+
+pub abs_nonneg : (x : ℝ) → 𝟘 ≤ Real.abs x
+unfolding Real.operations
+abs_nonneg = Order.abs_nonneg RS.ℝ_algebra
+
+pub abs-square : (x : ℝ) → Real.abs x * Real.abs x ≡ x * x
+unfolding Real.operations
+abs-square = Order.abs-square RS.ℝ_algebra
+
+pub abs-neg : (x : ℝ) → Real.abs (Real.neg x) ≡ Real.abs x
+unfolding Real.operations
+abs-neg = Order.abs-neg RS.ℝ_algebra
+
+pub abs-mul : (x y : ℝ) → Real.abs (x * y) ≡ Real.abs x * Real.abs y
+unfolding Real.operations
+abs-mul = Order.abs-mul RS.ℝ_algebra
+
+pub abs_of_nonneg : (x : ℝ) → 𝟘 ≤ x → Real.abs x ≡ x
+unfolding Real.operations
+abs_of_nonneg = Order.abs_of_nonneg RS.ℝ_algebra
+
+-- x is not below y, if both are not negative and the squares say so
+pub of_squares : (x y : ℝ) → 𝟘 ≤ x → y * y ≤ x * x → y ≤ x
+of_squares x y x0 h = ≤_of_not-lt y x λ less.
+    let gap : 𝟘 < y - x = <_of_gap' x y less in
+    not-lt_of_≤ _ _ h
+      (<_of_gap (x * x) (y * y) ((y - x) * (y - x)) (mul-pos _ _ gap gap)
+        (RS.lin (x0 ✕ ≤_of_< _ _ gap) (reify RS.atom) unfold RS.follows in tt))
+  where
+    <_of_gap' : (x y : ℝ) → x < y → 𝟘 < y - x
+    <_of_gap' = reals.Field.Strict.sub-pos
