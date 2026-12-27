@@ -1,0 +1,10 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+use Rattle.blocks_line.crate.given {𝓁} as given
+from Rattle.blocks_line.specs use WidthOk, at
+
+abbrev pub impl-Sizes-for-Widths-a-check : given.impl-Sizes-for-Widths-a-check-given
+impl-Sizes-for-Widths-a-check = record {
+  loop-i = λ now. (now.i ≤ now.n) × ((j : ℕ) → j < now.i → WidthOk (at now.self.now.w.now j));
+}

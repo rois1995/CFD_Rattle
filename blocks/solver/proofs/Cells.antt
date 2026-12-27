@@ -1,0 +1,184 @@
+-- The sum of the sides of a cell, and the new cells.
+from RattleGenerated.Prelude use ThisTarget
+mod Cells {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌<◌ as ◌<ℕ◌, ◌≤◌, ◌^◌
+from native.List use length, lengths, replicate
+from RattleFloats.Ieee use binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use val
+use RattleIeee.Arithmetic as Ieee
+from RattleLanguage.Target use address_space
+from reals.Field.RatField use ℚ_field
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, write, write_row
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use not_nan_T, size_of
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use at_seen, row_seen
+from Rattle.blocks_solver.crate.needs {𝓁} use
+    add_side-loop-k-preserved-goal, add_side-not_nan_add-out-goal, add_side-not_nan_sub-out-goal, add_side-returns-goal,
+    advance-advance-v-requires-goal, advance-loop-c-preserved-goal, advance-loop-k-preserved-goal,
+    leaves-add_side-out-requires-goal, leaves-loop-j-init-goal, leaves-loop-j-preserved-goal, leaves-returns-goal
+from Rattle.blocks_interfaces.specs.Blocks use grow, leaves_ieee, signed_ieee
+from Rattle.blocks_solver.specs use EachIs, Size, at, away_of, face_at_of, leaves_of, row
+from Rattle.blocks_interfaces.specs use zero_f
+from Rattle.blocks_solver.specs.Lemmas use gap_sized, grow_high, inside_of, size_up, sum_sized
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub add_side-not_nan_add-out : add_side-not_nan_add-out-goal
+add_side-not_nan_add-out generics known =
+    let (j_in, s_in, x_in) = known.requires in
+    let k = known.loop-k.k in
+    not_nan_T _ (sum_sized known.args.j j_in _ _
+      (subst (Size (grow known.args.j)) (at_seen _ k known.element-sum.is) (s_in k known.loop-k-test.is))
+      (subst (Size (2 ^ 60)) (at_seen _ k known.element-x.is) (x_in k known.loop-k-test.is))).0
+
+pub add_side-not_nan_sub-out : add_side-not_nan_sub-out-goal
+add_side-not_nan_sub-out generics known =
+    let (j_in, s_in, x_in) = known.requires in
+    let k = known.loop-k.k in
+    not_nan_T _ (gap_sized known.args.j j_in _ _
+      (subst (Size (grow known.args.j)) (at_seen _ k known.element-sum.is) (s_in k known.loop-k-test.is))
+      (subst (Size (2 ^ 60)) (at_seen _ k known.element-x.is) (x_in k known.loop-k-test.is))).0
+
+pub add_side-loop-k-preserved : add_side-loop-k-preserved-goal
+unfolding signed_ieee
+add_side-loop-k-preserved generics known =
+    let (j_in, s_in, x_in) = known.requires in
+    let k = known.loop-k.k in
+    let j = known.args.j in
+    let k_in = known.loop-k-test.is in
+    let next_k = count_up k generics.C (address_space known.target) k_in known.ranges.generics-C in
+    let s = known.args.sum.now in
+    let x = known.args.x.now in
+    let here : Size (4 * grow j) known.if-away.value × (known.if-away.value ≡ signed_ieee known.args.away (at s k) (at x k)) =
+          elim known.if-away.branch [
+          | inl w ↦
+              let is = w.value-is ∙ ap₂ (Ieee.add binary64) (sym (at_seen _ k w.element-sum.is)) (sym (at_seen _ k w.element-x.is)) in
+              ( subst (Size (4 * grow j)) (sym is) (size_of _ _ (sum_sized j j_in _ _ (s_in k k_in) (x_in k k_in))),
+                is ∙ ap (λ b. signed_ieee b (at s k) (at x k)) (sym w.if-away.is) )
+          | inr w ↦
+              let is = w.value-is ∙ ap₂ (Ieee.sub binary64) (sym (at_seen _ k w.element-sum.is)) (sym (at_seen _ k w.element-x.is)) in
+              ( subst (Size (4 * grow j)) (sym is) (size_of _ _ (gap_sized j j_in _ _ (s_in k k_in) (x_in k k_in))),
+                is ∙ ap (λ b. signed_ieee b (at s k) (at x k)) (sym w.if-away.is) )
+          ] in
+    ( omega (next_k, k_in),
+      λ m lt.
+        write (λ m y. Size (4 * grow j) y × (y ≡ signed_ieee known.args.away (at s m) (at x m))) known.loop-k.out k _
+          (inside_of _ k known.element-out.is) here known.loop-k.invariant.1 m (omega (lt, next_k)) )
+
+pub add_side-returns : add_side-returns-goal
+unfolding grow
+add_side-returns generics known k k_in =
+    let j_is : known.args.j + 1 ≡ suc known.args.j = omega tt in
+    subst (λ z. Size (grow z) (at known.loop-k.out k) × (at known.loop-k.out k ≡ signed_ieee known.args.away (at known.args.sum.now k) (at known.args.x.now k)))
+      (sym j_is) (known.loop-k.invariant.1 k (omega (k_in, known.loop-k-test.is)))
+
+zeros : (c k : ℕ) → at (replicate c zero_f) k ≡ zero_f
+unfolding replicate
+zeros zero zero = refl
+zeros zero (suc k) = refl
+zeros (suc c) zero = refl
+zeros (suc c) (suc k) = zeros c k
+
+zero_in : Size (2 ^ 60) zero_f
+unfolding val
+zero_in = size_of (2 ^ 60) zero_f (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+pub leaves-loop-j-init : leaves-loop-j-init-goal
+unfolding leaves_ieee grow
+leaves-loop-j-init generics known =
+    ( omega tt,
+      λ k k_in.
+        let is : at (replicate generics.C zero_f) k ≡ zero_f = zeros generics.C k in
+        (subst (Size (2 ^ 60)) (sym is) zero_in, is) )
+
+pub leaves-add_side-out-requires : leaves-add_side-out-requires-goal
+leaves-add_side-out-requires generics known =
+    let (valid, _, _, small) = known.requires in
+    let mesh = known.args.mesh.now in
+    let g = known.args.g.now in
+    let f = known.side-side.result.face in
+    let few = generics.G-Mesh.few mesh valid in
+    let inside = inside_of g f known.element-g.is in
+    ( omega (known.loop-j-test.is, known.sides.ensures.value, few),
+      λ k k_in. (known.loop-j.invariant.1 k k_in).0,
+      λ k k_in. subst (λ z. Size (2 ^ 60) (at z k)) (row_seen g f known.element-g.is) (small f inside k k_in) )
+
+pub leaves-loop-j-preserved : leaves-loop-j-preserved-goal
+unfolding leaves_ieee
+leaves-loop-j-preserved generics known =
+    let j = known.loop-j.j in
+    let j_in = known.loop-j-test.is in
+    let g = known.args.g.now in
+    let next_j = count_up j known.sides.result (address_space known.target) j_in known.sides.range in
+    let (face_is, away_is) = known.side-side.ensures.value in
+    let shape = generics.G-Mesh.shape known.args.mesh.now in
+    let c = known.args.c in
+    let j_is : known.loop-j.j + 1 ≡ suc j = omega tt in
+    ( omega (next_j, j_in, known.sides.ensures.value),
+      subst (λ z. EachIs (grow z) generics.C (λ k. leaves_ieee (face_at_of shape c) (away_of shape c) g k z) known.add_side-out.result) (sym next_j)
+        (λ k k_in.
+          let (small, is) = known.add_side-out.ensures.value k k_in in
+          let x_is : at known.element-g.value k ≡ at (row g (face_at_of shape c j)) k =
+                ap (λ z. at z k) (sym (row_seen g _ known.element-g.is) ∙ ap (row g) face_is) in
+          ( subst (λ z. Size (grow z) (at known.add_side-out.result k)) j_is small,
+            is ∙ ap₂ (λ b s. signed_ieee b s (at known.element-g.value k)) away_is (known.loop-j.invariant.1 k k_in).1
+            ∙ ap (signed_ieee (away_of shape c j) (leaves_ieee (face_at_of shape c) (away_of shape c) g k j)) x_is )) )
+
+pub leaves-returns : leaves-returns-goal
+leaves-returns generics known k k_in =
+    let (valid, _, _, _) = known.requires in
+    let shape = generics.G-Mesh.shape known.args.mesh.now in
+    let c = known.args.c in
+    let few = generics.G-Mesh.few known.args.mesh.now valid in
+    let end : known.loop-j.j ≡ shape.sides = omega (known.loop-j-test.is, known.loop-j.is-between, known.sides.ensures.value) in
+    let (small, is) = known.loop-j.invariant.1 k k_in in
+    ( size_up (grow known.loop-j.j) (2 ^ 76) _ (grow_high known.loop-j.j (omega (end, few))) small,
+      is ∙ ap (leaves_ieee (face_at_of shape c) (away_of shape c) known.args.g.now k) end )
+
+pub advance-advance-v-requires : advance-advance-v-requires-goal
+advance-advance-v-requires generics known =
+    let (valid, u_len, _, _, dt_in, u_in, _) = known.requires in
+    let c = known.loop-c.c in
+    let k = known.loop-k.k in
+    let k_in = known.loop-k-test.is in
+    let u = known.args.u.now in
+    let c_in : c <ℕ length u = omega (known.loop-c-test.is, known.len.ensures.value) in
+    ( valid, omega (c_in, u_len), dt_in,
+      subst (Size 1024) (ap (λ z. at z k) (row_seen u c known.element-u.is) ∙ at_seen _ k known.element-u-2.is) (u_in c c_in k k_in),
+      subst (Size (2 ^ 76)) (at_seen _ k known.element-x.is) (known.leaves-x.ensures.value k k_in).0 )
+
+pub advance-loop-k-preserved : advance-loop-k-preserved-goal
+advance-loop-k-preserved generics known =
+    let k = known.loop-k.k in
+    let k_in = known.loop-k-test.is in
+    let c = known.loop-c.c in
+    let u = known.args.u.now in
+    let next_k = count_up k generics.C (address_space known.target) k_in known.ranges.generics-C in
+    let new = generics.G-Mesh.new_ieee known.args.mesh.now known.args.dt c in
+    let shape = generics.G-Mesh.shape known.args.mesh.now in
+    let (small, is) = known.advance-v.ensures.value in
+    ( omega (next_k, k_in),
+      λ m lt.
+        write (λ m y. Size (2 ^ 100) y × (y ≡ new (at (row u c) m) (leaves_of shape known.args.g.now c m))) known.loop-k.v k _
+          (inside_of _ k known.element-v.is)
+          ( small,
+            is ∙ ap₂ new (sym (ap (λ z. at z k) (row_seen u c known.element-u.is) ∙ at_seen _ k known.element-u-2.is))
+              (sym (at_seen _ k known.element-x.is) ∙ (known.leaves-x.ensures.value k k_in).1) )
+          known.loop-k.invariant.1 m (omega (lt, next_k)) )
+
+pub advance-loop-c-preserved : advance-loop-c-preserved-goal
+advance-loop-c-preserved generics known =
+    let c = known.loop-c.c in
+    let c_in = known.loop-c-test.is in
+    let u = known.args.u.now in
+    let next_c = count_up c known.len.result (address_space known.target) c_in known.len.range in
+    let new = generics.G-Mesh.new_ieee known.args.mesh.now known.args.dt in
+    let shape = generics.G-Mesh.shape known.args.mesh.now in
+    let (_, len, before) = known.loop-c.invariant in
+    let inside = inside_of _ c known.element-out.is in
+    ( omega (next_c, c_in, known.len.ensures.value),
+      grind (len, inside, lengths),
+      λ i lt.
+        write_row (λ i r. EachIs (2 ^ 100) generics.C (λ k. new i (at (row u i) k) (leaves_of shape known.args.g.now i k)) r) known.loop-c.out c known.loop-k.v
+          inside (λ k k_in. known.loop-k.invariant.1 k (omega (k_in, known.loop-k-test.is))) before i (omega (lt, next_c)) )

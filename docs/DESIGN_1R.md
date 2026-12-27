@@ -48,7 +48,7 @@ A folder appears when its milestone needs it. No model and no flux is written in
 | (new) `FluxContract.consistent` | added | The flux between two equal states is the exact flux. Needed for "a constant state does not change", once for every flux. |
 | (new) `WaveContract` | added | What Rusanov asks of a model: a wave speed `>= 0`, and the two mean states of a face are in the cone. At the pin, `rusanov_fluxContract` is only for `central = 1` and has three hypotheses (`rate`, `compatible`, `bar`); the gas, with `central = 1/2`, has its own proof, `euler2D_fluxContract`. Here one law of the model covers both, so Rusanov is proved once. |
 | `MeshContract.positive` | followed (`R1-2`) | The measure of each cell is positive. |
-| `MeshContract.closed` | followed (`R1-2`) | The oriented areas of the sides of a cell add to zero. The sum goes over the numbers of the sides of the cell, not over a `Finset` chosen with a classical axiom. A second law ties this list to the order in which the solver adds the faces. |
+| `MeshContract.closed` | followed (`R1-2`) | The oriented areas of the sides of a cell add to zero. The sum goes over the numbers of the sides of the cell, not over a `Finset` chosen with a classical axiom. A second law, `SidesCount`, says that a sum over this list is the owner/neighbour sum over all faces. One thing is narrower than in `CFD_Lean`: every cell of a mesh has the same number of sides. |
 | `BoundaryContract.inK` | followed (`R1-2`) | If the inner value is in `K`, the outer value is in `K`. Time and tag are arguments only if a boundary needs them. |
 | `TimeContract.convexBlends` | followed (`R1-3`) | Each blend has weights `a, b >= 0` with `a + b = 1`. |
 | `ReconstructionContract.weights_nonneg`, `weights_sum`, `mean`, `samples_mem` | followed (`R1-5`) | The samples of a cell have weights that add to 1, their mean is the cell, each one is in `K`. |
@@ -83,7 +83,7 @@ Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - w
 | `core`: `FluxBlock`, `Rusanov` | replaced by `Flux`, `FluxCode` and `fluxes/rusanov` | `R1-1` |
 | `core`: `Burgers` | replaced by `models/burgers` | `R1-1` |
 | `core`: `faces`, `update`, `step`, `run`; `cells`: the same; `scheme`: `Scheme`, `run`; `lanes`: `Blocks`; `lanes_muscl`: `SideBlocks` | replaced by the one `solver` | `R1-2` to `R1-6` |
-| `core`: `TimeRule`, `Plan`, `FixedStep` | used | `R1-2` |
+| `core`: `TimeRule`, `Plan`, `FixedStep` | used | `R1-7` |
 | `scheme`: `Mesh`, `Uniform`, `Spaced`, `Widths` | replaced by `meshes/line` (faces with area) | `R1-2` |
 | `scheme`: `Ends`, `Periodic`, `Outflow` | replaced by `boundaries` | `R1-2` |
 | `scheme`: `Method`, `ForwardEuler`, `SspRk2`, `SspRk3` | the code is used; the law of `TimeContract` is new | `R1-3` |
@@ -117,7 +117,8 @@ Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - w
 ## 9. What `R1-2` Fixes of This Plan
 
 - **Periodic is a property of the mesh**, not a boundary: a ring has no boundary face. So `boundaries/` holds only free outflow (Phase 2A: wall).
-- **Reconstruction and boundary meet in one trait, `Traces`:** from the cells to the two states at a face. `Constant<E>` is the first-order one, for every boundary `E`. MUSCL (`R1-5`) is another instance, so the solver does not change.
+- **Reconstruction and boundary meet in one trait, `Traces`:** from the cells to the two states at a face. `Constant<E>` is the first-order one, for every boundary `E`; it lives in `boundaries/`, because at first order the boundary does all the work. `reconstructions/` starts with MUSCL. MUSCL (`R1-5`) is another instance, so the solver does not change.
 - **The sum of the sides.** The solver adds the fluxes of the sides of one cell, in the order of the mesh, from `0`. The law `SidesCount` says that this is the owner/neighbour sum over all faces.
 - **Lanes from the start.** The solver takes `W` faces at a time, for every `W`; so `R1-6` has no second solver to write.
 - **The update formula is a part of the mesh** (`new_ieee`), because `CFD_Lean` uses different formulas in 1D and 2D and the bits must agree.
+- **One instance now, a second one later.** `Mesh`, `Boundary` and `Traces` have one instance each in `blocks/` after `R1-2`. The owner asks for the general contracts now. The second instances: MUSCL (`R1-5`), the 2D mesh (`A2-1`), a physical boundary in 2D (`A2-3`).

@@ -1,0 +1,16 @@
+-- The laws of free outflow.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ
+from std.List use List
+from std.Path use refl, ◌≡◌
+from Rattle.blocks_boundaries.types use Outflow
+from Rattle.blocks_interfaces.crate.declarations {𝓁} use Flux-Members
+from Rattle.blocks_interfaces.specs use BoundaryContract, Float, State, exact
+
+pub impl-Boundary-C-D-for-Outflow-outside_is : (C D : ℕ) (it : Outflow) (a u : List Float) → exact u ≡ exact u
+impl-Boundary-C-D-for-Outflow-outside_is C D it a u = refl
+
+pub impl-Keeps-C-D-F-for-Outflow-in_K : (C D : ℕ) (F : Type 0) (F-Flux : Flux-Members F C D) (it : Outflow) (flux : F) (area : ℕ → State)
+    → BoundaryContract (F-Flux.safe flux) (λ f u. u)
+impl-Keeps-C-D-F-for-Outflow-in_K C D F F-Flux it flux area = record { in_K = λ f u u_in. u_in; }

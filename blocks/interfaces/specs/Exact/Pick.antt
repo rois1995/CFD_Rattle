@@ -1,0 +1,68 @@
+-- Sums in which only one entry counts.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌+◌, ◌-◌
+from std.Bool use Bool, false, true, true≢false
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Mesh use only, same
+from Rattle.blocks_interfaces.specs.Exact.Sum use total, total_same
+
+pub same_refl : (a : ℕ) → same a a ≡ true
+unfolding same
+same_refl zero = refl
+same_refl (suc a) = same_refl a
+
+pub same_is : (a b : ℕ) → same a b ≡ true → a ≡ b
+unfolding same
+same_is zero zero e = refl
+same_is zero (suc b) e = absurd (true≢false (sym e))
+same_is (suc a) zero e = absurd (true≢false (sym e))
+same_is (suc a) (suc b) e = ap suc (same_is a b e)
+
+pub total_zero : (n : ℕ) → total n (λ _. 𝟘) ≡ 𝟘
+unfolding total
+total_zero zero = refl
+total_zero (suc n) = ap₂ ◌+◌ (total_zero n) refl ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+pub total_none : (n : ℕ) (p : ℕ → Bool) (x : ℕ → ℝ) → ((j : ℕ) → j <ℕ n → p j ≡ false) → total n (λ j. only (p j) (x j)) ≡ 𝟘
+unfolding only
+total_none n p x nay = total_same n _ (λ _. 𝟘) (λ j inside. ap (λ b. only b (x j)) (nay j inside)) ∙ total_zero n
+
+pub not_true : (b : Bool) → ¬ (b ≡ true) → b ≡ false
+not_true true nay = absurd (nay refl)
+not_true false nay = refl
+
+pub differ : (a b : ℕ) → ¬ (a ≡ b) → same a b ≡ false
+differ a b apart = not_true _ λ t. apart (same_is a b t)
+
+-- The last entry: it is the one that counts, or it is 0 and the entry is before it
+pick_last : (n i : ℕ) (p : ℕ → Bool) (x : ℕ → ℝ) → i <ℕ suc n → p i ≡ true
+    → ((j : ℕ) → j <ℕ suc n → p j ≡ true → j ≡ i) → (b : Bool) → p n ≡ b
+    → (i <ℕ n → total n (λ j. only (p j) (x j)) ≡ x i) → total (suc n) (λ j. only (p j) (x j)) ≡ x i
+unfolding total only
+pick_last n i p x inside hits one true e before =
+    let here = one n omega e in
+    ap₂ ◌+◌
+      (total_none n p x λ j below. not_true (p j) λ yes_j. (let there = one j (omega below) yes_j in omega (below, here, there)))
+      (ap (λ b. only b (x n)) e ∙ ap x here)
+    ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+pick_last n i p x inside hits one false e before =
+    let apart : ¬ (i ≡ n) = λ at. true≢false (sym hits ∙ ap p at ∙ e) in
+    ap₂ ◌+◌ (before (omega (inside, apart))) (ap (λ b. only b (x n)) e)
+    ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+-- If p is true at i only, the sum is the entry i
+pub total_pick : (n i : ℕ) (p : ℕ → Bool) (x : ℕ → ℝ) → i <ℕ n → p i ≡ true → ((j : ℕ) → j <ℕ n → p j ≡ true → j ≡ i)
+    → total n (λ j. only (p j) (x j)) ≡ x i
+total_pick zero i p x inside hits one = absurd (omega inside)
+total_pick (suc n) i p x inside hits one =
+    pick_last n i p x inside hits one (p n) refl
+      (λ below. total_pick n i p x below hits λ j j_in. one j (omega j_in))
+
+pub total_minus : (n : ℕ) (p q : ℕ → ℝ) → total n (λ i. p i - q i) ≡ total n p - total n q
+unfolding total
+total_minus zero p q = RS.ring (reify RS.atom) unfold RS.alike in tt
+total_minus (suc n) p q = ap₂ ◌+◌ (total_minus n p q) refl ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)

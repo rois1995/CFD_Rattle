@@ -1,0 +1,37 @@
+pub mod Lemmas
+from Prim.Native.Nat use suc, zero, ◌<◌ as ◌<ℕ◌, ◌^◌
+use native.Nat as Nat
+pub from std.Bool use true
+pub from std.Path use ◌≡◌
+pub from Rattle.blocks1d_lanes.specs use ColumnIs
+pub from Rattle.blocks_interfaces.specs use
+    AllGood, EachIs, EachSize, Float, List, Shape, Size, at, away_of, cells_of, face_at_of, faces_of, grow, leaves_ieee, row, sides_of, signed_ieee, ℕ
+
+-- j and k are not the same entry
+abbrev pub Other : (j k : ℕ) → Type 0
+Other j k = j ≡ k → ⊥
+
+unfoldable pub fewer : ℕ → ℕ → ℕ
+fewer zero b = zero
+fewer (suc a) zero = zero
+fewer (suc a) (suc b) = suc (fewer a b)
+
+-- g f and s f are the flux and the speed of face f, for the states l f and r f, which pass the test
+abbrev pub FaceHolds : (c : ℕ) → (good : List Float → Type 0) → (face : (a l r : List Float) → ℕ → Float)
+    → (speed : (a l r : List Float) → Float) → (area l r : ℕ → List Float) → (g : List (List Float)) → (s : List Float) → (f : ℕ) → Type 0
+FaceHolds c good face speed area l r g s f =
+    good (l f) × good (r f) × EachIs (2 ^ 60) c (face (area f) (l f) (r f)) (row g f)
+      × Size (2 ^ 42) (at s f) × (at s f ≡ speed (area f) (l f) (r f))
+
+abbrev pub FacesHold : (c faces : ℕ) → (good : List Float → Type 0) → (face : (a l r : List Float) → ℕ → Float)
+    → (speed : (a l r : List Float) → Float) → (area l r : ℕ → List Float) → (g : List (List Float)) → (s : List Float) → Type 0
+FacesHold c faces good face speed area l r g s = (f : ℕ) → f <ℕ faces → FaceHolds c good face speed area l r g s f
+
+-- What leaves cell c, component k
+abbrev pub leaves_of : (s : Shape) → (g : List (List Float)) → (c k : ℕ) → Float
+leaves_of s g c k = leaves_ieee (s.face_at c) (s.away c) g k s.sides
+
+-- v is u after one f64 step with the fluxes g
+abbrev pub StepIs : (c : ℕ) → (s : Shape) → (new : (cell : ℕ) → (u out : Float) → Float) → (u g v : List (List Float)) → Type 0
+StepIs c s new u g v =
+    (i : ℕ) → i <ℕ s.cells → EachIs (2 ^ 100) c (λ k. new i (at (row u i) k) (leaves_of s g i k)) (row v i)

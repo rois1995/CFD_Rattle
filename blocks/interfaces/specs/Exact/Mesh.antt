@@ -1,0 +1,66 @@
+-- A mesh of cells and faces with oriented areas, and its laws. The outside of the mesh.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌*◌, ◌-◌, ◌<◌
+from std.Bool use Bool, false, true
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Sum use State, total
+
+-- The data of a mesh. Cell c has `sides` sides; side j is the face `face_at c j`, and `away c j` is true if c is its owner,
+-- so that the area points out of c. A face with no neighbour is on the boundary.
+pub record Shape : Type 1 where
+  pub cells : ℕ
+  pub faces : ℕ
+  pub sides : ℕ
+  pub owner : ℕ → ℕ
+  pub neighbor : ℕ → Option ℕ
+  pub area : ℕ → State
+  pub measure : ℕ → ℝ
+  pub face_at : ℕ → ℕ → ℕ
+  pub away : ℕ → ℕ → Bool
+
+unfoldable pub orient : Bool → ℝ → ℝ
+orient true x = x
+orient false x = 𝟘 - x
+
+unfoldable pub Touches : Shape → Bool → (c f : ℕ) → Type 0
+Touches s true c f = s.owner f ≡ c
+Touches s false c f = s.neighbor f ≡ some c
+
+pub record MeshContract (s : Shape) : Type 1 where
+  pub positive : (c : ℕ) → c <ℕ s.cells → 𝟘 < s.measure c
+  pub closed : (c d : ℕ) → c <ℕ s.cells → total s.sides (λ j. orient (s.away c j) (s.area (s.face_at c j) d)) ≡ 𝟘
+  pub owner_in : (f : ℕ) → f <ℕ s.faces → s.owner f <ℕ s.cells
+  pub neighbor_in : (f c : ℕ) → f <ℕ s.faces → s.neighbor f ≡ some c → c <ℕ s.cells
+  pub hit : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides
+      → (s.face_at c j <ℕ s.faces) × Touches s (s.away c j) c (s.face_at c j)
+
+-- A state of K gives an outside state of K
+pub record BoundaryContract (K : State → Type 0) (outside : ℕ → State → State) : Type 1 where
+  pub in_K : (f : ℕ) (u : State) → K u → K (outside f u)
+
+-- Whether two numbers are the same cell
+unfoldable pub same : ℕ → ℕ → Bool
+same zero zero = true
+same zero (suc b) = false
+same (suc a) zero = false
+same (suc a) (suc b) = same a b
+
+unfoldable pub only : Bool → ℝ → ℝ
+only true x = x
+only false x = 𝟘
+
+unfoldable pub is_cell : Option ℕ → ℕ → Bool
+is_cell none c = false
+is_cell (some a) c = same a c
+
+-- What face f does to cell c if x goes through it from the owner to the neighbour: a sum over all faces, as in CFD_Lean
+abbrev pub scatter : (s : Shape) → (c : ℕ) → (ℕ → ℝ) → ℝ
+scatter s c x = total s.faces (λ f. only (same (s.owner f) c) (x f) - only (is_cell (s.neighbor f) c) (x f))
+
+-- The sides of a cell are its faces in this sense, each one once
+pub record SidesCount (s : Shape) : Type 1 where
+  pub counted : (c : ℕ) (x : ℕ → ℝ) → c <ℕ s.cells → total s.sides (λ j. orient (s.away c j) (x (s.face_at c j))) ≡ scatter s c x

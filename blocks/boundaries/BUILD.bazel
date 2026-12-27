@@ -1,0 +1,28 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_boundaries",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_boundaries.bad_edge",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_edge/lib.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_edge/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)

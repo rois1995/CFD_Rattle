@@ -1,0 +1,190 @@
+-- The f64 formulas of the new cells stay in range.
+from RattleGenerated.Prelude use ThisTarget
+mod Sizes {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.FloatOps use div_val, neg_val
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+from RattleFloats.Value use HasVal, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+from RattleLanguage.Target use address_space
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use inv, nat, ◌//◌
+from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
+from std.Bool use true≢false
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read, upto
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use
+    Bound, Sized, add_sized, between, mul_sized, not_nan_T, product_within, rounded, size_of, sized_of, sub_sized, wider
+from Rattle.blocks1d_scheme.specs.Lemmas.Widths use Wide, wide_of
+from Rattle.blocks_line.crate.needs {𝓁} use
+    impl-Sizes-for-Equal-check-returns-goal, impl-Sizes-for-Equal-advance-not_nan_div-result-goal,
+    impl-Sizes-for-Equal-advance-not_nan_mul-result-goal, impl-Sizes-for-Equal-advance-not_nan_sub-result-goal,
+    impl-Sizes-for-Equal-advance-returns-goal,
+    impl-Sizes-for-Spaced-check-returns-goal, impl-Sizes-for-Spaced-advance-not_nan_div-result-goal,
+    impl-Sizes-for-Spaced-advance-not_nan_mul-result-goal, impl-Sizes-for-Spaced-advance-not_nan_add-result-goal,
+    impl-Sizes-for-Spaced-advance-returns-goal,
+    impl-Sizes-for-Widths-a-check-loop-i-preserved-goal, impl-Sizes-for-Widths-a-check-returns-goal,
+    impl-Sizes-for-Widths-a-advance-not_nan_div-result-goal, impl-Sizes-for-Widths-a-advance-not_nan_mul-result-goal,
+    impl-Sizes-for-Widths-a-advance-not_nan_sub-result-goal, impl-Sizes-for-Widths-a-advance-returns-goal
+from Rattle.blocks_line.specs use Size, WidthOk, at, div_ieee, neg_ieee, quotient_ieee, spaced_ieee
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+low_is : HasVal (Bits.of_bits binary64 4562146422526312448) (1 // 1024)
+unfolding val
+low_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+high_is : HasVal (Bits.of_bits binary64 4652218415073722368) (nat 1024)
+unfolding val
+high_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+inverse_high : (w : Float) → Wide w → Q.◌≤◌ (inv (val w)) (nat 1024) × Q.◌≤◌ Q.𝟘 (inv (val w))
+inverse_high w (_, low, _) =
+    let pos : Q.◌<◌ Q.𝟘 (val w) = lin low (reify atom) unfold follows in tt in
+    let i_pos = inv-pos (val w) pos in
+    let one = mul-inv_of_pos (val w) pos in
+    (lin (one & low ✕ i_pos) (reify atom) unfold follows in tt, lin i_pos (reify atom) unfold follows in tt)
+
+-- x / w, for |x| ≤ n
+divided : (n : Q.ℚ) (x w : Float) → Bound (Q.◌*◌ n (nat 1024)) → Sized x n → WidthOk w
+    → Sized (div_ieee x w) (Q.◌*◌ (nat 2) (Q.◌*◌ n (nat 1024)))
+divided n x w bound (x_fin, x1, x2) w_in =
+    let (w_fin, w1, w2) = wide_of w w_in in
+    let (high, low) = inverse_high w (w_fin, w1, w2) in
+    let inside = product_within (val x) (inv (val w)) n (nat 1024) (x1, x2) (lin low (reify atom) unfold follows in tt, high) in
+    rounded _ _ _ bound inside
+      (div_val binary64 x w x_fin w_fin (λ z. lin (z & w1) (reify atom) unfold follows in tt)
+        ( lin (inside.0 & bound.1) (reify atom) unfold follows in tt, lin (inside.1 & bound.1) (reify atom) unfold follows in tt ))
+
+quotient : (k w : Float) → Size 1024 k → WidthOk w → Sized (div_ieee k w) (nat (2 ^ 21))
+quotient k w k_in w_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (divided (nat 1024) k w (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (sized_of 1024 k k_in) w_in)
+
+moved : (k w x : Float) → Size 1024 k → WidthOk w → Size (2 ^ 76) x → Sized (Ieee.mul binary64 (div_ieee k w) x) (nat (2 ^ 98))
+moved k w x k_in w_in x_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (quotient k w k_in w_in) (sized_of (2 ^ 76) x x_in))
+
+updated : (k w u x : Float) → Size 1024 k → WidthOk w → Size 1024 u → Size (2 ^ 76) x → Sized (quotient_ieee w k u x) (nat (2 ^ 100))
+updated k w u x k_in w_in u_in x_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized u _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 u u_in) (moved k w x k_in w_in x_in))
+
+fall : (x : Float) → Size (2 ^ 76) x → Sized (neg_ieee x) (nat (2 ^ 76))
+fall x x_in =
+    let (d_fin, d1, d2) = sized_of (2 ^ 76) x x_in in
+    let (n_fin, n_is) = neg_val x d_fin in
+    (n_fin, lin (n_is & d2) (reify atom) unfold follows in tt, lin (n_is & d1) (reify atom) unfold follows in tt)
+
+slope : (w x : Float) → WidthOk w → Size (2 ^ 76) x → Sized (div_ieee (neg_ieee x) w) (nat (2 ^ 87))
+slope w x w_in x_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (divided (nat (2 ^ 76)) _ w (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (fall x x_in) w_in)
+
+climb : (w k x : Float) → WidthOk w → Size 1024 k → Size (2 ^ 76) x
+    → Sized (Ieee.mul binary64 k (div_ieee (neg_ieee x) w)) (nat (2 ^ 98))
+climb w k x w_in k_in x_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 k k_in) (slope w x w_in x_in))
+
+arrive : (w k u x : Float) → WidthOk w → Size 1024 k → Size 1024 u → Size (2 ^ 76) x → Sized (spaced_ieee w k u x) (nat (2 ^ 100))
+arrive w k u x w_in k_in u_in x_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (add_sized u _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 u u_in) (climb w k x w_in k_in x_in))
+
+-- ---- Equal
+
+pub impl-Sizes-for-Equal-check-returns : impl-Sizes-for-Equal-check-returns-goal
+impl-Sizes-for-Equal-check-returns known passed = elim known.after-if-width.branch [
+  | inl w ↦ between _ _ _ _ _ low_is high_is w.if-width.is w.if-width-le.is
+  | inr w ↦ absurd (true≢false (sym passed ∙ w.value-is))
+]
+
+pub impl-Sizes-for-Equal-advance-not_nan_div-result : impl-Sizes-for-Equal-advance-not_nan_div-result-goal
+impl-Sizes-for-Equal-advance-not_nan_div-result known =
+    let (w, _, k, _, x) = known.requires in not_nan_T _ (quotient _ _ k w).0
+
+pub impl-Sizes-for-Equal-advance-not_nan_mul-result : impl-Sizes-for-Equal-advance-not_nan_mul-result-goal
+impl-Sizes-for-Equal-advance-not_nan_mul-result known =
+    let (w, _, k, _, x) = known.requires in not_nan_T _ (moved _ _ _ k w x).0
+
+pub impl-Sizes-for-Equal-advance-not_nan_sub-result : impl-Sizes-for-Equal-advance-not_nan_sub-result-goal
+impl-Sizes-for-Equal-advance-not_nan_sub-result known =
+    let (w, _, k, u, x) = known.requires in not_nan_T _ (updated _ _ _ _ k w u x).0
+
+pub impl-Sizes-for-Equal-advance-returns : impl-Sizes-for-Equal-advance-returns-goal
+impl-Sizes-for-Equal-advance-returns known =
+    let (w, _, k, u, x) = known.requires in (size_of (2 ^ 100) _ (updated _ _ _ _ k w u x), refl)
+
+-- ---- Spaced
+
+pub impl-Sizes-for-Spaced-check-returns : impl-Sizes-for-Spaced-check-returns-goal
+impl-Sizes-for-Spaced-check-returns known passed = elim known.after-if-width.branch [
+  | inl w ↦ between _ _ _ _ _ low_is high_is w.if-width.is w.if-width-le.is
+  | inr w ↦ absurd (true≢false (sym passed ∙ w.value-is))
+]
+
+pub impl-Sizes-for-Spaced-advance-not_nan_div-result : impl-Sizes-for-Spaced-advance-not_nan_div-result-goal
+impl-Sizes-for-Spaced-advance-not_nan_div-result known =
+    let (w, _, k, _, x) = known.requires in not_nan_T _ (slope _ _ w x).0
+
+pub impl-Sizes-for-Spaced-advance-not_nan_mul-result : impl-Sizes-for-Spaced-advance-not_nan_mul-result-goal
+impl-Sizes-for-Spaced-advance-not_nan_mul-result known =
+    let (w, _, k, _, x) = known.requires in not_nan_T _ (climb _ _ _ w k x).0
+
+pub impl-Sizes-for-Spaced-advance-not_nan_add-result : impl-Sizes-for-Spaced-advance-not_nan_add-result-goal
+impl-Sizes-for-Spaced-advance-not_nan_add-result known =
+    let (w, _, k, u, x) = known.requires in not_nan_T _ (arrive _ _ _ _ w k u x).0
+
+pub impl-Sizes-for-Spaced-advance-returns : impl-Sizes-for-Spaced-advance-returns-goal
+impl-Sizes-for-Spaced-advance-returns known =
+    let (w, _, k, u, x) = known.requires in (size_of (2 ^ 100) _ (arrive _ _ _ _ w k u x), refl)
+
+-- ---- Widths
+
+pub impl-Sizes-for-Widths-a-check-loop-i-preserved : impl-Sizes-for-Widths-a-check-loop-i-preserved-goal
+impl-Sizes-for-Widths-a-check-loop-i-preserved known =
+    let i = known.loop-i.i in
+    let inside = known.loop-i-test.is in
+    let next_i = count_up i _ (address_space known.target) inside known.ranges.n in
+    let long = sym known.len.ensures.value ∙ known.if-len-n.is in
+    let here : WidthOk (at known.args.self.now.w.now i) =
+          subst WidthOk (sym (read _ _ _ known.element-self-w.is inside long))
+            (between _ _ _ _ _ low_is high_is known.if-w.is known.if-w-le.is) in
+    ( omega (next_i, inside),
+      λ j lt. upto (λ j. WidthOk (at known.args.self.now.w.now j)) i here known.loop-i.invariant.1 j (omega (lt, next_i)) )
+
+pub impl-Sizes-for-Widths-a-check-returns : impl-Sizes-for-Widths-a-check-returns-goal
+impl-Sizes-for-Widths-a-check-returns known _ =
+    (sym known.len.ensures.value ∙ known.if-len-n.is, λ j lt. known.loop-i.invariant.1 j (omega (lt, known.loop-i-test.is, known.loop-i.is-between)))
+
+pub impl-Sizes-for-Widths-a-advance-not_nan_div-result : impl-Sizes-for-Widths-a-advance-not_nan_div-result-goal
+impl-Sizes-for-Widths-a-advance-not_nan_div-result known =
+    let ((long, all), lt, k, _, _) = known.requires in
+    not_nan_T _ (quotient _ _ k (subst WidthOk (read _ _ _ known.element-self-w.is lt long) (all _ lt))).0
+
+pub impl-Sizes-for-Widths-a-advance-not_nan_mul-result : impl-Sizes-for-Widths-a-advance-not_nan_mul-result-goal
+impl-Sizes-for-Widths-a-advance-not_nan_mul-result known =
+    let ((long, all), lt, k, _, x) = known.requires in
+    not_nan_T _ (moved _ _ _ k (subst WidthOk (read _ _ _ known.element-self-w.is lt long) (all _ lt)) x).0
+
+pub impl-Sizes-for-Widths-a-advance-not_nan_sub-result : impl-Sizes-for-Widths-a-advance-not_nan_sub-result-goal
+impl-Sizes-for-Widths-a-advance-not_nan_sub-result known =
+    let ((long, all), lt, k, u, x) = known.requires in
+    not_nan_T _ (updated _ _ _ _ k (subst WidthOk (read _ _ _ known.element-self-w.is lt long) (all _ lt)) u x).0
+
+pub impl-Sizes-for-Widths-a-advance-returns : impl-Sizes-for-Widths-a-advance-returns-goal
+impl-Sizes-for-Widths-a-advance-returns known =
+    let ((long, all), lt, k, u, x) = known.requires in
+    let is = read _ _ _ known.element-self-w.is lt long in
+    ( size_of (2 ^ 100) _ (updated _ _ _ _ k (subst WidthOk is (all _ lt)) u x),
+      ap (λ z. quotient_ieee z known.args.dt known.args.u known.args.out) (sym is) )

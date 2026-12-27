@@ -1,6 +1,20 @@
--- States of a cell as functions of the component.
-from Prim.Native.Nat use ℕ
+-- Finite sums in real numbers, and states of a cell as functions of the component.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
 from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌+◌
+from std.Path use ap₂, refl, ◌≡◌
 
 abbrev pub State : Type 1
 State = ℕ → ℝ
+
+unfoldable pub total : ℕ → (ℕ → ℝ) → ℝ
+total zero q = 𝟘
+total (suc n) q = total n q + q n
+
+pub total_same : (n : ℕ) (p q : ℕ → ℝ) → ((i : ℕ) → i <ℕ n → p i ≡ q i) → total n p ≡ total n q
+unfolding total
+total_same zero p q h = refl
+total_same (suc n) p q h =
+    ap₂ ◌+◌ (total_same n p q λ i inside. h i (omega inside)) (h n omega)

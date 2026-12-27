@@ -1,0 +1,108 @@
+-- The faces and sides of the code are those of the shape.
+from RattleGenerated.Prelude use ThisTarget
+mod Faces {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌
+from std.Bool use Bool, cond, false, true
+from std.Logic use inl, inr
+from std.Option use none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Mesh use same
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_refl
+from Rattle.blocks_line.crate.needs {𝓁} use
+    impl-Mesh-1-for-Line-S-area-returns-goal, impl-Mesh-1-for-Line-S-neighbor-returns-goal, impl-Mesh-1-for-Line-S-owner-returns-goal,
+    impl-Mesh-1-for-Line-S-side-returns-goal
+from Rattle.blocks_line.specs.Shape use back_away, back_face, line_away, line_face
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+at_end : {A : Type 0} (f n : ℕ) (a b : A) → f ≡ n → cond (same f n) a b ≡ a
+at_end f n a b is = ap (λ z. cond z a b) (ap (same f) (sym is) ∙ same_refl f)
+
+not_end : {A : Type 0} (f n : ℕ) (a b : A) → ¬ (f ≡ n) → cond (same f n) a b ≡ b
+not_end f n a b apart = ap (λ z. cond z a b) (differ f n apart)
+
+pub impl-Mesh-1-for-Line-S-owner-returns : impl-Mesh-1-for-Line-S-owner-returns-goal
+impl-Mesh-1-for-Line-S-owner-returns generics known = elim known.if-f-n.branch [
+  | inl w ↦ w.value-is ∙ sym (at_end _ _ _ _ w.if-f-n.is)
+  | inr w ↦ w.value-is ∙ sym (not_end _ _ _ _ w.if-f-n.is)
+]
+
+pub impl-Mesh-1-for-Line-S-area-returns : impl-Mesh-1-for-Line-S-area-returns-goal
+impl-Mesh-1-for-Line-S-area-returns generics known = elim known.if-f-n.branch [
+  | inl w ↦ w.value-is ∙ sym (at_end _ _ _ _ w.if-f-n.is)
+  | inr w ↦ w.value-is ∙ sym (not_end _ _ _ _ w.if-f-n.is)
+]
+
+pub impl-Mesh-1-for-Line-S-neighbor-returns : impl-Mesh-1-for-Line-S-neighbor-returns-goal
+impl-Mesh-1-for-Line-S-neighbor-returns generics known =
+    let f = known.args.f in
+    let n = known.args.self.now.n in
+    let ring = known.args.self.now.ring in
+    elim known.if-f-n.branch [
+    | inl w ↦ w.value-is ∙ sym (at_end f n none _ w.if-f-n.is)
+    | inr w ↦
+        w.value-is
+        ∙ (elim w.if-f-n-else-f-n.branch [
+          | inl v ↦
+              v.value-is
+              ∙ (elim v.if-ring.branch [
+                | inl r ↦ r.value-is ∙ ap (λ b. cond b (some 0) none) (sym r.if-ring.is)
+                | inr r ↦ r.value-is ∙ ap (λ b. cond b (some 0) none) (sym r.if-ring.is)
+                ])
+              ∙ sym (at_end (suc f) n _ _ (omega v.if-f-n-else-f-n.is))
+          | inr v ↦
+              v.value-is ∙ ap some {x = f + 1} {y = suc f} (omega tt)
+              ∙ sym (not_end (suc f) n _ _ (λ e. v.if-f-n-else-f-n.is (omega e)))
+          ])
+        ∙ sym (not_end f n none _ w.if-f-n.is)
+    ]
+
+mod _ (n : ℕ) (ring : Bool) (c : ℕ) where
+  later : (j : ℕ) → ¬ (j ≡ 0) → (back_face n ring c ≡ line_face n ring c j) × (back_away ring c ≡ line_away ring c j)
+  unfolding line_face line_away
+  later zero apart = absurd (apart refl)
+  later (suc j) _ = (refl, refl)
+
+inner : (n : ℕ) (ring : Bool) (c : ℕ) → ¬ (c ≡ 0) → (c - 1 ≡ back_face n ring c) × (false ≡ back_away ring c)
+unfolding back_face back_away
+inner n ring zero apart = absurd (apart refl)
+inner n ring (suc c) _ = (omega tt, refl)
+
+first : (n : ℕ) (ring : Bool) (c : ℕ) → c ≡ 0 → (cond ring (n - 1) n ≡ back_face n ring c) × (cond ring false true ≡ back_away ring c)
+unfolding back_face back_away
+first n ring zero _ = (refl, refl)
+first n ring (suc c) is = absurd (omega is)
+
+start : (n : ℕ) (ring : Bool) (c j : ℕ) → j ≡ 0 → (c ≡ line_face n ring c j) × (true ≡ line_away ring c j)
+unfolding line_face line_away
+start n ring c zero _ = (refl, refl)
+start n ring c (suc j) is = absurd (omega is)
+
+pub impl-Mesh-1-for-Line-S-side-returns : impl-Mesh-1-for-Line-S-side-returns-goal
+impl-Mesh-1-for-Line-S-side-returns generics known =
+    let n = known.args.self.now.n in
+    let ring = known.args.self.now.ring in
+    let c = known.args.c in
+    elim known.if-j-eq0.branch [
+    | inl w ↦
+        let (f, a) = start n ring c known.args.j w.if-j-eq0.is in
+        (ap (λ s. s.face) w.value-is ∙ f, ap (λ s. s.away) w.value-is ∙ a)
+    | inr w ↦
+        let (f, a) = later n ring c known.args.j w.if-j-eq0.is in
+        elim w.if-c-ne0.branch [
+        | inl v ↦
+            let (g, b) = inner n ring c v.if-c-ne0.is in
+            (ap (λ s. s.face) (w.value-is ∙ v.value-is) ∙ g ∙ f, ap (λ s. s.away) (w.value-is ∙ v.value-is) ∙ b ∙ a)
+        | inr v ↦
+            let (g, b) = first n ring c v.if-c-ne0.is in
+            elim v.if-ring.branch [
+            | inl r ↦
+                let is = w.value-is ∙ v.value-is ∙ r.value-is in
+                ( ap (λ s. s.face) is ∙ ap (λ z. cond z (n - 1) n) (sym r.if-ring.is) ∙ g ∙ f,
+                  ap (λ s. s.away) is ∙ ap (λ z. cond z false true) (sym r.if-ring.is) ∙ b ∙ a )
+            | inr r ↦
+                let is = w.value-is ∙ v.value-is ∙ r.value-is in
+                ( ap (λ s. s.face) is ∙ ap (λ z. cond z (n - 1) n) (sym r.if-ring.is) ∙ g ∙ f,
+                  ap (λ s. s.away) is ∙ ap (λ z. cond z false true) (sym r.if-ring.is) ∙ b ∙ a )
+            ]
+        ]
+    ]

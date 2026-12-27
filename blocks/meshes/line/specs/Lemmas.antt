@@ -1,0 +1,258 @@
+-- A line has the laws of a mesh.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌, ◌-◌ as ◌-ℕ◌
+use native.Nat as Nat
+use RattleIeee.Bits as Bits
+from std.Logic use inl, inr
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use HasVal, val
+from RattleFloats.Rounds use real
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ◌//◌
+from reals.Field.FieldLaws use <_of_gap, rat-pos
+from reals.Field.CompleteField use 𝟘, ◌+◌, ◌-◌, ◌<◌
+from std.Bool use Bool, cond, false, true, true≢false
+from std.List use [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use rat-neg, size_of
+from Rattle.blocks1d_scheme.specs use WidthOk
+from Rattle.blocks_interfaces.specs use AreaOk, Size, exact, zero_f
+from Rattle.blocks_interfaces.specs.Exact.Mesh use MeshContract, SidesCount, Touches, is_cell, only, orient, same, scatter
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, not_true, same_is, same_refl, total_minus, total_none, total_pick
+from Rattle.blocks_interfaces.specs.Exact.Sum use total
+from Rattle.blocks_line.specs.Shape use back_away, back_face, line, line_area, line_away, line_face, line_next
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+some_is : (a b : ℕ) → some a ≡ some b → a ≡ b
+some_is a b e = grind e
+
+not_some : (b : ℕ) → {A : Type 0} → none ≡ some b → A
+not_some b e = absurd (grind e)
+
+-- ---- The neighbour of face f
+
+next_end : (n : ℕ) (ring : Bool) (f : ℕ) → suc f ≡ n → line_next n ring f ≡ cond ring (some 0) none
+next_end n ring f is =
+    ap (λ b. cond b none (cond (same (suc f) n) (cond ring (some 0) none) (some (suc f)))) (differ f n λ e. absurd (omega (e, is)))
+    ∙ ap (λ b. cond b (cond ring (some 0) none) (some (suc f))) (ap (same (suc f)) (sym is) ∙ same_refl (suc f))
+
+next_mid : (n : ℕ) (ring : Bool) (f : ℕ) → suc f <ℕ n → line_next n ring f ≡ some (suc f)
+next_mid n ring f lt =
+    ap (λ b. cond b none (cond (same (suc f) n) (cond ring (some 0) none) (some (suc f)))) (differ f n λ e. absurd (omega (e, lt)))
+    ∙ ap (λ b. cond b (cond ring (some 0) none) (some (suc f))) (differ (suc f) n λ e. absurd (omega (e, lt)))
+
+next_out : (n : ℕ) (ring : Bool) → line_next n ring n ≡ none
+next_out n ring = ap (λ b. cond b none (cond (same (suc n) n) (cond ring (some 0) none) (some (suc n)))) (same_refl n)
+
+owner_mid : (n f : ℕ) → f <ℕ n → cond (same f n) 0 f ≡ f
+owner_mid n f lt = ap (λ b. cond b 0 f) (differ f n λ e. absurd (omega (e, lt)))
+
+owner_out : (n : ℕ) → cond (same n n) 0 n ≡ 0
+owner_out n = ap (λ b. cond b 0 n) (same_refl n)
+
+-- A face inside a line has the neighbour c only if it is the back face of c
+back_only : (n : ℕ) (ring : Bool) (c f : ℕ) → f <ℕ n → line_next n ring f ≡ some c → f ≡ back_face n ring c × (back_away ring c ≡ false)
+unfolding back_face back_away
+back_only n ring c f f_in e =
+    elim (Nat.eq-or-lt_of_le {n = suc f} {m = n} (omega f_in)) [
+    | inl last ↦ at_end ring c (sym (next_end n ring f last) ∙ e) last
+    | inr inside ↦ at_mid c (some_is (suc f) c (sym (next_mid n ring f inside) ∙ e))
+    ]
+  where
+    at_end : (ring : Bool) (c : ℕ) → cond ring (some 0) none ≡ some c → suc f ≡ n → f ≡ back_face n ring c × (back_away ring c ≡ false)
+    at_end true zero e last = (omega last, refl)
+    at_end true (suc c) e last = absurd (omega (some_is 0 (suc c) e))
+    at_end false c e last = not_some c e
+
+    at_mid : (c : ℕ) → suc f ≡ c → f ≡ back_face n ring c × (back_away ring c ≡ false)
+    at_mid zero is = absurd (omega is)
+    at_mid (suc c) is = (omega is, refl)
+
+back_next : (n : ℕ) (ring : Bool) (c : ℕ) → c <ℕ n → back_away ring c ≡ false → line_next n ring (back_face n ring c) ≡ some c
+unfolding back_face back_away
+back_next n true zero c_in _ = next_end n true (n -ℕ 1) (omega c_in)
+back_next n false zero c_in e = absurd (true≢false e)
+back_next n ring (suc c) c_in _ = next_mid n ring c c_in
+
+back_in : (n : ℕ) (ring : Bool) (c : ℕ) → c <ℕ n → back_away ring c ≡ false → back_face n ring c <ℕ n
+unfolding back_face back_away
+back_in n true zero c_in _ = omega c_in
+back_in n false zero c_in e = absurd (true≢false e)
+back_in n ring (suc c) c_in _ = omega c_in
+
+-- The other way: the back face of cell 0 of an open line
+back_end : (n : ℕ) (ring : Bool) (c : ℕ) → back_away ring c ≡ true → (back_face n ring c ≡ n) × (c ≡ 0) × (ring ≡ false)
+unfolding back_face back_away
+back_end n true zero e = absurd (true≢false (sym e))
+back_end n false zero e = (refl, refl, refl)
+back_end n ring (suc c) e = absurd (true≢false (sym e))
+
+-- ---- The areas
+
+one_f : Float
+one_f = Bits.of_bits binary64 4607182418800017408
+
+minus_f : Float
+minus_f = Bits.of_bits binary64 13830554455654793216
+
+area_mid : (n f : ℕ) → f <ℕ n → line_area n f ≡ one_f ∷ []
+unfolding one_f
+area_mid n f lt = ap (λ b. cond b (Bits.of_bits binary64 13830554455654793216 ∷ []) (Bits.of_bits binary64 4607182418800017408 ∷ [])) (differ f n λ e. absurd (omega (e, lt)))
+
+area_out : (n : ℕ) → line_area n n ≡ minus_f ∷ []
+unfolding minus_f
+area_out n = ap (λ b. cond b (Bits.of_bits binary64 13830554455654793216 ∷ []) (Bits.of_bits binary64 4607182418800017408 ∷ [])) (same_refl n)
+
+val_one : HasVal one_f (nat 1)
+unfolding one_f val
+val_one = (tt, lin tt (reify atom) unfold follows in tt)
+
+val_minus : HasVal minus_f (Q.neg (nat 1))
+unfolding minus_f val
+val_minus = (tt, lin tt (reify atom) unfold follows in tt)
+
+val_zero : HasVal zero_f (nat 0)
+unfolding val
+val_zero = (tt, lin tt (reify atom) unfold follows in tt)
+
+one_is : real one_f ≡ Real.rat (nat 1)
+one_is = ap Real.rat val_one.1
+
+minus_is : real minus_f ≡ Real.neg (Real.rat (nat 1))
+minus_is = ap Real.rat val_minus.1 ∙ rat-neg (nat 1)
+
+zero_is : real zero_f ≡ Real.rat (nat 0)
+zero_is = ap Real.rat val_zero.1
+
+one_size : Size 1 one_f
+one_size = size_of 1 one_f (val_one.0, lin val_one.1 (reify atom) unfold follows in tt, lin val_one.1 (reify atom) unfold follows in tt)
+
+minus_size : Size 1 minus_f
+minus_size = size_of 1 minus_f (val_minus.0, lin val_minus.1 (reify atom) unfold follows in tt, lin val_minus.1 (reify atom) unfold follows in tt)
+
+pub line_area_ok : (n f : ℕ) → AreaOk 1 (line_area n f)
+unfolding one_f minus_f
+line_area_ok n f = pick (same f n)
+  where
+    pick : (b : Bool) → AreaOk 1 (cond b (minus_f ∷ []) (one_f ∷ []))
+    pick true zero _ = minus_size
+    pick false zero _ = one_size
+    pick b (suc k) lt = absurd (omega lt)
+
+pub width_pos : (w : Float) → WidthOk w → 𝟘 < real w
+width_pos w (_, low, _) =
+    <_of_gap 𝟘 (real w) _ (rat-pos ℝ (1 // 1024) (lin tt (reify atom) unfold follows in tt)) (RS.lin low (reify RS.atom) unfold RS.follows in tt)
+
+turned : (d : ℕ) → exact (minus_f ∷ []) d ≡ 𝟘 - exact (one_f ∷ []) d
+turned zero = RS.to_≡ (RS.lin (RS.of_≡ minus_is RS.& RS.of_≡ one_is) (reify RS.atom) unfold RS.follows in tt)
+turned (suc d) = RS.to_≡ (RS.lin (RS.multiple (Real.rat (nat 2)) (RS.of_≡ zero_is)) (reify RS.atom) unfold RS.follows in tt)
+
+closed_at : (n : ℕ) (ring : Bool) (c d : ℕ) → c <ℕ n → (b : Bool) → back_away ring c ≡ b
+    → 𝟘 + exact (line_area n c) d + orient b (exact (line_area n (back_face n ring c)) d) ≡ 𝟘
+unfolding orient
+closed_at n ring c d c_in false e =
+    ap₂ (λ a b. 𝟘 + exact a d + (𝟘 - exact b d)) (area_mid n c c_in) (area_mid n _ (back_in n ring c c_in e))
+    ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+closed_at n ring c d c_in true e =
+    ap₂ (λ a b. 𝟘 + exact a d + exact b d) (area_mid n c c_in) (ap (line_area n) (back_end n ring c e).0 ∙ area_out n)
+    ∙ ap (λ z. 𝟘 + exact (one_f ∷ []) d + z) (turned d)
+    ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+faces_low : (n : ℕ) (ring : Bool) → n ≤ℕ cond ring n (suc n)
+faces_low n true = omega
+faces_low n false = omega
+
+faces_high : (n : ℕ) (ring : Bool) (f : ℕ) → f <ℕ cond ring n (suc n) → f ≤ℕ n
+faces_high n true f lt = omega lt
+faces_high n false f lt = omega lt
+
+pub line_mesh : (n : ℕ) (ring : Bool) (width : ℕ → Float) → 1 ≤ℕ n → ((c : ℕ) → c <ℕ n → 𝟘 < real (width c)) → MeshContract (line n ring width)
+unfolding total line_face line_away Touches orient Real.rat
+line_mesh n ring width some_cell pos = record {
+  positive = pos;
+  closed = λ c d c_in. closed_at n ring c d c_in _ refl;
+  owner_in = λ f f_in.
+    elim (Nat.eq-or-lt_of_le {n = f} {m = n} (faces_high n ring f f_in)) [
+    | inl last ↦ subst (λ z. cond (same z n) 0 z <ℕ n) (sym last) (subst (λ z. z <ℕ n) (sym (owner_out n)) (omega some_cell))
+    | inr inside ↦ subst (λ z. z <ℕ n) (sym (owner_mid n f inside)) inside
+    ];
+  neighbor_in = λ f c f_in e.
+    elim (Nat.eq-or-lt_of_le {n = f} {m = n} (faces_high n ring f f_in)) [
+    | inl last ↦ not_some c (sym (ap (line_next n ring) last ∙ next_out n ring) ∙ e)
+    | inr inside ↦ next_in f c inside e
+    ];
+  hit = hit;
+}
+  where
+    next_in : (f c : ℕ) → f <ℕ n → line_next n ring f ≡ some c → c <ℕ n
+    next_in f c inside e =
+        elim (Nat.eq-or-lt_of_le {n = suc f} {m = n} (omega inside)) [
+        | inl last ↦ at_end ring (sym (next_end n ring f last) ∙ e)
+        | inr less ↦ subst (λ z. z <ℕ n) (some_is (suc f) c (sym (next_mid n ring f less) ∙ e)) less
+        ]
+      where
+        at_end : (b : Bool) → cond b (some 0) none ≡ some c → c <ℕ n
+        at_end true e = subst (λ z. z <ℕ n) (some_is 0 c e) (omega some_cell)
+        at_end false e = not_some c e
+
+    back_hit : (c : ℕ) → c <ℕ n → (b : Bool) → back_away ring c ≡ b
+        → (back_face n ring c <ℕ cond ring n (suc n)) × Touches (line n ring width) b c (back_face n ring c)
+    back_hit c c_in false e = (omega (back_in n ring c c_in e, faces_low n ring), back_next n ring c c_in e)
+    back_hit c c_in true e =
+        let (f_is, c_is, ring_is) = back_end n ring c e in
+        ( subst (λ r. back_face n ring c <ℕ cond r n (suc n)) (sym ring_is) (omega f_is),
+          ap (λ z. cond (same z n) 0 z) f_is ∙ owner_out n ∙ sym c_is )
+
+    hit : (c j : ℕ) → c <ℕ n → j <ℕ 2
+        → (line_face n ring c j <ℕ cond ring n (suc n)) × Touches (line n ring width) (line_away ring c j) c (line_face n ring c j)
+    hit c zero c_in _ = (omega (c_in, faces_low n ring), owner_mid n c c_in)
+    hit c (suc j) c_in _ = back_hit c c_in _ refl
+
+pub line_count : (n : ℕ) (ring : Bool) (width : ℕ → Float) → SidesCount (line n ring width)
+unfolding total line_face line_away orient only is_cell same back_away back_face
+line_count n ring width = record { counted = λ c x c_in. count ring c x c_in _ refl; }
+  where
+    own : (c : ℕ) (x : ℕ → ℝ) → c <ℕ n → total n (λ f. only (same (cond (same f n) 0 f) c) (x f)) ≡ x c
+    own c x c_in =
+        total_pick n c (λ f. same (cond (same f n) 0 f) c) x c_in (ap (λ z. same z c) (owner_mid n c c_in) ∙ same_refl c)
+          (λ f f_in e. same_is f c (ap (λ z. same z c) (sym (owner_mid n f f_in)) ∙ e))
+
+    is_cell_is : (o : Option ℕ) (c : ℕ) → is_cell o c ≡ true → o ≡ some c
+    is_cell_is none c e = absurd (true≢false (sym e))
+    is_cell_is (some a) c e = ap some (same_is a c e)
+
+    is_cell_at : (c : ℕ) → is_cell (some c) c ≡ true
+    is_cell_at c = same_refl c
+
+    back : (ring : Bool) (c : ℕ) (x : ℕ → ℝ) → c <ℕ n → (b : Bool) → back_away ring c ≡ b
+        → total n (λ f. only (is_cell (line_next n ring f) c) (x f)) ≡ only (cond b false true) (x (back_face n ring c))
+    back ring c x c_in false e =
+        total_pick n (back_face n ring c) (λ f. is_cell (line_next n ring f) c) x (back_in n ring c c_in e)
+          (ap (λ o. is_cell o c) (back_next n ring c c_in e) ∙ is_cell_at c)
+          (λ f f_in t. (back_only n ring c f f_in (is_cell_is _ c t)).0)
+    back ring c x c_in true e =
+        total_none n (λ f. is_cell (line_next n ring f) c) x
+          (λ f f_in. not_true _ λ t. true≢false (sym e ∙ (back_only n ring c f f_in (is_cell_is _ c t)).1))
+
+    count : (ring : Bool) (c : ℕ) (x : ℕ → ℝ) → c <ℕ n → (b : Bool) → back_away ring c ≡ b
+        → 𝟘 + x c + orient b (x (back_face n ring c)) ≡ scatter (line n ring width) c x
+    count true c x c_in false e =
+        (RS.ring (reify RS.atom) unfold RS.alike in tt)
+        ∙ sym (total_minus n _ _ ∙ ap₂ ◌-◌ (own c x c_in) (back true c x c_in false e))
+    count true c x c_in true e = absurd (true≢false (back_end n true c e).2)
+    count false c x c_in true e =
+        let (back_is, c_is, _) = back_end n false c e in
+        ap (λ z. 𝟘 + x c + x z) back_is ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+        ∙ sym (ap₂ ◌+◌ (total_minus n _ _ ∙ ap₂ ◌-◌ (own c x c_in) (back false c x c_in true e))
+            (ap₂ (λ a o. only a (x n) - only (is_cell o c) (x n)) (ap₂ same (owner_out n) c_is) (next_out n false)))
+    count false zero x c_in false e = absurd (true≢false e)
+    count false (suc c) x c_in false e =
+        (RS.ring (reify RS.atom) unfold RS.alike in tt)
+        ∙ sym (ap₂ ◌+◌ (total_minus n _ _ ∙ ap₂ ◌-◌ (own (suc c) x c_in) (back false (suc c) x c_in false e))
+            (ap₂ (λ a o. only a (x n) - only (is_cell o (suc c)) (x n)) (ap (λ z. same z (suc c)) (owner_out n)) (next_out n false)))

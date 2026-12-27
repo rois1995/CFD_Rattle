@@ -3,6 +3,7 @@ load("@rattle//bazel:rules.bzl", "rattle_library")
 rattle_library(
     name = "blocks_interfaces",
     deps = [
+        "//blocks1d/core:blocks1d_core",
         "//blocks1d/lanes:blocks1d_lanes",
         "//blocks1d/scheme:blocks1d_scheme",
         "//blocks1d/simd:blocks1d_simd",

@@ -1,0 +1,59 @@
+-- The cells pass the tests of both solvers before each step, and all arrays have the lengths of the mesh.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌+◌
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use HasVal, val
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from std.Bool use true
+from std.Path use ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use between
+from Rattle.blocks_interfaces.specs use Size
+from Rattle.blocks_line_run.crate.needs {𝓁} use compare-advance-requires-goal, compare-step-requires-goal
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+zero_is : HasVal (Bits.of_bits binary64 0) (nat 0)
+unfolding val
+zero_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+one_is : HasVal (Bits.of_bits binary64 4607182418800017408) (nat 1)
+unfolding val
+one_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+-- A step size between 0 and 1
+step_ok : (dt : Float) → Compare.le (Bits.of_bits binary64 0) dt ≡ true → Compare.le dt (Bits.of_bits binary64 4607182418800017408) ≡ true
+    → Size 1024 dt
+step_ok dt low high =
+    let (fin, a, b) = between _ _ _ _ _ zero_is one_is low high in
+    (fin, RS.lin a (reify RS.atom) unfold RS.follows in tt, RS.lin b (reify RS.atom) unfold RS.follows in tt)
+
+pub compare-step-requires : compare-step-requires-goal
+compare-step-requires generics known =
+    let valid = known.check.ensures.value known.if-not-check.is in
+    let n_is = known.cells-n.ensures.value in
+    let faces_is = known.faces-faces.ensures.value.0 in
+    let all = known.all_ok.ensures.value known.if-not-all_ok.is in
+    ( valid,
+      omega (known.loop-u.u-keeps_length, known.len.ensures.value, known.if-len-n.is, n_is),
+      omega (known.loop-u.flux-keeps_length, known.len-else-len-n-2.ensures.value, known.if-len-faces.is, faces_is),
+      omega (known.loop-u.speed-keeps_length, known.len-else-len-faces.ensures.value, known.if-len-faces-else-len-faces.is, faces_is),
+      omega (known.loop-u.next-keeps_length, known.len-else-len-n.ensures.value, known.if-len-n-else-len-n.is,
+        known.loop-u.u-keeps_length, known.len.ensures.value, known.if-len-n.is),
+      step_ok known.args.dt known.if-dt.is known.if-dt-le.is,
+      λ i i_in. generics.F-Flux.small known.args.new.now.flux _ (all i i_in) )
+
+pub compare-advance-requires : compare-advance-requires-goal
+compare-advance-requires generics known =
+    ( known.check-2.ensures.value known.if-not-check-2.is,
+      (known.faces.ensures.value known.if-not-ok.is).0,
+      omega (known.borrow-faces.length, known.loop-u.f-keeps_length, known.len-else-len-n-3.ensures.value, known.if-len-n-else-len-n-2.is,
+        known.loop-u.u-keeps_length, known.len.ensures.value, known.if-len-n.is),
+      omega (known.loop-u.v-keeps_length, known.len-else-len-faces-2.ensures.value, known.if-len-n-else-len-faces.is,
+        known.loop-u.u-keeps_length, known.len.ensures.value, known.if-len-n.is),
+      step_ok known.args.dt known.if-dt.is known.if-dt-le.is )

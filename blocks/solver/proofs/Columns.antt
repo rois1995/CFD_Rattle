@@ -1,0 +1,97 @@
+-- Columns of W entries, and the test of all cells.
+from RattleGenerated.Prelude use ThisTarget
+mod Columns {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌, ◌-◌, ◌/◌, ◌<◌ as ◌<ℕ◌, ◌≤◌
+use native.Nat as Nat
+from native.List use get_or-set-ne, get_or-set_same, length, set
+from RattleLanguage.Target use address_space
+from std.Logic use inl, inr
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, write, write_row
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use at_seen, group_next, next_group, row_seen, set_row
+from Rattle.blocks_solver.crate.needs {𝓁} use
+    all_ok-in_bounds-u-goal, all_ok-loop-b-preserved-goal, all_ok-loop-k-preserved-goal, column_of-loop-d-preserved-goal, fewer-returns-goal,
+    set_column-loop-d-preserved-goal
+from Rattle.blocks_solver.specs use ColumnIs, at, fewer, row
+from Rattle.blocks_interfaces.specs use zero_f
+from Rattle.blocks_solver.specs.Lemmas use columns_more, fewer_in, fewer_is, fewer_left, fewer_right, first_lane, group_start, inside_of
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub fewer-returns : fewer-returns-goal
+fewer-returns known = elim known.if-a-b.branch [
+  | inl w ↦ w.value-is ∙ sym (fewer_left _ _ (omega w.if-a-b.is))
+  | inr w ↦ w.value-is ∙ sym (fewer_right _ _ w.if-a-b.is)
+]
+
+pub set_column-loop-d-preserved : set_column-loop-d-preserved-goal
+set_column-loop-d-preserved generics known =
+    let d = known.loop-d.d in
+    let k = known.args.k in
+    let xs = known.loop-d.xs in
+    let old = known.element-xs.value in
+    let d_in = known.loop-d-test.is in
+    let next_d = count_up d generics.C (address_space known.target) d_in known.ranges.generics-C in
+    let inside = inside_of xs d known.element-xs.is in
+    let (_, made, kept) = known.loop-d.invariant in
+    let new = set old k known.element-x.value in
+    ( omega (next_d, d_in),
+      λ e e_in.
+        write_row (λ e r. at r k ≡ at known.args.x.now e) xs d new inside
+          (get_or-set_same old k known.element-x.value zero_f (inside_of old k known.element-xs-2.is) ∙ sym (at_seen _ d known.element-x.is))
+          made e (omega (e_in, next_d)),
+      λ e j e_in apart.
+        set_row (λ e r. e <ℕ generics.C → at r j ≡ at (row known.args.xs.old e) j) xs d new inside
+          (λ _. get_or-set-ne old k j known.element-x.value zero_f (λ same. apart (sym same))
+            ∙ ap (λ r. at r j) (sym (row_seen xs d known.element-xs.is)) ∙ kept d j d_in apart)
+          (λ e e_in. kept e j e_in apart) e e_in )
+
+pub column_of-loop-d-preserved : column_of-loop-d-preserved-goal
+column_of-loop-d-preserved generics known =
+    let d = known.loop-d.d in
+    let d_in = known.loop-d-test.is in
+    let next_d = count_up d generics.C (address_space known.target) d_in known.ranges.generics-C in
+    ( omega (next_d, d_in),
+      λ e e_in.
+        write (λ d x. at (row known.args.xs.now d) known.args.k ≡ x) known.loop-d.out d _
+          (omega (d_in, known.ranges-loop-d.out-length))
+          (ap (λ z. at z known.args.k) (row_seen known.args.xs.now d known.element-xs.is) ∙ at_seen known.element-xs.value known.args.k known.element-xs-2.is)
+          known.loop-d.invariant.1 e (omega (e_in, next_d)) )
+
+pub all_ok-in_bounds-u : all_ok-in_bounds-u-goal
+all_ok-in_bounds-u generics known =
+    let n_is = known.len-n.ensures.value in
+    let one = (known.divides.ensures.value known.if-not-divides.is).0 in
+    let some = group_start known.len-n.result generics.W known.loop-b.b one known.loop-b-test.is in
+    omega (fewer_in (known.loop-b.b * generics.W + known.loop-k.k) known.len-n.result (omega some), known.fewer.ensures.value, n_is)
+
+pub all_ok-loop-k-preserved : all_ok-loop-k-preserved-goal
+all_ok-loop-k-preserved generics known =
+    let k = known.loop-k.k in
+    let k_in = known.loop-k-test.is in
+    let next_k = count_up k generics.W (address_space known.target) k_in known.ranges.generics-W in
+    let u = known.args.u.now in
+    let cell = λ (m : ℕ). fewer (known.loop-b.b * generics.W + m) (length u - 1) in
+    let (here, there) = known.set_column.ensures.value in
+    let at_is : row u (cell k) ≡ known.element-u.value =
+          ap (row u) (ap (λ z. fewer (known.loop-b.b * generics.W + k) (z - 1)) (sym known.len-n.ensures.value) ∙ sym known.fewer.ensures.value)
+          ∙ row_seen u _ known.element-u.is in
+    ( omega (next_k, k_in),
+      λ m lt.
+        columns_more generics.C known.loop-k.xs known.borrow-set_column.new k (λ m. at (row u (cell m)))
+          (subst (λ z. ColumnIs generics.C known.borrow-set_column.new k (at z)) (sym at_is) here) there known.loop-k.invariant.1
+          m (omega (lt, next_k)) )
+
+pub all_ok-loop-b-preserved : all_ok-loop-b-preserved-goal
+all_ok-loop-b-preserved generics known i lt i_in =
+    let W = generics.W in
+    let b = known.loop-b.b in
+    let u = known.args.u.now in
+    let next_b = count_up b _ (address_space known.target) known.loop-b-test.is known.ranges-loop-b.b-end in
+    next_group (λ i. i <ℕ length u → generics.F-Flux.good known.args.flux.now (row u i)) (b * W) W
+      known.loop-b.invariant
+      (λ k k_in i_in.
+        known.tests.ensures.value known.if-not-tests.is k (row u (b * W + k)) k_in
+          (first_lane generics.V-Lanes.lane generics.C known.fetch.result k known.loop-k.xs (at (row u (b * W + k))) (known.fetch.ensures.value k k_in)
+            (subst (λ z. ColumnIs generics.C known.loop-k.xs k (at (row u z))) (fewer_is (b * W + k) (length u) i_in)
+              (known.loop-k.invariant.1 k (omega (k_in, known.loop-k-test.is))))))
+      i (subst (λ z. i <ℕ z) (group_next _ b W next_b) lt) i_in

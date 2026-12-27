@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌, ◌-◌, ◌<◌, ◌≤◌, ◌^◌
+from native.List use length
+from std.Path use ◌≡◌
+use Rattle.blocks_solver.crate.given {𝓁} as given
+from Rattle.blocks_solver.specs use
+    ColumnIs, EachIs, FaceHolds, Other, at, away_of, face_at_of, fewer, grow, leaves_ieee, leaves_of, row, signed_ieee,
+    sides_of
+
+abbrev pub set_column : (generics : _) → given.set_column-given generics
+set_column generics = record {
+  loop-d = λ now.
+      (now.d ≤ generics.C)
+        × ColumnIs now.d now.xs.old now.k (at now.x.now)
+        × ((d j : ℕ) → d < generics.C → Other j now.k → at (row now.xs.old d) j ≡ at (row now.args.xs.old d) j);
+}
+
+abbrev pub column_of : (generics : _) → given.column_of-given generics
+column_of generics = record {
+  loop-d = λ now. (now.d ≤ generics.C) × ColumnIs now.d now.xs.now now.k (at now.out);
+}
+
+abbrev pub all_ok : (generics : _) → given.all_ok-given generics
+all_ok generics = record {
+  loop-b = λ now.
+      (i : ℕ) → i < now.b * generics.W → i < length now.u.now → generics.F-Flux.good now.flux.now (row now.u.now i);
+  loop-k = λ now.
+      (now.k ≤ generics.W)
+        × ((m : ℕ) → m < now.k
+          → ColumnIs generics.C now.xs m (at (row now.u.now (fewer (now.b * generics.W + m) (length now.u.now - 1)))));
+}
+
+abbrev pub fluxes : (generics : _) → given.fluxes-given generics
+fluxes generics = record {
+  loop-b = λ now.
+      let mesh = now.it.now.mesh in
+      (f : ℕ) → f < now.b * generics.W → f < now.total
+        → FaceHolds generics.C (generics.F-Flux.good now.it.now.flux) (generics.F-Flux.face_ieee now.it.now.flux)
+            (generics.F-Flux.speed_ieee now.it.now.flux) (generics.G-Mesh.area_ieee mesh)
+            (generics.T-Traces.left_ieee now.it.now.traces mesh now.u.now) (generics.T-Traces.right_ieee now.it.now.traces mesh now.u.now)
+            now.g.old now.s.old f;
+  loop-k = λ now.
+      let mesh = now.it.now.mesh in
+      (now.k ≤ generics.W)
+        × ((m : ℕ) → m < now.k
+          → ColumnIs generics.D now.a m (at (generics.G-Mesh.area_ieee mesh (fewer (now.first + m) (now.total - 1))))
+            × ColumnIs generics.C now.l m (at (generics.T-Traces.left_ieee now.it.now.traces mesh now.u.now (fewer (now.first + m) (now.total - 1))))
+            × ColumnIs generics.C now.r m (at (generics.T-Traces.right_ieee now.it.now.traces mesh now.u.now (fewer (now.first + m) (now.total - 1)))));
+  loop-k-2 = λ now.
+      let mesh = now.it.now.mesh in
+      (now.k ≤ generics.W)
+        × ((f : ℕ) → f < now.first + now.k → f < now.total
+          → FaceHolds generics.C (generics.F-Flux.good now.it.now.flux) (generics.F-Flux.face_ieee now.it.now.flux)
+              (generics.F-Flux.speed_ieee now.it.now.flux) (generics.G-Mesh.area_ieee mesh)
+              (generics.T-Traces.left_ieee now.it.now.traces mesh now.u.now) (generics.T-Traces.right_ieee now.it.now.traces mesh now.u.now)
+              now.g.old now.s.old f);
+}
+
+abbrev pub add_side : (generics : _) → given.add_side-given generics
+add_side generics = record {
+  loop-k = λ now.
+      (now.k ≤ generics.C)
+        × EachIs (4 * grow now.j) now.k (λ k. signed_ieee now.away (at now.sum.now k) (at now.x.now k)) now.out;
+}
+
+abbrev pub leaves : (generics : _) → given.leaves-given generics
+leaves generics = record {
+  loop-j = λ now.
+      let shape = generics.G-Mesh.shape now.mesh.now in
+      (now.j ≤ sides_of shape)
+        × EachIs (grow now.j) generics.C (λ k. leaves_ieee (face_at_of shape now.c) (away_of shape now.c) now.g.now k now.j) now.out;
+}
+
+abbrev pub advance : (generics : _) → given.advance-given generics
+advance generics = record {
+  loop-c = λ now.
+      let shape = generics.G-Mesh.shape now.mesh.now in
+      (now.c ≤ length now.u.now)
+        × (length now.out.old ≡ length now.u.now)
+        × ((i : ℕ) → i < now.c
+          → EachIs (2 ^ 100) generics.C (λ k. generics.G-Mesh.new_ieee now.mesh.now now.dt i (at (row now.u.now i) k) (leaves_of shape now.g.now i k))
+              (row now.out.old i));
+  loop-k = λ now.
+      let shape = generics.G-Mesh.shape now.mesh.now in
+      (now.k ≤ generics.C)
+        × EachIs (2 ^ 100) now.k
+            (λ k. generics.G-Mesh.new_ieee now.mesh.now now.dt now.c (at (row now.u.now now.c) k) (leaves_of shape now.g.now now.c k)) now.v;
+}

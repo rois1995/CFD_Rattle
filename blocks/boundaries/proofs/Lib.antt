@@ -1,0 +1,30 @@
+-- Phase 1R: proofs for blocks/boundaries.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use row_seen
+from Rattle.blocks_boundaries.crate.needs {𝓁} use impl-Traces-C-D-G-for-Constant-E-pair-returns-goal
+from Rattle.blocks_interfaces.specs use owner_of, row
+from Rattle.blocks_interfaces.specs.Blocks use other_cell
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub impl-Traces-C-D-G-for-Constant-E-pair-returns : impl-Traces-C-D-G-for-Constant-E-pair-returns-goal
+unfolding other_cell
+impl-Traces-C-D-G-for-Constant-E-pair-returns generics known =
+    let u = known.args.u.now in
+    let left = sym (row_seen u _ known.element-u.is) ∙ ap (row u) known.owner.ensures.value in
+    let edge = known.args.self.now.edge in
+    let mesh = known.args.mesh.now in
+    let out = generics.E-Boundary.outside_ieee edge in
+    ( left,
+      elim known.match-neighbor.branch [
+      | inl w ↦
+          w.right-is ∙ sym (row_seen u _ w.element-u-2.is)
+          ∙ ap (other_cell (out (generics.G-Mesh.area_ieee mesh known.args.f) (row u (owner_of (generics.G-Mesh.shape mesh) known.args.f))) u)
+              (sym w.in-Some.is ∙ known.neighbor.ensures.value)
+      | inr w ↦
+          w.right-is ∙ w.outside-right.ensures.value ∙ ap₂ out w.area.ensures.value left
+          ∙ ap (other_cell (out (generics.G-Mesh.area_ieee mesh known.args.f) (row u (owner_of (generics.G-Mesh.shape mesh) known.args.f))) u)
+              (sym w.in-None.is ∙ known.neighbor.ensures.value)
+      ] )

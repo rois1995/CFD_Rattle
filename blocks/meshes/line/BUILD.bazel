@@ -1,0 +1,59 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_line",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_line.bad_sign",
+    proofs = [
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Sizes.antt",
+    ],
+    root = "bad_sign/lib.rt",
+    specs = [
+        "specs/Lemmas.antt",
+        "specs/Lib.antt",
+        "specs/Shape.antt",
+    ],
+    srcs = ["bad_sign/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_line.bad_left",
+    proofs = [
+        "proofs/Faces.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Sizes.antt",
+    ],
+    root = "bad_left/lib.rt",
+    specs = [
+        "specs/Lemmas.antt",
+        "specs/Lib.antt",
+        "specs/Shape.antt",
+    ],
+    srcs = ["bad_left/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)

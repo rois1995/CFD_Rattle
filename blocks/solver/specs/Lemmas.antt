@@ -1,0 +1,129 @@
+-- Groups of W entries where the last entry fills the last group, and the sum of the sides of a cell.
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌/◌, ◌-◌, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌, ◌^◌
+from native.List use get_elem?, length
+use native.Nat as Nat
+from reals.Rational.RatLaws use nat-mul, nat_mono
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleIeee.Arithmetic as Ieee
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use upto
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, Sized, add_sized, size_of, sized_of, sub_sized, wider
+from Rattle.blocks1d_lanes.specs use LaneHolds, LaneIs
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use column_held, group_end, group_whole
+from Rattle.blocks_interfaces.specs.Blocks use grow
+from Rattle.blocks_solver.specs use ColumnIs, EachIs, Other, Size, at, fewer, row
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub fewer_left : (a b : ℕ) → a ≤ℕ b → fewer a b ≡ a
+unfolding fewer
+fewer_left zero b le = refl
+fewer_left (suc a) zero le = absurd (omega le)
+fewer_left (suc a) (suc b) le = ap suc (fewer_left a b (omega le))
+
+pub fewer_right : (a b : ℕ) → b ≤ℕ a → fewer a b ≡ b
+unfolding fewer
+fewer_right zero zero le = refl
+fewer_right zero (suc b) le = absurd (omega le)
+fewer_right (suc a) zero le = refl
+fewer_right (suc a) (suc b) le = ap suc (fewer_right a b (omega le))
+
+pub fewer_high : (a b : ℕ) → fewer a b ≤ℕ b
+unfolding fewer
+fewer_high zero b = omega tt
+fewer_high (suc a) zero = omega tt
+fewer_high (suc a) (suc b) = omega (fewer_high a b)
+
+pub fewer_in : (a n : ℕ) → 1 ≤ℕ n → fewer a (n - 1) <ℕ n
+fewer_in a n one = omega (fewer_high a (n - 1), one)
+
+pub fewer_is : (a n : ℕ) → a <ℕ n → fewer a (n - 1) ≡ a
+fewer_is a n lt = fewer_left a (n - 1) (omega lt)
+
+-- A group starts at an entry
+pub group_start : (n W b : ℕ) → 1 ≤ℕ W → b <ℕ (n + W - 1) / W → b * W <ℕ n
+group_start n W b one lt =
+    omega (group_end b W, group_whole (suc b) ((n + W - 1) / W) W (omega lt), Nat.div-mul-le_self (n + W - 1) W, one)
+
+-- ---- Arrays
+
+pub inside_of : {V : Type 0} (xs : List V) (i : ℕ) {x : V} → get_elem? xs i ≡ some x → i <ℕ length xs
+inside_of [] zero is = grind is
+inside_of [] (suc i) is = grind is
+inside_of (y ∷ ys) zero is = omega tt
+inside_of (y ∷ ys) (suc i) is = omega (inside_of ys i is)
+
+-- One more column
+pub columns_more : (c : ℕ) (old new : List (List Float)) (k : ℕ) (v : ℕ → ℕ → Float) → ColumnIs c new k (v k)
+    → ((d j : ℕ) → d <ℕ c → Other j k → at (row new d) j ≡ at (row old d) j)
+    → ((m : ℕ) → m <ℕ k → ColumnIs c old m (v m)) → (m : ℕ) → m <ℕ suc k → ColumnIs c new m (v m)
+columns_more c old new k v here there before =
+    upto (λ m. ColumnIs c new m (v m)) k here (λ m lt d d_in. there d m d_in (λ e. absurd (omega (e, lt))) ∙ before m lt d d_in)
+
+-- Group 0 of a column array with W entries
+pub first_lane : {V : Type 0} (lane : V → ℕ → Float) (c : ℕ) (xs : List V) (k : ℕ) (m : List (List Float)) (v : ℕ → Float)
+    → LaneIs lane c xs k (λ d. at (row m d) (0 + k)) → ColumnIs c m k v → LaneIs lane c xs k v
+first_lane lane c xs k m v got col d x d_in seen = got d x d_in seen ∙ ap (at (row m d)) {x = 0 + k} {y = k} (omega tt) ∙ col d d_in
+
+-- A cell read from the lanes that were put into a column array
+pub cell_held : {V : Type 0} (n : ℕ) (lane : V → ℕ → Float) (c : ℕ) (xs : List V) (k : ℕ) (m : List (List Float)) (v : ℕ → Float)
+    (out : List Float) → length xs ≡ c → LaneIs lane c xs k (λ d. at (row m d) (0 + k)) → LaneHolds n lane c xs k v
+    → ColumnIs c m k (at out) → EachIs n c v out
+cell_held n lane c xs k m v out len put made read d d_in =
+    let (small, same) = column_held lane c xs k m (0 + k) n v len put made d d_in in
+    let is = ap (at (row m d)) {x = 0 + k} {y = k} (omega tt) ∙ read d d_in in
+    (subst (Size n) is small, sym is ∙ same)
+
+-- ---- The size of the sum of the sides
+
+grow_step : (j : ℕ) → grow j ≤ℕ grow (suc j)
+unfolding grow
+grow_step j = omega tt
+
+pub grow_low : (j : ℕ) → 2 ^ 60 ≤ℕ grow j
+unfolding grow
+grow_low zero = omega tt
+grow_low (suc j) = omega (grow_low j)
+
+grow_mono : (i j : ℕ) → i ≤ℕ j → grow i ≤ℕ grow j
+grow_mono i zero le = subst (λ z. grow z ≤ℕ grow zero) {x = zero} {y = i} (omega le) (omega tt)
+grow_mono i (suc j) le =
+    elim (Nat.eq-or-lt_of_le {n = i} {m = suc j} le) [
+    | inl same ↦ subst (λ z. grow z ≤ℕ grow (suc j)) (sym same) (omega tt)
+    | inr less ↦ omega (grow_mono i j (omega less), grow_step j)
+    ]
+
+pub grow_high : (j : ℕ) → j ≤ℕ 8 → grow j ≤ℕ 2 ^ 76
+grow_high j le = omega (grow_mono j 8 le, top)
+  where
+    top : grow 8 ≤ℕ 2 ^ 76
+    top = unfold grow in omega tt
+
+pub size_up : (m n : ℕ) (x : Float) → m ≤ℕ n → Size m x → Size n x
+size_up m n x le x_in = size_of n x (wider x (nat m) (nat n) (nat_mono m n le) (sized_of m x x_in))
+
+mod _ (j : ℕ) (j_in : j <ℕ 8) (s x : Float) (s_in : Size (grow j) s) (x_in : Size (2 ^ 60) x) where
+  big : Q.◌≤◌ (nat (grow j)) (nat (2 ^ 76))
+  big = nat_mono (grow j) (2 ^ 76) (grow_high j (omega j_in))
+
+  low : Q.◌≤◌ (nat (2 ^ 60)) (nat (grow j))
+  low = nat_mono (2 ^ 60) (grow j) (grow_low j)
+
+  bound : Bound (Q.◌+◌ (nat (grow j)) (nat (2 ^ 60)))
+  bound = (lin low (reify atom) unfold follows in tt, lin big (reify atom) unfold follows in tt)
+
+  room : Q.◌≤◌ (Q.◌*◌ (nat 2) (Q.◌+◌ (nat (grow j)) (nat (2 ^ 60)))) (nat (4 * grow j))
+  room = subst (λ z. Q.◌≤◌ (Q.◌*◌ (nat 2) (Q.◌+◌ (nat (grow j)) (nat (2 ^ 60)))) z) (sym (nat-mul 4 (grow j)))
+      (lin low (reify atom) unfold follows in tt)
+
+  pub sum_sized : Sized (Ieee.add binary64 s x) (nat (4 * grow j))
+  sum_sized = wider _ _ _ room (add_sized s x _ _ bound (sized_of (grow j) s s_in) (sized_of (2 ^ 60) x x_in))
+
+  pub gap_sized : Sized (Ieee.sub binary64 s x) (nat (4 * grow j))
+  gap_sized = wider _ _ _ room (sub_sized s x _ _ bound (sized_of (grow j) s s_in) (sized_of (2 ^ 60) x x_in))

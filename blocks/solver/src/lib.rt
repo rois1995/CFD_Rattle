@@ -1,0 +1,203 @@
+//! Phase 1R: the one solver. From the cells to the faces (W faces at a time), and from the faces to the new cells.
+//! It knows the mesh, the flux and the states at the faces only by their interfaces.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_lanes::{Wide, divides, fetch, put};
+use blocks_interfaces::{FluxCode, Mesh, Traces};
+
+/// The blocks in space.
+#[derive(Clone, Copy)]
+pub struct Scheme<F, T, G> {
+    pub flux: F,
+    pub traces: T,
+    pub mesh: G,
+}
+
+#[total]
+pub fn fewer(a: usize, b: usize) -> usize
+    ensures { result ≡ specs.fewer a b }
+{
+    if a < b { a } else { b }
+}
+
+/// Entry k of each row gets the numbers of x.
+#[total]
+pub fn set_column<const C: usize, const W: usize>(xs: &mut [[f64; W]; C], k: usize, x: &[f64; C])
+    requires { k < W }
+    ensures {
+        specs.ColumnIs C xs.new k (specs.at x.now)
+          × ((d j : specs.ℕ) → d < C → specs.Other j k → specs.at (specs.row xs.new d) j ≡ specs.at (specs.row xs.old d) j)
+    }
+{
+    for d in 0..C {
+        xs[d][k] = x[d];
+    }
+}
+
+/// The numbers at entry k of each row.
+#[total]
+pub fn column_of<const C: usize, const W: usize>(xs: &[[f64; W]; C], k: usize) -> [f64; C]
+    requires { k < W }
+    ensures { specs.ColumnIs C xs.now k (specs.at result) }
+{
+    let mut out = [0.0; C];
+    for d in 0..C {
+        out[d] = xs[d][k];
+    }
+    out
+}
+
+/// `true` only if every cell passes the run-time test of the flux. W cells at a time; the last cell fills the last group.
+#[total]
+pub fn all_ok<const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V>>(flux: &F, u: &[[f64; C]]) -> bool
+    ensures { result ≡ true → specs.AllGood (length u.now) (F-Flux.good flux.now) u.now }
+{
+    let n = u.len();
+    if !divides(W) || n > 1152921504606846976 {
+        return false;
+    }
+    for b in 0..(n + W - 1) / W {
+        let mut xs = [[0.0; W]; C];
+        for k in 0..W {
+            set_column::<C, W>(&mut xs, k, &u[fewer(b * W + k, n - 1)]);
+        }
+        if !flux.tests(&fetch::<C, W, W, V>(&xs, 0)) {
+            return false;
+        }
+    }
+    true
+}
+
+/// The fluxes g and the speeds s of all faces. `true` only if every state at a face passes the run-time test.
+#[total]
+pub fn fluxes<const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V>, G: Mesh<D>, T: Traces<C, D, G>>(
+    it: &Scheme<F, T, G>, u: &[[f64; C]], g: &mut [[f64; C]], s: &mut [f64],
+) -> bool
+    requires {
+        G-Mesh.valid it.now.mesh × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.mesh))
+          × (length g.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh)) × (length s.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh))
+          × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures {
+        result ≡ true
+          → specs.FacesHold C (specs.faces_of (G-Mesh.shape it.now.mesh)) (F-Flux.good it.now.flux)
+              (F-Flux.face_ieee it.now.flux) (F-Flux.speed_ieee it.now.flux) (G-Mesh.area_ieee it.now.mesh)
+              (T-Traces.left_ieee it.now.traces it.now.mesh u.now) (T-Traces.right_ieee it.now.traces it.now.mesh u.now)
+              g.new s.new
+    }
+{
+    let total = it.mesh.faces();
+    if !divides(W) {
+        return false;
+    }
+    for b in 0..(total + W - 1) / W {
+        let first = b * W;
+        let mut a = [[0.0; W]; D];
+        let mut l = [[0.0; W]; C];
+        let mut r = [[0.0; W]; C];
+        for k in 0..W {
+            let f = fewer(first + k, total - 1);
+            let p = it.traces.pair(&it.mesh, u, f);
+            set_column::<D, W>(&mut a, k, &it.mesh.area(f));
+            set_column::<C, W>(&mut l, k, &p.left);
+            set_column::<C, W>(&mut r, k, &p.right);
+        }
+        let lv = fetch::<C, W, W, V>(&l, 0);
+        let rv = fetch::<C, W, W, V>(&r, 0);
+        if !it.flux.tests(&lv) || !it.flux.tests(&rv) {
+            return false;
+        }
+        let m = it.flux.faces(&fetch::<D, W, W, V>(&a, 0), &lv, &rv);
+        let mut x = [[0.0; W]; C];
+        let mut y = [[0.0; W]; 1];
+        put::<C, W, W, V>(&m.flux, &mut x, 0);
+        put::<1, W, W, V>(&[m.speed], &mut y, 0);
+        for k in 0..W {
+            if first + k < total {
+                g[first + k] = column_of::<C, W>(&x, k);
+                s[first + k] = y[0][k];
+            }
+        }
+    }
+    true
+}
+
+/// One more side of a cell: its flux leaves, or it enters.
+#[total]
+pub fn add_side<const C: usize>(away: bool, j: usize, sum: &[f64; C], x: &[f64; C]) -> [f64; C]
+    requires { (j < 8) × specs.EachSize (specs.grow j) C sum.now × specs.EachSize (2 ^ 60) C x.now }
+    ensures {
+        specs.EachIs (specs.grow (j + 1)) C (λ k. specs.signed_ieee away (specs.at sum.now k) (specs.at x.now k)) result
+    }
+{
+    let mut out = [0.0; C];
+    for k in 0..C {
+        out[k] = if away { sum[k] + x[k] } else { sum[k] - x[k] };
+    }
+    out
+}
+
+/// What leaves cell c through all its sides.
+#[total]
+pub fn leaves<const C: usize, const D: usize, G: Mesh<D>>(mesh: &G, g: &[[f64; C]], c: usize) -> [f64; C]
+    requires {
+        G-Mesh.valid mesh.now × (c < specs.cells_of (G-Mesh.shape mesh.now)) × (length g.now ≡ specs.faces_of (G-Mesh.shape mesh.now))
+          × specs.AllGood (length g.now) (specs.EachSize (2 ^ 60) C) g.now
+    }
+    ensures { specs.EachIs (2 ^ 76) C (specs.leaves_of (G-Mesh.shape mesh.now) g.now c) result }
+{
+    let mut out = [0.0; C];
+    for j in 0..mesh.sides() {
+        let side = mesh.side(c, j);
+        out = add_side::<C>(side.away, j, &out, &g[side.face]);
+    }
+    out
+}
+
+/// The new cells, from the old cells and the fluxes of the faces.
+#[total]
+pub fn advance<const C: usize, const D: usize, G: Mesh<D>>(mesh: &G, dt: f64, u: &[[f64; C]], g: &[[f64; C]], out: &mut [[f64; C]])
+    requires {
+        G-Mesh.valid mesh.now × (length u.now ≡ specs.cells_of (G-Mesh.shape mesh.now)) × (length g.now ≡ specs.faces_of (G-Mesh.shape mesh.now))
+          × (length out.old ≡ length u.now) × specs.Size 1024 dt
+          × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now × specs.AllGood (length g.now) (specs.EachSize (2 ^ 60) C) g.now
+    }
+    ensures { specs.StepIs C (G-Mesh.shape mesh.now) (G-Mesh.new_ieee mesh.now dt) u.now g.now out.new }
+{
+    for c in 0..u.len() {
+        let x = leaves::<C, D, G>(mesh, g, c);
+        let mut v = [0.0; C];
+        for k in 0..C {
+            v[k] = mesh.advance(dt, c, u[c][k], x[k]);
+        }
+        out[c] = v;
+    }
+}
+
+/// One forward Euler step. `true` only if every state at a face passed the run-time test; only then `out` is valid.
+#[total]
+pub fn step<const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V>, G: Mesh<D>, T: Traces<C, D, G>>(
+    it: &Scheme<F, T, G>, dt: f64, u: &[[f64; C]], g: &mut [[f64; C]], s: &mut [f64], out: &mut [[f64; C]],
+) -> bool
+    requires {
+        G-Mesh.valid it.now.mesh × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.mesh))
+          × (length g.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh)) × (length s.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh))
+          × (length out.old ≡ length u.now) × specs.Size 1024 dt × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures {
+        result ≡ true
+          → specs.FacesHold C (specs.faces_of (G-Mesh.shape it.now.mesh)) (F-Flux.good it.now.flux)
+              (F-Flux.face_ieee it.now.flux) (F-Flux.speed_ieee it.now.flux) (G-Mesh.area_ieee it.now.mesh)
+              (T-Traces.left_ieee it.now.traces it.now.mesh u.now) (T-Traces.right_ieee it.now.traces it.now.mesh u.now)
+              g.new s.new
+            × specs.StepIs C (G-Mesh.shape it.now.mesh) (G-Mesh.new_ieee it.now.mesh dt) u.now g.new out.new
+    }
+{
+    if !fluxes::<C, D, W, V, F, G, T>(it, u, g, s) {
+        return false;
+    }
+    advance::<C, D, G>(&it.mesh, dt, u, g, out);
+    true
+}

@@ -115,3 +115,105 @@ pub trait FluxCode<const C: usize, const D: usize, const W: usize, V: Wide<W>>: 
                 × (V-Lanes.lane result.speed k ≡ Self-Flux.speed_ieee self.now s p q)
         };
 }
+
+/// A side of a cell: its face, and whether the area of the face points out of the cell.
+#[derive(Clone, Copy)]
+pub struct Side {
+    pub face: usize,
+    pub away: bool,
+}
+
+/// Cells and faces. A face has an owner, perhaps a neighbour, and an oriented area with D components.
+pub trait Mesh<const D: usize> {
+    ghost valid: { Self → Type 0 };
+    ghost shape: { Self → specs.Shape };
+    ghost mesh: { (self : Self) → valid self → specs.MeshContract (shape self) };
+    ghost count: { (self : Self) → valid self → specs.SidesCount (shape self) };
+    ghost few: { (self : Self) → valid self → specs.sides_of (shape self) ≤ 8 };
+
+    ghost area_ieee: { Self → specs.ℕ → specs.List specs.Float };
+    ghost area_is: { (self : Self) (f : specs.ℕ) → specs.area_of (shape self) f ≡ specs.exact (area_ieee self f) };
+    ghost area_ok: { (self : Self) (f : specs.ℕ) → valid self → specs.AreaOk D (area_ieee self f) };
+    /// The new value of cell c, from its old value and the sum of what leaves it.
+    ghost new_ieee: { Self → (dt : specs.Float) → (c : specs.ℕ) → (u out : specs.Float) → specs.Float };
+
+    fn check(&self) -> bool
+        ensures { result ≡ specs.true → valid self.now };
+
+    fn cells(&self) -> usize
+        requires { valid self.now }
+        ensures { result ≡ specs.cells_of (shape self.now) };
+
+    fn faces(&self) -> usize
+        requires { valid self.now }
+        ensures { (result ≡ specs.faces_of (shape self.now)) × (result ≤ 2 ^ 60) };
+
+    fn sides(&self) -> usize
+        requires { valid self.now }
+        ensures { result ≡ specs.sides_of (shape self.now) };
+
+    fn owner(&self, f: usize) -> usize
+        requires { valid self.now × (f < specs.faces_of (shape self.now)) }
+        ensures { result ≡ specs.owner_of (shape self.now) f };
+
+    fn neighbor(&self, f: usize) -> Option<usize>
+        requires { valid self.now × (f < specs.faces_of (shape self.now)) }
+        ensures { result ≡ specs.neighbor_of (shape self.now) f };
+
+    fn area(&self, f: usize) -> [f64; D]
+        requires { valid self.now × (f < specs.faces_of (shape self.now)) }
+        ensures { result ≡ area_ieee self.now f };
+
+    fn side(&self, c: usize, j: usize) -> Side
+        requires { valid self.now × (c < specs.cells_of (shape self.now)) × (j < specs.sides_of (shape self.now)) }
+        ensures { (result.face ≡ specs.face_at_of (shape self.now) c j) × (result.away ≡ specs.away_of (shape self.now) c j) };
+
+    fn advance(&self, dt: f64, c: usize, u: f64, out: f64) -> f64
+        requires {
+            valid self.now × (c < specs.cells_of (shape self.now)) × specs.Size 1024 dt × specs.Size 1024 u × specs.Size (2 ^ 76) out
+        }
+        ensures { specs.Size (2 ^ 100) result × (result ≡ new_ieee self.now dt c u out) };
+}
+
+/// The state outside, from the state u of the owner of a boundary face with area a.
+pub trait Boundary<const C: usize, const D: usize> {
+    ghost outside: { Self → (a u : specs.State) → specs.State };
+    ghost outside_ieee: { Self → (a u : specs.List specs.Float) → specs.List specs.Float };
+    ghost outside_is: {
+        (self : Self) (a u : specs.List specs.Float) → specs.exact (outside_ieee self a u) ≡ outside self (specs.exact a) (specs.exact u)
+    };
+
+    fn outside(&self, a: &[f64; D], u: &[f64; C]) -> [f64; C]
+        ensures { result ≡ outside_ieee self.now a.now u.now };
+}
+
+/// The law of a boundary with a flux: a state of K gives an outside state of K.
+pub trait Keeps<const C: usize, const D: usize, F: Flux<C, D>>: Boundary<C, D> {
+    ghost in_K: {
+        (self : Self) (flux : F) (area : specs.ℕ → specs.State)
+          → specs.BoundaryContract (F-Flux.safe flux) (λ f u. Self-Boundary.outside self (area f) u)
+    };
+}
+
+/// The two states at a face: `left` on the side of the owner, `right` on the side of the neighbour.
+#[derive(Clone, Copy)]
+pub struct Pair<const C: usize> {
+    pub left: [f64; C],
+    pub right: [f64; C],
+}
+
+/// From the cells to the two states at each face: the reconstruction together with the boundary.
+pub trait Traces<const C: usize, const D: usize, G: Mesh<D>> {
+    ghost left_ieee: { Self → G → specs.List (specs.List specs.Float) → specs.ℕ → specs.List specs.Float };
+    ghost right_ieee: { Self → G → specs.List (specs.List specs.Float) → specs.ℕ → specs.List specs.Float };
+
+    fn pair(&self, mesh: &G, u: &[[f64; C]], f: usize) -> Pair<C>
+        requires {
+            G-Mesh.valid mesh.now × (length u.now ≡ specs.cells_of (G-Mesh.shape mesh.now))
+              × (f < specs.faces_of (G-Mesh.shape mesh.now))
+              × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+        }
+        ensures {
+            (result.left ≡ left_ieee self.now mesh.now u.now f) × (result.right ≡ right_ieee self.now mesh.now u.now f)
+        };
+}

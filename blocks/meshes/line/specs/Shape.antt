@@ -1,0 +1,46 @@
+-- The shape of a line of n cells: a ring, or an open line.
+from Prim.Native.Nat use suc, zero, ℕ, ◌-◌
+use RattleIeee.Bits as Bits
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Rounds use real
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from Rattle.blocks_interfaces.specs use exact
+from Rattle.blocks_interfaces.specs.Exact.Mesh use Shape, same
+
+abbrev pub line_area : (n f : ℕ) → List Float
+line_area n f = cond (same f n) (Bits.of_bits binary64 13830554455654793216 ∷ []) (Bits.of_bits binary64 4607182418800017408 ∷ [])
+
+-- The face on the left of cell c, and whether its area points out of c
+unfoldable pub back_face : (n : ℕ) → Bool → ℕ → ℕ
+back_face n ring zero = cond ring (n - 1) n
+back_face n ring (suc c) = c
+
+unfoldable pub back_away : Bool → ℕ → Bool
+back_away ring zero = cond ring false true
+back_away ring (suc c) = false
+
+unfoldable pub line_face : (n : ℕ) → Bool → (c j : ℕ) → ℕ
+line_face n ring c zero = c
+line_face n ring c (suc j) = back_face n ring c
+
+unfoldable pub line_away : Bool → (c j : ℕ) → Bool
+line_away ring c zero = true
+line_away ring c (suc j) = back_away ring c
+
+abbrev pub line_next : (n : ℕ) → Bool → ℕ → Option ℕ
+line_next n ring f = cond (same f n) none (cond (same (suc f) n) (cond ring (some 0) none) (some (suc f)))
+
+abbrev pub line : (n : ℕ) → (ring : Bool) → (width : ℕ → Float) → Shape
+line n ring width = record {
+  cells = n;
+  faces = cond ring n (suc n);
+  sides = 2;
+  owner = λ f. cond (same f n) 0 f;
+  neighbor = line_next n ring;
+  area = λ f. exact (line_area n f);
+  measure = λ c. real (width c);
+  face_at = line_face n ring;
+  away = line_away ring;
+}

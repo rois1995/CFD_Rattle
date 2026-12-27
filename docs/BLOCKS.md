@@ -2,7 +2,7 @@
 
 Logical blocks mirror the `CFD_Lean` block contracts at pin `ae314335` (`CFDLean/Exec/FV/Contracts/Blocks/Interfaces.lean`): **Model**, **Flux**, **Mesh**, **Boundary**, **Reconstruction**, **Time**, plus **Execution** (`scalar-f64`, AVX2 SIMD, threads).
 
-**Interface rule:** A block becomes an interface (trait/abstraction) in code **only when two real instances exist**. Before that, code stays concrete. Since 2026-12-25 there are two (Burgers and Euler), so Phase 1S builds the interfaces. The column `Code Interface` says how far the block is a real interface in code; every milestone of Phase 1S must move a real cell.
+**Interface rule:** A block becomes an interface (trait/abstraction) in code **only when two real instances exist**. Before that, code stays concrete. Since 2026-12-25 there are two (Burgers and Euler), so Phase 1S builds the interfaces. The column `Code Interface` says how far the block is a real interface in code; every milestone of Phase 1S must move a real cell. In Phase 1R the owner asks for general contracts first: a trait of `blocks/` may have one instance until its second one comes (`docs/DESIGN_1R.md`, section 9).
 
 ## Composition of One Time Step
 

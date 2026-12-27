@@ -1,11 +1,14 @@
 -- What the interfaces say about f64 numbers, and how a cell of f64 numbers is an exact state.
-from Prim.Native.Nat use ◌<◌ as ◌<ℕ◌, ◌^◌
-pub from std.Bool use true
+from Prim.Native.Nat use suc, zero, ◌*◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+pub from std.Bool use Bool, false, true
 pub from std.Path use ◌≡◌
 pub from Rattle.blocks1d_lanes.specs use EachSize, Float, LaneHolds, LaneIs, List, Size, at, larger_ieee, real, ℕ, ℝ
-pub from Rattle.blocks1d_simd.specs use abs_ieee, mul_ieee, rusanov_ieee
+pub from Rattle.blocks1d_simd.specs use abs_ieee, mul_ieee, rusanov_ieee, sub_ieee
 pub from Rattle.blocks_interfaces.specs.Exact.Sum use State
 pub from Rattle.blocks_interfaces.specs.Exact.Contracts use FaceOf, FluxContract, FluxOf, ModelContract, RateOf, WaveContract
+pub from Rattle.blocks1d_core.specs use AllGood, EachIs, add_ieee, row, zero_f
+pub from std.Option use Option, none, some
+pub from Rattle.blocks_interfaces.specs.Exact.Mesh use BoundaryContract, MeshContract, Shape, SidesCount
 
 -- The exact state of a cell of f64 numbers, and the exact area of a face
 abbrev pub exact : List Float → State
@@ -14,3 +17,49 @@ exact u k = real (at u k)
 -- An oriented area with d components, each one between -1 and 1
 abbrev pub AreaOk : ℕ → List Float → Type 0
 AreaOk d a = EachSize 1 d a
+
+-- ---- Mesh and boundary
+
+-- 2^60, 2^62, 2^64, …: the size of a sum of j fluxes
+unfoldable pub grow : ℕ → ℕ
+grow zero = 2 ^ 60
+grow (suc j) = 4 * grow j
+
+unfoldable pub signed_ieee : Bool → (sum x : Float) → Float
+signed_ieee true sum x = add_ieee sum x
+signed_ieee false sum x = sub_ieee sum x
+
+-- What leaves the first j sides of cell c, component k, added in the order of the sides, from 0. The cells of g are the faces.
+unfoldable pub leaves_ieee : (face_at : ℕ → ℕ) → (away : ℕ → Bool) → (g : List (List Float)) → (k j : ℕ) → Float
+leaves_ieee face_at away g k zero = zero_f
+leaves_ieee face_at away g k (suc j) = signed_ieee (away j) (leaves_ieee face_at away g k j) (at (row g (face_at j)) k)
+
+-- The f64 state on the other side of face f: the neighbour, or the outside
+unfoldable pub other_cell : (outside : List Float) → List (List Float) → Option ℕ → List Float
+other_cell outside u none = outside
+other_cell outside u (some c) = row u c
+
+-- The parts of a mesh, as functions
+abbrev pub cells_of : Shape → ℕ
+cells_of s = s.cells
+
+abbrev pub faces_of : Shape → ℕ
+faces_of s = s.faces
+
+abbrev pub sides_of : Shape → ℕ
+sides_of s = s.sides
+
+abbrev pub owner_of : Shape → ℕ → ℕ
+owner_of s = s.owner
+
+abbrev pub neighbor_of : Shape → ℕ → Option ℕ
+neighbor_of s = s.neighbor
+
+abbrev pub area_of : Shape → ℕ → State
+area_of s = s.area
+
+abbrev pub face_at_of : Shape → ℕ → ℕ → ℕ
+face_at_of s = s.face_at
+
+abbrev pub away_of : Shape → ℕ → ℕ → Bool
+away_of s = s.away

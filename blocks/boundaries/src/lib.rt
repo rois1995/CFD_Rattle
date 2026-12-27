@@ -1,0 +1,49 @@
+//! Phase 1R: what is outside a mesh, and first-order states at the faces.
+//! A ring has no boundary face, so any boundary works with it (periodic is a property of the mesh).
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_interfaces::{Boundary, Flux, Keeps, Mesh, Pair, Traces};
+
+/// Free outflow: outside is as inside.
+#[derive(Clone, Copy)]
+pub struct Outflow {}
+
+impl<const C: usize, const D: usize> Boundary<C, D> for Outflow {
+    ghost outside = { λ _ a u. u };
+    ghost outside_ieee = { λ _ a u. u };
+
+    #[total]
+    fn outside(&self, a: &[f64; D], u: &[f64; C]) -> [f64; C] {
+        *u
+    }
+}
+
+impl<const C: usize, const D: usize, F: Flux<C, D>> Keeps<C, D, F> for Outflow {}
+
+/// First order: the state at a face is the state of the cell on that side.
+#[derive(Clone, Copy)]
+pub struct Constant<E> {
+    pub edge: E,
+}
+
+impl<const C: usize, const D: usize, G: Mesh<D>, E: Boundary<C, D>> Traces<C, D, G> for Constant<E> {
+    ghost left_ieee = { λ it mesh u f. specs.row u (specs.owner_of (G-Mesh.shape mesh) f) };
+    ghost right_ieee = {
+        λ it mesh u f.
+          specs.other_cell
+            (E-Boundary.outside_ieee it.edge (G-Mesh.area_ieee mesh f) (specs.row u (specs.owner_of (G-Mesh.shape mesh) f)))
+            u (specs.neighbor_of (G-Mesh.shape mesh) f)
+    };
+
+    #[total]
+    fn pair(&self, mesh: &G, u: &[[f64; C]], f: usize) -> Pair<C> {
+        let left = u[mesh.owner(f)];
+        let right = match mesh.neighbor(f) {
+            Some(c) => u[c],
+            None => self.edge.outside(&mesh.area(f), &left),
+        };
+        Pair { left, right }
+    }
+}
