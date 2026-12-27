@@ -155,8 +155,50 @@ Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - w
 
 **The part `keep`.** Burgers: `0`; its goal set is a little larger than `K`. Gas: `1/2`; its goal set is `K` itself. The price: with `keep = 1/2` the gas takes at most half of the step that the exact theorem allows. With the 2 equal sides of a line, this is `dt / dx * speed <= 1/2`. The test on the areas is a second price: it limits `dt` also when the speed is zero (on a line: `dt <= 2 * m`).
 
-**What is used again from `P1-6` and `P1-7`:** the bounds of the number formulas (`gas_near`, `burgers_near` in `blocks1d/bounds`) and the constants of the table (`gas_size`, `gas_ratio`, `gas_error`, `burgers_size`, `burgers_ratio`, `burgers_error`). Some lemmas on the wave speed of the gas are private there; `models/gas/specs/Lemmas/Wave.antt` holds a copy. **What is new:** the law of Rusanov for every model (`P1-7` had it for each lane block), the step on every mesh, the test before the step, the landing in `K`. The bounds of the step in `P1-6` and `P1-7` are only for equal cells on a line; they are not used.
+**What is used again from `P1-6` and `P1-7`:** the bounds of the number formulas (`gas_near`, `burgers_near` in `blocks1d/bounds`) and the constants of the table (`gas_size`, `gas_ratio`, `gas_error`, `burgers_size`, `burgers_ratio`, `burgers_error`). Some lemmas on the wave speed of the gas are private there; `models/gas/specs/Lemmas/Wave.antt` holds a copy. **What is new:** the law of Rusanov for every model (`P1-7` had it for each lane block), the step on every mesh, the test before the step, the landing in the goal set. The bounds of the step in `P1-6` and `P1-7` are only for equal cells on a line; they are not used.
 
 **`CFD_Lean`.** Its contracts are about exact numbers. For rounding it has `CFDLean/Exec/FV/Contracts/APriori.lean`: bounds for one kernel (periodic Burgers, first order, forward Euler), computed step after step in its executed order. This is left out: here the bound must hold for every flux and mesh, so it is a law of the block (`NearModel`, `NearFlux`, `NearMesh`).
 
 **New traits in `blocks/interfaces`:** `NearModel`, `NearFlux`, `NearMesh`, and `FirstOrder` (the states at a face are the two cells). A block without them still works in the solver; it only does not get the theorem on `f64` numbers.
+
+## 12. What `R1-5` Fixes of This Plan
+
+**HLL, once for every model.** HLL needs more than a wave speed. It needs the slowest and the fastest signal of a state through an oriented area (`Signals`), and one new law of the model (`FanContract`):
+- `fan`: for all `sl <= 0 <= sr` that are not inside the signals of the two states, `(sr r - f(r)) + (f(l) - sl l)` is in the cone of `sr - sl`. This is `sr - sl` times the mean state between the two waves. So the signals must bound the wave speeds of both states.
+- `high` and `low`: the same for one state, with the part `1 - central`. With `central = 1` they say nothing.
+
+From this law, `hll_contract` gives the law of a flux (`FluxContract`) with the rate `central * max(-sl, sr)`. The proof names no model.
+
+**No division by zero.** In real numbers the right end of the fan is at least `2^-900`, so the fan is never empty. If the left end is `0`, the exact face is the flux of the left state; the `f64` code takes the same. If the right end is `0` in HLL and the left end is not, the exact face here is not the flux of the right state but a mean with a very small part (about `2^-900`) of the rest. The law holds in all cases, without the axiom of the excluded middle.
+
+**MUSCL: states from a slope.** The mesh says which sides are opposite (`Pairs`): side `2 d` is ahead of the cell in direction `d`, side `2 d + 1` is behind it. So the same code works for a line and, later, for a Cartesian mesh in two dimensions. A limiter (`Slope`; minmod also has the law `Limited`) gives one number `s` for each component; the two states of a pair are `u + s` and `u - s`.
+
+**The law of `CFD_Lean`, field by field** (`Contracts/Blocks/HO/Interfaces.lean`):
+
+| Field | Here |
+|---|---|
+| `weights_nonneg`, `weights_sum` | changed: the weight of each state is fixed. With one pair it is `1/2`. With more pairs, pair `d` has the part `part c d` of the measure, and each of its two states has half of it; the parts add up to the measure (`parts`). |
+| `mean` | followed, and true by construction: `(u + s) + (u - s) = 2 u` for every limiter |
+| `samples_mem` | followed (`in_K` of `SecondStep`). For limits on one component it is a theorem (`between`). `K` of Burgers is a pair of limits on component 0, so for Burgers `between` gives it. For the gas it is the run-time test of the states at the faces (`fluxes`, `R1-2`) |
+| `selected` | followed: it is the lemma `sides_are`; the states at a face are those of its two cells, on the correct side |
+| `count_pos`, `multipliers_nonneg` | left out: each face has one point with the weight 1 |
+| `auxiliary_nonneg`, `same_multiplier` | changed: there is one transfer inside the cell for each pair, through the area of the pair, with the same flux as at the faces |
+| `zero_weight` | left out: no weight is zero |
+| `closed` | changed: the two areas of a pair are opposite (`opposite`). This is stronger than the closed cell of the mesh law; triangles do not have it |
+
+This table takes the place of the rows of section 3 that say `R1-5`.
+
+**The theorem** (`second_stays`): if both states of each pair are in `K`, the new cell is in `K`. Then `any_method_stays` gives it for each time method with the law of `R1-3`.
+
+**The largest step.** For each side: `2 * dt * (rate of its face + rate between the two states of the cell) <= part of the measure`. On a line, with a speed `S` that bounds all these waves:
+
+| | first order | with slopes |
+|---|---|---|
+| gas (`central = 1/2`), Rusanov or HLL | `dt / dx * S <= 1` | `dt / dx * S <= 1/2` |
+| Burgers (`central = 1`), Rusanov or HLL | `dt / dx * S <= 1/2` | `dt / dx * S <= 1/4` |
+
+The numbers come from the condition above, with the rate `central * S` for each face and for the flux inside the cell. So the slopes cost half of the step. This is the price of the theorem; a run can be stable with more.
+
+**The factors of a slope.** For cells of different widths the two differences are multiplied by `2 w / (w + w_next)`. The law of minmod needs factors between `0` and `2`. The `f64` factors are proved to be there (`factor_two`): the smallest width, `2^-10`, is larger than the rounding.
+
+**What is not here.** The law `NearFlux` for HLL and a bound of the rounding with slopes. So the landing of the `f64` cells in `K` (`R1-4`) is proved for Rusanov, first order, forward Euler only. For all other combinations the program must test each cell (`all_ok`): a test at run time, not a proof.
