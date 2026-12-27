@@ -169,7 +169,7 @@ Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - w
 
 From this law, `hll_contract` gives the law of a flux (`FluxContract`) with the rate `central * max(-sl, sr)`. The proof names no model.
 
-**No division by zero.** In real numbers the right end of the fan is at least `2^-900`, so the fan is never empty. If the left end is `0`, the exact face is the flux of the left state; the `f64` code takes the same. If the right end is `0` in HLL and the left end is not, the exact face here is not the flux of the right state but a mean with a very small part (about `2^-900`) of the rest. The law holds in all cases, without the axiom of the excluded middle.
+**No division by zero.** In real numbers the right end of the fan is at least `2^-900`, so the fan is never empty. If the left end is `0`, the exact face is the flux of the left state; the `f64` formula gives the same up to rounding (and exactly this flux if both ends are `0`). If the right end is `0` in HLL and the left end is not, the exact face here is not the flux of the right state but a mean with a very small part (about `2^-900`) of the rest. The law holds in all cases, without the axiom of the excluded middle.
 
 **MUSCL: states from a slope.** The mesh says which sides are opposite (`Pairs`): side `2 d` is ahead of the cell in direction `d`, side `2 d + 1` is behind it. So the same code works for a line and, later, for a Cartesian mesh in two dimensions. A limiter (`Slope`; minmod also has the law `Limited`) gives one number `s` for each component; the two states of a pair are `u + s` and `u - s`.
 
@@ -180,7 +180,7 @@ From this law, `hll_contract` gives the law of a flux (`FluxContract`) with the 
 | `weights_nonneg`, `weights_sum` | changed: the weight of each state is fixed. With one pair it is `1/2`. With more pairs, pair `d` has the part `part c d` of the measure, and each of its two states has half of it; the parts add up to the measure (`parts`). |
 | `mean` | followed, and true by construction: `(u + s) + (u - s) = 2 u` for every limiter |
 | `samples_mem` | followed (`in_K` of `SecondStep`). For limits on one component it is a theorem (`between`). `K` of Burgers is a pair of limits on component 0, so for Burgers `between` gives it. For the gas it is the run-time test of the states at the faces (`fluxes`, `R1-2`) |
-| `selected` | followed: it is the lemma `sides_are`; the states at a face are those of its two cells, on the correct side |
+| `selected` | followed: it is the lemma `sides_are` (`theory/specs/Exact/Second.antt`); the states at a face are those of its two cells, on the correct side |
 | `count_pos`, `multipliers_nonneg` | left out: each face has one point with the weight 1 |
 | `auxiliary_nonneg`, `same_multiplier` | changed: there is one transfer inside the cell for each pair, through the area of the pair, with the same flux as at the faces |
 | `zero_weight` | left out: no weight is zero |
