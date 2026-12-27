@@ -122,3 +122,9 @@ Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - w
 - **Lanes from the start.** The solver takes `W` faces at a time, for every `W`; so `R1-6` has no second solver to write.
 - **The update formula is a part of the mesh** (`new_ieee`), because `CFD_Lean` uses different formulas in 1D and 2D and the bits must agree.
 - **One instance now, a second one later.** `Mesh`, `Boundary` and `Traces` have one instance each in `blocks/` after `R1-2`. The owner asks for the general contracts now. The second instances: MUSCL (`R1-5`), the 2D mesh (`A2-1`), a physical boundary in 2D (`A2-3`).
+
+## 10. What `R1-3` Fixes of This Plan
+
+- **Two forms of the theorem.** `step_stays` uses the law of the flux. `step_part` asks only for facts about the faces of one step, and it tells how much of the old cell stays (`keep`). `R1-4` needs the second form: there the speed of a face is the `f64` speed.
+- **The theorems are laws of a trait** (`ExactScheme` in `blocks/theory`), with one `impl` for all blocks. A new model, flux, mesh, boundary or method gets them with no new proof.
+- **`Method` has two kinds of weights:** the exact ones, with the law `TimeContract`, and the `f64` ones, with the law `near`. They differ for SSP-RK3 (`1/3`, `2/3`).
