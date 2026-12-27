@@ -202,3 +202,21 @@ The numbers come from the condition above, with the rate `central * S` for each 
 **The factors of a slope.** For cells of different widths the two differences are multiplied by `2 w / (w + w_next)`. The law of minmod needs factors between `0` and `2`. The `f64` factors are proved to be there (`factor_two`): the smallest width, `2^-10`, is larger than the rounding.
 
 **What is not here.** The law `NearFlux` for HLL and a bound of the rounding with slopes. So the landing of the `f64` cells in `K` (`R1-4`) is proved for Rusanov, first order, forward Euler only. For all other combinations the program must test each cell (`all_ok`): a test at run time, not a proof.
+
+
+## 13. What `R1-6` Fixes of This Plan
+
+**One text for every number of lanes.** A model has one `impl ModelCode`, a flux one `impl FluxCode`, and the solver one text; `W` is a parameter. `W = 1` with `V = f64` is the scalar code. In `blocks1d/` the scalar solver and the solver with lanes are two texts with two proofs.
+
+| Theorem | Milestone | Does it name lanes? |
+|---|---|---|
+| laws of the models and of the fluxes (`ModelContract`, `WaveContract`, `FluxContract`, `FanContract`) | `R1-1`, `R1-5` | no: exact numbers |
+| the new cell is in `K`, totals, constant states, second order | `R1-3`, `R1-5` | no: exact numbers |
+| the contract of the solver (`step`): the `f64` formulas | `R1-2` | the function is for every `W`; the contract does not name `W` |
+| rounding, totals and landing of one step (`safe_step`) | `R1-4` | the function is for every `W`; the contract does not name `W` |
+
+So positivity and bounds hold with lanes without a new proof.
+
+**The new theorem** (`step_twice`, in `blocks/lanes`): two steps from the same cells, with `W` and with `X` lanes, give equal numbers if both pass their tests. The reason is short: the contract of `step` gives one number for each place, and this number does not depend on `W`.
+
+**What stays scalar.** The solver uses lanes for the test of the cells and for the faces. The states at the faces (`Traces`) and the update of the cells (`advance`) work on one cell at a time.
