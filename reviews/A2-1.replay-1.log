@@ -1,0 +1,44 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (32 files)
+CONTRACTS_AND_SPECS_OK=PASS (63 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/plane_run:blocks_plane_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/plane_run:blocks_plane_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/plane_run:blocks_plane_run (2 packages loaded, 217 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/plane_run:blocks_plane_run up-to-date:
+  bazel-bin/blocks/programs/plane_run/blocks_plane_run
+INFO: Elapsed time: 0.687s, Critical Path: 0.09s
+INFO: 1 process: 189 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/plane_run:blocks_plane_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=1403164
+NEGATIVE_TEST[meshes/grid:blocks_grid.bad_owner]=PASS (rc=1, proof impl<O: Order> Mesh<2> for Grid<O> {, meshes/grid/bad_owner/lib.rt:119-235)
+error: `impl-Mesh-2-for-Grid-O-owner` has goals that its tactic doesn't prove
+   --> blocks/meshes/grid/bad_owner/lib.rt:171:5
+found 1 error
+NEGATIVE_TEST[meshes/grid:blocks_grid.bad_turn]=PASS (rc=1, proof impl<O: Order> Mesh<2> for Grid<O> {, meshes/grid/bad_turn/lib.rt:119-235)
+error: `impl-Mesh-2-for-Grid-O-area` has goals that its tactic doesn't prove
+   --> blocks/meshes/grid/bad_turn/lib.rt:199:5
+found 1 error
+NEGATIVE_TEST[rates:blocks_rates.bad_most]=PASS (rc=1, proof impl-Pace-D-G-for-CellRates-pace-loop-c-preserved, rates/proofs/Lib.antt:117-131)
+error: as printed, the two types first differ where one has `of_bits binary64 4607182418800017408` (expected), at the start, and the other has `known.cell_rate-rate.result` (found)
+   --> blocks/rates/proofs/Lib.antt:128:33
+found 1 error
+NEGATIVE_TEST[models/burgers2:blocks_burgers2.bad_test]=PASS (rc=1, proof impl-ModelCode-1-2-W-V-for-Burgers2-tests-returns, models/burgers2/proofs/Lib.antt:27-44)
+error: as printed, the two types differ only where one has `known.args.self.now.low` (expected), right after `le`, and the other has `(of_bits binary64 13875590451928498176)` (found)
+  --> blocks/models/burgers2/proofs/Lib.antt:41:47
+found 1 error
+S1_DISK: free_4tb_start=38825783296 free_4tb_end=38825783296 free_ssd_start=55246778368 free_ssd_end=55246643200
+S1_STATUS[A2-1]=PASS
+Build completed successfully (11332 jobs).
+before 1.000000
+boundary 0.000000
+after 1.000000
+steps 20 time 1.250000000000e-1
+TABLES_EQUAL_CFD_LEAN=PASS (2 tables, 512 values)
+BLOCKS_TABLES_STATUS[A2-1]=PASS
