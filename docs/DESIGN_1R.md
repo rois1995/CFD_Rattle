@@ -116,7 +116,7 @@ Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - w
 
 ## 9. What `R1-2` Fixes of This Plan
 
-- **Periodic is a property of the mesh**, not a boundary: a ring has no boundary face. So `boundaries/` holds only free outflow (Phase 2A: wall).
+- **Periodic is a property of the mesh**, not a boundary: a ring has no boundary face. So the only boundary block in `boundaries/` is free outflow (Phase 2A: wall).
 - **Reconstruction and boundary meet in one trait, `Traces`:** from the cells to the two states at a face. `Constant<E>` is the first-order one, for every boundary `E`; it lives in `boundaries/`, because at first order the boundary does all the work. `reconstructions/` starts with MUSCL. MUSCL (`R1-5`) is another instance, so the solver does not change.
 - **The sum of the sides.** The solver adds the fluxes of the sides of one cell, in the order of the mesh, from `0`. The law `SidesCount` says that this is the owner/neighbour sum over all faces.
 - **Lanes from the start.** The solver takes `W` faces at a time, for every `W`; so `R1-6` has no second solver to write.
