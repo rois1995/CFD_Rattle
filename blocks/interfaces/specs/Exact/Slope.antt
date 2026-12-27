@@ -1,0 +1,13 @@
+-- The law of a limiter: half of the slope of a cell, in real numbers.
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use ◌+◌, ◌-◌, ◌≤◌
+from Rattle.blocks_interfaces.specs.Exact.Pairs use UpToTwo
+
+-- `shift back fwd a b c` is what a cell with value b, between a (behind) and c (ahead), adds ahead and takes away behind.
+-- `back` and `fwd` are the factors of the two differences. The two values stay between the limits of a, b and c.
+pub record SlopeContract (shift : (back fwd a b c : ℝ) → ℝ) : Type 1 where
+  pub inside : (back fwd a b c lo hi : ℝ) → UpToTwo back → UpToTwo fwd → (lo ≤ a) × (a ≤ hi) → (lo ≤ b) × (b ≤ hi) → (lo ≤ c) × (c ≤ hi)
+      → ((lo ≤ b + shift back fwd a b c) × (b + shift back fwd a b c ≤ hi))
+        × ((lo ≤ b - shift back fwd a b c) × (b - shift back fwd a b c ≤ hi))

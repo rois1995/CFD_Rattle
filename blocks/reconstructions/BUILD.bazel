@@ -1,0 +1,64 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_reconstructions",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_reconstructions.bad_shift",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Shift.antt",
+        "proofs/States.antt",
+    ],
+    root = "bad_shift/lib.rt",
+    specs = [
+        "specs/Exact.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Next.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_shift/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_reconstructions.bad_side",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Shift.antt",
+        "proofs/States.antt",
+    ],
+    root = "bad_side/lib.rt",
+    specs = [
+        "specs/Exact.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Next.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_side/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)

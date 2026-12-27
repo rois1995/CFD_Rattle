@@ -1,0 +1,112 @@
+-- The code of HLL gives the f64 formula in every lane.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌^◌
+from RattleLanguage.Target use address_space
+from std.List use List
+from std.Path use ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of, sized_of
+from Rattle.blocks1d_hll.specs.Lemmas.Ends use flip, left_side, max_sized, right_side, zero_in
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use set_lane
+from Rattle.blocks_hll.crate.needs {𝓁} use
+    impl-FluxCode-C-D-W-V-for-Hll-M-faces-hll_lanes-flux-requires-goal,
+    impl-FluxCode-C-D-W-V-for-Hll-M-faces-loop-c-preserved-goal, impl-FluxCode-C-D-W-V-for-Hll-M-faces-returns-goal
+from Rattle.blocks_hll.specs use Float, Size, at, hll_ieee, left_end, max_ieee, min_ieee, neg_ieee, not_less, real, right_end, zero_f, zero_r
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+greater_in : (a b : Float) → Size (2 ^ 42) a → Size (2 ^ 42) b → Size (2 ^ 42) (max_ieee a b)
+greater_in a b a_in b_in = size_of _ _ (max_sized (2 ^ 42) a b (sized_of _ _ a_in) (sized_of _ _ b_in))
+
+lesser_in : (a b : Float) → Size (2 ^ 42) a → Size (2 ^ 42) b → Size (2 ^ 42) (min_ieee a b)
+lesser_in a b a_in b_in = flip _ _ (greater_in _ _ (flip _ _ a_in) (flip _ _ b_in))
+
+zero_size : Size (2 ^ 42) zero_f
+zero_size = size_of _ _ zero_in
+
+-- The two ends of the fan in lane k
+ends_in : (sl sr a b c d : Float) → Size (2 ^ 42) a → Size (2 ^ 42) b → Size (2 ^ 42) c → Size (2 ^ 42) d
+    → sl ≡ left_end a b → sr ≡ right_end c d
+    → (Size (2 ^ 42) sl × not_less zero_r (real sl)) × (Size (2 ^ 42) sr × not_less (real sr) zero_r)
+ends_in sl sr a b c d a_in b_in c_in d_in l_is r_is =
+    let least = lesser_in a b a_in b_in in
+    let most = greater_in c d c_in d_in in
+    ( subst (λ z. Size (2 ^ 42) z × not_less zero_r (real z)) (sym l_is) (lesser_in _ _ zero_size least, left_side _ least),
+      subst (λ z. Size (2 ^ 42) z × not_less (real z) zero_r) (sym r_is) (greater_in _ _ zero_size most, right_side _ most) )
+
+ends_sl : (zero a b m r x y : Float) → zero ≡ zero_f → m ≡ min_ieee a b → r ≡ min_ieee zero m → a ≡ x → b ≡ y → r ≡ left_end x y
+ends_sl _ _ _ _ _ _ _ z_is m_is r_is a_is b_is = r_is ∙ ap₂ min_ieee z_is (m_is ∙ ap₂ min_ieee a_is b_is)
+
+ends_sr : (zero a b m r x y : Float) → zero ≡ zero_f → m ≡ max_ieee a b → r ≡ max_ieee zero m → a ≡ x → b ≡ y → r ≡ right_end x y
+ends_sr _ _ _ _ _ _ _ z_is m_is r_is a_is b_is = r_is ∙ ap₂ max_ieee z_is (m_is ∙ ap₂ max_ieee a_is b_is)
+
+size_as : {x y : Float} → Size (2 ^ 42) x × (x ≡ y) → Size (2 ^ 42) y
+size_as (small, is) = subst (Size (2 ^ 42)) is small
+
+face_same : (sl sl' sr sr' f f' g g' l l' r r' : Float) → sl ≡ sl' → sr ≡ sr' → f ≡ f' → g ≡ g' → l ≡ l' → r ≡ r'
+    → hll_ieee sl sr f g l r ≡ hll_ieee sl' sr' f' g' l' r'
+face_same sl sl' sr sr' f f' g g' l l' r r' a b c d e h =
+    ap₂ (λ x y. hll_ieee x y f g l r) a b ∙ ap₂ (λ x y. hll_ieee sl' sr' x y l r) c d ∙ ap₂ (λ x y. hll_ieee sl' sr' f' g' x y) e h
+
+pub impl-FluxCode-C-D-W-V-for-Hll-M-faces-hll_lanes-flux-requires : impl-FluxCode-C-D-W-V-for-Hll-M-faces-hll_lanes-flux-requires-goal
+impl-FluxCode-C-D-W-V-for-Hll-M-faces-hll_lanes-flux-requires generics known k lt =
+    let c = known.loop-c.c in
+    let c_in = known.loop-c-test.is in
+    let (s, p, q, s_in, s_is, p_good, p_is, q_good, q_is) = known.requires k lt in
+    let (p_flux, _, _) = known.cells-p.ensures.value k s p lt s_in s_is p_good p_is in
+    let (q_flux, _, _) = known.cells-q.ensures.value k s q lt s_in s_is q_good q_is in
+    let (x_slow, x_fast) = known.ends-x.ensures.value k s p lt s_in s_is p_good p_is in
+    let (y_slow, y_fast) = known.ends-y.ensures.value k s q lt s_in s_is q_good q_is in
+    let small = generics.M-Model.small known.args.self.now.model in
+    let zero_is = known.all-zero.ensures.value k lt in
+    let sl_is = ends_sl _ _ _ _ _ _ _ zero_is (known.lesser_of.ensures.value k lt) (known.lesser_of-sl.ensures.value k lt) x_slow.1 y_slow.1 in
+    let sr_is = ends_sr _ _ _ _ _ _ _ zero_is (known.greater_of.ensures.value k lt) (known.greater_of-sr.ensures.value k lt) x_fast.1 y_fast.1 in
+    let (sl_in, sr_in) = ends_in _ _ _ _ _ _ (size_as x_slow) (size_as y_slow) (size_as x_fast) (size_as y_fast) sl_is sr_is in
+    ( sl_in, sr_in, (p_flux c _ c_in known.element-p-flux.is).0, (q_flux c _ c_in known.element-q-flux.is).0,
+      subst (Size 1024) (sym (p_is c _ c_in known.element-l.is)) (small p p_good c c_in),
+      subst (Size 1024) (sym (q_is c _ c_in known.element-r.is)) (small q q_good c c_in) )
+
+pub impl-FluxCode-C-D-W-V-for-Hll-M-faces-loop-c-preserved : impl-FluxCode-C-D-W-V-for-Hll-M-faces-loop-c-preserved-goal
+impl-FluxCode-C-D-W-V-for-Hll-M-faces-loop-c-preserved generics known =
+    let c = known.loop-c.c in
+    let c_in = known.loop-c-test.is in
+    let next_c = count_up c generics.C (address_space known.target) c_in known.ranges.generics-C in
+    ( omega (next_c, c_in),
+      λ k s p q lt s_in s_is p_good p_is q_good q_is j x j_in seen.
+        let (p_flux, _, _) = known.cells-p.ensures.value k s p lt s_in s_is p_good p_is in
+        let (q_flux, _, _) = known.cells-q.ensures.value k s q lt s_in s_is q_good q_is in
+        let (x_slow, x_fast) = known.ends-x.ensures.value k s p lt s_in s_is p_good p_is in
+        let (y_slow, y_fast) = known.ends-y.ensures.value k s q lt s_in s_is q_good q_is in
+        let (made_in, made_is) = known.hll_lanes-flux.ensures.value k lt in
+        let zero_is = known.all-zero.ensures.value k lt in
+        let sl_is = ends_sl _ _ _ _ _ _ _ zero_is (known.lesser_of.ensures.value k lt) (known.lesser_of-sl.ensures.value k lt) x_slow.1 y_slow.1 in
+        let sr_is = ends_sr _ _ _ _ _ _ _ zero_is (known.greater_of.ensures.value k lt) (known.greater_of-sr.ensures.value k lt) x_fast.1 y_fast.1 in
+        set_lane
+          (λ d y. Size (2 ^ 60) (generics.V-Lanes.lane y k) × (generics.V-Lanes.lane y k ≡ formula s p q d))
+          known.loop-c.flux c known.hll_lanes-flux.result
+          ( made_in,
+            made_is ∙ face_same _ _ _ _ _ _ _ _ _ _ _ _ sl_is sr_is (p_flux c _ c_in known.element-p-flux.is).1 (q_flux c _ c_in known.element-q-flux.is).1
+              (p_is c _ c_in known.element-l.is) (q_is c _ c_in known.element-r.is) )
+          (known.loop-c.invariant.1 k s p q lt s_in s_is p_good p_is q_good q_is) j x (omega (j_in, next_c)) seen )
+  where
+    formula : (s p q : List Float) → ℕ → Float
+    formula s p q d =
+        let it = known.args.self.now.model in
+        hll_ieee (left_end (generics.M-Signals.slow_ieee it s p) (generics.M-Signals.slow_ieee it s q))
+          (right_end (generics.M-Signals.fast_ieee it s p) (generics.M-Signals.fast_ieee it s q))
+          (generics.M-Model.flux_ieee it s p d) (generics.M-Model.flux_ieee it s q d) (at p d) (at q d)
+
+pub impl-FluxCode-C-D-W-V-for-Hll-M-faces-returns : impl-FluxCode-C-D-W-V-for-Hll-M-faces-returns-goal
+impl-FluxCode-C-D-W-V-for-Hll-M-faces-returns generics known k s p q lt s_in s_is p_good p_is q_good q_is =
+    let end_c : known.loop-c.c ≡ generics.C = omega (known.loop-c.invariant.0, known.loop-c-test.is) in
+    let (x_slow, x_fast) = known.ends-x.ensures.value k s p lt s_in s_is p_good p_is in
+    let (y_slow, y_fast) = known.ends-y.ensures.value k s q lt s_in s_is q_good q_is in
+    let zero_is = known.all-zero.ensures.value k lt in
+    let sl_is = ends_sl _ _ _ _ _ _ _ zero_is (known.lesser_of.ensures.value k lt) (known.lesser_of-sl.ensures.value k lt) x_slow.1 y_slow.1 in
+    let sr_is = ends_sr _ _ _ _ _ _ _ zero_is (known.greater_of.ensures.value k lt) (known.greater_of-sr.ensures.value k lt) x_fast.1 y_fast.1 in
+    let (sl_in, sr_in) = ends_in _ _ _ _ _ _ (size_as x_slow) (size_as y_slow) (size_as x_fast) (size_as y_fast) sl_is sr_is in
+    let speed_is = known.greater_of-2.ensures.value k lt ∙ ap₂ max_ieee (known.flip.ensures.value k lt) refl in
+    let small = size_of (2 ^ 42) _ (max_sized (2 ^ 42) _ _ (sized_of (2 ^ 42) _ (flip _ _ sl_in.0)) (sized_of (2 ^ 42) _ sr_in.0)) in
+    ( λ j x j_in seen. known.loop-c.invariant.1 k s p q lt s_in s_is p_good p_is q_good q_is j x (omega (j_in, end_c)) seen,
+      subst (Size (2 ^ 42)) (sym speed_is) small,
+      speed_is ∙ ap₂ (λ a b. max_ieee (neg_ieee a) b) sl_is sr_is )

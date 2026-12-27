@@ -8,7 +8,7 @@ from std.Path use ap, refl, ◌≡◌
 from Rattle.blocks_boundaries.types use Constant, Outflow
 from Rattle.blocks_interfaces.crate.declarations {𝓁} use Boundary-Members, Flux-Members, Mesh-Members
 from Rattle.blocks_interfaces.specs.Blocks use other_cell
-from Rattle.blocks_interfaces.specs use BoundaryContract, neighbor_of, owner_of, row, Float, State, exact
+from Rattle.blocks_interfaces.specs use BoundaryContract, EachSize, neighbor_of, owner_of, row, Float, State, exact
 
 pub impl-Boundary-C-D-for-Outflow-outside_is : (C D : ℕ) (it : Outflow) (a u : List Float) → exact u ≡ exact u
 impl-Boundary-C-D-for-Outflow-outside_is C D it a u = refl
@@ -16,6 +16,9 @@ impl-Boundary-C-D-for-Outflow-outside_is C D it a u = refl
 pub impl-Keeps-C-D-F-for-Outflow-in_K : (C D : ℕ) (F : Type 0) (F-Flux : Flux-Members F C D) (it : Outflow) (flux : F) (area : ℕ → State)
     → BoundaryContract (F-Flux.safe flux) (λ f u. u)
 impl-Keeps-C-D-F-for-Outflow-in_K C D F F-Flux it flux area = record { in_K = λ f u u_in. u_in; }
+
+pub impl-SmallEdge-C-D-for-Outflow-small : (C D : ℕ) (it : Outflow) (a u : List Float) → EachSize 1024 C u → EachSize 1024 C u
+impl-SmallEdge-C-D-for-Outflow-small C D it a u small = small
 
 mod _ (C D : ℕ) (G : Type 0) (E : Type 0) (G-Mesh : Mesh-Members G D) (E-Boundary : Boundary-Members E C D) where
   pub impl-FirstOrder-C-D-G-for-Constant-E-left_is : (it : Constant E) (mesh : G) (u : List (List Float)) (f : ℕ)

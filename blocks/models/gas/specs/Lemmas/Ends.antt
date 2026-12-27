@@ -1,0 +1,31 @@
+-- The sizes of the f64 signals through an area.
+from Prim.Native.Nat use ◌^◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Solve.Rat use atom, follows, lin
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat
+from std.List use List
+from std.Path use subst, sym
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, Sized, add_sized, size_of, sub_sized, wider
+from Rattle.blocks1d_euler.specs use pressure_ieee, sound_ieee
+from Rattle.blocks1d_gas.specs use gas_fast, gas_good, gas_slow
+from Rattle.blocks1d_gas.specs.Lemmas.Sound use sound_pos, velocity_sized
+from Rattle.blocks1d_simd.specs use mul_ieee
+from Rattle.blocks_interfaces.specs use Size, at
+from Rattle.blocks_gas.specs.Lemmas.Line use area_small
+from Rattle.blocks_gas.specs.Lemmas.Wave use sound_steps
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub signals_small : (gamma a : Float) (u : List Float) → Size 1 a → gas_good gamma u
+    → Size (2 ^ 42) (mul_ieee a (gas_slow gamma u)) × Size (2 ^ 42) (mul_ieee a (gas_fast gamma u))
+signals_small gamma a u a_in (g_in, s_in) =
+    let u_in = velocity_sized (at u 0) (at u 1) (at u 2) s_in.0 in
+    let (c, c_is, ((_, c2), c1), _, _) = sound_steps gamma (at u 0) (at u 1) (at u 2) g_in s_in in
+    let c_in : Sized (sound_ieee gamma (at u 0) (pressure_ieee gamma (at u 0) (at u 1) (at u 2))) (nat (2 ^ 12)) =
+          ( (sound_pos gamma (at u 0) (at u 1) (at u 2) g_in s_in).0,
+            subst (λ z. Q.◌≤◌ (Q.neg (nat (2 ^ 12))) z) (sym c_is) (lin c1 (reify atom) unfold follows in tt),
+            subst (λ z. Q.◌≤◌ z (nat (2 ^ 12))) (sym c_is) c2 ) in
+    let bound : Bound (Q.◌+◌ (nat (2 ^ 11)) (nat (2 ^ 12))) = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    ( area_small _ _ a_in (size_of (2 ^ 30) _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (sub_sized _ _ _ _ bound u_in c_in))),
+      area_small _ _ a_in (size_of (2 ^ 30) _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (add_sized _ _ _ _ bound u_in c_in))) )

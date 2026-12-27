@@ -4,7 +4,7 @@
 #![targets("x86_64-linux")]
 #![total]
 
-use blocks_interfaces::{Boundary, FirstOrder, Flux, Keeps, Mesh, Pair, Traces};
+use blocks_interfaces::{Boundary, FirstOrder, Flux, Keeps, Mesh, Pair, SmallEdge, Traces};
 
 /// Free outflow: outside is as inside.
 #[derive(Clone, Copy)]
@@ -21,6 +21,8 @@ impl<const C: usize, const D: usize> Boundary<C, D> for Outflow {
 }
 
 impl<const C: usize, const D: usize, F: Flux<C, D>> Keeps<C, D, F> for Outflow {}
+
+impl<const C: usize, const D: usize> SmallEdge<C, D> for Outflow {}
 
 /// First order: the state at a face is the state of the cell on that side.
 #[derive(Clone, Copy)]

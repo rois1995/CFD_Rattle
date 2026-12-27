@@ -1,0 +1,54 @@
+-- Half of the slope of minmod: finite, and equal to the formula.
+from RattleGenerated.Prelude use ThisTarget
+mod Shift {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleIeee.Arithmetic as Ieee
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from std.Path use ap
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, half_sized, mul_sized, not_nan_T, size_of, sized_of, sub_sized, wider
+from Rattle.blocks1d_scheme.specs use half_f
+from Rattle.blocks_interfaces.specs use Size
+from Rattle.blocks_reconstructions.crate.needs {𝓁} use
+    impl-Slope-for-Minmod-shift-minmod_f64-requires-goal, impl-Slope-for-Minmod-shift-not_nan_mul-result-2-goal,
+    impl-Slope-for-Minmod-shift-not_nan_mul-result-goal, impl-Slope-for-Minmod-shift-returns-goal
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+gap : (x y : Float) → Size 1024 x → Size 1024 y → Sized (Ieee.sub binary64 x y) (nat (2 ^ 12))
+gap x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 x x_in) (sized_of 1024 y y_in))
+
+scaled : (f x y : Float) → Size 1024 f → Size 1024 x → Size 1024 y → Size (2 ^ 24) (Ieee.mul binary64 f (Ieee.sub binary64 x y))
+scaled f x y f_in x_in y_in =
+    size_of (2 ^ 24) _
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (mul_sized f _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (sized_of 1024 f f_in) (gap x y x_in y_in)))
+
+halved : (s : Float) → Size (2 ^ 26) s → Size (2 ^ 30) (Ieee.mul binary64 s half_f)
+halved s s_in =
+    size_of (2 ^ 30) _
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (mul_sized s half_f _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (sized_of (2 ^ 26) s s_in) half_sized))
+
+pub impl-Slope-for-Minmod-shift-not_nan_mul-result : impl-Slope-for-Minmod-shift-not_nan_mul-result-goal
+impl-Slope-for-Minmod-shift-not_nan_mul-result known =
+    let (back, _, a, b, _) = known.requires in not_nan_T _ (scaled _ _ _ back.0 b a).0
+
+pub impl-Slope-for-Minmod-shift-not_nan_mul-result-2 : impl-Slope-for-Minmod-shift-not_nan_mul-result-2-goal
+impl-Slope-for-Minmod-shift-not_nan_mul-result-2 known =
+    let (_, fwd, _, b, c) = known.requires in not_nan_T _ (scaled _ _ _ fwd.0 c b).0
+
+pub impl-Slope-for-Minmod-shift-minmod_f64-requires : impl-Slope-for-Minmod-shift-minmod_f64-requires-goal
+impl-Slope-for-Minmod-shift-minmod_f64-requires known =
+    let (back, fwd, a, b, c) = known.requires in (scaled _ _ _ back.0 b a, scaled _ _ _ fwd.0 c b)
+
+pub impl-Slope-for-Minmod-shift-returns : impl-Slope-for-Minmod-shift-returns-goal
+impl-Slope-for-Minmod-shift-returns known =
+    let (small, is) = known.minmod_f64.ensures.value in
+    (halved _ small, ap (λ z. Ieee.mul binary64 z half_f) is)

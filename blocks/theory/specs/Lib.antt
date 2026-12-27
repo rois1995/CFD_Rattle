@@ -4,10 +4,11 @@ from reals.Dedekind.Real use ℝ_field
 from reals.Field.CompleteField use 𝟘, ◌*◌, ◌-◌, ◌≤◌
 from std.Bool use false
 pub from std.Path use ◌≡◌
-pub from Rattle.blocks_interfaces.specs use FaceOf, RateOf, Shape, State, area_of, ℕ, ℝ
+pub from Rattle.blocks_interfaces.specs use Bool, FaceOf, RateOf, Shape, State, area_of, cells_of, real, ℕ, ℝ
 from Rattle.blocks_interfaces.specs.Exact.Sum use total
 from Rattle.blocks_theory.specs.Exact.Balance use no_cell
 pub from Rattle.blocks_theory.specs.Exact.Method use WholeStep, left_by
+pub from Rattle.blocks_theory.specs.Exact.Second use MethodOf, SecondStep, sample
 
 -- Every cell of the mesh is in K
 abbrev pub AllIn : (State → Type 0) → Shape → (ℕ → State) → Type 0
@@ -34,3 +35,7 @@ AllAre s u q = (c : ℕ) → c <ℕ s.cells → u c ≡ q
 -- Outside of every boundary face the state q gives q
 abbrev pub Same : Shape → (ℕ → State → State) → State → Type 1
 Same s outside q = (f : ℕ) → f <ℕ s.faces → outside f q ≡ q
+
+-- Component k of the state x is between lo and hi
+abbrev pub InLimits : (lo hi : ℝ) (k : ℕ) → State → Type 0
+InLimits lo hi k x = (lo ≤ x k) × (x k ≤ hi)

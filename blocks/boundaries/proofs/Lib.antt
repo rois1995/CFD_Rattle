@@ -2,7 +2,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 from std.Logic use inl, inr
-from std.Path use ap, ap₂, sym, ◌∙◌, ◌≡◌
+from std.Path use ap, ap₂, sym, ◌∙◌
 from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use row_seen
 from Rattle.blocks_boundaries.crate.needs {𝓁} use impl-Traces-C-D-G-for-Constant-E-pair-returns-goal
 from Rattle.blocks_interfaces.specs use owner_of, row

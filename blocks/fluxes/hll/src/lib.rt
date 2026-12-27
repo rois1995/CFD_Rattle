@@ -1,0 +1,65 @@
+//! Phase 1R: the HLL flux (Harten, Lax, van Leer), once for every model with signals and every number of lanes.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_lanes::{Choose, greater_of, hll_lanes, lesser_of};
+use blocks_interfaces::{Flux, FluxCode, Moved, Signals, SignalsCode};
+
+/// The flux in the fan between the slowest and the fastest signal of the two states. In real numbers the right end of the
+/// fan is at least 2^-900, so that the fan is never empty; the f64 code takes the flux of the left state there.
+#[derive(Clone, Copy)]
+pub struct Hll<M> {
+    pub model: M,
+}
+
+impl<const C: usize, const D: usize, M: Signals<C, D>> Flux<C, D> for Hll<M> {
+    ghost valid = { λ it. M-Model.valid it.model };
+    ghost safe = { λ it u. M-Model.safe it.model u };
+    ghost cone = { λ it r x. M-Model.cone it.model r x };
+    ghost flux = { λ it a u h k. M-Model.flux it.model a u h k };
+    ghost face = {
+        λ it a l r hl hr k. specs.hll_face (M-Model.flux it.model) (M-Signals.slow it.model) (M-Signals.fast it.model) a l r hl hr k
+    };
+    ghost rate = {
+        λ it a l r hl hr. specs.hll_rate (M-Model.central it.model) (M-Signals.slow it.model) (M-Signals.fast it.model) a l r hl hr
+    };
+    ghost central = { λ it. M-Model.central it.model };
+    ghost good = { λ it u. M-Model.good it.model u };
+    ghost face_ieee = {
+        λ it a l r k. specs.hll_ieee
+        (specs.left_end (M-Signals.slow_ieee it.model a l) (M-Signals.slow_ieee it.model a r))
+        (specs.right_end (M-Signals.fast_ieee it.model a l) (M-Signals.fast_ieee it.model a r))
+        (M-Model.flux_ieee it.model a l k) (M-Model.flux_ieee it.model a r k) (specs.at l k) (specs.at r k)
+    };
+    ghost speed_ieee = {
+        λ it a l r. specs.hll_speed
+        (specs.left_end (M-Signals.slow_ieee it.model a l) (M-Signals.slow_ieee it.model a r))
+        (specs.right_end (M-Signals.fast_ieee it.model a l) (M-Signals.fast_ieee it.model a r))
+    };
+}
+
+impl<const C: usize, const D: usize, const W: usize, V: Choose<W>, M: SignalsCode<C, D, W, V>> FluxCode<C, D, W, V> for Hll<M> {
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; C]) -> bool {
+        self.model.tests(u)
+    }
+
+    #[inline]
+    #[total]
+    fn faces(&self, a: &[V; D], l: &[V; C], r: &[V; C]) -> Moved<C, V> {
+        let p = self.model.cells(a, l);
+        let q = self.model.cells(a, r);
+        let x = self.model.ends(a, l);
+        let y = self.model.ends(a, r);
+        let zero = V::all(0.0);
+        let sl = lesser_of::<W, V>(zero, lesser_of::<W, V>(x.slow, y.slow));
+        let sr = greater_of::<W, V>(zero, greater_of::<W, V>(x.fast, y.fast));
+        let mut flux = p.flux;
+        for c in 0..C {
+            flux[c] = hll_lanes::<W, V>(sl, sr, p.flux[c], q.flux[c], l[c], r[c]);
+        }
+        Moved { flux, speed: greater_of::<W, V>(sl.flip(), sr) }
+    }
+}

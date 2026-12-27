@@ -17,9 +17,10 @@ from Rattle.blocks_burgers.crate.needs {𝓁} use
     impl-NearModel-1-1-for-Burgers-limit-returns-goal,
     impl-ModelCode-1-1-W-V-for-Burgers-tests-returns-goal, impl-ModelCode-1-1-W-V-for-Burgers-cells-burgers_flux-requires-goal,
     impl-ModelCode-1-1-W-V-for-Burgers-cells-times-flux-requires-goal, impl-ModelCode-1-1-W-V-for-Burgers-cells-times-requires-goal,
-    impl-ModelCode-1-1-W-V-for-Burgers-cells-returns-goal
+    impl-ModelCode-1-1-W-V-for-Burgers-cells-returns-goal, impl-SignalsCode-1-1-W-V-for-Burgers-ends-returns-goal,
+    impl-SignalsCode-1-1-W-V-for-Burgers-ends-times-s-requires-goal
 from Rattle.blocks_burgers.specs use Size, abs_ieee, burgers_ieee, line_flux, mul_ieee
-from Rattle.blocks_burgers.specs.Lemmas use flux_small, passed, wave_small
+from Rattle.blocks_burgers.specs.Lemmas use flux_small, passed, signal_small, wave_small
 from Rattle.blocks_burgers.specs.Near use line_limit
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
@@ -82,3 +83,16 @@ impl-ModelCode-1-1-W-V-for-Burgers-cells-returns generics known k s v lt s_in s_
 
 pub impl-NearModel-1-1-for-Burgers-limit-returns : impl-NearModel-1-1-for-Burgers-limit-returns-goal
 impl-NearModel-1-1-for-Burgers-limit-returns _ = line_limit
+
+pub impl-SignalsCode-1-1-W-V-for-Burgers-ends-times-s-requires : impl-SignalsCode-1-1-W-V-for-Burgers-ends-times-s-requires-goal
+impl-SignalsCode-1-1-W-V-for-Burgers-ends-times-s-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    subst IsFinite (sym (ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (is 0 _ omega known.element-u.is)))
+      (signal_small _ _ (s_in 0 omega) good.0).0
+
+pub impl-SignalsCode-1-1-W-V-for-Burgers-ends-returns : impl-SignalsCode-1-1-W-V-for-Burgers-ends-returns-goal
+impl-SignalsCode-1-1-W-V-for-Burgers-ends-returns generics known k s v lt s_in s_is good is =
+    let signal_is = known.times-s.ensures.value k lt
+          ∙ ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (is 0 _ omega known.element-u.is) in
+    let small = subst (Size (2 ^ 42)) (sym signal_is) (signal_small _ _ (s_in 0 omega) good.0) in
+    ((small, signal_is), (small, signal_is))

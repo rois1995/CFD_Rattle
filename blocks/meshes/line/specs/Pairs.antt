@@ -1,0 +1,131 @@
+-- The two sides of a cell of a line are one pair, and the f64 factors of a slope are between 0 and 2.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.FloatOps use div_val, add_val, mul_val
+from RattleFloats.Proofs.Real use rat_mono
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌, ◌✕◌
+from RattleFloats.Value use HasVal, val
+use RattleFloats.Solve.Real as RS
+use RattleIeee.Arithmetic as Ieee
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use inv, nat, ◌//◌
+from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
+from reals.Rational.RatLaws use ℚ_algebra
+from reals.Solver.Order use abs-≤
+from std.Bool use Bool, cond, false, true
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use near_fl, size_of
+from Rattle.blocks1d_scheme.specs use pair_factor, two_f
+from Rattle.blocks1d_scheme.specs.Lemmas.Widths use Wide, factor_ok, parts
+from Rattle.blocks_interfaces.specs use FactorOk, at
+from Rattle.blocks_interfaces.specs.Exact.Mesh use orient
+from Rattle.blocks_interfaces.specs.Exact.Pairs use PairsContract, double, flip
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_refl
+from Rattle.blocks_line.specs.Lemmas use area_mid, area_out, back_end, back_in, turned
+from Rattle.blocks_line.specs.Shape use back_away, back_face, line, line_ahead, line_area, line_away, line_face, one_f
+
+ahead_mid : (n f : ℕ) → f <ℕ n → line_ahead n f ≡ true
+ahead_mid n f lt = ap (λ b. cond b false true) (differ f n λ e. absurd (omega (e, lt)))
+
+ahead_out : (n : ℕ) → line_ahead n n ≡ false
+ahead_out n = ap (λ b. cond b false true) (same_refl n)
+
+pub line_pairs : (n : ℕ) (ring : Bool) (width : ℕ → Float) → PairsContract (line n ring width) 1 (λ _. 0) (line_ahead n)
+unfolding double line_face line_away flip orient
+line_pairs n ring width = record {
+  sides = refl;
+  opposite = opposite;
+  at_first = λ c d c_in d_in. first_side c d c_in d_in;
+  at_second = λ c d c_in d_in. second_side c d c_in d_in;
+}
+  where
+    back : (c i : ℕ) → c <ℕ n → (b : Bool) → back_away ring c ≡ b
+        → orient b (real (at (line_area n (back_face n ring c)) i)) ≡ Real.◌-◌ Real.𝟘 (real (at (line_area n c) i))
+    back c i c_in false e =
+        ap₂ (λ a b. Real.◌-◌ Real.𝟘 (real (at a i))) (area_mid n _ (back_in n ring c c_in e)) (refl {a = c})
+        ∙ ap (λ a. Real.◌-◌ Real.𝟘 (real (at a i))) (sym (area_mid n c c_in))
+    back c i c_in true e =
+        ap (λ a. real (at a i)) (ap (line_area n) (back_end n ring c e).0 ∙ area_out n) ∙ turned i
+        ∙ ap (λ a. Real.◌-◌ Real.𝟘 (real (at a i))) (sym (area_mid n c c_in))
+
+    opposite : (c d i : ℕ) → c <ℕ n → d <ℕ 1
+        → orient (line_away ring c (suc (double d))) (real (at (line_area n (line_face n ring c (suc (double d)))) i))
+          ≡ Real.◌-◌ Real.𝟘 (orient (line_away ring c (double d)) (real (at (line_area n (line_face n ring c (double d))) i)))
+    opposite c zero i c_in _ = back c i c_in _ refl
+    opposite c (suc d) i c_in d_in = absurd (omega d_in)
+
+    first_side : (c d : ℕ) → c <ℕ n → d <ℕ 1 → (0 ≡ d) × (line_ahead n (line_face n ring c (double d)) ≡ line_away ring c (double d))
+    first_side c zero c_in _ = (refl, ahead_mid n c c_in)
+    first_side c (suc d) c_in d_in = absurd (omega d_in)
+
+    behind : (c : ℕ) → c <ℕ n → (b : Bool) → back_away ring c ≡ b → line_ahead n (back_face n ring c) ≡ flip b
+    behind c c_in false e = ahead_mid n _ (back_in n ring c c_in e)
+    behind c c_in true e = ap (line_ahead n) (back_end n ring c e).0 ∙ ahead_out n
+
+    second_side : (c d : ℕ) → c <ℕ n → d <ℕ 1
+        → (0 ≡ d) × (line_ahead n (line_face n ring c (suc (double d))) ≡ flip (line_away ring c (suc (double d))))
+    second_side c zero c_in _ = (refl, behind c c_in _ refl)
+    second_side c (suc d) c_in d_in = absurd (omega d_in)
+
+-- ---- The factors
+
+one_is : HasVal one_f (nat 1)
+unfolding val
+one_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+real_in : (x : Float) → Q.◌≤◌ Q.𝟘 (val x) → Q.◌≤◌ (val x) (nat 2) → (Real.◌≤◌ Real.𝟘 (real x)) × (Real.◌≤◌ (real x) (Real.rat (nat 2)))
+real_in x low high =
+    let above : Real.◌≤◌ (Real.rat Q.𝟘) (real x) = rat_mono _ _ low in
+    (RS.lin above (reify RS.atom) unfold RS.follows in tt, rat_mono _ _ high)
+
+pub one_ok : FactorOk one_f
+one_ok =
+    ( size_of 1024 one_f (one_is.0, lin one_is.1 (reify atom) unfold follows in tt, lin one_is.1 (reify atom) unfold follows in tt),
+      real_in one_f (lin one_is.1 (reify atom) unfold follows in tt) (lin one_is.1 (reify atom) unfold follows in tt) )
+
+two_is : HasVal two_f (nat 2)
+unfolding val
+two_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+-- 2 w / (a + b) in f64 is at most 2, if a + b is at least w + 2^-10: this room is larger than the rounding
+pub factor_two : (w a b : Float) → Wide w → Wide a → Wide b → Q.◌≤◌ (Q.◌+◌ (val w) (1 // 1024)) (Q.◌+◌ (val a) (val b))
+    → FactorOk (pair_factor w a b)
+factor_two w a b w_in a_in b_in most =
+    let (w_fin, w1, w2) = w_in in
+    let (a_fin, a1, a2) = a_in in
+    let (b_fin, b1, b2) = b_in in
+    let below : Q.◌≤◌ (val w) (Q.◌+◌ (val a) (val b)) = lin most (reify atom) unfold follows in tt in
+    let ((t_fin, t1), (s_fin, s1, s2), ts) = parts w a b w_in a_in b_in below in
+    let x = Q.◌*◌ (val two_f) (val w) in
+    let y = Q.◌+◌ (val a) (val b) in
+    let x_is : x ≡ Q.◌*◌ (nat 2) (val w) = ap (λ z. Q.◌*◌ z (val w)) two_is.1 in
+    let (_, t_is) = mul_val binary64 two_f w two_is.0 w_fin
+          (lin (x_is & w1 & w2) (reify atom) unfold follows in tt, lin (x_is & w1 & w2) (reify atom) unfold follows in tt) in
+    let (_, s_is) = add_val binary64 a b a_fin b_fin
+          (lin (a1 & b1 & a2 & b2) (reify atom) unfold follows in tt, lin (a1 & b1 & a2 & b2) (reify atom) unfold follows in tt) in
+    let abs_x : Q.◌≤◌ (Q.abs x) x = abs-≤ ℚ_algebra x x (lin tt (reify atom) unfold follows in tt) (lin (x_is & w1) (reify atom) unfold follows in tt) in
+    let abs_y : Q.◌≤◌ (Q.abs y) y = abs-≤ ℚ_algebra y y (lin tt (reify atom) unfold follows in tt) (lin (a1 & b1) (reify atom) unfold follows in tt) in
+    let near_t = near_fl x in
+    let near_s = near_fl y in
+    let t = val (Ieee.mul binary64 two_f w) in
+    let s = val (Ieee.add binary64 a b) in
+    -- t is at most 2 s - 2^-10
+    let room : Q.◌≤◌ (Q.◌+◌ t (1 // 1024)) (Q.◌*◌ (nat 2) s) =
+          lin (t_is & s_is & near_t.0 & near_s.1 & abs_x & abs_y & x_is & most & w2 & a2 & b2) (reify atom) unfold follows in tt in
+    let q = Q.◌*◌ t (inv s) in
+    let s_pos : Q.◌<◌ Q.𝟘 s = lin s1 (reify atom) unfold follows in tt in
+    let i_pos = inv-pos s s_pos in
+    let one = mul-inv_of_pos s s_pos in
+    let i_low : Q.◌≤◌ (1 // 4096) (inv s) = lin (one & s2 ✕ i_pos) (reify atom) unfold follows in tt in
+    let high : Q.◌≤◌ q (Q.◌-◌ (nat 2) (1 // (2 ^ 22))) = lin (one & room ✕ i_pos & i_low) (reify atom) unfold follows in tt in
+    let low : Q.◌≤◌ (1 // (2 ^ 22)) q = lin (t1 ✕ i_pos & i_low) (reify atom) unfold follows in tt in
+    let (q_fin, q_is) = div_val binary64 _ _ t_fin s_fin (λ z. lin (z & s_pos) (reify atom) unfold follows in tt)
+          (lin (low & high) (reify atom) unfold follows in tt, lin (low & high) (reify atom) unfold follows in tt) in
+    let near = near_fl q in
+    let abs_q : Q.◌≤◌ (Q.abs q) q = abs-≤ ℚ_algebra q q (lin tt (reify atom) unfold follows in tt) (lin low (reify atom) unfold follows in tt) in
+    ( (factor_ok w a b w_in a_in b_in below).0,
+      real_in _ (lin (q_is & near.1 & abs_q & low & high) (reify atom) unfold follows in tt) (lin (q_is & near.0 & abs_q & low & high) (reify atom) unfold follows in tt) )

@@ -47,3 +47,7 @@ line n ring width = record {
   face_at = line_face n ring;
   away = line_away ring;
 }
+
+-- Whether face f is ahead of its owner
+abbrev pub line_ahead : (n f : ℕ) → Bool
+line_ahead n f = cond (same f n) false true

@@ -324,3 +324,94 @@ pub trait FirstOrder<const C: usize, const D: usize, G: Mesh<D>>: Traces<C, D, G
           → specs.neighbor_of (G-Mesh.shape mesh) f ≡ specs.some c → Self-Traces.right_ieee self mesh u f ≡ specs.row u c
     };
 }
+
+// ---- Second order: signals for HLL, sides in pairs, and slopes in the cells.
+
+/// A model that also gives its slowest and its fastest signal through an oriented area.
+pub trait Signals<const C: usize, const D: usize>: Model<C, D> {
+    ghost slow: { (self : Self) → (a u : specs.State) → Self-Model.safe self u → specs.ℝ };
+    ghost fast: { (self : Self) → (a u : specs.State) → Self-Model.safe self u → specs.ℝ };
+    ghost fan: {
+        (self : Self) → Self-Model.valid self
+          → specs.FanContract (Self-Model.safe self) (Self-Model.cone self) (Self-Model.flux self) (slow self) (fast self) (Self-Model.central self)
+    };
+    ghost slow_ieee: { Self → (a u : specs.List specs.Float) → specs.Float };
+    ghost fast_ieee: { Self → (a u : specs.List specs.Float) → specs.Float };
+}
+
+/// The signals of W cells.
+#[derive(Clone, Copy)]
+pub struct Ends<V> {
+    pub slow: V,
+    pub fast: V,
+}
+
+pub trait SignalsCode<const C: usize, const D: usize, const W: usize, V: Wide<W>>: ModelCode<C, D, W, V> + Signals<C, D> {
+    fn ends(&self, a: &[V; D], u: &[V; C]) -> Ends<V>
+        requires {
+            (k : specs.ℕ) → k < W
+              → (s v : specs.List specs.Float)
+                × specs.AreaOk D s × specs.LaneIs V-Lanes.lane D a.now k (specs.at s)
+                × Self-Model.good self.now v × specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+        }
+        ensures {
+            (k : specs.ℕ) (s v : specs.List specs.Float) → k < W
+              → specs.AreaOk D s → specs.LaneIs V-Lanes.lane D a.now k (specs.at s)
+              → Self-Model.good self.now v → specs.LaneIs V-Lanes.lane C u.now k (specs.at v)
+              → (specs.Size (2 ^ 42) (V-Lanes.lane result.slow k) × (V-Lanes.lane result.slow k ≡ Self-Signals.slow_ieee self.now s v))
+                × (specs.Size (2 ^ 42) (V-Lanes.lane result.fast k) × (V-Lanes.lane result.fast k ≡ Self-Signals.fast_ieee self.now s v))
+        };
+}
+
+/// A mesh whose sides come in pairs: side 2 d is ahead of the cell in direction d, side 2 d + 1 is behind it.
+pub trait Pairs<const D: usize>: Mesh<D> {
+    ghost pairs: { Self → specs.ℕ };
+    /// The direction of a face, and whether it is ahead of its owner.
+    ghost way: { Self → specs.ℕ → specs.ℕ };
+    ghost ahead: { Self → specs.ℕ → specs.Bool };
+    ghost paired: { (self : Self) → Self-Mesh.valid self → specs.PairsContract (Self-Mesh.shape self) (pairs self) (way self) (ahead self) };
+    ghost way_in: {
+        (self : Self) (f : specs.ℕ) → Self-Mesh.valid self → f < specs.faces_of (Self-Mesh.shape self) → way self f < pairs self
+    };
+    /// What multiplies the differences to the cell behind and to the cell ahead: 1 for equal cells.
+    ghost back_ieee: { Self → (c d : specs.ℕ) → specs.Float };
+    ghost fwd_ieee: { Self → (c d : specs.ℕ) → specs.Float };
+    ghost factors_ok: {
+        (self : Self) (c d : specs.ℕ) → Self-Mesh.valid self → c < specs.cells_of (Self-Mesh.shape self) → d < pairs self
+          → specs.FactorOk (back_ieee self c d) × specs.FactorOk (fwd_ieee self c d)
+    };
+
+    fn way(&self, f: usize) -> usize
+        requires { Self-Mesh.valid self.now × (f < specs.faces_of (Self-Mesh.shape self.now)) }
+        ensures { result ≡ way self.now f };
+
+    fn ahead(&self, f: usize) -> bool
+        requires { Self-Mesh.valid self.now × (f < specs.faces_of (Self-Mesh.shape self.now)) }
+        ensures { result ≡ ahead self.now f };
+
+    fn factors(&self, c: usize, d: usize) -> (f64, f64)
+        requires { Self-Mesh.valid self.now × (c < specs.cells_of (Self-Mesh.shape self.now)) × (d < pairs self.now) }
+        ensures { (result.0 ≡ back_ieee self.now c d) × (result.1 ≡ fwd_ieee self.now c d) };
+}
+
+/// An outside state is not larger than the cells.
+pub trait SmallEdge<const C: usize, const D: usize>: Boundary<C, D> {
+    ghost small: {
+        (self : Self) (a u : specs.List specs.Float) → specs.EachSize 1024 C u → specs.EachSize 1024 C (Self-Boundary.outside_ieee self a u)
+    };
+}
+
+/// Half of the slope of a cell with value b, between a (behind) and c (ahead).
+pub trait Slope {
+    ghost shift: { Self → (back fwd a b c : specs.ℝ) → specs.ℝ };
+    ghost shift_ieee: { Self → (back fwd a b c : specs.Float) → specs.Float };
+
+    fn shift(&self, back: f64, fwd: f64, a: f64, b: f64, c: f64) -> f64
+        requires { specs.FactorOk back × specs.FactorOk fwd × specs.Size 1024 a × specs.Size 1024 b × specs.Size 1024 c }
+        ensures { specs.Size (2 ^ 30) result × (result ≡ shift_ieee self.now back fwd a b c) };
+}
+
+/// A limiter: a slope that makes no value outside the limits of the three cells.
+pub trait Limited: Slope {
+    ghost law: { (self : Self) → specs.SlopeContract (Self-Slope.shift self) };
+}

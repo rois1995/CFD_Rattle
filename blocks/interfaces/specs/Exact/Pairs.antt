@@ -1,0 +1,41 @@
+-- The sides of a cell in pairs of opposite sides: side 2 d is ahead of the cell in direction d, and side 2 d + 1 is behind it.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, ◌-◌, ◌≤◌
+from reals.Dedekind use ℝ
+from reals.Rational.Rat use nat
+from std.Bool use Bool, false, true
+from std.Path use ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Mesh use Shape, orient
+from Rattle.blocks_interfaces.specs.Exact.Sum use State
+
+unfoldable pub double : ℕ → ℕ
+double zero = 0
+double (suc n) = suc (suc (double n))
+
+abbrev pub first : ℕ → ℕ
+first d = double d
+
+abbrev pub second : ℕ → ℕ
+second d = suc (double d)
+
+unfoldable pub flip : Bool → Bool
+flip true = false
+flip false = true
+
+-- The area of side j of cell c, seen from the cell
+abbrev pub out_area : (s : Shape) → (c j : ℕ) → State
+out_area s c j i = orient (s.away c j) (s.area (s.face_at c j) i)
+
+-- `way f` is the direction of face f. `ahead f` is true if the face is ahead of its owner (and so behind its neighbour).
+pub record PairsContract (s : Shape) (pairs : ℕ) (way : ℕ → ℕ) (ahead : ℕ → Bool) : Type 1 where
+  pub sides : s.sides ≡ double pairs
+  pub opposite : (c d i : ℕ) → c <ℕ s.cells → d <ℕ pairs → out_area s c (second d) i ≡ 𝟘 - out_area s c (first d) i
+  pub at_first : (c d : ℕ) → c <ℕ s.cells → d <ℕ pairs
+      → (way (s.face_at c (first d)) ≡ d) × (ahead (s.face_at c (first d)) ≡ s.away c (first d))
+  pub at_second : (c d : ℕ) → c <ℕ s.cells → d <ℕ pairs
+      → (way (s.face_at c (second d)) ≡ d) × (ahead (s.face_at c (second d)) ≡ flip (s.away c (second d)))
+
+abbrev pub UpToTwo : ℝ → Type 0
+UpToTwo x = (𝟘 ≤ x) × (x ≤ rat (nat 2))

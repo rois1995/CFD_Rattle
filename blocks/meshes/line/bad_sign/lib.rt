@@ -3,7 +3,8 @@
 #![targets("x86_64-linux")]
 #![total]
 
-use blocks_interfaces::{Mesh, NearMesh, Side};
+use blocks1d_scheme::pair_f64;
+use blocks_interfaces::{Mesh, NearMesh, Pairs, Side};
 
 /// The widths of the cells, and the formula that gives a new value.
 pub trait Sizes {
@@ -214,5 +215,76 @@ impl<S: NearSizes> NearMesh<1> for Line<S> {
     #[total]
     fn span(&self, f: usize) -> f64 {
         1.0
+    }
+}
+
+/// The factors of the two differences of a cell, for a slope.
+pub trait SlopeSizes: Sizes {
+    ghost back_ieee: { Self → (n i : specs.ℕ) → specs.Float };
+    ghost fwd_ieee: { Self → (n i : specs.ℕ) → specs.Float };
+    ghost factors_ok: {
+        (self : Self) (n i : specs.ℕ) → Self-Sizes.good self n → i < n
+          → specs.FactorOk (back_ieee self n i) × specs.FactorOk (fwd_ieee self n i)
+    };
+
+    fn factors(&self, n: usize, i: usize) -> (f64, f64)
+        requires { Self-Sizes.good self.now n × (i < n) }
+        ensures { (result.0 ≡ back_ieee self.now n i) × (result.1 ≡ fwd_ieee self.now n i) };
+}
+
+impl SlopeSizes for Equal {
+    ghost back_ieee = { λ _ _ _. specs.one_f };
+    ghost fwd_ieee = { λ _ _ _. specs.one_f };
+
+    #[total]
+    fn factors(&self, n: usize, i: usize) -> (f64, f64) {
+        (1.0, 1.0)
+    }
+}
+
+impl SlopeSizes for Spaced {
+    ghost back_ieee = { λ _ _ _. specs.one_f };
+    ghost fwd_ieee = { λ _ _ _. specs.one_f };
+
+    #[total]
+    fn factors(&self, n: usize, i: usize) -> (f64, f64) {
+        (1.0, 1.0)
+    }
+}
+
+/// 2 w / (w + the width of the next cell). The cells at the ends use the cell at the other end, as blocks1d/scheme.
+impl<'a> SlopeSizes for Widths<'a> {
+    ghost back_ieee = { λ it n i. specs.pair_factor (specs.at it.w.now i) (specs.at it.w.now (specs.prev n i)) (specs.at it.w.now i) };
+    ghost fwd_ieee = { λ it n i. specs.pair_factor (specs.at it.w.now i) (specs.at it.w.now i) (specs.at it.w.now (specs.next n i)) };
+
+    #[total]
+    fn factors(&self, n: usize, i: usize) -> (f64, f64) {
+        let p = if i == 0 { n - 1 } else { i - 1 };
+        let q = if i + 1 == n { 0 } else { i + 1 };
+        (pair_f64(self.w[i], self.w[p], self.w[i]), pair_f64(self.w[i], self.w[i], self.w[q]))
+    }
+}
+
+/// One direction. Every face is ahead of its owner, but the boundary face of cell 0 is behind it.
+impl<S: SlopeSizes> Pairs<1> for Line<S> {
+    ghost pairs = { λ _. 1 };
+    ghost way = { λ _ _. 0 };
+    ghost ahead = { λ it f. specs.line_ahead it.n f };
+    ghost back_ieee = { λ it c _. S-SlopeSizes.back_ieee it.sizes it.n c };
+    ghost fwd_ieee = { λ it c _. S-SlopeSizes.fwd_ieee it.sizes it.n c };
+
+    #[total]
+    fn way(&self, f: usize) -> usize {
+        0
+    }
+
+    #[total]
+    fn ahead(&self, f: usize) -> bool {
+        if f == self.n { false } else { true }
+    }
+
+    #[total]
+    fn factors(&self, c: usize, d: usize) -> (f64, f64) {
+        self.sizes.factors(self.n, c)
     }
 }

@@ -1,0 +1,205 @@
+-- HLL (Harten, Lax, van Leer) in real numbers, once for every model that gives a slowest and a fastest signal.
+from Prim.Native.Nat use ◌^◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from RattleFloats.Solve.Rat use atom, follows, lin
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use inv, rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.FieldLaws use <_of_gap, max-le, mul-inv, rat-pos, ≤_of_<, ≤_refl
+from reals.Field.RatField use ℚ_field
+from reals.Field.Strict use inv-pos
+from reals.Rational.Rat use nat, ◌//◌
+from std.Logic use inr
+from std.Path use ap, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Abs use abs-square
+from Rattle.blocks_interfaces.specs.Exact.Contracts use FaceOf, FluxContract, FluxOf, ModelContract, RateOf, half, max_low
+from Rattle.blocks_interfaces.specs.Exact.Safe use Safe, moved, scaled
+from Rattle.blocks_interfaces.specs.Exact.Sum use State
+
+-- What HLL asks of a model. `slow` and `fast` bound the wave speeds of a state, through the oriented area a:
+-- for every sl and sr that are not inside the signals, what the fan between two states holds is in the cone.
+-- `high` and `low` are the same for one state; for central = 1 they say nothing.
+pub record FanContract (K : State → Type 0) (Cone : ℝ → State → Type 0) (flux : FluxOf K)
+    (slow fast : (a u : State) → K u → ℝ) (central : ℝ) : Type 1 where
+  pub weight : (half ≤ central) × (central ≤ 𝟙)
+  pub fan : (a l r : State) (hl : K l) (hr : K r) (sl sr : ℝ) → sl ≤ 𝟘 → 𝟘 ≤ sr
+      → sl ≤ slow a l hl → sl ≤ slow a r hr → fast a l hl ≤ sr → fast a r hr ≤ sr
+      → Cone (sr - sl) (λ k. (sr * r k - flux a r hr k) + (flux a l hl k - sl * l k))
+  pub high : (a u : State) (h : K u) (s : ℝ) → 𝟘 ≤ s → fast a u h ≤ s
+      → Cone ((𝟙 - central) * s) (λ k. (𝟙 - central) * (s * u k - flux a u h k))
+  pub low : (a u : State) (h : K u) (s : ℝ) → 𝟘 ≤ s → 𝟘 - s ≤ slow a u h
+      → Cone ((𝟙 - central) * s) (λ k. (𝟙 - central) * (s * u k + flux a u h k))
+
+-- The right end of the fan is at least this, so the fan is never empty and nothing is divided by 0
+abbrev pub least : ℝ
+least = rat (1 // (2 ^ 900))
+
+abbrev pub fan_left : (slow_l slow_r : ℝ) → ℝ
+fan_left slow_l slow_r = 𝟘 - Real.max 𝟘 (Real.max (𝟘 - slow_l) (𝟘 - slow_r))
+
+abbrev pub fan_right : (fast_l fast_r : ℝ) → ℝ
+fan_right fast_l fast_r = Real.max least (Real.max fast_l fast_r)
+
+least_pos : 𝟘 < least
+least_pos = rat-pos ℝ (1 // (2 ^ 900)) (lin tt (reify atom) unfold follows in tt)
+
+pub left_low : (x y : ℝ) → (fan_left x y ≤ 𝟘) × (fan_left x y ≤ x) × (fan_left x y ≤ y)
+left_low x y =
+    let (a, b) = max_low 𝟘 (Real.max (𝟘 - x) (𝟘 - y)) in
+    let (c, d) = max_low (𝟘 - x) (𝟘 - y) in
+    ( RS.lin a (reify RS.atom) unfold RS.follows in tt, RS.lin (b & c) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (b & d) (reify RS.atom) unfold RS.follows in tt )
+
+pub right_high : (x y : ℝ) → (least ≤ fan_right x y) × (x ≤ fan_right x y) × (y ≤ fan_right x y)
+right_high x y =
+    let (a, b) = max_low least (Real.max x y) in
+    let (c, d) = max_low x y in
+    (a, RS.lin (b & c) (reify RS.atom) unfold RS.follows in tt, RS.lin (b & d) (reify RS.atom) unfold RS.follows in tt)
+
+pub fan_open : (x y p q : ℝ) → 𝟘 < fan_right p q - fan_left x y
+fan_open x y p q =
+    <_of_gap 𝟘 _ least least_pos (RS.lin ((left_low x y).0 & (right_high p q).0) (reify RS.atom) unfold RS.follows in tt)
+
+-- i is 1 / (sr - sl)
+abbrev pub hll_form : (sl sr i f_l f_r u_l u_r : ℝ) → ℝ
+hll_form sl sr i f_l f_r u_l u_r = (sr * f_l - sl * f_r + sl * sr * (u_r - u_l)) * i
+
+abbrev pub hll_face : {K : State → Type 0} (flux : FluxOf K) (slow fast : (a u : State) → K u → ℝ) → FaceOf K
+hll_face flux slow fast a l r hl hr k =
+    let sl = fan_left (slow a l hl) (slow a r hr) in
+    let sr = fan_right (fast a l hl) (fast a r hr) in
+    hll_form sl sr (inv (sr - sl) (inr (fan_open (slow a l hl) (slow a r hr) (fast a l hl) (fast a r hr)))) (flux a l hl k) (flux a r hr k) (l k) (r k)
+
+abbrev pub hll_rate : {K : State → Type 0} (central : ℝ) (slow fast : (a u : State) → K u → ℝ) → RateOf K
+hll_rate central slow fast a l r hl hr =
+    central * Real.max (𝟘 - fan_left (slow a l hl) (slow a r hr)) (fan_right (fast a l hl) (fast a r hr))
+
+-- ---- One face. t = -sl i is the part of the fan on the left of the face, and d = |t - 1/2|.
+mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} {slow fast : (a u : State) → K u → ℝ} {central : ℝ}
+    (safe : Safe K Cone) (it : FanContract K Cone flux slow fast central)
+    (a l r : State) (hl : K l) (hr : K r) (sl sr i s : ℝ) (sl0 : sl ≤ 𝟘) (sr0 : 𝟘 ≤ sr) (i0 : 𝟘 ≤ i) (one : (sr - sl) * i ≡ 𝟙)
+    (slow_l : sl ≤ slow a l hl) (slow_r : sl ≤ slow a r hr) (fast_l : fast a l hl ≤ sr) (fast_r : fast a r hr ≤ sr)
+    (s_left : 𝟘 - sl ≤ s) (s_right : sr ≤ s) where
+  abbrev t : ℝ
+  t = (𝟘 - sl) * i
+
+  abbrev d : ℝ
+  d = Real.abs (t - half)
+
+  -- What is left of the rate for the state itself
+  abbrev rest : ℝ
+  rest = s * half - d * s + sl * sr * i
+
+  s0 : 𝟘 ≤ s
+  s0 = RS.lin (sr0 & s_right) (reify RS.atom) unfold RS.follows in tt
+
+  t_low : 𝟘 ≤ t
+  t_low = RS.lin (sl0 ✕ i0) (reify RS.atom) unfold RS.follows in tt
+
+  u_low : 𝟘 ≤ sr * i
+  u_low = RS.lin (sr0 ✕ i0) (reify RS.atom) unfold RS.follows in tt
+
+  d_in : (t - half ≤ d) × (half - t ≤ d) × (d ≤ half) × (d * (sr - sl) ≤ s - (sr - sl) * half)
+  d_in =
+      let (x, y) = (max-le (t - half) (Real.neg (t - half)) d).0 (≤_refl _) in
+      let top = λ (z : ℝ) (p : t - half ≤ z) (q : Real.neg (t - half) ≤ z). (max-le (t - half) (Real.neg (t - half)) z).1 (p, q) in
+      let near : d ≤ s * i - half =
+            top _ (RS.lin (s_left ✕ i0) (reify RS.atom) unfold RS.follows in tt)
+              (RS.lin (s_right ✕ i0 & RS.of_≡ one) (reify RS.atom) unfold RS.follows in tt) in
+      let w0 : 𝟘 ≤ sr - sl = RS.lin (sl0 & sr0) (reify RS.atom) unfold RS.follows in tt in
+      ( x, RS.lin y (reify RS.atom) unfold RS.follows in tt,
+        top _ (RS.lin (u_low & RS.of_≡ one) (reify RS.atom) unfold RS.follows in tt) (RS.lin t_low (reify RS.atom) unfold RS.follows in tt),
+        RS.lin (near ✕ w0 & RS.multiple s (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt )
+
+  -- rest = (1/2 - d) (s - w (1/2 + d)), with w = sr - sl
+  rest_low : 𝟘 ≤ rest
+  rest_low =
+      let (_, _, d_half, d_top) = d_in in
+      RS.lin (d_half ✕ d_top & RS.multiple (sr - sl) (RS.of_≡ (abs-square (t - half)))
+          & RS.multiple (sl * sl * i) (RS.of_≡ one) & RS.multiple sl (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt
+
+  c_low : 𝟘 ≤ rat (nat 2) * central - 𝟙
+  c_low = RS.lin it.weight.0 (reify RS.atom) unfold RS.follows in tt
+
+  c_high : 𝟘 ≤ rat (nat 2) - rat (nat 2) * central
+  c_high = RS.lin it.weight.1 (reify RS.atom) unfold RS.follows in tt
+
+  span_low : 𝟘 ≤ sr - sl
+  span_low = RS.lin (sl0 & sr0) (reify RS.atom) unfold RS.follows in tt
+
+  up : 𝟘 ≤ d + (t - half)
+  up = let (x, y, _, _) = d_in in RS.lin y (reify RS.atom) unfold RS.follows in tt
+
+  down : 𝟘 ≤ d - (t - half)
+  down = let (x, y, _, _) = d_in in RS.lin x (reify RS.atom) unfold RS.follows in tt
+
+  -- What the fan holds, times a >= 0
+  middle : (a' : ℝ) → 𝟘 ≤ a' → Cone (a' * (sr - sl)) (λ k. a' * ((sr * r k - flux a r hr k) + (flux a l hl k - sl * l k)))
+  middle a' a0 = safe.times a' _ _ a0 (it.fan a l r hl hr sl sr sl0 sr0 slow_l slow_r fast_l fast_r)
+
+  pub hll_owner : Cone (central * s) (λ k. central * flux a l hl k + central * s * l k - hll_form sl sr i (flux a l hl k) (flux a r hr k) (l k) (r k))
+  hll_owner =
+      let p1 = scaled safe ((rat (nat 2) * central - 𝟙) * (s + sl)) l
+            (RS.lin (c_low ✕ s_left) (reify RS.atom) unfold RS.follows in tt) hl in
+      let p2 = middle ((rat (nat 2) * central - 𝟙) * t) (RS.lin (c_low ✕ t_low) (reify RS.atom) unfold RS.follows in tt) in
+      let p3 = safe.times (rat (nat 2) * t) _ _ (RS.lin t_low (reify RS.atom) unfold RS.follows in tt) (it.high a r hr sr sr0 fast_r) in
+      let p4 = safe.times (d + (t - half)) _ _ up (it.low a l hl s s0 (RS.lin (s_left & slow_l) (reify RS.atom) unfold RS.follows in tt)) in
+      let p5 = safe.times (d - (t - half)) _ _ down (it.high a l hl s s0 (RS.lin (s_right & fast_l) (reify RS.atom) unfold RS.follows in tt)) in
+      let p6 = scaled safe ((rat (nat 2) - rat (nat 2) * central) * rest) l
+            (RS.lin (c_high ✕ rest_low) (reify RS.atom) unfold RS.follows in tt) hl in
+      moved safe _ _ _ _
+        (RS.to_≡ (RS.lin (RS.multiple ((rat (nat 2) * central - 𝟙) * sl) (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt))
+        (λ k. RS.to_≡ (RS.lin (RS.multiple ((rat (nat 2) * central - 𝟙) * sl * l k) (RS.of_≡ one) & RS.multiple (flux a l hl k) (RS.of_≡ one) & RS.multiple (sl * l k) (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt))
+        (safe.add _ _ _ _ (safe.add _ _ _ _ (safe.add _ _ _ _ p1 p2) (safe.add _ _ _ _ p3 p4)) (safe.add _ _ _ _ p5 p6))
+
+  pub hll_neighbor : Cone (central * s) (λ k. hll_form sl sr i (flux a l hl k) (flux a r hr k) (l k) (r k) - central * flux a r hr k + central * s * r k)
+  hll_neighbor =
+      let p1 = scaled safe ((rat (nat 2) * central - 𝟙) * (s - sr)) r
+            (RS.lin (c_low ✕ s_right) (reify RS.atom) unfold RS.follows in tt) hr in
+      let p2 = middle ((rat (nat 2) * central - 𝟙) * (sr * i)) (RS.lin (c_low ✕ u_low) (reify RS.atom) unfold RS.follows in tt) in
+      let p3 = safe.times (rat (nat 2) * (sr * i)) _ _ (RS.lin u_low (reify RS.atom) unfold RS.follows in tt)
+            (it.low a l hl (𝟘 - sl) (RS.lin sl0 (reify RS.atom) unfold RS.follows in tt) (RS.lin slow_l (reify RS.atom) unfold RS.follows in tt)) in
+      let p4 = safe.times (d + (t - half)) _ _ up (it.low a r hr s s0 (RS.lin (s_left & slow_r) (reify RS.atom) unfold RS.follows in tt)) in
+      let p5 = safe.times (d - (t - half)) _ _ down (it.high a r hr s s0 (RS.lin (s_right & fast_r) (reify RS.atom) unfold RS.follows in tt)) in
+      let p6 = scaled safe ((rat (nat 2) - rat (nat 2) * central) * rest) r
+            (RS.lin (c_high ✕ rest_low) (reify RS.atom) unfold RS.follows in tt) hr in
+      moved safe _ _ _ _
+        (RS.to_≡ (RS.lin (RS.multiple ((rat (nat 2) * central - 𝟙) * sr) (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt))
+        (λ k. RS.to_≡ (RS.lin (RS.multiple (flux a r hr k) (RS.of_≡ one) & RS.multiple (sr * r k) (RS.of_≡ one) & RS.multiple ((rat (nat 2) * central - 𝟙) * sr * r k) (RS.of_≡ one) & RS.multiple ((rat (nat 2) * central - 𝟙) * flux a r hr k) (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt))
+        (safe.add _ _ _ _ (safe.add _ _ _ _ (safe.add _ _ _ _ p1 p2) (safe.add _ _ _ _ p3 p4)) (safe.add _ _ _ _ p5 p6))
+
+pub hll_contract : {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} {slow fast : (a u : State) → K u → ℝ} {central : ℝ}
+    → ModelContract K Cone flux → FanContract K Cone flux slow fast central
+    → FluxContract K Cone flux (hll_face flux slow fast) (hll_rate central slow fast) central
+hll_contract {flux} {slow} {fast} {central} model it = record {
+  consistent = λ a u h h' k.
+    let wide_open = fan_open (slow a u h) (slow a u h') (fast a u h) (fast a u h') in
+    let one = mul-inv _ (inr wide_open) in
+    let same = RS.of_≡ (ap (λ z. flux a u z k) (model.once u h h')) in
+    let sl = fan_left (slow a u h) (slow a u h') in
+    let i = inv _ (inr wide_open) in
+    RS.to_≡ (RS.lin (RS.multiple (flux a u h k) (RS.of_≡ one) & RS.multiple (sl * i) same) (reify RS.atom) unfold RS.follows in tt);
+  rate_nonneg = λ a l r hl hr.
+    let (low, _, _) = left_low (slow a l hl) (slow a r hr) in
+    let (top, _) = max_low (𝟘 - fan_left (slow a l hl) (slow a r hr)) (fan_right (fast a l hl) (fast a r hr)) in
+    let s0 : 𝟘 ≤ Real.max (𝟘 - fan_left (slow a l hl) (slow a r hr)) (fan_right (fast a l hl) (fast a r hr)) =
+          RS.lin (low & top) (reify RS.atom) unfold RS.follows in tt in
+    let c0 : 𝟘 ≤ central = RS.lin it.weight.0 (reify RS.atom) unfold RS.follows in tt in
+    RS.lin (c0 ✕ s0) (reify RS.atom) unfold RS.follows in tt;
+  owner = λ a l r hl hr.
+    let wide_open = fan_open (slow a l hl) (slow a r hr) (fast a l hl) (fast a r hr) in
+    let (l0, l1, l2) = left_low (slow a l hl) (slow a r hr) in
+    let (r0, r1, r2) = right_high (fast a l hl) (fast a r hr) in
+    let (m0, m1) = max_low (𝟘 - fan_left (slow a l hl) (slow a r hr)) (fan_right (fast a l hl) (fast a r hr)) in
+    hll_owner model.safe it a l r hl hr _ _ _ _ l0 (RS.lin (≤_of_< _ _ least_pos & r0) (reify RS.atom) unfold RS.follows in tt)
+      (≤_of_< _ _ (inv-pos _ (inr wide_open) wide_open)) (mul-inv _ (inr wide_open)) l1 l2 r1 r2 m0 m1;
+  neighbor = λ a l r hl hr.
+    let wide_open = fan_open (slow a l hl) (slow a r hr) (fast a l hl) (fast a r hr) in
+    let (l0, l1, l2) = left_low (slow a l hl) (slow a r hr) in
+    let (r0, r1, r2) = right_high (fast a l hl) (fast a r hr) in
+    let (m0, m1) = max_low (𝟘 - fan_left (slow a l hl) (slow a r hr)) (fan_right (fast a l hl) (fast a r hr)) in
+    hll_neighbor model.safe it a l r hl hr _ _ _ _ l0 (RS.lin (≤_of_< _ _ least_pos & r0) (reify RS.atom) unfold RS.follows in tt)
+      (≤_of_< _ _ (inv-pos _ (inr wide_open) wide_open)) (mul-inv _ (inr wide_open)) l1 l2 r1 r2 m0 m1;
+}

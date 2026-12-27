@@ -51,7 +51,7 @@ mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K}
             ap (λ a. flux a u h k) (ext λ d. RS.ring (reify RS.atom) unfold RS.alike in tt) ∙ model.flux_add _ _ u h k in
       RS.to_≡ (RS.lin (RS.of_≡ twice) (reify RS.atom) unfold RS.follows in tt)
 
-  flux_turn : (away : Bool) (a u : State) (h : K u) (k : ℕ)
+  pub flux_turn : (away : Bool) (a u : State) (h : K u) (k : ℕ)
       → flux (λ d. orient away (a d)) u h k ≡ orient away (flux a u h k)
   unfolding orient
   flux_turn true a u h k = refl

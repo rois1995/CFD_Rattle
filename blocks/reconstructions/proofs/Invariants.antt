@@ -1,0 +1,18 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ◌<◌, ◌≤◌
+use Rattle.blocks_reconstructions.crate.given {𝓁} as given
+from Rattle.blocks_reconstructions.specs use at, beyond_ieee, double, moves_ieee, row
+from std.Path use ◌≡◌
+
+abbrev pub sample : (generics : _) → given.sample-given generics
+sample generics = record {
+  loop-k = λ now.
+      let mesh = now.mesh.now in
+      let far = beyond_ieee (generics.E-Boundary.outside_ieee now.it.now.edge) (generics.G-Mesh.area_ieee mesh) (generics.G-Mesh.shape mesh) now.u.now now.c in
+      (now.k ≤ generics.C)
+        × ((k : _) → k < now.k
+          → at now.out k ≡ moves_ieee now.ahead (at (row now.u.now now.c) k)
+              (generics.S-Slope.shift_ieee now.it.now.slope (generics.G-Pairs.back_ieee mesh now.c now.d) (generics.G-Pairs.fwd_ieee mesh now.c now.d)
+                (at (far (suc (double now.d))) k) (at (row now.u.now now.c) k) (at (far (double now.d)) k)));
+}

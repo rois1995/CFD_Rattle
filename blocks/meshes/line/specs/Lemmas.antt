@@ -80,14 +80,14 @@ back_next n true zero c_in _ = next_end n true (n -ℕ 1) (omega c_in)
 back_next n false zero c_in e = absurd (true≢false e)
 back_next n ring (suc c) c_in _ = next_mid n ring c c_in
 
-back_in : (n : ℕ) (ring : Bool) (c : ℕ) → c <ℕ n → back_away ring c ≡ false → back_face n ring c <ℕ n
+pub back_in : (n : ℕ) (ring : Bool) (c : ℕ) → c <ℕ n → back_away ring c ≡ false → back_face n ring c <ℕ n
 unfolding back_face back_away
 back_in n true zero c_in _ = omega c_in
 back_in n false zero c_in e = absurd (true≢false e)
 back_in n ring (suc c) c_in _ = omega c_in
 
 -- The other way: the back face of cell 0 of an open line
-back_end : (n : ℕ) (ring : Bool) (c : ℕ) → back_away ring c ≡ true → (back_face n ring c ≡ n) × (c ≡ 0) × (ring ≡ false)
+pub back_end : (n : ℕ) (ring : Bool) (c : ℕ) → back_away ring c ≡ true → (back_face n ring c ≡ n) × (c ≡ 0) × (ring ≡ false)
 unfolding back_face back_away
 back_end n true zero e = absurd (true≢false (sym e))
 back_end n false zero e = (refl, refl, refl)
@@ -95,17 +95,17 @@ back_end n ring (suc c) e = absurd (true≢false (sym e))
 
 -- ---- The areas
 
-one_f : Float
+pub one_f : Float
 one_f = Bits.of_bits binary64 4607182418800017408
 
-minus_f : Float
+pub minus_f : Float
 minus_f = Bits.of_bits binary64 13830554455654793216
 
-area_mid : (n f : ℕ) → f <ℕ n → line_area n f ≡ one_f ∷ []
+pub area_mid : (n f : ℕ) → f <ℕ n → line_area n f ≡ one_f ∷ []
 unfolding one_f
 area_mid n f lt = ap (λ b. cond b (Bits.of_bits binary64 13830554455654793216 ∷ []) (Bits.of_bits binary64 4607182418800017408 ∷ [])) (differ f n λ e. absurd (omega (e, lt)))
 
-area_out : (n : ℕ) → line_area n n ≡ minus_f ∷ []
+pub area_out : (n : ℕ) → line_area n n ≡ minus_f ∷ []
 unfolding minus_f
 area_out n = ap (λ b. cond b (Bits.of_bits binary64 13830554455654793216 ∷ []) (Bits.of_bits binary64 4607182418800017408 ∷ [])) (same_refl n)
 
@@ -149,7 +149,7 @@ pub width_pos : (w : Float) → WidthOk w → 𝟘 < real w
 width_pos w (_, low, _) =
     <_of_gap 𝟘 (real w) _ (rat-pos ℝ (1 // 1024) (lin tt (reify atom) unfold follows in tt)) (RS.lin low (reify RS.atom) unfold RS.follows in tt)
 
-turned : (d : ℕ) → exact (minus_f ∷ []) d ≡ 𝟘 - exact (one_f ∷ []) d
+pub turned : (d : ℕ) → exact (minus_f ∷ []) d ≡ 𝟘 - exact (one_f ∷ []) d
 turned zero = RS.to_≡ (RS.lin (RS.of_≡ minus_is RS.& RS.of_≡ one_is) (reify RS.atom) unfold RS.follows in tt)
 turned (suc d) = RS.to_≡ (RS.lin (RS.multiple (Real.rat (nat 2)) (RS.of_≡ zero_is)) (reify RS.atom) unfold RS.follows in tt)
 

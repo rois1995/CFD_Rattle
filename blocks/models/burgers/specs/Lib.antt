@@ -5,11 +5,11 @@ from reals.Dedekind.Real use ℝ_field
 from reals.Field.CompleteField use 𝟘, ◌≤◌
 pub from Rattle.blocks1d_simd.specs use burgers_ieee, mul_ieee
 pub from Rattle.blocks_interfaces.specs use
-    AreaOk, EachSize, Float, LaneHolds, LaneIs, List, ModelContract, Size, State, WaveContract, abs_ieee, at, exact, real, ℕ, ℝ
+    AreaOk, EachSize, Float, LaneHolds, LaneIs, List, ModelContract, Size, State, WaveContract, FanContract, abs_ieee, at, exact, real, ℕ, ℝ
 pub from Rattle.blocks1d_bounds.specs use burgers_ratio, burgers_size
 pub from Rattle.blocks_burgers.specs.Near use Wider, flux_real, line_error
 pub from Rattle.blocks_interfaces.specs use Lands, LimitOk, ModelNear, face_ratio, wide_error
-pub from Rattle.blocks_burgers.specs.Exact use Between, BetweenCone, burgers_flux, burgers_wave
+pub from Rattle.blocks_burgers.specs.Exact use Between, BetweenCone, burgers_flux, burgers_signal, burgers_wave
 pub from Rattle.blocks_interfaces.specs.Exact.Contracts use half, one
 
 -- A cell between low and high, and between -1024 and 1024
@@ -25,3 +25,6 @@ line_wave a u = mul_ieee (abs_ieee (at a 0)) (abs_ieee (at u 0))
 -- Burgers needs no free part of the measure: the interval of a new cell is a little larger
 abbrev pub nothing : ℝ
 nothing = 𝟘
+
+abbrev pub line_signal : (a u : List Float) → Float
+line_signal a u = mul_ieee (at a 0) (at u 0)

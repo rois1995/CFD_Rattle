@@ -1,0 +1,145 @@
+-- Second order in space: a cell has one state for each side, and the two states of a pair of opposite sides have the cell as mean.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Rational.Rat use nat
+from std.Bool use Bool, false, true
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Contracts use FaceOf, FluxContract, FluxOf, ModelContract, RateOf, half
+from Rattle.blocks_interfaces.specs.Exact.Mesh use MeshContract, Shape, orient
+from Rattle.blocks_interfaces.specs.Exact.Pairs use PairsContract, double, first, out_area, second
+from Rattle.blocks_interfaces.specs.Exact.Safe use ext, moved, scaled
+from Rattle.blocks_interfaces.specs.Exact.Sum use State, total
+from Rattle.blocks_theory.specs.Exact.Step use flux_turn, leaves
+
+-- The states at the faces, l from the owner and r from the neighbour or the outside, are the states w of the cells at their sides:
+-- `w c d true` is the state of cell c ahead in direction d, and `w c d false` is the state behind
+abbrev pub picks : (away : Bool) (l r : State) → State
+picks true l r = l
+picks false l r = r
+
+abbrev pub SideIs : (s : Shape) (l r : ℕ → State) (c j : ℕ) → State → Type 1
+SideIs s l r c j x = picks (s.away c j) (l (s.face_at c j)) (r (s.face_at c j)) ≡ x
+
+abbrev pub SidesAre : (s : Shape) (pairs : ℕ) (w : ℕ → ℕ → Bool → State) (l r : ℕ → State) → Type 1
+SidesAre s pairs w l r =
+    (c d : ℕ) → c <ℕ s.cells → d <ℕ pairs → SideIs s l r c (first d) (w c d true) × SideIs s l r c (second d) (w c d false)
+
+-- The mean of the two states of a pair is the cell
+abbrev pub MeanIs : (s : Shape) (pairs : ℕ) (u : ℕ → State) (w : ℕ → ℕ → Bool → State) → Type 1
+MeanIs s pairs u w = (c d k : ℕ) → c <ℕ s.cells → d <ℕ pairs → w c d true k + w c d false k ≡ rat (nat 2) * u c k
+
+total_double : (n : ℕ) (x : ℕ → ℝ) → total (double n) x ≡ total n (λ d. x (first d) + x (second d))
+unfolding total double
+total_double zero x = refl
+total_double (suc n) x = ap (λ z. z + x (double n) + x (suc (double n))) (total_double n x) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+pub second_in : (d n : ℕ) → d <ℕ n → suc (double d) <ℕ double n
+unfolding double
+second_in d zero lt = absurd (omega lt)
+second_in zero (suc n) lt = omega tt
+second_in (suc d) (suc n) lt = omega (second_in d n (omega lt))
+
+pub first_in : (d n : ℕ) → d <ℕ n → double d <ℕ double n
+first_in d n lt = omega (second_in d n lt)
+
+-- One more pair of the sum of `halves_stay`: p + q = 2 u
+sum_pairs : (n : ℕ) (m : ℕ → ℝ) (dt u : ℝ) (p q o : ℕ → ℝ) → ((d : ℕ) → d <ℕ n → p d + q d ≡ rat (nat 2) * u)
+    → total n (λ d. m d * half * (p d + q d) - dt * o d) ≡ total n m * u - dt * total n o
+unfolding total
+sum_pairs zero m dt u p q o is = RS.ring (reify RS.atom) unfold RS.alike in tt
+sum_pairs (suc n) m dt u p q o is =
+    ap₂ ◌+◌ (sum_pairs n m dt u p q o λ d lt. is d (omega lt))
+      (RS.to_≡ {x = m n * half * (p n + q n) - dt * o n} {y = m n * u - dt * o n} (RS.lin (RS.multiple (m n * half) (RS.of_≡ (is n (omega tt)))) (reify RS.atom) unfold RS.follows in tt))
+    ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} {face : FaceOf K} {rate_of : RateOf K} {central : ℝ}
+    (model : ModelContract K Cone flux) (transfer : FluxContract K Cone flux face rate_of central) where
+  -- The law of the faces, as `FacesKeep`, for any two states at each face
+  pub record FacesTake (s : Shape) (l r g : ℕ → State) (rate : ℕ → ℝ) : Type 1 where
+    pub owner : (f : ℕ) → f <ℕ s.faces → (h : K (l f))
+        → Cone (rate f) (λ k. central * flux (s.area f) (l f) h k + rate f * l f k - g f k)
+    pub neighbor : (f : ℕ) → f <ℕ s.faces → (h : K (r f))
+        → Cone (rate f) (λ k. rate f * r f k - central * flux (s.area f) (r f) h k + g f k)
+
+  -- What leaves through one side, with its state p
+  one_side : (s : Shape) (l r g : ℕ → State) (rate : ℕ → ℝ) → FacesTake s l r g rate → (f : ℕ) (away : Bool) → f <ℕ s.faces
+      → (p : State) → picks away (l f) (r f) ≡ p → (h : K p)
+      → Cone (rate f) (λ k. central * flux (λ i. orient away (s.area f i)) p h k + rate f * p k - orient away (g f k))
+  unfolding orient
+  one_side s l r g rate take f true f_in p is =
+      subst (λ x. (h : K x) → Cone (rate f) (λ k. central * flux (s.area f) x h k + rate f * x k - g f k)) is (take.owner f f_in)
+  one_side s l r g rate take f false f_in p is =
+      subst (λ x. (h : K x) → Cone (rate f) (λ k. central * flux (λ i. 𝟘 - s.area f i) x h k + rate f * x k - (𝟘 - g f k))) is
+        (λ h. moved model.safe (rate f) (rate f) _ _ refl
+          (λ k. RS.to_≡ (RS.lin (RS.multiple central (RS.of_≡ (flux_turn model false (s.area f) (r f) h k))) (reify RS.atom) unfold RS.follows in tt))
+          (take.neighbor f f_in h))
+
+  -- One pair of sides. a is the area of the first side; the second one has the area b = - a. m is the part of the measure for the pair.
+  -- x and y are what leaves. ri is at least the rate of the same flux between the two states of the cell (from q to p).
+  pair_cone : (a b p q x y : State) (hp : K p) (hq : K q) (m dt rp rq ri : ℝ) → ((i : ℕ) → b i ≡ 𝟘 - a i) → 𝟘 ≤ dt
+      → rate_of a q p hq hp ≤ ri
+      → rat (nat 2) * (dt * (rp + ri)) ≤ m → rat (nat 2) * (dt * (rq + ri)) ≤ m
+      → Cone rp (λ k. central * flux a p hp k + rp * p k - x k) → Cone rq (λ k. central * flux b q hq k + rq * q k - y k)
+      → Cone m (λ k. m * half * (p k + q k) - dt * (x k + y k))
+  unfolding orient
+  pair_cone a b p q x y hp hq m dt rp rq ri turned dt0 room cfl_p cfl_q cone_p cone_q =
+      let c1 = scaled model.safe (m * half - dt * (rp + ri)) p (RS.lin cfl_p (reify RS.atom) unfold RS.follows in tt) hp in
+      let c2 = scaled model.safe (m * half - dt * (rq + ri)) q (RS.lin cfl_q (reify RS.atom) unfold RS.follows in tt) hq in
+      let c3 = model.safe.times dt _ _ dt0 (model.safe.add _ _ _ _ cone_p cone_q) in
+      let q0 = rate_of a q p hq hp in
+      let more : 𝟘 ≤ ri - q0 = RS.lin room (reify RS.atom) unfold RS.follows in tt in
+      let c4 = model.safe.times dt _ _ dt0 (model.safe.add _ _ _ _ (transfer.owner a q p hq hp) (transfer.neighbor a q p hq hp)) in
+      let c5 = model.safe.times dt _ _ dt0 (model.safe.add _ _ _ _ (scaled model.safe (ri - q0) p more hp) (scaled model.safe (ri - q0) q more hq)) in
+      let back : (k : ℕ) → flux b q hq k ≡ 𝟘 - flux a q hq k = λ k.
+            ap (λ z. flux z q hq k) (ext turned) ∙ flux_turn model false a q hq k in
+      moved model.safe _ _ _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+        (λ k. RS.to_≡ (RS.lin (RS.multiple (dt * central) (RS.of_≡ (back k))) (reify RS.atom) unfold RS.follows in tt))
+        (model.safe.add _ _ _ _ (model.safe.add _ _ _ _ (model.safe.add _ _ _ _ c1 c2) (model.safe.add _ _ _ _ c3 c4)) c5)
+
+  -- The sum over n pairs
+  pairs_cone : (n : ℕ) (m : ℕ → ℝ) (x : ℕ → State) → ((d : ℕ) → d <ℕ n → Cone (m d) (x d))
+      → Cone (total n m) (λ k. total n (λ d. x d k))
+  unfolding total
+  pairs_cone zero m x each = model.safe.empty
+  pairs_cone (suc n) m x each = model.safe.add _ _ _ _ (pairs_cone n m x λ d lt. each d (omega lt)) (each n omega)
+
+  -- THE theorem for states at the sides. `part c d` is the part of the measure of cell c for pair d, and `inner c d` is at
+  -- least the rate of the flux between the two states of the pair, inside the cell.
+  pub halves_stay : (s : Shape) → MeshContract s → (pairs : ℕ) (way : ℕ → ℕ) (ahead : ℕ → Bool) → PairsContract s pairs way ahead
+      → (dt : ℝ) (u v : ℕ → State) (w : ℕ → ℕ → Bool → State) (l r g : ℕ → State) (rate : ℕ → ℝ) (part inner : ℕ → ℕ → ℝ)
+      → 𝟘 ≤ dt → SidesAre s pairs w l r → MeanIs s pairs u w
+      → ((c d : ℕ) (b : Bool) → c <ℕ s.cells → d <ℕ pairs → K (w c d b))
+      → FacesTake s l r g rate
+      → ((c : ℕ) → c <ℕ s.cells → total pairs (part c) ≡ s.measure c)
+      → ((c d : ℕ) → c <ℕ s.cells → d <ℕ pairs → (hq : K (w c d false)) (hp : K (w c d true))
+          → rate_of (out_area s c (first d)) (w c d false) (w c d true) hq hp ≤ inner c d)
+      → ((c d : ℕ) → c <ℕ s.cells → d <ℕ pairs → rat (nat 2) * (dt * (rate (s.face_at c (first d)) + inner c d)) ≤ part c d)
+      → ((c d : ℕ) → c <ℕ s.cells → d <ℕ pairs → rat (nat 2) * (dt * (rate (s.face_at c (second d)) + inner c d)) ≤ part c d)
+      → ((c k : ℕ) → c <ℕ s.cells → s.measure c * v c k ≡ s.measure c * u c k - dt * leaves s g c k)
+      → (c : ℕ) → c <ℕ s.cells → K (v c)
+  halves_stay s mesh pairs way ahead two dt u v w l r g rate part inner dt0 sides mean in_K take parts room cfl1 cfl2 new c c_in =
+      let in1 : (d : ℕ) → d <ℕ pairs → first d <ℕ s.sides = λ d lt. subst (λ z. first d <ℕ z) (sym two.sides) (first_in d pairs lt) in
+      let in2 : (d : ℕ) → d <ℕ pairs → second d <ℕ s.sides = λ d lt. subst (λ z. second d <ℕ z) (sym two.sides) (second_in d pairs lt) in
+      let out = λ (j k : ℕ). orient (s.away c j) (g (s.face_at c j) k) in
+      let each = λ (d : ℕ) (d_in : d <ℕ pairs).
+            pair_cone (out_area s c (first d)) (out_area s c (second d)) (w c d true) (w c d false) (out (first d)) (out (second d))
+              (in_K c d true c_in d_in) (in_K c d false c_in d_in) (part c d) dt _ _ (inner c d)
+              (λ i. two.opposite c d i c_in d_in) dt0 (room c d c_in d_in _ _) (cfl1 c d c_in d_in) (cfl2 c d c_in d_in)
+              (one_side s l r g rate take _ (s.away c (first d)) (mesh.hit c _ c_in (in1 d d_in)).0 _ (sides c d c_in d_in).0 _)
+              (one_side s l r g rate take _ (s.away c (second d)) (mesh.hit c _ c_in (in2 d d_in)).0 _ (sides c d c_in d_in).1 _) in
+      model.safe.back (s.measure c) (v c) (mesh.positive c c_in)
+        (moved model.safe _ _ _ _ (parts c c_in)
+          (λ k. sum_is k ∙ sym (new c k c_in))
+          (pairs_cone pairs (part c) _ each))
+    where
+      sum_is : (k : ℕ)
+          → total pairs (λ d. part c d * half * (w c d true k + w c d false k) - dt * (orient (s.away c (first d)) (g (s.face_at c (first d)) k) + orient (s.away c (second d)) (g (s.face_at c (second d)) k)))
+            ≡ s.measure c * u c k - dt * leaves s g c k
+      sum_is k =
+          sum_pairs pairs (part c) dt (u c k) (λ d. w c d true k) (λ d. w c d false k) _ (λ d lt. mean c d k c_in lt)
+          ∙ ap₂ (λ a b. a * u c k - dt * b) (parts c c_in)
+              (sym (total_double pairs (λ j. orient (s.away c j) (g (s.face_at c j) k))) ∙ ap (λ n. total n (λ j. orient (s.away c j) (g (s.face_at c j) k))) (sym two.sides))

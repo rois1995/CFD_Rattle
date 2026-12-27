@@ -1,0 +1,30 @@
+-- The laws of HLL, from the laws of the model.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ
+from std.List use List
+from Rattle.blocks_hll.specs use EachSize, Float, FluxContract, ModelContract, exact, hll_face, hll_rate
+from Rattle.blocks_hll.types use Hll
+from Rattle.blocks_interfaces.crate.declarations {𝓁} use Model-Members, Signals-Members
+from Rattle.blocks_interfaces.specs.Exact.Fan use hll_contract
+
+mod _ (C D : ℕ) (M : Type 0) (M-Model : Model-Members M C D) (M-Signals : Signals-Members M C D M-Model) where
+  pub impl-Flux-C-D-for-Hll-M-model : (it : Hll M) → M-Model.valid it.model
+      → ModelContract (M-Model.safe it.model) (M-Model.cone it.model) (M-Model.flux it.model)
+  impl-Flux-C-D-for-Hll-M-model it ok = M-Model.model it.model ok
+
+  pub impl-Flux-C-D-for-Hll-M-transfer : (it : Hll M) → M-Model.valid it.model
+      → FluxContract (M-Model.safe it.model) (M-Model.cone it.model) (M-Model.flux it.model)
+          (hll_face (M-Model.flux it.model) (M-Signals.slow it.model) (M-Signals.fast it.model))
+          (hll_rate (M-Model.central it.model) (M-Signals.slow it.model) (M-Signals.fast it.model))
+          (M-Model.central it.model)
+  impl-Flux-C-D-for-Hll-M-transfer it ok = hll_contract (M-Model.model it.model ok) (M-Signals.fan it.model ok)
+
+  pub impl-Flux-C-D-for-Hll-M-small : (it : Hll M) (u : List Float) → M-Model.good it.model u → EachSize 1024 C u
+  impl-Flux-C-D-for-Hll-M-small it = M-Model.small it.model
+
+  pub impl-Flux-C-D-for-Hll-M-good_valid : (it : Hll M) (u : List Float) → M-Model.good it.model u → M-Model.valid it.model
+  impl-Flux-C-D-for-Hll-M-good_valid it = M-Model.good_valid it.model
+
+  pub impl-Flux-C-D-for-Hll-M-good_safe : (it : Hll M) (u : List Float) → M-Model.good it.model u → M-Model.safe it.model (exact u)
+  impl-Flux-C-D-for-Hll-M-good_safe it = M-Model.good_safe it.model

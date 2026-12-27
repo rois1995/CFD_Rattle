@@ -12,7 +12,7 @@ use RattleIeee.Compare as Compare
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
 from reals.Field.RatField use ℚ_field
-from reals.Rational.Rat use nat, ◌//◌
+from reals.Rational.Rat use nat
 from reals.Rational.RatLaws use ℚ_algebra
 from reals.Solver.Order use abs-≤, abs_nonneg
 from std.Bool use true
@@ -45,6 +45,12 @@ wave_small a u a_in u_in =
       (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
         (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
           (abs_same 1 a (sized_of 1 a a_in)) (abs_same 1024 u (sized_of 1024 u u_in))))
+
+pub signal_small : (a u : Float) → Size 1 a → Size 1024 u → Size (2 ^ 42) (mul_ieee a u)
+signal_small a u a_in u_in =
+    size_of (2 ^ 42) _
+      (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (sized_of 1 a a_in) (sized_of 1024 u u_in)))
 
 pub passed : (x y : Float) → IsFinite x → IsFinite y → Compare.le x y ≡ true → Real.◌≤◌ (real x) (real y)
 passed x y x_fin y_fin le_is = rat_mono _ _ ((le_iff x y x_fin y_fin).0 (T_of_true _ le_is))

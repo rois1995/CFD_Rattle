@@ -1,0 +1,9 @@
+-- The law of minmod.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Rattle.blocks_reconstructions.specs use SlopeContract, minmod_shift
+from Rattle.blocks_reconstructions.specs.Exact use minmod_law
+from Rattle.blocks_reconstructions.types use Minmod
+
+pub impl-Limited-for-Minmod-law : (it : Minmod) → SlopeContract minmod_shift
+impl-Limited-for-Minmod-law _ = minmod_law

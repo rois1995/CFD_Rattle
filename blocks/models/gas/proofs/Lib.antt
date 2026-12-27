@@ -8,11 +8,16 @@ from std.Option use some
 from std.Path use ap, ap₂, subst, sym, ◌∙◌, ◌≡◌
 from Rattle.blocks1d_simd.specs use IsFinite
 from Rattle.blocks_gas.crate.needs {𝓁} use
-    impl-NearModel-3-1-for-GasLine-limit-returns-goal,
+    impl-NearModel-3-1-for-GasLine-limit-returns-goal, impl-SignalsCode-3-1-W-V-for-GasLine-ends-times-p-requires-goal,
+    impl-SignalsCode-3-1-W-V-for-GasLine-ends-times-q-requires-goal, impl-SignalsCode-3-1-W-V-for-GasLine-ends-returns-goal,
     impl-ModelCode-3-1-W-V-for-GasLine-cells-times-requires-goal, impl-ModelCode-3-1-W-V-for-GasLine-cells-times-2-requires-goal,
     impl-ModelCode-3-1-W-V-for-GasLine-cells-times-3-requires-goal, impl-ModelCode-3-1-W-V-for-GasLine-cells-times-4-requires-goal,
     impl-ModelCode-3-1-W-V-for-GasLine-cells-returns-goal
-from Rattle.blocks_gas.specs use Float, Size, abs_ieee, at, gas_good, line_flux, line_wave, mul_ieee
+from Rattle.blocks_gas.specs use Float, Size, abs_ieee, at, gas_good, line_flux, line_wave, max_ieee, min_ieee, mul_ieee
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of, sized_of
+from Rattle.blocks1d_hll.specs.Lemmas.Ends use flip, max_sized
+from Rattle.blocks1d_lanes.specs.Hll use pair_of
+from Rattle.blocks_gas.specs.Lemmas.Ends use signals_small
 from Rattle.blocks_gas.specs.Lemmas.Line use area_small, gas_sizes, size_one
 from Rattle.blocks_gas.specs.Lemmas.Near use line_limit
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
@@ -77,3 +82,39 @@ impl-ModelCode-3-1-W-V-for-GasLine-cells-returns generics known k s v lt s_in s_
 
 pub impl-NearModel-3-1-for-GasLine-limit-returns : impl-NearModel-3-1-for-GasLine-limit-returns-goal
 impl-NearModel-3-1-for-GasLine-limit-returns _ = line_limit
+
+-- ---- The signals
+
+greater_in : (a b : Float) → Size (2 ^ 42) a → Size (2 ^ 42) b → Size (2 ^ 42) (max_ieee a b)
+greater_in a b a_in b_in = size_of _ _ (max_sized (2 ^ 42) a b (sized_of _ _ a_in) (sized_of _ _ b_in))
+
+lesser_in : (a b : Float) → Size (2 ^ 42) a → Size (2 ^ 42) b → Size (2 ^ 42) (min_ieee a b)
+lesser_in a b a_in b_in = flip _ _ (greater_in _ _ (flip _ _ a_in) (flip _ _ b_in))
+
+pub impl-SignalsCode-3-1-W-V-for-GasLine-ends-times-p-requires : impl-SignalsCode-3-1-W-V-for-GasLine-ends-times-p-requires-goal
+unfolding pair_of
+impl-SignalsCode-3-1-W-V-for-GasLine-ends-times-p-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    let held = known.ends-it.ensures.value k v lt good is in
+    subst IsFinite (sym (ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (held 0 _ omega known.element-it.is).1))
+      (signals_small known.args.self.now.gamma _ v (s_in 0 omega) good).0.0
+
+pub impl-SignalsCode-3-1-W-V-for-GasLine-ends-times-q-requires : impl-SignalsCode-3-1-W-V-for-GasLine-ends-times-q-requires-goal
+unfolding pair_of
+impl-SignalsCode-3-1-W-V-for-GasLine-ends-times-q-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    let held = known.ends-it.ensures.value k v lt good is in
+    subst IsFinite (sym (ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (held 1 _ omega known.element-it-2.is).1))
+      (signals_small known.args.self.now.gamma _ v (s_in 0 omega) good).1.0
+
+pub impl-SignalsCode-3-1-W-V-for-GasLine-ends-returns : impl-SignalsCode-3-1-W-V-for-GasLine-ends-returns-goal
+unfolding pair_of
+impl-SignalsCode-3-1-W-V-for-GasLine-ends-returns generics known k s v lt s_in s_is good is =
+    let held = known.ends-it.ensures.value k v lt good is in
+    let (p_in, q_in) = signals_small known.args.self.now.gamma _ v (s_in 0 omega) good in
+    let p_is = known.times-p.ensures.value k lt ∙ ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (held 0 _ omega known.element-it.is).1 in
+    let q_is = known.times-q.ensures.value k lt ∙ ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (held 1 _ omega known.element-it-2.is).1 in
+    let slow_is = known.lesser_of.ensures.value k lt ∙ ap₂ min_ieee p_is q_is in
+    let fast_is = known.greater_of.ensures.value k lt ∙ ap₂ max_ieee p_is q_is in
+    ( (subst (Size (2 ^ 42)) (sym slow_is) (lesser_in _ _ p_in q_in), slow_is),
+      (subst (Size (2 ^ 42)) (sym fast_is) (greater_in _ _ p_in q_in), fast_is) )

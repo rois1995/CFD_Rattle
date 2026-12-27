@@ -438,6 +438,10 @@ impl NearModel<1, 1> for Burgers {
     }
 }
 
+@@ meshes/line/specs/Shape.antt | one_f
+abbrev pub one_f : Float
+one_f = Bits.of_bits binary64 4607182418800017408
+
 @@ meshes/line/specs/Update.antt | NewNear
 abbrev pub NewNear : (m : Float) (new : (dt u out : Float) → Float) → Type 0
 NewNear m new =

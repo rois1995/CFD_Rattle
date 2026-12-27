@@ -1,0 +1,35 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_hll",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/hll:blocks1d_hll",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_hll.bad_ends",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_ends/lib.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_ends/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/hll:blocks1d_hll",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)

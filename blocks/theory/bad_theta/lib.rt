@@ -4,7 +4,7 @@
 #![targets("x86_64-linux")]
 #![total]
 
-use blocks_interfaces::{Boundary, Flux, Keeps, Mesh, Method};
+use blocks_interfaces::{Boundary, Flux, Keeps, Limited, Mesh, Method, Pairs, Slope};
 
 /// The blocks of a scheme.
 #[derive(Clone, Copy)]
@@ -70,3 +70,91 @@ impl<const C: usize, const D: usize, F: Flux<C, D>, G: Mesh<D>, E: Keeps<C, D, F
     ghost old = { λ it s. T-Method.old it.method s };
     ghost new = { λ it s. T-Method.old it.method s };
 }
+
+/// The blocks of a scheme with a slope in each cell.
+#[derive(Clone, Copy)]
+pub struct SlopedParts<F, G, E, S, T> {
+    pub flux: F,
+    pub mesh: G,
+    pub edge: E,
+    pub slope: S,
+    pub method: T,
+}
+
+/// Second order in space, for every flux, mesh with sides in pairs, boundary, slope and time method. `specs.SecondStep` holds
+/// the condition on the step: for each side, 2 dt times (the rate of its face + the rate between the two states of the cell) is
+/// at most the part of the measure for this pair of sides.
+pub trait SecondScheme<const C: usize, const D: usize> {
+    ghost valid: { Self → Type 0 };
+    ghost safe: { Self → specs.State → Type 0 };
+    ghost face: { (self : Self) → specs.FaceOf (safe self) };
+    ghost rate: { (self : Self) → specs.RateOf (safe self) };
+    ghost shift: { Self → (back fwd a b c : specs.ℝ) → specs.ℝ };
+    ghost back: { Self → (c d : specs.ℕ) → specs.ℝ };
+    ghost fwd: { Self → (c d : specs.ℕ) → specs.ℝ };
+    ghost shape: { Self → specs.Shape };
+    ghost pairs: { Self → specs.ℕ };
+    ghost way: { Self → specs.ℕ → specs.ℕ };
+    ghost ahead: { Self → specs.ℕ → specs.Bool };
+    ghost outside: { Self → specs.ℕ → specs.State → specs.State };
+    ghost more: { Self → specs.ℕ };
+    ghost old: { Self → specs.ℕ → specs.ℝ };
+    ghost new: { Self → specs.ℕ → specs.ℝ };
+
+    /// THE theorem: every new cell is in K.
+    ghost stays: {
+        (self : Self) (dt : specs.ℝ) (u v : specs.ℕ → specs.State)
+          → valid self → specs.not_negative dt
+          → specs.MethodOf
+              (specs.SecondStep (face self) (rate self) (shift self) (back self) (fwd self) (shape self) (pairs self) (way self)
+                (ahead self) (outside self) dt)
+              (specs.cells_of (shape self)) (more self) (old self) (new self) u v
+          → specs.AllIn (safe self) (shape self) u → specs.AllIn (safe self) (shape self) v
+    };
+    /// On a mesh without boundary the totals do not change.
+    ghost kept: {
+        (self : Self) (dt : specs.ℝ) (u v : specs.ℕ → specs.State) (k : specs.ℕ)
+          → valid self
+          → specs.MethodOf
+              (specs.SecondStep (face self) (rate self) (shift self) (back self) (fwd self) (shape self) (pairs self) (way self)
+                (ahead self) (outside self) dt)
+              (specs.cells_of (shape self)) (more self) (old self) (new self) u v
+          → specs.Closed (shape self) → specs.amount (shape self) v k ≡ specs.amount (shape self) u k
+    };
+}
+
+impl<const C: usize, const D: usize, F: Flux<C, D>, G: Pairs<D>, E: Keeps<C, D, F>, S: Slope, T: Method> SecondScheme<C, D>
+    for SlopedParts<F, G, E, S, T>
+{
+    ghost valid = { λ m. F-Flux.valid m.flux × G-Mesh.valid m.mesh };
+    ghost safe = { λ m u. F-Flux.safe m.flux u };
+    ghost face = { λ m a l r hl hr k. F-Flux.face m.flux a l r hl hr k };
+    ghost rate = { λ m a l r hl hr. F-Flux.rate m.flux a l r hl hr };
+    ghost shift = { λ m back fwd a b c. S-Slope.shift m.slope back fwd a b c };
+    ghost back = { λ m c d. specs.real (G-Pairs.back_ieee m.mesh c d) };
+    ghost fwd = { λ m c d. specs.real (G-Pairs.fwd_ieee m.mesh c d) };
+    ghost shape = { λ m. G-Mesh.shape m.mesh };
+    ghost pairs = { λ m. G-Pairs.pairs m.mesh };
+    ghost way = { λ m f. G-Pairs.way m.mesh f };
+    ghost ahead = { λ m f. G-Pairs.ahead m.mesh f };
+    ghost outside = { λ m f u. E-Boundary.outside m.edge (specs.area_of (G-Mesh.shape m.mesh) f) u };
+    ghost more = { λ m. T-Method.more m.method };
+    ghost old = { λ m s. T-Method.old m.method s };
+    ghost new = { λ m s. T-Method.new m.method s };
+}
+
+/// With a limiter the states at the faces stay between the limits of the cells.
+pub trait LimitedScheme<const C: usize, const D: usize>: SecondScheme<C, D> {
+    /// One component that is between two limits in every cell is between them in every state at a face.
+    ghost between: {
+        (self : Self) (u : specs.ℕ → specs.State) (k : specs.ℕ) (lo hi : specs.ℝ)
+          → Self-SecondScheme.valid self
+          → ((c : specs.ℕ) → c < specs.cells_of (Self-SecondScheme.shape self) → specs.InLimits lo hi k (u c))
+          → ((f : specs.ℕ) (x : specs.State) → specs.InLimits lo hi k x → specs.InLimits lo hi k (Self-SecondScheme.outside self f x))
+          → (c d : specs.ℕ) (b : specs.Bool) → c < specs.cells_of (Self-SecondScheme.shape self) → d < Self-SecondScheme.pairs self
+          → specs.InLimits lo hi k (specs.sample (Self-SecondScheme.shift self) (Self-SecondScheme.back self) (Self-SecondScheme.fwd self) (Self-SecondScheme.outside self) (Self-SecondScheme.shape self) u c d b)
+    };
+}
+
+impl<const C: usize, const D: usize, F: Flux<C, D>, G: Pairs<D>, E: Keeps<C, D, F>, S: Limited, T: Method> LimitedScheme<C, D>
+    for SlopedParts<F, G, E, S, T> {}

@@ -1,0 +1,78 @@
+-- The factors of a slope, and the direction of the faces.
+from RattleGenerated.Prelude use ThisTarget
+mod Factors {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌ as ◌<ℕ◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Rounds use real
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from std.Bool use cond, false, true
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs use next, prev
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use next_inner, next_last, read
+from Rattle.blocks1d_core.specs.Lemmas.Ring use prev_first, prev_inside, prev_next
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_refl
+from Rattle.blocks_interfaces.specs.Exact.Mesh use same
+from Rattle.blocks_line.crate.needs {𝓁} use
+    impl-Pairs-1-for-Line-S-ahead-returns-goal, impl-SlopeSizes-for-Widths-a-factors-pair_f64-requires-goal,
+    impl-SlopeSizes-for-Widths-a-factors-pair_f64-2-requires-goal, impl-SlopeSizes-for-Widths-a-factors-returns-goal
+from Rattle.blocks_line.specs use WidthOk, at, pair_factor
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub impl-Pairs-1-for-Line-S-ahead-returns : impl-Pairs-1-for-Line-S-ahead-returns-goal
+impl-Pairs-1-for-Line-S-ahead-returns generics known =
+    elim known.if-f-n.branch [
+    | inl w ↦ w.value-is ∙ ap (λ b. cond b false true) (sym (ap (same known.args.f) (sym w.if-f-n.is) ∙ same_refl known.args.f))
+    | inr w ↦ w.value-is ∙ ap (λ b. cond b false true) (sym (differ known.args.f _ w.if-f-n.is))
+    ]
+
+widths_add : (w a : Float) → WidthOk w → WidthOk a → Real.◌≤◌ (real w) (Real.◌+◌ (real w) (real a))
+widths_add w a (_, w1, _) (_, a1, _) = RS.lin a1 (reify RS.atom) unfold RS.follows in tt
+
+widths_add' : (a w : Float) → WidthOk a → WidthOk w → Real.◌≤◌ (real w) (Real.◌+◌ (real a) (real w))
+widths_add' a w (_, a1, _) (_, w1, _) = RS.lin a1 (reify RS.atom) unfold RS.follows in tt
+
+pub impl-SlopeSizes-for-Widths-a-factors-pair_f64-requires : impl-SlopeSizes-for-Widths-a-factors-pair_f64-requires-goal
+impl-SlopeSizes-for-Widths-a-factors-pair_f64-requires known =
+    let ((long, all), lt) = known.requires in
+    let here = subst WidthOk (read _ _ _ known.element-self-w.is lt long) (all _ lt) in
+    let p_in : known.if-i-eq0.p <ℕ known.args.n =
+          elim known.if-i-eq0.branch [ | inl w ↦ omega (lt, w.p-is, w.p.is) | inr w ↦ omega (lt, w.p-is, w.p.is) ] in
+    let left = subst WidthOk (read _ _ _ known.element-self-w-2.is p_in long) (all _ p_in) in
+    (here, left, here, widths_add' _ _ left here)
+
+pub impl-SlopeSizes-for-Widths-a-factors-pair_f64-2-requires : impl-SlopeSizes-for-Widths-a-factors-pair_f64-2-requires-goal
+impl-SlopeSizes-for-Widths-a-factors-pair_f64-2-requires known =
+    let ((long, all), lt) = known.requires in
+    let here = subst WidthOk (read _ _ _ known.element-self-w.is lt long) (all _ lt) in
+    let q_in : known.if-i-n.q <ℕ known.args.n =
+          elim known.if-i-n.branch [ | inl w ↦ omega (lt, w.q-is) | inr w ↦ omega (lt, w.if-i-n.is, w.q-is, w.q.is) ] in
+    let right = subst WidthOk (read _ _ _ known.element-self-w-3.is q_in long) (all _ q_in) in
+    (here, here, right, widths_add _ _ here right)
+
+pub impl-SlopeSizes-for-Widths-a-factors-returns : impl-SlopeSizes-for-Widths-a-factors-returns-goal
+impl-SlopeSizes-for-Widths-a-factors-returns known =
+    let ((long, all), lt) = known.requires in
+    let n = known.args.n in
+    let i = known.args.i in
+    let w = known.args.self.now.w.now in
+    let p_is : known.if-i-eq0.p ≡ prev n i =
+          elim known.if-i-eq0.branch [
+          | inl b ↦ b.p-is ∙ b.p.is ∙ sym (prev_first n (omega lt)) ∙ ap (prev n) (sym b.if-i-eq0.is)
+          | inr b ↦ b.p-is ∙ b.p.is ∙ sym (prev_next n (i - 1)) ∙ ap (prev n) (omega b.if-i-eq0.is)
+          ] in
+    let q_is : known.if-i-n.q ≡ next n i =
+          elim known.if-i-n.branch [
+          | inl b ↦ b.q-is ∙ sym (next_last i n (omega b.if-i-n.is))
+          | inr b ↦ b.q-is ∙ b.q.is ∙ omega tt ∙ sym (next_inner i n (omega (lt, b.if-i-n.is)))
+          ] in
+    let p_in : known.if-i-eq0.p <ℕ n = subst (λ z. z <ℕ n) (sym p_is) (prev_inside n i lt) in
+    let q_in : known.if-i-n.q <ℕ n =
+          elim known.if-i-n.branch [ | inl b ↦ omega (lt, b.q-is) | inr b ↦ omega (lt, b.if-i-n.is, b.q-is, b.q.is) ] in
+    let here = sym (read _ _ _ known.element-self-w.is lt long) in
+    let left = sym (read _ _ _ known.element-self-w-2.is p_in long) ∙ ap (at w) p_is in
+    let right = sym (read _ _ _ known.element-self-w-3.is q_in long) ∙ ap (at w) q_is in
+    ( known.pair_f64.ensures.value.1 ∙ ap₂ (λ a b. pair_factor a b a) here left,
+      known.pair_f64-2.ensures.value.1 ∙ ap₂ (λ a b. pair_factor a a b) here right )

@@ -6,12 +6,18 @@ from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
 from reals.Field.CompleteField use ◌*◌
 from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
-from Rattle.blocks_interfaces.crate.declarations {𝓁} use Boundary-Members, Flux-Members, Keeps-Members, Mesh-Members, Method-Members
+from Rattle.blocks_interfaces.crate.declarations {𝓁} use Boundary-Members, Flux-Members, Keeps-Members, Limited-Members, Mesh-Members, Method-Members, Pairs-Members, Slope-Members
 from Rattle.blocks_interfaces.specs.Exact.Sum use total_same
+from Prim.Native.Nat use ◌<◌ as ◌<ℕ◌
+from std.Bool use Bool
+from Rattle.blocks_theory.specs.Exact.Balance use balance
+from Rattle.blocks_theory.specs.Exact.Method use net_zero
+from Rattle.blocks_theory.specs.Exact.Second use any_method_stays, any_method_total, samples_between, second_stays
+from Rattle.blocks_theory.specs use InLimits, MethodOf, SecondStep, cells_of, real, sample
 from Rattle.blocks_theory.specs use
     AllAre, AllIn, Closed, Same, State, WholeStep, amount, area_of, left_by, less, not_negative, ℕ, ℝ
 from Rattle.blocks_theory.specs.Exact.Method use left_zero, method_balance, method_constant, method_stays
-from Rattle.blocks_theory.types use Parts
+from Rattle.blocks_theory.types use Parts, SlopedParts
 
 mod _ (C D : ℕ) (F G E T : Type 0) (F-Flux : Flux-Members F C D) (G-Mesh : Mesh-Members G D)
     (E-Boundary : Boundary-Members E C D) (E-Keeps : Keeps-Members E C D F E-Boundary F-Flux) (T-Method : Method-Members T) where
@@ -60,3 +66,62 @@ mod _ (C D : ℕ) (F G E T : Type 0) (F-Flux : Flux-Members F C D) (G-Mesh : Mes
       ∙ method_constant (F-Flux.model it.flux ok.0) (F-Flux.transfer it.flux ok.0) (G-Mesh.shape it.mesh) (G-Mesh.mesh it.mesh ok.1) (Out it) dt
           (T-Method.more it.method) (T-Method.old it.method) (T-Method.new it.method) (T-Method.time it.method) u step.g0 step.r0 step.w step.g step.e step.r step.stages
           q hq all out (T-Method.more it.method) omega c inside
+
+mod _ (C D : ℕ) (F G E S T : Type 0) (F-Flux : Flux-Members F C D) (G-Mesh : Mesh-Members G D) (G-Pairs : Pairs-Members G D G-Mesh)
+    (E-Boundary : Boundary-Members E C D) (E-Keeps : Keeps-Members E C D F E-Boundary F-Flux) (S-Slope : Slope-Members S)
+    (T-Method : Method-Members T) where
+  abbrev Fine : SlopedParts F G E S T → Type 0
+  Fine it = F-Flux.valid it.flux × G-Mesh.valid it.mesh
+
+  abbrev Outer : SlopedParts F G E S T → ℕ → State → State
+  Outer it f u = E-Boundary.outside it.edge (area_of (G-Mesh.shape it.mesh) f) u
+
+  abbrev Back : SlopedParts F G E S T → (c d : ℕ) → ℝ
+  Back it c d = real (G-Pairs.back_ieee it.mesh c d)
+
+  abbrev Fwd : SlopedParts F G E S T → (c d : ℕ) → ℝ
+  Fwd it c d = real (G-Pairs.fwd_ieee it.mesh c d)
+
+  abbrev Euler : SlopedParts F G E S T → ℝ → (u v : ℕ → State) → Type 1
+  Euler it dt =
+      SecondStep (F-Flux.face it.flux) (F-Flux.rate it.flux) (S-Slope.shift it.slope) (Back it) (Fwd it) (G-Mesh.shape it.mesh)
+        (G-Pairs.pairs it.mesh) (G-Pairs.way it.mesh) (G-Pairs.ahead it.mesh) (Outer it) dt
+
+  abbrev Whole : SlopedParts F G E S T → ℝ → (u v : ℕ → State) → Type 1
+  Whole it dt u v =
+      MethodOf (Euler it dt) (cells_of (G-Mesh.shape it.mesh)) (T-Method.more it.method) (T-Method.old it.method) (T-Method.new it.method) u v
+
+  pub impl-SecondScheme-C-D-for-SlopedParts-F-G-E-S-T-stays : (it : SlopedParts F G E S T) (dt : ℝ) (u v : ℕ → State)
+      → Fine it → not_negative dt → Whole it dt u v → AllIn (F-Flux.safe it.flux) (G-Mesh.shape it.mesh) u
+      → AllIn (F-Flux.safe it.flux) (G-Mesh.shape it.mesh) v
+  impl-SecondScheme-C-D-for-SlopedParts-F-G-E-S-T-stays it dt u v ok dt0 step =
+      any_method_stays (F-Flux.model it.flux ok.0) _ _ _ _ (T-Method.time it.method)
+        (λ x y one. second_stays (F-Flux.model it.flux ok.0) (F-Flux.transfer it.flux ok.0) (G-Mesh.shape it.mesh) (G-Mesh.mesh it.mesh ok.1)
+          (G-Pairs.pairs it.mesh) (G-Pairs.way it.mesh) (G-Pairs.ahead it.mesh) (G-Pairs.paired it.mesh ok.1) (Outer it)
+          (S-Slope.shift it.slope) (Back it) (Fwd it) dt x y
+          (E-Keeps.in_K it.edge it.flux (area_of (G-Mesh.shape it.mesh))) (λ f f_in. G-Pairs.way_in it.mesh f ok.1 f_in) dt0 one)
+        u v step
+
+  pub impl-SecondScheme-C-D-for-SlopedParts-F-G-E-S-T-kept : (it : SlopedParts F G E S T) (dt : ℝ) (u v : ℕ → State) (k : ℕ)
+      → Fine it → Whole it dt u v → Closed (G-Mesh.shape it.mesh)
+      → amount (G-Mesh.shape it.mesh) v k ≡ amount (G-Mesh.shape it.mesh) u k
+  impl-SecondScheme-C-D-for-SlopedParts-F-G-E-S-T-kept it dt u v k ok step ring =
+      any_method_total _ _ _ _ (T-Method.time it.method) (G-Mesh.shape it.mesh).measure k
+        (λ x y one. balance (G-Mesh.shape it.mesh) (G-Mesh.mesh it.mesh ok.1) (G-Mesh.count it.mesh ok.1) dt x y one.g one.new k
+          ∙ ap (λ z. less (amount (G-Mesh.shape it.mesh) x k) (dt * z)) (net_zero (G-Mesh.shape it.mesh) ring _)
+          ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt))
+        u v step
+
+mod _ (C D : ℕ) (F G E S T : Type 0) (F-Flux : Flux-Members F C D) (G-Mesh : Mesh-Members G D) (G-Pairs : Pairs-Members G D G-Mesh)
+    (E-Boundary : Boundary-Members E C D) (E-Keeps : Keeps-Members E C D F E-Boundary F-Flux) (S-Slope : Slope-Members S)
+    (S-Limited : Limited-Members S S-Slope) (T-Method : Method-Members T) where
+  pub impl-LimitedScheme-C-D-for-SlopedParts-F-G-E-S-T-between : (it : SlopedParts F G E S T) (u : ℕ → State) (k : ℕ) (lo hi : ℝ)
+      → F-Flux.valid it.flux × G-Mesh.valid it.mesh → ((c : ℕ) → c <ℕ cells_of (G-Mesh.shape it.mesh) → InLimits lo hi k (u c))
+      → ((f : ℕ) (x : State) → InLimits lo hi k x → InLimits lo hi k (E-Boundary.outside it.edge (area_of (G-Mesh.shape it.mesh) f) x))
+      → (c d : ℕ) (b : Bool) → c <ℕ cells_of (G-Mesh.shape it.mesh) → d <ℕ G-Pairs.pairs it.mesh
+      → InLimits lo hi k (sample (S-Slope.shift it.slope) (λ c d. real (G-Pairs.back_ieee it.mesh c d)) (λ c d. real (G-Pairs.fwd_ieee it.mesh c d)) (λ f x. E-Boundary.outside it.edge (area_of (G-Mesh.shape it.mesh) f) x) (G-Mesh.shape it.mesh) u c d b)
+  impl-LimitedScheme-C-D-for-SlopedParts-F-G-E-S-T-between it u k lo hi ok all out =
+      samples_between (S-Limited.law it.slope) (λ c d. real (G-Pairs.back_ieee it.mesh c d)) (λ c d. real (G-Pairs.fwd_ieee it.mesh c d)) (λ f x. E-Boundary.outside it.edge (area_of (G-Mesh.shape it.mesh) f) x) (G-Mesh.shape it.mesh) (G-Mesh.mesh it.mesh ok.1) u k lo hi
+        (G-Pairs.pairs it.mesh) (G-Pairs.way it.mesh) (G-Pairs.ahead it.mesh) (G-Pairs.paired it.mesh ok.1)
+        (λ c d c_in d_in. let (x, y) = G-Pairs.factors_ok it.mesh c d ok.1 c_in d_in in (x.1, y.1))
+        all out

@@ -1,0 +1,102 @@
+//! Phase 1R: second order in space (MUSCL): the state at a face comes from a slope in the cell, for every mesh with sides in
+//! pairs, every slope and every boundary.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_scheme::minmod_f64;
+use blocks_interfaces::{Boundary, Limited, Pair, Pairs, Slope, SmallEdge, Traces};
+
+/// The slope with the smaller size, if both have the same sign; else 0.
+#[derive(Clone, Copy)]
+pub struct Minmod {}
+
+impl Slope for Minmod {
+    ghost shift = { λ _ back fwd a b c. specs.minmod_shift back fwd a b c };
+    ghost shift_ieee = { λ _ back fwd a b c. specs.half_slope back fwd a b c };
+
+    #[total]
+    fn shift(&self, back: f64, fwd: f64, a: f64, b: f64, c: f64) -> f64 {
+        minmod_f64(back * (b - a), fwd * (c - b)) * 0.5
+    }
+}
+
+impl Limited for Minmod {}
+
+/// The states at the faces from the slope `slope`. Outside of a boundary face there is one more cell, without a slope.
+#[derive(Clone, Copy)]
+pub struct Sloped<S, E> {
+    pub slope: S,
+    pub edge: E,
+}
+
+/// The cell on the other side of side j of cell c, or the state outside.
+#[total]
+pub fn beyond<const C: usize, const D: usize, G: Pairs<D>, E: Boundary<C, D>>(edge: &E, mesh: &G, u: &[[f64; C]], c: usize, j: usize) -> [f64; C]
+    requires {
+        G-Mesh.valid mesh.now × (length u.now ≡ specs.cells_of (G-Mesh.shape mesh.now))
+          × (c < specs.cells_of (G-Mesh.shape mesh.now)) × (j < specs.sides_of (G-Mesh.shape mesh.now))
+    }
+    ensures { result ≡ specs.beyond_ieee (E-Boundary.outside_ieee edge.now) (G-Mesh.area_ieee mesh.now) (G-Mesh.shape mesh.now) u.now c j }
+{
+    let side = mesh.side(c, j);
+    if side.away {
+        match mesh.neighbor(side.face) {
+            Some(q) => u[q],
+            None => edge.outside(&mesh.area(side.face), &u[c]),
+        }
+    } else {
+        u[mesh.owner(side.face)]
+    }
+}
+
+/// The state of cell c in direction d: ahead of it, or behind it.
+#[total]
+pub fn sample<const C: usize, const D: usize, G: Pairs<D>, S: Slope, E: SmallEdge<C, D>>(
+    it: &Sloped<S, E>, mesh: &G, u: &[[f64; C]], c: usize, d: usize, ahead: bool,
+) -> [f64; C]
+    requires {
+        G-Mesh.valid mesh.now × (length u.now ≡ specs.cells_of (G-Mesh.shape mesh.now))
+          × (c < specs.cells_of (G-Mesh.shape mesh.now)) × (d < G-Pairs.pairs mesh.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures {
+        result ≡ specs.sample_ieee C (S-Slope.shift_ieee it.now.slope) (G-Pairs.back_ieee mesh.now) (G-Pairs.fwd_ieee mesh.now)
+          (E-Boundary.outside_ieee it.now.edge) (G-Mesh.area_ieee mesh.now) (G-Mesh.shape mesh.now) u.now c d ahead
+    }
+{
+    let next = beyond::<C, D, G, E>(&it.edge, mesh, u, c, 2 * d);
+    let last = beyond::<C, D, G, E>(&it.edge, mesh, u, c, 2 * d + 1);
+    let here = u[c];
+    let (back, fwd) = mesh.factors(c, d);
+    let mut out = [0.0; C];
+    for k in 0..C {
+        let s = it.slope.shift(back, fwd, last[k], here[k], next[k]);
+        out[k] = if ahead { here[k] + s } else { here[k] - s };
+    }
+    out
+}
+
+impl<const C: usize, const D: usize, G: Pairs<D>, S: Slope, E: SmallEdge<C, D>> Traces<C, D, G> for Sloped<S, E> {
+    ghost left_ieee = {
+        λ it mesh u f. specs.left_ieee C (S-Slope.shift_ieee it.slope) (G-Pairs.back_ieee mesh) (G-Pairs.fwd_ieee mesh)
+          (E-Boundary.outside_ieee it.edge) (G-Mesh.area_ieee mesh) (G-Mesh.shape mesh) (G-Pairs.way mesh) (G-Pairs.ahead mesh) u f
+    };
+    ghost right_ieee = {
+        λ it mesh u f. specs.right_ieee C (S-Slope.shift_ieee it.slope) (G-Pairs.back_ieee mesh) (G-Pairs.fwd_ieee mesh)
+          (E-Boundary.outside_ieee it.edge) (G-Mesh.area_ieee mesh) (G-Mesh.shape mesh) (G-Pairs.way mesh) (G-Pairs.ahead mesh) u f
+    };
+
+    #[total]
+    fn pair(&self, mesh: &G, u: &[[f64; C]], f: usize) -> Pair<C> {
+        let d = mesh.way(f);
+        let ahead = mesh.ahead(f);
+        let owner = mesh.owner(f);
+        let left = sample::<C, D, G, S, E>(self, mesh, u, owner, d, ahead);
+        let right = match mesh.neighbor(f) {
+            Some(c) => sample::<C, D, G, S, E>(self, mesh, u, c, d, ahead),
+            None => self.edge.outside(&mesh.area(f), &u[owner]),
+        };
+        Pair { left, right }
+    }
+}

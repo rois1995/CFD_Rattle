@@ -4,8 +4,8 @@
 #![total]
 
 use blocks1d_gas::Gas;
-use blocks1d_lanes::{LaneModel, Roots, Wide};
-use blocks_interfaces::{Model, ModelCode, Moved, NearModel};
+use blocks1d_lanes::{Choose, LaneModel, LaneSignals, Roots, Wide, greater_of, lesser_of};
+use blocks_interfaces::{Ends, Model, ModelCode, Moved, NearModel, Signals, SignalsCode};
 
 /// Density, momentum and total energy. The f64 formulas and the test of a cell are those of blocks1d/gas.
 #[derive(Clone, Copy)]
@@ -56,5 +56,25 @@ impl NearModel<3, 1> for GasLine {
     #[total]
     fn limit(&self) -> f64 {
         0.9999999
+    }
+}
+
+/// The signals u - c and u + c, through the area. If the area is negative, they change places.
+impl Signals<3, 1> for GasLine {
+    ghost slow = { λ it a u h. specs.signal_low1 (specs.real it.gamma) a u h };
+    ghost fast = { λ it a u h. specs.signal_high1 (specs.real it.gamma) a u h };
+    ghost slow_ieee = { λ it a u. specs.line_slow it.gamma a u };
+    ghost fast_ieee = { λ it a u. specs.line_fast it.gamma a u };
+}
+
+impl<const W: usize, V: Choose<W>> SignalsCode<3, 1, W, V> for GasLine {
+    #[inline]
+    #[total]
+    fn ends(&self, a: &[V; 1], u: &[V; 3]) -> Ends<V> {
+        let gas = Gas { gamma: self.gamma };
+        let it = LaneSignals::<3, W, V>::ends(&gas, u);
+        let p = a[0].times(it[0]);
+        let q = a[0].times(it[1]);
+        Ends { slow: lesser_of::<W, V>(p, q), fast: greater_of::<W, V>(p, q) }
     }
 }

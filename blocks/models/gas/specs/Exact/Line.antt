@@ -8,12 +8,13 @@ from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
 from reals.Field.CompleteField use inv, rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from reals.Field.FieldLaws use mul-inv
-from reals.Rational.Rat use ◌//◌
+from reals.Rational.Rat use nat, ◌//◌
 from std.Logic use inr
 from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
 from Rattle.blocks_interfaces.specs.Exact.Abs use abs-mul, abs-neg, abs-square, abs_nonneg, abs_of_nonneg
 from Rattle.blocks_interfaces.specs.Exact.Contracts use FluxOf, ModelContract, WaveContract, half
-from Rattle.blocks_gas.specs.Exact.Half use half_split, normal, pressure
+from Rattle.blocks_interfaces.specs.Exact.Fan use FanContract
+from Rattle.blocks_gas.specs.Exact.Half use half_signed, half_split, normal, pressure
 from Rattle.blocks_gas.specs.Exact.Cone use GasCone, Open, gas_add, gas_back, gas_empty, gas_enter, gas_times, open_prop
 from Rattle.blocks_interfaces.specs.Exact.Safe use Safe, moved
 from Rattle.blocks_interfaces.specs.Exact.Sum use State
@@ -119,3 +120,58 @@ gas1_waves g g_pos = record {
   bar_owner = λ a l r hl hr s wl wr. (bars1 g g_pos a l r hl hr s (slow_wave1 g a l hl s wl) (slow_wave1 g a r hr s wr)).0;
   bar_neighbor = λ a l r hl hr s wl wr. (bars1 g g_pos a l r hl hr s (slow_wave1 g a l hl s wl) (slow_wave1 g a r hr s wr)).1;
 }
+
+-- ---- The two signals: u a - c |a| and u a + c |a|
+abbrev pub sound1 : (g : ℝ) (u : State) → Gas1 u → ℝ
+sound1 g u h = sqrt (g * pressure1 g u h * over1 u h)
+
+abbrev pub signal_low1 : (g : ℝ) → (a u : State) → Gas1 u → ℝ
+signal_low1 g a u h = a 0 * (u 1 * over1 u h) - Real.abs (a 0) * sound1 g u h
+
+abbrev pub signal_high1 : (g : ℝ) → (a u : State) → Gas1 u → ℝ
+signal_high1 g a u h = a 0 * (u 1 * over1 u h) + Real.abs (a 0) * sound1 g u h
+
+-- One state, with the area as it is (d = 1) or turned (d = -1)
+one_signed : (g d : ℝ) → 𝟘 < g - 𝟙 → d * d ≡ 𝟙 → (a u : State) (h : Gas1 u) (s : ℝ) → 𝟘 ≤ s
+    → Real.abs (a 0) * sound1 g u h - d * (a 0 * (u 1 * over1 u h)) ≤ s
+    → Gas1Cone (half * s) (λ k. half * (s * u k + d * flux1 g a u h k))
+unfolding flux1
+one_signed g d g_pos dd a u h s s0 fast =
+    let j = over1 u h in
+    let press : pressure g j (u 1) 𝟘 (u 2) ≡ pressure1 g u h = RS.ring (reify RS.atom) unfold RS.alike in tt in
+    let root = ap (λ z. sqrt (g * z * j)) press in
+    let it = half_signed g (u 0) j (u 1) 𝟘 (u 2) (d * a 0) 𝟘 (Real.abs (a 0)) s (g_pos, h.0, mul-inv (u 0) (inr h.0)) h.1
+          (abs_nonneg (a 0))
+          (RS.to_≡ (RS.lin (RS.of_≡ (abs-square (a 0)) & RS.multiple (𝟘 - a 0 * a 0) (RS.of_≡ dd)) (reify RS.atom) unfold RS.follows in tt))
+          s0
+          (RS.lin (fast & RS.multiple (rat (3 // 4) * Real.abs (a 0)) (RS.of_≡ root) & abs_nonneg (a 0) ✕ sqrt_nonneg (g * pressure1 g u h * over1 u h)) (reify RS.atom) unfold RS.follows in tt) in
+    moved_cone _ _ _ _ _ _ _ _ _
+      (RS.ring (reify RS.atom) unfold RS.alike in tt) (RS.ring (reify RS.atom) unfold RS.alike in tt)
+      (RS.ring (reify RS.atom) unfold RS.alike in tt) (RS.ring (reify RS.atom) unfold RS.alike in tt) it
+
+pub gas1_fan : (g : ℝ) → 𝟘 < g - 𝟙 → FanContract Gas1 Gas1Cone (flux1 g) (signal_low1 g) (signal_high1 g) half
+gas1_fan g g_pos = record {
+  weight = (RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt);
+  fan = λ a l r hl hr sl sr sl0 sr0 sl_l sl_r sr_l sr_r.
+    moved gas1_safe _ _ (λ k. rat (nat 2) * (half * (sr * r k + Real.neg 𝟙 * flux1 g a r hr k) + half * ((𝟘 - sl) * l k + 𝟙 * flux1 g a l hl k)))
+        (λ k. (sr * r k - flux1 g a r hr k) + (flux1 g a l hl k - sl * l k))
+      (RS.ring (reify RS.atom) unfold RS.alike in tt) (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt)
+      (gas1_safe.times (rat (nat 2)) (half * sr + half * (𝟘 - sl))
+        (λ k. half * (sr * r k + Real.neg 𝟙 * flux1 g a r hr k) + half * ((𝟘 - sl) * l k + 𝟙 * flux1 g a l hl k)) (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+        (gas1_safe.add (half * sr) (half * (𝟘 - sl)) (λ k. half * (sr * r k + Real.neg 𝟙 * flux1 g a r hr k))
+          (λ k. half * ((𝟘 - sl) * l k + 𝟙 * flux1 g a l hl k))
+          (away a r hr sr sr0 sr_r) (toward a l hl (𝟘 - sl) (RS.lin sl0 (reify RS.atom) unfold RS.follows in tt) (RS.lin sl_l (reify RS.atom) unfold RS.follows in tt))));
+  high = λ a u h s s0 fast.
+    moved gas1_safe _ _ (λ k. half * (s * u k + Real.neg 𝟙 * flux1 g a u h k)) (λ k. (𝟙 - half) * (s * u k - flux1 g a u h k))
+      (RS.ring (reify RS.atom) unfold RS.alike in tt) (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt) (away a u h s s0 fast);
+  low = λ a u h s s0 slow.
+    moved gas1_safe _ _ (λ k. half * (s * u k + 𝟙 * flux1 g a u h k)) (λ k. (𝟙 - half) * (s * u k + flux1 g a u h k))
+      (RS.ring (reify RS.atom) unfold RS.alike in tt) (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt) (toward a u h s s0 slow);
+}
+  where
+    away : (a u : State) (h : Gas1 u) (s : ℝ) → 𝟘 ≤ s → signal_high1 g a u h ≤ s → Gas1Cone (half * s) (λ k. half * (s * u k + Real.neg 𝟙 * flux1 g a u h k))
+    away a u h s s0 fast =
+        one_signed g (Real.neg 𝟙) g_pos (RS.ring (reify RS.atom) unfold RS.alike in tt) a u h s s0 (RS.lin fast (reify RS.atom) unfold RS.follows in tt)
+    toward : (a u : State) (h : Gas1 u) (s : ℝ) → 𝟘 ≤ s → 𝟘 - s ≤ signal_low1 g a u h → Gas1Cone (half * s) (λ k. half * (s * u k + 𝟙 * flux1 g a u h k))
+    toward a u h s s0 slow =
+        one_signed g 𝟙 g_pos (RS.ring (reify RS.atom) unfold RS.alike in tt) a u h s s0 (RS.lin slow (reify RS.atom) unfold RS.follows in tt)

@@ -1,0 +1,193 @@
+//! Runs of the new solver with HLL and with slopes (MUSCL with minmod) against those of blocks1d/scheme: equal numbers, bit by
+//! bit. Forward Euler. The number of cells is chosen when the program runs.
+
+#![targets("x86_64-linux")]
+
+use std::hint::black_box;
+use std::simd::Simd;
+
+use blocks1d_core::FluxBlock;
+use blocks1d_hll::Hll as OldHll;
+use blocks1d_lanes::Wide;
+use blocks1d_scheme::{Constant as OldConstant, Minmod as OldMinmod, Outflow as OldOutflow, Periodic, Scheme as OldScheme, Space,
+    Spaced as OldSpaced, Uniform, Widths as OldWidths};
+use blocks_boundaries::{Constant, Outflow};
+use blocks_burgers::Burgers;
+use blocks_gas::GasLine;
+use blocks_hll::Hll;
+use blocks_interfaces::{FluxCode, Mesh, Traces};
+use blocks_line::{Equal, Line, Spaced, Widths};
+use blocks_reconstructions::{Minmod, Sloped};
+use blocks_rusanov::Rusanov;
+use blocks_solver::{Scheme, all_ok, step};
+
+/// `true` if `steps` steps of size dt of both solvers from the cells `u` pass their tests and give equal bits.
+/// `next`, `flux` and `speed` belong to the new solver, `v` and `f` to the old one.
+#[total]
+pub fn compare<const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 1, W, V>, G: Mesh<1>, T: Traces<C, 1, G>, O: Space<C>>(
+    new: &Scheme<F, T, G>, old: &O, dt: f64, steps: usize, u: &mut [[f64; C]], next: &mut [[f64; C]],
+    flux: &mut [[f64; C]], speed: &mut [f64], v: &mut [[f64; C]], f: &mut [[f64; C]],
+) -> bool {
+    if !new.mesh.check() || !(0.0 <= dt && dt <= 1.0) {
+        return false;
+    }
+    let n = new.mesh.cells();
+    let faces = new.mesh.faces();
+    if n > 1024 || u.len() != n || next.len() != n || flux.len() != faces || speed.len() != faces || v.len() != n || f.len() != n + 1 {
+        return false;
+    }
+    for _ in 0..steps {
+        if !old.check(u) || !all_ok::<C, 1, W, V, F>(&new.flux, u) {
+            return false;
+        }
+        if !old.faces(u, f).ok || !step::<C, 1, W, V, F, G, T>(new, dt, u, flux, speed, next) {
+            return false;
+        }
+        old.advance(dt, u, f, v);
+        for i in 0..n {
+            for c in 0..C {
+                if next[i][c].to_bits() != v[i][c].to_bits() {
+                    return false;
+                }
+            }
+            u[i] = next[i];
+        }
+    }
+    true
+}
+
+/// The same from the cells `start`, which stay as they are.
+#[total]
+pub fn same<const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 1, W, V>, G: Mesh<1>, T: Traces<C, 1, G>, O: Space<C>>(
+    new: &Scheme<F, T, G>, old: &O, dt: f64, start: &[[f64; C]], steps: usize,
+) -> bool {
+    let n = start.len();
+    if n > 1024 || !new.mesh.check() {
+        return false;
+    }
+    let faces = new.mesh.faces();
+    if faces > 1025 {
+        return false;
+    }
+    compare::<C, W, V, F, G, T, O>(new, old, dt, steps, &mut start.to_vec(), &mut vec![[0.0; C]; n], &mut vec![[0.0; C]; faces],
+        &mut vec![0.0; faces], &mut vec![[0.0; C]; n], &mut vec![[0.0; C]; n + 1])
+}
+
+/// First order: a ring and an open line, each with equal cells (two formulas) and with cells of different widths.
+#[total]
+pub fn flat<'a, const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 1, W, V> + Copy, G: FluxBlock<C> + Copy>(
+    flux: F, old: G, start: &[[f64; C]], w: &'a [f64], dt: f64,
+) -> bool {
+    let n = start.len();
+    let traces = Constant { edge: Outflow {} };
+    let inside = OldConstant {};
+    let steps = 6;
+    same::<C, W, V, F, Line<Equal>, Constant<Outflow>, OldScheme<G, OldConstant, Periodic, Uniform>>(
+        &Scheme { flux, traces, mesh: Line { n, ring: true, sizes: Equal { width: 1.0 } } },
+        &OldScheme { flux: old, rec: inside, ends: Periodic {}, mesh: Uniform {} }, dt, start, steps)
+        && same::<C, W, V, F, Line<Equal>, Constant<Outflow>, OldScheme<G, OldConstant, OldOutflow, Uniform>>(
+            &Scheme { flux, traces, mesh: Line { n, ring: false, sizes: Equal { width: 1.0 } } },
+            &OldScheme { flux: old, rec: inside, ends: OldOutflow {}, mesh: Uniform {} }, dt, start, steps)
+        && same::<C, W, V, F, Line<Spaced>, Constant<Outflow>, OldScheme<G, OldConstant, Periodic, OldSpaced>>(
+            &Scheme { flux, traces, mesh: Line { n, ring: true, sizes: Spaced { width: 0.7 } } },
+            &OldScheme { flux: old, rec: inside, ends: Periodic {}, mesh: OldSpaced { dx: 0.7 } }, dt, start, steps)
+        && same::<C, W, V, F, Line<Spaced>, Constant<Outflow>, OldScheme<G, OldConstant, OldOutflow, OldSpaced>>(
+            &Scheme { flux, traces, mesh: Line { n, ring: false, sizes: Spaced { width: 0.7 } } },
+            &OldScheme { flux: old, rec: inside, ends: OldOutflow {}, mesh: OldSpaced { dx: 0.7 } }, dt, start, steps)
+        && same::<C, W, V, F, Line<Widths<'a>>, Constant<Outflow>, OldScheme<G, OldConstant, Periodic, OldWidths<'a>>>(
+            &Scheme { flux, traces, mesh: Line { n, ring: true, sizes: Widths { w } } },
+            &OldScheme { flux: old, rec: inside, ends: Periodic {}, mesh: OldWidths { w } }, dt, start, steps)
+        && same::<C, W, V, F, Line<Widths<'a>>, Constant<Outflow>, OldScheme<G, OldConstant, OldOutflow, OldWidths<'a>>>(
+            &Scheme { flux, traces, mesh: Line { n, ring: false, sizes: Widths { w } } },
+            &OldScheme { flux: old, rec: inside, ends: OldOutflow {}, mesh: OldWidths { w } }, dt, start, steps)
+}
+
+/// The same with slopes.
+#[total]
+pub fn sloped<'a, const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 1, W, V> + Copy, G: FluxBlock<C> + Copy>(
+    flux: F, old: G, start: &[[f64; C]], w: &'a [f64], dt: f64,
+) -> bool {
+    let n = start.len();
+    let traces = Sloped { slope: Minmod {}, edge: Outflow {} };
+    let inside = OldMinmod {};
+    let steps = 6;
+    same::<C, W, V, F, Line<Equal>, Sloped<Minmod, Outflow>, OldScheme<G, OldMinmod, Periodic, Uniform>>(
+        &Scheme { flux, traces, mesh: Line { n, ring: true, sizes: Equal { width: 1.0 } } },
+        &OldScheme { flux: old, rec: inside, ends: Periodic {}, mesh: Uniform {} }, dt, start, steps)
+        && same::<C, W, V, F, Line<Equal>, Sloped<Minmod, Outflow>, OldScheme<G, OldMinmod, OldOutflow, Uniform>>(
+            &Scheme { flux, traces, mesh: Line { n, ring: false, sizes: Equal { width: 1.0 } } },
+            &OldScheme { flux: old, rec: inside, ends: OldOutflow {}, mesh: Uniform {} }, dt, start, steps)
+        && same::<C, W, V, F, Line<Spaced>, Sloped<Minmod, Outflow>, OldScheme<G, OldMinmod, Periodic, OldSpaced>>(
+            &Scheme { flux, traces, mesh: Line { n, ring: true, sizes: Spaced { width: 0.7 } } },
+            &OldScheme { flux: old, rec: inside, ends: Periodic {}, mesh: OldSpaced { dx: 0.7 } }, dt, start, steps)
+        && same::<C, W, V, F, Line<Spaced>, Sloped<Minmod, Outflow>, OldScheme<G, OldMinmod, OldOutflow, OldSpaced>>(
+            &Scheme { flux, traces, mesh: Line { n, ring: false, sizes: Spaced { width: 0.7 } } },
+            &OldScheme { flux: old, rec: inside, ends: OldOutflow {}, mesh: OldSpaced { dx: 0.7 } }, dt, start, steps)
+        && same::<C, W, V, F, Line<Widths<'a>>, Sloped<Minmod, Outflow>, OldScheme<G, OldMinmod, Periodic, OldWidths<'a>>>(
+            &Scheme { flux, traces, mesh: Line { n, ring: true, sizes: Widths { w } } },
+            &OldScheme { flux: old, rec: inside, ends: Periodic {}, mesh: OldWidths { w } }, dt, start, steps)
+        && same::<C, W, V, F, Line<Widths<'a>>, Sloped<Minmod, Outflow>, OldScheme<G, OldMinmod, OldOutflow, OldWidths<'a>>>(
+            &Scheme { flux, traces, mesh: Line { n, ring: false, sizes: Widths { w } } },
+            &OldScheme { flux: old, rec: inside, ends: OldOutflow {}, mesh: OldWidths { w } }, dt, start, steps)
+}
+
+/// The first cells of Burgers and of the gas, and the widths. Each number comes back after 7, 5, 8 or 3 cells.
+#[total]
+pub fn fill(b: &mut [[f64; 1]], g: &mut [[f64; 3]], w: &mut [f64]) {
+    let speeds = [0.3, -1.1, 1.7, 0.0, -0.4, 1.9, -1.6];
+    let dense = [1.0, 0.6, 0.8, 1.7, 2.9];
+    let momenta = [0.1, -0.7, 0.0, 1.2, -0.3, 0.6, -1.3];
+    let energies = [2.5, 3.1, 7.7, 9.3, 4.6, 12.1, 8.2, 5.9];
+    let widths = [1.0, 0.8, 1.3];
+    for j in 0..b.len() {
+        b[j] = [speeds[j % 7]];
+    }
+    for j in 0..g.len() {
+        g[j] = [dense[j % 5], momenta[j % 7], energies[j % 8]];
+    }
+    for j in 0..w.len() {
+        w[j] = widths[j % 3];
+    }
+}
+
+/// HLL without slopes, and both fluxes with slopes, for one model and one number of lanes.
+#[total]
+pub fn three<const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 1, W, V> + Copy, H: FluxCode<C, 1, W, V> + Copy,
+    G: FluxBlock<C> + Copy, K: FluxBlock<C> + Copy>(
+    rusanov: F, hll: H, old_rusanov: G, old_hll: K, start: &[[f64; C]], w: &[f64], dt: f64,
+) -> bool {
+    flat::<C, W, V, H, K>(hll, old_hll, start, w, dt)
+        && sloped::<C, W, V, F, G>(rusanov, old_rusanov, start, w, dt)
+        && sloped::<C, W, V, H, K>(hll, old_hll, start, w, dt)
+}
+
+/// All cases: Burgers and the gas, with 1 lane and with 4.
+#[total]
+pub fn all_cases(b: &mut [[f64; 1]], g: &mut [[f64; 3]], w: &mut [f64]) -> bool {
+    fill(b, g, w);
+    let burgers = Burgers { low: -2.0, high: 2.0 };
+    let gas = GasLine { gamma: 1.4 };
+    let old_burgers = blocks1d_core::Burgers {};
+    let old_gas = blocks1d_gas::Gas { gamma: 1.4 };
+    three::<1, 1, f64, Rusanov<Burgers>, Hll<Burgers>, blocks1d_core::Rusanov<blocks1d_core::Burgers>, OldHll<blocks1d_core::Burgers>>(
+        Rusanov { model: burgers }, Hll { model: burgers }, blocks1d_core::Rusanov { model: old_burgers }, OldHll { model: old_burgers }, b, w, 0.0625)
+        && three::<1, 4, Simd<f64, 4>, Rusanov<Burgers>, Hll<Burgers>, blocks1d_core::Rusanov<blocks1d_core::Burgers>, OldHll<blocks1d_core::Burgers>>(
+            Rusanov { model: burgers }, Hll { model: burgers }, blocks1d_core::Rusanov { model: old_burgers }, OldHll { model: old_burgers }, b, w, 0.0625)
+        && three::<3, 1, f64, Rusanov<GasLine>, Hll<GasLine>, blocks1d_core::Rusanov<blocks1d_gas::Gas>, OldHll<blocks1d_gas::Gas>>(
+            Rusanov { model: gas }, Hll { model: gas }, blocks1d_core::Rusanov { model: old_gas }, OldHll { model: old_gas }, g, w, 0.0078125)
+        && three::<3, 4, Simd<f64, 4>, Rusanov<GasLine>, Hll<GasLine>, blocks1d_core::Rusanov<blocks1d_gas::Gas>, OldHll<blocks1d_gas::Gas>>(
+            Rusanov { model: gas }, Hll { model: gas }, blocks1d_core::Rusanov { model: old_gas }, OldHll { model: old_gas }, g, w, 0.0078125)
+}
+
+/// Sizes that fill the last group of 4 lanes and sizes that do not. The exit code names the first size that fails.
+#[total]
+fn main() -> u8 {
+    let sizes: [usize; 5] = black_box([1, 2, 7, 32, 81]);
+    for i in 0..5 {
+        let n = sizes[i];
+        if !all_cases(&mut vec![[0.0; 1]; n], &mut vec![[0.0; 3]; n], &mut vec![0.0; n]) {
+            return i as u8 + 1;
+        }
+    }
+    0
+}

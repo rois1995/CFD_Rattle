@@ -4,8 +4,15 @@ mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ℕ, ◌<◌ as ◌<ℕ◌, ◌≤◌, ◌^◌
 from native.List use length
 from std.Path use refl, ◌≡◌
-from Rattle.blocks_interfaces.specs use AreaOk, MeshContract, SidesCount, area_of
-from Rattle.blocks_line.crate.declarations {𝓁} use NearSizes-Members, Sizes-Members
+from Rattle.blocks_interfaces.specs use AreaOk, MeshContract, SidesCount, area_of, faces_of
+from Rattle.blocks_line.crate.declarations {𝓁} use NearSizes-Members, Sizes-Members, SlopeSizes-Members
+from RattleFloats.Solve.Rat use atom, follows, lin
+from reals.Field.RatField use ℚ_field
+from Rattle.blocks1d_core.specs.Lemmas.Ring use prev_inside
+from Rattle.blocks1d_scheme.specs.Lemmas.Widths use wide_of
+from Rattle.blocks_interfaces.specs use PairsContract
+from Rattle.blocks_line.specs.Pairs use factor_two, line_pairs, one_ok
+from Rattle.blocks_line.specs use FactorOk, line_ahead, next, pair_factor, prev
 from Rattle.blocks_line.specs use MeasureIs, NewNear, SpanIs, UpdateNear, WidthOk, at, exact, line, line_area, one_f, quotient_ieee, spaced_ieee
 from Rattle.blocks_line.specs.Lemmas use line_area_ok, line_count, line_mesh, width_pos
 from Rattle.blocks_line.specs.Update use one_span, quotient_near, spaced_near, width_fine
@@ -66,3 +73,33 @@ mod _ (S : Type 0) (S-Sizes : Sizes-Members S) (S-NearSizes : NearSizes-Members 
   pub impl-NearMesh-1-for-Line-S-span_is : (it : Line S) → Ok S S-Sizes it
       → SpanIs 1 (line it.n it.ring (S-Sizes.width_ieee it.sizes)) (λ _. one_f)
   impl-NearMesh-1-for-Line-S-span_is it _ f _ = one_span (line_area it.n f) (line_area_ok it.n f)
+
+pub impl-SlopeSizes-for-Equal-factors_ok : (it : Equal) (n i : ℕ) → WidthOk it.width → i <ℕ n → FactorOk one_f × FactorOk one_f
+impl-SlopeSizes-for-Equal-factors_ok _ _ _ _ _ = (one_ok, one_ok)
+
+pub impl-SlopeSizes-for-Spaced-factors_ok : (it : Spaced) (n i : ℕ) → WidthOk it.width → i <ℕ n → FactorOk one_f × FactorOk one_f
+impl-SlopeSizes-for-Spaced-factors_ok _ _ _ _ _ = (one_ok, one_ok)
+
+pub impl-SlopeSizes-for-Widths-a-factors_ok : (it : Widths) (n i : ℕ)
+    → (length it.w.now ≡ n) × ((i : ℕ) → i <ℕ n → WidthOk (at it.w.now i)) → i <ℕ n
+    → FactorOk (pair_factor (at it.w.now i) (at it.w.now (prev n i)) (at it.w.now i))
+      × FactorOk (pair_factor (at it.w.now i) (at it.w.now i) (at it.w.now (next n i)))
+impl-SlopeSizes-for-Widths-a-factors_ok it n i good lt =
+    let here = wide_of _ (good.1 i lt) in
+    let left = wide_of _ (good.1 (prev n i) (prev_inside n i lt)) in
+    let right = wide_of _ (good.1 (next n i) (omega lt)) in
+    ( factor_two _ _ _ here left here (lin left.1 (reify atom) unfold follows in tt),
+      factor_two _ _ _ here here right (lin right.1 (reify atom) unfold follows in tt) )
+
+mod _ (S : Type 0) (S-Sizes : Sizes-Members S) (S-SlopeSizes : SlopeSizes-Members S S-Sizes) where
+  pub impl-Pairs-1-for-Line-S-paired : (it : Line S) → Ok S S-Sizes it
+      → PairsContract (line it.n it.ring (S-Sizes.width_ieee it.sizes)) 1 (λ _. 0) (line_ahead it.n)
+  impl-Pairs-1-for-Line-S-paired it _ = line_pairs it.n it.ring (S-Sizes.width_ieee it.sizes)
+
+  pub impl-Pairs-1-for-Line-S-way_in : (it : Line S) (f : ℕ) → Ok S S-Sizes it
+      → f <ℕ faces_of (line it.n it.ring (S-Sizes.width_ieee it.sizes)) → 0 <ℕ 1
+  impl-Pairs-1-for-Line-S-way_in it f _ _ = omega tt
+
+  pub impl-Pairs-1-for-Line-S-factors_ok : (it : Line S) (c d : ℕ) → Ok S S-Sizes it → c <ℕ it.n → d <ℕ 1
+      → FactorOk (S-SlopeSizes.back_ieee it.sizes it.n c) × FactorOk (S-SlopeSizes.fwd_ieee it.sizes it.n c)
+  impl-Pairs-1-for-Line-S-factors_ok it c d ok c_in _ = S-SlopeSizes.factors_ok it.sizes it.n c ok.2 c_in

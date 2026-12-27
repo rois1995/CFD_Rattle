@@ -1,0 +1,43 @@
+-- The states next to a cell: their sizes, and how the code counts the sides.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+from native.List use get_elem?, length
+from std.List use [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl, subst, sym, ◌≡◌
+from Rattle.blocks_interfaces.specs use AllGood, Bool, EachSize, Float, List, Shape, false, row, true
+from Rattle.blocks_interfaces.specs.Exact.Mesh use MeshContract
+from Rattle.blocks_interfaces.specs.Exact.Pairs use double
+from Rattle.blocks_reconstructions.specs use beyond_ieee, next_cell, side_state
+
+-- 2 d, as the code writes it
+pub double_is : (d : ℕ) → Prim.Native.Nat.◌*◌ 2 d ≡ double d
+unfolding double
+double_is zero = refl
+double_is (suc d) = omega (double_is d)
+
+mod _ (C : ℕ) (outside : (a u : List Float) → List Float) (small : (a u : List Float) → EachSize 1024 C u → EachSize 1024 C (outside a u))
+    (area : ℕ → List Float) (s : Shape) (mesh : MeshContract s) (u : List (List Float)) (long : length u ≡ s.cells)
+    (all : AllGood (length u) (EachSize 1024 C) u) where
+  cell_small : (c : ℕ) → c <ℕ s.cells → EachSize 1024 C (row u c)
+  cell_small c c_in = all c (subst (λ z. c <ℕ z) (sym long) c_in)
+
+  next_small : (outer : List Float) (o : Option ℕ) → EachSize 1024 C outer → ((q : ℕ) → o ≡ some q → q <ℕ s.cells)
+      → EachSize 1024 C (next_cell outer u o)
+  unfolding next_cell
+  next_small outer none outer_in inside = outer_in
+  next_small outer (some q) outer_in inside = cell_small q (inside q refl)
+
+  side_small : (c f : ℕ) (b : Bool) → c <ℕ s.cells → f <ℕ s.faces → EachSize 1024 C (side_state outside area s u c f b)
+  unfolding side_state
+  side_small c f true c_in f_in =
+      next_small (outside (area f) (row u c)) (s.neighbor f) (small (area f) (row u c) (cell_small c c_in)) (λ q is. mesh.neighbor_in f q f_in is)
+  side_small c f false c_in f_in = cell_small (s.owner f) (mesh.owner_in f f_in)
+
+  pub beyond_small : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → EachSize 1024 C (beyond_ieee outside area s u c j)
+  beyond_small c j c_in j_in = side_small c (s.face_at c j) (s.away c j) c_in (mesh.hit c j c_in j_in).0
+
+pub inside_seen : {V : Type 0} (xs : List V) (i : ℕ) {x : V} → get_elem? xs i ≡ some x → i <ℕ length xs
+inside_seen [] zero is = grind is
+inside_seen [] (suc i) is = grind is
+inside_seen (y ∷ ys) zero is = omega tt
+inside_seen (y ∷ ys) (suc i) is = omega (inside_seen ys i is)

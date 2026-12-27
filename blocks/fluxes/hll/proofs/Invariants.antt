@@ -1,0 +1,23 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌, ◌^◌
+from std.List use List
+use Rattle.blocks_hll.crate.given {𝓁} as given
+from Rattle.blocks_hll.specs use AreaOk, Float, LaneHolds, LaneIs, at, hll_ieee, left_end, right_end
+
+abbrev pub impl-FluxCode-C-D-W-V-for-Hll-M-faces : (generics : _) → given.impl-FluxCode-C-D-W-V-for-Hll-M-faces-given generics
+impl-FluxCode-C-D-W-V-for-Hll-M-faces generics = record {
+  loop-c = λ now.
+      let lane = generics.V-Lanes.lane in
+      let model = now.self.now.model in
+      let slow = generics.M-Signals.slow_ieee model in
+      let fast = generics.M-Signals.fast_ieee model in
+      (now.c ≤ generics.C)
+        × ((k : ℕ) (s p q : List Float) → k < generics.W
+          → AreaOk generics.D s → LaneIs lane generics.D now.a.now k (at s)
+          → generics.M-Model.good model p → LaneIs lane generics.C now.l.now k (at p)
+          → generics.M-Model.good model q → LaneIs lane generics.C now.r.now k (at q)
+          → LaneHolds (2 ^ 60) lane now.c now.flux k
+              (λ d. hll_ieee (left_end (slow s p) (slow s q)) (right_end (fast s p) (fast s q))
+                (generics.M-Model.flux_ieee model s p d) (generics.M-Model.flux_ieee model s q d) (at p d) (at q d)));
+}

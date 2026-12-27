@@ -14,6 +14,7 @@ rattle_library(
     name = "blocks_line.bad_sign",
     proofs = [
         "proofs/Faces.antt",
+        "proofs/Factors.antt",
         "proofs/Impls.antt",
         "proofs/Invariants.antt",
         "proofs/Lib.antt",
@@ -23,6 +24,7 @@ rattle_library(
     specs = [
         "specs/Lemmas.antt",
         "specs/Lib.antt",
+        "specs/Pairs.antt",
         "specs/Shape.antt",
         "specs/Update.antt",
     ],
@@ -39,6 +41,7 @@ rattle_library(
     name = "blocks_line.bad_left",
     proofs = [
         "proofs/Faces.antt",
+        "proofs/Factors.antt",
         "proofs/Impls.antt",
         "proofs/Invariants.antt",
         "proofs/Lib.antt",
@@ -48,6 +51,7 @@ rattle_library(
     specs = [
         "specs/Lemmas.antt",
         "specs/Lib.antt",
+        "specs/Pairs.antt",
         "specs/Shape.antt",
         "specs/Update.antt",
     ],
@@ -64,6 +68,7 @@ rattle_library(
     name = "blocks_line.bad_measure",
     proofs = [
         "proofs/Faces.antt",
+        "proofs/Factors.antt",
         "proofs/Impls.antt",
         "proofs/Invariants.antt",
         "proofs/Lib.antt",
@@ -73,10 +78,38 @@ rattle_library(
     specs = [
         "specs/Lemmas.antt",
         "specs/Lib.antt",
+        "specs/Pairs.antt",
         "specs/Shape.antt",
         "specs/Update.antt",
     ],
     srcs = ["bad_measure/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_line.bad_factor",
+    proofs = [
+        "proofs/Faces.antt",
+        "proofs/Factors.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Sizes.antt",
+    ],
+    root = "bad_factor/lib.rt",
+    specs = [
+        "specs/Lemmas.antt",
+        "specs/Lib.antt",
+        "specs/Pairs.antt",
+        "specs/Shape.antt",
+        "specs/Update.antt",
+    ],
+    srcs = ["bad_factor/lib.rt"],
     deps = [
         "//blocks/interfaces:blocks_interfaces",
         "//blocks1d/core:blocks1d_core",

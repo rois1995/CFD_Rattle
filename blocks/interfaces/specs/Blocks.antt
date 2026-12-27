@@ -14,6 +14,10 @@ pub from std.Option use Option, none, some
 pub from Rattle.blocks_interfaces.specs.Exact.Time use TimeContract
 pub from Rattle.blocks_interfaces.specs.Exact.Mesh use BoundaryContract, MeshContract, Shape, SidesCount
 
+pub from Rattle.blocks_interfaces.specs.Exact.Fan use FanContract
+pub from Rattle.blocks_interfaces.specs.Exact.Pairs use PairsContract, UpToTwo, flip
+pub from Rattle.blocks_interfaces.specs.Exact.Slope use SlopeContract
+
 -- The exact state of a cell of f64 numbers, and the exact area of a face
 abbrev pub exact : List Float → State
 exact u k = real (at u k)
@@ -75,3 +79,7 @@ Near e x y = (x ≤ y + rat e) × (y ≤ x + rat e)
 -- The f64 weight w is between -1 and 1, and at most 2^-53 away from the exact weight a
 abbrev pub WeightNear : Float → ℝ → Type 0
 WeightNear w a = Size 1 w × Near (1 // (2 ^ 53)) (real w) a
+
+-- A factor of a slope: a number between 0 and 2
+abbrev pub FactorOk : Float → Type 0
+FactorOk x = Size 1024 x × UpToTwo (real x)

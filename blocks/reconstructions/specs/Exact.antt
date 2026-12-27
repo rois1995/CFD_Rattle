@@ -1,0 +1,62 @@
+-- Minmod in real numbers, and its law.
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Field.FieldLaws use max-le
+from reals.Rational.Rat use nat
+from Rattle.blocks_interfaces.specs.Exact.Contracts use half, max_low
+from Rattle.blocks_interfaces.specs.Exact.Slope use SlopeContract
+
+abbrev pub least_of : (x y : ℝ) → ℝ
+least_of x y = 𝟘 - Real.max (𝟘 - x) (𝟘 - y)
+
+abbrev pub minmod : (x y : ℝ) → ℝ
+minmod x y = Real.max 𝟘 (least_of x y) + least_of 𝟘 (Real.max x y)
+
+-- Half of the limited slope, as `half_slope` of blocks1d/scheme
+abbrev pub minmod_shift : (back fwd a b c : ℝ) → ℝ
+minmod_shift back fwd a b c = minmod (back * (b - a)) (fwd * (c - b)) * half
+
+least_low : (x y : ℝ) → (least_of x y ≤ x) × (least_of x y ≤ y)
+least_low x y =
+    let (a, b) = max_low (𝟘 - x) (𝟘 - y) in
+    (RS.lin a (reify RS.atom) unfold RS.follows in tt, RS.lin b (reify RS.atom) unfold RS.follows in tt)
+
+-- Minmod is not above z >= 0 if one of its numbers is not above z
+pub minmod_high : (x y z : ℝ) → 𝟘 ≤ z → (least_of x y ≤ z) → minmod x y ≤ z
+minmod_high x y z z0 low =
+    let a = (max-le 𝟘 (least_of x y) z).1 (z0, low) in
+    let b = (least_low 𝟘 (Real.max x y)).0 in
+    RS.lin (a & b) (reify RS.atom) unfold RS.follows in tt
+
+-- and not below - z if one of its numbers is not below - z
+pub minmod_low : (x y z : ℝ) → 𝟘 ≤ z → (𝟘 - z ≤ Real.max x y) → 𝟘 - z ≤ minmod x y
+minmod_low x y z z0 high =
+    let a = (max_low 𝟘 (least_of x y)).0 in
+    let b = (max-le (𝟘 - 𝟘) (𝟘 - Real.max x y) z).1 (RS.lin z0 (reify RS.atom) unfold RS.follows in tt, RS.lin high (reify RS.atom) unfold RS.follows in tt) in
+    RS.lin (a & b) (reify RS.atom) unfold RS.follows in tt
+
+pub minmod_law : SlopeContract minmod_shift
+minmod_law = record {
+  inside = λ back fwd a b c lo hi (p0, p2) (q0, q2) (a1, a2) (b1, b2) (c1, c2).
+    let x = back * (b - a) in
+    let y = fwd * (c - b) in
+    let (lx, ly) = least_low x y in
+    let (hx, hy) = max_low x y in
+    let up : 𝟘 ≤ hi - b = RS.lin b2 (reify RS.atom) unfold RS.follows in tt in
+    let down : 𝟘 ≤ b - lo = RS.lin b1 (reify RS.atom) unfold RS.follows in tt in
+    -- fwd (c - b) <= fwd (hi - b) <= 2 (hi - b), and the same for the other three
+    let m1 = minmod_high x y (Real.rat (nat 2) * (hi - b)) (RS.lin up (reify RS.atom) unfold RS.follows in tt)
+          (RS.lin (ly & q0 ✕ c2 & q2 ✕ up) (reify RS.atom) unfold RS.follows in tt) in
+    let m2 = minmod_low x y (Real.rat (nat 2) * (b - lo)) (RS.lin down (reify RS.atom) unfold RS.follows in tt)
+          (RS.lin (hy & q0 ✕ c1 & q2 ✕ down) (reify RS.atom) unfold RS.follows in tt) in
+    let m3 = minmod_high x y (Real.rat (nat 2) * (b - lo)) (RS.lin down (reify RS.atom) unfold RS.follows in tt)
+          (RS.lin (lx & p0 ✕ a1 & p2 ✕ down) (reify RS.atom) unfold RS.follows in tt) in
+    let m4 = minmod_low x y (Real.rat (nat 2) * (hi - b)) (RS.lin up (reify RS.atom) unfold RS.follows in tt)
+          (RS.lin (hx & p0 ✕ a2 & p2 ✕ up) (reify RS.atom) unfold RS.follows in tt) in
+    ( (RS.lin m2 (reify RS.atom) unfold RS.follows in tt, RS.lin m1 (reify RS.atom) unfold RS.follows in tt),
+      (RS.lin m3 (reify RS.atom) unfold RS.follows in tt, RS.lin m4 (reify RS.atom) unfold RS.follows in tt) );
+}

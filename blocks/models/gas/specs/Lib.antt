@@ -1,14 +1,15 @@
 pub mod Exact
 pub mod Lemmas
 pub from Rattle.blocks1d_euler.specs use GammaDomain, StateDomain
-pub from Rattle.blocks1d_gas.specs use gas_flux, gas_good, gas_wave
+pub from Rattle.blocks1d_gas.specs use gas_fast, gas_flux, gas_good, gas_slow, gas_wave
+pub from Rattle.blocks1d_hll.specs use max_ieee, min_ieee
 pub from Rattle.blocks1d_simd.specs use mul_ieee
 pub from Rattle.blocks_interfaces.specs use
-    AreaOk, EachSize, Float, LaneHolds, LaneIs, List, ModelContract, Size, State, WaveContract, abs_ieee, at, exact, real, ℕ, ℝ
+    AreaOk, EachSize, Float, LaneHolds, LaneIs, List, ModelContract, Size, State, WaveContract, FanContract, abs_ieee, at, exact, real, ℕ, ℝ
 pub from Rattle.blocks1d_bounds.specs.Bounds use gas_error, gas_ratio, gas_size
 pub from Rattle.blocks_gas.specs.Lemmas.Near use line_error, line_real
 pub from Rattle.blocks_interfaces.specs use Lands, LimitOk, ModelNear, face_ratio, wide_error
-pub from Rattle.blocks_gas.specs.Exact.Line use Gas1, Gas1Cone, flux1, wave1
+pub from Rattle.blocks_gas.specs.Exact.Line use Gas1, Gas1Cone, flux1, signal_high1, signal_low1, wave1
 pub from Rattle.blocks_interfaces.specs.Exact.Contracts use half
 
 -- The f64 flux and wave speed of blocks1d/gas, times the area and times its size
@@ -17,3 +18,10 @@ line_flux gamma a u k = mul_ieee (at a 0) (gas_flux gamma u k)
 
 abbrev pub line_wave : (gamma : Float) → (a u : List Float) → Float
 line_wave gamma a u = mul_ieee (abs_ieee (at a 0)) (gas_wave gamma u)
+
+-- The signals times the area: the smaller and the larger of a (u - c) and a (u + c)
+abbrev pub line_slow : (gamma : Float) → (a u : List Float) → Float
+line_slow gamma a u = min_ieee (mul_ieee (at a 0) (gas_slow gamma u)) (mul_ieee (at a 0) (gas_fast gamma u))
+
+abbrev pub line_fast : (gamma : Float) → (a u : List Float) → Float
+line_fast gamma a u = max_ieee (mul_ieee (at a 0) (gas_slow gamma u)) (mul_ieee (at a 0) (gas_fast gamma u))

@@ -1,7 +1,7 @@
 -- The gas in two dimensions (density, two momenta, energy) and in one (density, momentum, energy), any gamma g >= 1 with g - 1 > 0.
 use RattleFloats.Solve.Real as RS
 from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
-from reals.Analysis.Sqrt use sqrt, sqrt-mul-sqrt_of_nonneg, sqrt-pos
+from reals.Analysis.Sqrt use sqrt, sqrt-mul-sqrt_of_nonneg, sqrt-pos, sqrt_nonneg
 from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
@@ -35,13 +35,14 @@ up_abs x =
     (a, RS.lin b (reify RS.atom) unfold RS.follows in tt)
 
 -- half (s U + d F) is in the cone of half s, for d = 1 (the area as it is) or d = -1 (the area turned)
-pub half_split : (g r j m n e a b l s : ℝ) → Side g r j → 𝟘 < inner r m n e → 𝟘 ≤ l → l * l ≡ a * a + b * b
-    → slow_wave g j m n e a b l ≤ s
+-- Here only one signal must be below s: 3/4 c l - u.a <= s
+pub half_signed : (g r j m n e a b l s : ℝ) → Side g r j → 𝟘 < inner r m n e → 𝟘 ≤ l → l * l ≡ a * a + b * b
+    → 𝟘 ≤ s → rat (3 // 4) * sqrt (g * pressure g j m n e * j) * l - normal j m n a b ≤ s
     → GasCone (half * s) (half * (s * r + (m * a + n * b)))
         (half * (s * m + (m * normal j m n a b + pressure g j m n e * a)))
         (half * (s * n + (n * normal j m n a b + pressure g j m n e * b)))
         (half * (s * e + (e + pressure g j m n e) * normal j m n a b))
-half_split g r j m n e a b l s (g_pos, r_pos, one) in_pos l0 len fast =
+half_signed g r j m n e a b l s (g_pos, r_pos, one) in_pos l0 len s0 fast =
     let j_pos : 𝟘 < j = pos_of_mul-pos r j (≤_of_< _ _ r_pos) (<_of_gap 𝟘 _ 𝟙 (reals.Field.Strict.zero-lt-one ℝ) (RS.lin (RS.of_≡ one) (reify RS.atom) unfold RS.follows in tt)) in
     let v = m * j in
     let y = n * j in
@@ -59,10 +60,7 @@ half_split g r j m n e a b l s (g_pos, r_pos, one) in_pos l0 len fast =
     let cc = sqrt-mul-sqrt_of_nonneg _ (≤_of_< _ _ h_pos) in
     let sound : rat (9 // 16) * (g * ((g - 𝟙) * i)) ≤ c * c * r =
           RS.lin (RS.multiple r (RS.of_≡ cc) & RS.multiple (g * pressure g j m n e) (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt in
-    let (_, low) = up_abs (normal j m n a b) in
-    let cl0 : 𝟘 ≤ c * l = RS.lin (≤_of_< _ _ c_pos ✕ l0) (reify RS.atom) unfold RS.follows in tt in
-    let s0 : 𝟘 ≤ s = RS.lin (abs_nonneg (normal j m n a b) & cl0 & fast) (reify RS.atom) unfold RS.follows in tt in
-    let wave : c * l ≤ s + (v * a + y * b) = RS.lin (low & fast) (reify RS.atom) unfold RS.follows in tt in
+    let wave : c * l ≤ s + (v * a + y * b) = RS.lin fast (reify RS.atom) unfold RS.follows in tt in
     let it = gas_times half s _ _ _ _ (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
           (split g r v y i a b l c s g1 r_pos i_pos l0 len c_pos sound s0 wave) in
     same_cone _ _ _ _ _ _ _ _ _
@@ -79,3 +77,16 @@ half_split g r j m n e a b l s (g_pos, r_pos, one) in_pos l0 len fast =
 
     same_cone : (s r m n e r' m' n' e' : ℝ) → r ≡ r' → m ≡ m' → n ≡ n' → e ≡ e' → GasCone s r m n e → GasCone s r' m' n' e'
     same_cone s r m n e r' m' n' e' p q o w = std.Path.subst (λ z. z) (λ i. GasCone s (p i) (q i) (o i) (w i))
+
+-- The same with the larger wave speed
+pub half_split : (g r j m n e a b l s : ℝ) → Side g r j → 𝟘 < inner r m n e → 𝟘 ≤ l → l * l ≡ a * a + b * b
+    → slow_wave g j m n e a b l ≤ s
+    → GasCone (half * s) (half * (s * r + (m * a + n * b)))
+        (half * (s * m + (m * normal j m n a b + pressure g j m n e * a)))
+        (half * (s * n + (n * normal j m n a b + pressure g j m n e * b)))
+        (half * (s * e + (e + pressure g j m n e) * normal j m n a b))
+half_split g r j m n e a b l s side in_pos l0 len fast =
+    let (_, low) = up_abs (normal j m n a b) in
+    let cl0 : 𝟘 ≤ sqrt (g * pressure g j m n e * j) * l = RS.lin (sqrt_nonneg (g * pressure g j m n e * j) ✕ l0) (reify RS.atom) unfold RS.follows in tt in
+    half_signed g r j m n e a b l s side in_pos l0 len (RS.lin (abs_nonneg (normal j m n a b) & cl0 & fast) (reify RS.atom) unfold RS.follows in tt)
+      (RS.lin (low & fast) (reify RS.atom) unfold RS.follows in tt)

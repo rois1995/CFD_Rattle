@@ -5,7 +5,7 @@
 
 use blocks1d_lanes::Wide;
 use blocks1d_simd::burgers_flux;
-use blocks_interfaces::{Model, ModelCode, Moved, NearModel};
+use blocks_interfaces::{Ends, Model, ModelCode, Moved, NearModel, Signals, SignalsCode};
 
 /// One conserved value u between `low` and `high`: flux u² / 2, wave speed |u|. `tests` also asks that the two ends are
 /// between -1024 and 1024.
@@ -58,5 +58,22 @@ impl NearModel<1, 1> for Burgers {
     #[total]
     fn limit(&self) -> f64 {
         0.9999999
+    }
+}
+
+/// The slowest and the fastest signal are the same: u, through the area.
+impl Signals<1, 1> for Burgers {
+    ghost slow = { λ it a u h. specs.burgers_signal (specs.real it.low) (specs.real it.high) a u h };
+    ghost fast = { λ it a u h. specs.burgers_signal (specs.real it.low) (specs.real it.high) a u h };
+    ghost slow_ieee = { λ _ a u. specs.line_signal a u };
+    ghost fast_ieee = { λ _ a u. specs.line_signal a u };
+}
+
+impl<const W: usize, V: Wide<W>> SignalsCode<1, 1, W, V> for Burgers {
+    #[inline]
+    #[total]
+    fn ends(&self, a: &[V; 1], u: &[V; 1]) -> Ends<V> {
+        let s = a[0].times(u[0]);
+        Ends { slow: s, fast: s }
     }
 }

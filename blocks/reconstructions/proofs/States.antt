@@ -1,0 +1,211 @@
+-- The states at the faces.
+from RattleGenerated.Prelude use ThisTarget
+mod States {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ℕ, ◌+◌ as ◌+ℕ◌, ◌*◌ as ◌*ℕ◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleIeee.Arithmetic as Ieee
+from RattleLanguage.Target use address_space
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat
+from native.List use get_elem?
+from std.Bool use Bool, false, not, true
+from std.List use List
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, write
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, add_sized, not_nan_T, sized_of, sub_sized
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use at_seen, row_seen
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use tab_ext
+from Rattle.blocks_interfaces.specs use EachSize, FactorOk, Size, at, row
+from Rattle.blocks_interfaces.specs.Exact.Pairs use double, flip
+from Rattle.blocks_reconstructions.crate.needs {𝓁} use
+    beyond-returns-goal, impl-Traces-C-D-G-for-Sloped-S-E-pair-returns-goal, sample-beyond-last-requires-goal, sample-beyond-next-requires-goal,
+    sample-loop-k-preserved-goal, sample-not_nan_add-out-goal, sample-not_nan_sub-out-goal, sample-overflow_add-last-goal,
+    sample-overflow_mul-last-goal, sample-overflow_mul-next-goal, sample-returns-goal, sample-shift-s-requires-goal
+from Rattle.blocks_reconstructions.specs use beyond_ieee, from_next, moves_ieee, next_cell, sample_ieee, side_state
+from Rattle.blocks_reconstructions.specs.Lemmas.Next use beyond_small, double_is, inside_seen
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub beyond-returns : beyond-returns-goal
+unfolding side_state next_cell
+beyond-returns generics known =
+    let u = known.args.u.now in
+    let mesh = known.args.mesh.now in
+    let shape = generics.G-Mesh.shape mesh in
+    let c = known.args.c in
+    let out = generics.E-Boundary.outside_ieee known.args.edge.now in
+    let area = generics.G-Mesh.area_ieee mesh in
+    let (face_is, away_is) = known.side-side.ensures.value in
+    let here = ap₂ (λ f b. side_state out area shape u c f b) face_is away_is in
+    elim known.if-away.branch [
+    | inl w ↦
+        w.value-is
+        ∙ elim w.match-neighbor.branch [
+          | inl z ↦
+              z.value-is ∙ sym (row_seen u _ z.element-u.is)
+              ∙ ap (next_cell (out (area known.side-side.result.face) (row u c)) u) (sym z.in-Some.is ∙ w.neighbor.ensures.value)
+          | inr z ↦
+              z.value-is ∙ z.outside.ensures.value ∙ ap₂ out z.area.ensures.value (sym (row_seen u _ z.element-u.is))
+              ∙ ap (next_cell (out (area known.side-side.result.face) (row u c)) u) (sym z.in-None.is ∙ w.neighbor.ensures.value)
+          ]
+        ∙ ap (side_state out area shape u c known.side-side.result.face) (sym w.if-away.is) ∙ here
+    | inr w ↦
+        w.value-is ∙ sym (row_seen u _ w.element-u.is) ∙ ap (row u) w.owner.ensures.value
+        ∙ ap (side_state out area shape u c known.side-side.result.face) (sym w.if-away.is) ∙ here
+    ]
+
+-- The two sides of direction d
+two_sides : (pairs sides d : ℕ) → sides ≡ double pairs → d <ℕ pairs → (2 *ℕ d <ℕ sides) × ((2 *ℕ d) +ℕ 1 <ℕ sides)
+two_sides pairs sides d is d_in =
+    let e = double_is pairs in (omega (is, e, d_in), omega (is, e, d_in))
+
+pub sample-overflow_mul-next : sample-overflow_mul-next-goal
+sample-overflow_mul-next generics known =
+    let (valid, _, _, d_in, _) = known.requires in
+    let mesh = known.args.mesh.now in
+    let two = two_sides _ _ known.args.d (generics.G-Pairs.paired mesh valid).sides d_in in
+    omega (two.0, generics.G-Mesh.few mesh valid, known.wide_words.address_space)
+
+pub sample-overflow_mul-last : sample-overflow_mul-last-goal
+sample-overflow_mul-last generics known =
+    let (valid, _, _, d_in, _) = known.requires in
+    let mesh = known.args.mesh.now in
+    let two = two_sides _ _ known.args.d (generics.G-Pairs.paired mesh valid).sides d_in in
+    omega (two.0, generics.G-Mesh.few mesh valid, known.wide_words.address_space)
+
+pub sample-overflow_add-last : sample-overflow_add-last-goal
+sample-overflow_add-last generics known =
+    let (valid, _, _, d_in, _) = known.requires in
+    let mesh = known.args.mesh.now in
+    let two = two_sides _ _ known.args.d (generics.G-Pairs.paired mesh valid).sides d_in in
+    omega (two.1, generics.G-Mesh.few mesh valid, known.wide_words.address_space)
+
+pub sample-beyond-next-requires : sample-beyond-next-requires-goal
+sample-beyond-next-requires generics known =
+    let (valid, long, c_in, d_in, _) = known.requires in
+    (valid, long, c_in, (two_sides _ _ known.args.d (generics.G-Pairs.paired known.args.mesh.now valid).sides d_in).0)
+
+pub sample-beyond-last-requires : sample-beyond-last-requires-goal
+sample-beyond-last-requires generics known =
+    let (valid, long, c_in, d_in, _) = known.requires in
+    (valid, long, c_in, (two_sides _ _ known.args.d (generics.G-Pairs.paired known.args.mesh.now valid).sides d_in).1)
+
+got : (n c k : ℕ) (xs ys : List Float) {x : Float} → xs ≡ ys → get_elem? xs k ≡ some x → k <ℕ c → EachSize n c ys → Size n x
+got n c k xs ys same is k_in all = subst (Size n) (sym (ap (λ z. at z k) same) ∙ at_seen xs k is) (all k k_in)
+
+pub sample-shift-s-requires : sample-shift-s-requires-goal
+sample-shift-s-requires generics known =
+    let (valid, long, c_in, d_in, all) = known.requires in
+    let mesh = known.args.mesh.now in
+    let edge = known.args.it.now.edge in
+    let k_in = known.loop-k-test.is in
+    let small = beyond_small generics.C (generics.E-Boundary.outside_ieee edge) (generics.E-SmallEdge.small edge) (generics.G-Mesh.area_ieee mesh)
+          (generics.G-Mesh.shape mesh) (generics.G-Mesh.mesh mesh valid) known.args.u.now long all known.args.c in
+    let two = two_sides _ _ known.args.d (generics.G-Pairs.paired mesh valid).sides d_in in
+    let (back_ok, fwd_ok) = generics.G-Pairs.factors_ok mesh known.args.c known.args.d valid c_in d_in in
+    let (back_is, fwd_is) = known.factors-back.ensures.value in
+    ( subst FactorOk (sym back_is) back_ok, subst FactorOk (sym fwd_is) fwd_ok,
+      got 1024 generics.C _ _ _ known.beyond-last.ensures.value known.element-last.is k_in (small _ c_in two.1),
+      got 1024 generics.C _ _ _ (sym (row_seen known.args.u.now known.args.c known.element-u.is)) known.element-here.is k_in
+        (all known.args.c (subst (λ z. known.args.c <ℕ z) (sym long) c_in)),
+      got 1024 generics.C _ _ _ known.beyond-next.ensures.value known.element-next.is k_in (small _ c_in two.0) )
+
+wide_bound : Bound (Q.◌+◌ (nat 1024) (nat (2 ^ 30)))
+wide_bound = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+pub sample-not_nan_add-out : sample-not_nan_add-out-goal
+sample-not_nan_add-out generics known =
+    let (_, long, c_in, _, all) = known.requires in
+    let here = got 1024 generics.C _ _ _ (sym (row_seen known.args.u.now known.args.c known.element-u.is)) known.element-here.is known.loop-k-test.is
+          (all known.args.c (subst (λ z. known.args.c <ℕ z) (sym long) c_in)) in
+    not_nan_T _ (add_sized _ _ _ _ wide_bound (sized_of 1024 _ here) (sized_of (2 ^ 30) _ known.shift-s.ensures.value.0)).0
+
+pub sample-not_nan_sub-out : sample-not_nan_sub-out-goal
+sample-not_nan_sub-out generics known =
+    let (_, long, c_in, _, all) = known.requires in
+    let here = got 1024 generics.C _ _ _ (sym (row_seen known.args.u.now known.args.c known.element-u.is)) known.element-here.is known.loop-k-test.is
+          (all known.args.c (subst (λ z. known.args.c <ℕ z) (sym long) c_in)) in
+    not_nan_T _ (sub_sized _ _ _ _ wide_bound (sized_of 1024 _ here) (sized_of (2 ^ 30) _ known.shift-s.ensures.value.0)).0
+
+five : (h : Float → Float → Float → Float → Float → Float) {a a' b b' c c' d d' e e' : Float} → a ≡ a' → b ≡ b' → c ≡ c' → d ≡ d' → e ≡ e'
+    → h a b c d e ≡ h a' b' c' d' e'
+five h {a = a} {a' = a'} {b = b} {b' = b'} {c = c} {c' = c'} {d = d} {d' = d'} {e = e} {e' = e'} p q r s t =
+    ap₂ (λ x y. h x y c d e) p q ∙ ap₂ (λ x y. h a' b' x y e) r s ∙ ap (h a' b' c' d') t
+
+pub sample-loop-k-preserved : sample-loop-k-preserved-goal
+unfolding moves_ieee
+sample-loop-k-preserved generics known =
+    let k = known.loop-k.k in
+    let k_in = known.loop-k-test.is in
+    let next_k = count_up k generics.C (address_space known.target) k_in known.ranges.generics-C in
+    let u = known.args.u.now in
+    let mesh = known.args.mesh.now in
+    let c = known.args.c in
+    let d = known.args.d in
+    let b = known.args.ahead in
+    let slope = known.args.it.now.slope in
+    let far = beyond_ieee (generics.E-Boundary.outside_ieee known.args.it.now.edge) (generics.G-Mesh.area_ieee mesh) (generics.G-Mesh.shape mesh) u c in
+    let next_is : known.element-next.value ≡ at (far (double d)) k =
+          sym (at_seen _ k known.element-next.is) ∙ ap (λ z. at z k) (known.beyond-next.ensures.value ∙ ap far (double_is d)) in
+    let odd : (2 *ℕ d) +ℕ 1 ≡ suc (double d) = omega (double_is d) in
+    let last_is : known.element-last.value ≡ at (far (suc (double d))) k =
+          sym (at_seen _ k known.element-last.is) ∙ ap (λ z. at z k) (known.beyond-last.ensures.value ∙ ap far odd) in
+    let here_is : known.element-here.value ≡ at (row u c) k =
+          sym (at_seen _ k known.element-here.is) ∙ ap (λ z. at z k) (sym (row_seen u c known.element-u.is)) in
+    let (back_is, fwd_is) = known.factors-back.ensures.value in
+    let shift_is = known.shift-s.ensures.value.1
+          ∙ five (generics.S-Slope.shift_ieee slope) back_is fwd_is last_is here_is next_is in
+    let part = generics.S-Slope.shift_ieee slope (generics.G-Pairs.back_ieee mesh c d) (generics.G-Pairs.fwd_ieee mesh c d)
+          (at (far (suc (double d))) k) (at (row u c) k) (at (far (double d)) k) in
+    let value_is : known.if-ahead.value ≡ moves_ieee b (at (row u c) k) part =
+          elim known.if-ahead.branch [
+          | inl w ↦ w.value-is ∙ ap₂ (Ieee.add binary64) here_is shift_is ∙ ap (λ b. moves_ieee b (at (row u c) k) part) (sym w.if-ahead.is)
+          | inr w ↦ w.value-is ∙ ap₂ (Ieee.sub binary64) here_is shift_is ∙ ap (λ b. moves_ieee b (at (row u c) k) part) (sym w.if-ahead.is)
+          ] in
+    ( omega (next_k, k_in),
+      λ m lt.
+        write (λ m y. y ≡ moves_ieee b (at (row u c) m)
+              (generics.S-Slope.shift_ieee slope (generics.G-Pairs.back_ieee mesh c d) (generics.G-Pairs.fwd_ieee mesh c d)
+                (at (far (suc (double d))) m) (at (row u c) m) (at (far (double d)) m)))
+          known.loop-k.out k _ (inside_seen _ k known.element-out.is) value_is known.loop-k.invariant.1 m (omega (lt, next_k)) )
+
+pub sample-returns : sample-returns-goal
+sample-returns generics known =
+    let (top, made) = known.loop-k.invariant in
+    tab_ext generics.C _ _ known.ranges-loop-k.out-length (λ k lt. made k (omega (lt, top, known.loop-k-test.is)))
+
+flip_is : (b : Bool) → not b ≡ flip b
+unfolding flip
+flip_is true = refl
+flip_is false = refl
+
+pub impl-Traces-C-D-G-for-Sloped-S-E-pair-returns : impl-Traces-C-D-G-for-Sloped-S-E-pair-returns-goal
+unfolding from_next
+impl-Traces-C-D-G-for-Sloped-S-E-pair-returns generics known =
+    let u = known.args.u.now in
+    let f = known.args.f in
+    let it = known.args.self.now in
+    let mesh = known.args.mesh.now in
+    let shape = generics.G-Mesh.shape mesh in
+    let out = generics.E-Boundary.outside_ieee it.edge in
+    let area = generics.G-Mesh.area_ieee mesh in
+    let state = sample_ieee generics.C (generics.S-Slope.shift_ieee it.slope) (generics.G-Pairs.back_ieee mesh) (generics.G-Pairs.fwd_ieee mesh) out area shape u in
+    let way_is = known.way-d.ensures.value in
+    let ahead_is = known.ahead-ahead.ensures.value in
+    let owner_is = known.owner-owner.ensures.value in
+    let next = from_next generics.C (generics.S-Slope.shift_ieee it.slope) (generics.G-Pairs.back_ieee mesh) (generics.G-Pairs.fwd_ieee mesh) out area shape
+          (out (area f) (row u (shape.owner f))) u (generics.G-Pairs.way mesh f) (flip (generics.G-Pairs.ahead mesh f)) in
+    ( known.sample-left.ensures.value ∙ ap₂ (λ c d. state c d known.ahead-ahead.result) owner_is way_is
+        ∙ ap (state (shape.owner f) (generics.G-Pairs.way mesh f)) ahead_is,
+      elim known.match-neighbor.branch [
+      | inl w ↦
+          w.right-is ∙ w.sample-right.ensures.value
+          ∙ ap₂ (state w.in-Some.field-0) way_is (flip_is _ ∙ ap flip ahead_is)
+          ∙ ap next (sym w.in-Some.is ∙ known.neighbor.ensures.value)
+      | inr w ↦
+          w.right-is ∙ w.outside-right.ensures.value ∙ ap₂ out w.area.ensures.value (sym (row_seen u _ w.element-u.is) ∙ ap (row u) owner_is)
+          ∙ ap next (sym w.in-None.is ∙ known.neighbor.ensures.value)
+      ] )

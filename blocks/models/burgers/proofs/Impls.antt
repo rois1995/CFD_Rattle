@@ -4,9 +4,9 @@ mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use suc, zero
 from std.List use List
 from Rattle.blocks_burgers.specs use
-    Between, BetweenCone, EachSize, Float, InBox, Lands, ModelContract, ModelNear, WaveContract, Wider, burgers_flux, burgers_ratio, burgers_size, burgers_wave,
+    Between, BetweenCone, EachSize, FanContract, Float, InBox, Lands, ModelContract, ModelNear, WaveContract, Wider, burgers_flux, burgers_ratio, burgers_signal, burgers_size, burgers_wave,
     exact, face_ratio, flux_real, line_error, line_flux, line_wave, nothing, one, real, wide_error
-from Rattle.blocks_burgers.specs.Exact use burgers_model, burgers_waves
+from Rattle.blocks_burgers.specs.Exact use burgers_fan, burgers_model, burgers_waves
 from Rattle.blocks_burgers.specs.Near use line_lands, line_near
 from Rattle.blocks_burgers.types use Burgers
 
@@ -39,3 +39,8 @@ pub impl-NearModel-1-1-for-Burgers-lands : (it : Burgers) → ⊤
     → Lands 1 (BetweenCone (real it.low) (real it.high)) (InBox it.low it.high) (Wider (real it.low) (real it.high)) nothing
         (λ _. burgers_size) (λ _. face_ratio burgers_size burgers_ratio) (λ _. wide_error line_error)
 impl-NearModel-1-1-for-Burgers-lands it _ = line_lands it.low it.high
+
+pub impl-Signals-1-1-for-Burgers-fan : (it : Burgers) → ⊤
+    → FanContract (Between (real it.low) (real it.high)) (BetweenCone (real it.low) (real it.high)) (burgers_flux (real it.low) (real it.high))
+        (burgers_signal (real it.low) (real it.high)) (burgers_signal (real it.low) (real it.high)) one
+impl-Signals-1-1-for-Burgers-fan it _ = burgers_fan (real it.low) (real it.high)

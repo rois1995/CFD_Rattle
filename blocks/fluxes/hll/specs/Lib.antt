@@ -1,0 +1,5 @@
+-- HLL in real numbers is `hll_face` of blocks/interfaces; the f64 formula is the one of blocks1d/hll.
+pub from Rattle.blocks1d_hll.specs use hll_ieee, hll_speed, left_end, max_ieee, min_ieee, neg_ieee, not_less, right_end, zero_f, zero_r
+pub from Rattle.blocks_interfaces.specs use
+    AreaOk, EachSize, Float, FluxContract, LaneHolds, LaneIs, List, ModelContract, Size, at, exact, real, ℕ, ℝ
+pub from Rattle.blocks_interfaces.specs.Exact.Fan use hll_face, hll_rate

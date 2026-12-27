@@ -6,11 +6,10 @@ from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
 from reals.Field.CompleteField use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from reals.Field.FieldLaws use mul_nonneg, not-lt_of_≤, ≤_of_not-lt, ≤_prop
-from reals.Rational.Rat use ◌//◌
 from Rattle.blocks_interfaces.specs.Exact.Abs use abs-square, abs_nonneg, of_squares
 from std.HLevel use ×_prop
-from std.Path use ◌≡◌
 from Rattle.blocks_interfaces.specs.Exact.Contracts use FluxOf, ModelContract, WaveContract, half
+from Rattle.blocks_interfaces.specs.Exact.Fan use FanContract
 from Rattle.blocks_interfaces.specs.Exact.Safe use Safe
 from Rattle.blocks_interfaces.specs.Exact.Sum use State
 
@@ -104,4 +103,24 @@ burgers_waves lo hi = record {
     let (low, high) = bar lo hi (a 0) (l 0) (r 0) s hl.0 hl.1 hr.0 hr.1 s0 wl wr in
     ( RS.lin s0 (reify RS.atom) unfold RS.follows in tt, RS.lin low (reify RS.atom) unfold RS.follows in tt,
       RS.lin high (reify RS.atom) unfold RS.follows in tt );
+}
+
+-- One signal: the speed of the cell itself, through the oriented area
+abbrev pub burgers_signal : (lo hi : ℝ) → (a u : State) → Between lo hi u → ℝ
+burgers_signal lo hi a u h = a 0 * u 0
+
+-- x = hi - l and y = hi - r are not negative, and sr is not below a l and a r: this gives the upper end; the lower one is the same
+pub burgers_fan : (lo hi : ℝ) → FanContract (Between lo hi) (BetweenCone lo hi) (burgers_flux lo hi) (burgers_signal lo hi) (burgers_signal lo hi) 𝟙
+burgers_fan lo hi = record {
+  weight = (RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt);
+  fan = λ a l r hl hr sl sr sl0 sr0 sl_l sl_r sr_l sr_r.
+    ( RS.lin (sl0 & sr0) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (hl.0 ✕ sl_l & hl.0 ✕ sl_r & hr.0 ✕ sr_l & hr.0 ✕ sr_r) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (hl.1 ✕ sl_l & hl.1 ✕ sl_r & hr.1 ✕ sr_l & hr.1 ✕ sr_r) (reify RS.atom) unfold RS.follows in tt );
+  high = λ a u h s s0 _.
+    ( RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt,
+      RS.lin tt (reify RS.atom) unfold RS.follows in tt );
+  low = λ a u h s s0 _.
+    ( RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt,
+      RS.lin tt (reify RS.atom) unfold RS.follows in tt );
 }

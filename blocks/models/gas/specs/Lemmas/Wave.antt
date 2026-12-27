@@ -256,7 +256,7 @@ root_close c x w y c0 c_is y0 x_low w_low w_high x_high near1 near2 =
           let b = r_total _ _ no in
           (RS.lin (b ✕ y0 RS.& b ✕ c0 RS.& b RS.& y0 RS.& sq RS.& near2 RS.& c_big RS.& c0 ✕ c_top RS.& w_low) (reify RS.atom) unfold RS.follows in tt) ) )
 
-sound_steps : (gamma r m e : Float)
+pub sound_steps : (gamma r m e : Float)
     → GammaDomain gamma → StateDomain gamma r m e
     → (c : ℚ) × (val (sound_ieee gamma r (pressure_ieee gamma r m e)) ≡ c)
       × (Within c (nat (2 ^ 12)) × (Q.◌≤◌ (nat 0) c))

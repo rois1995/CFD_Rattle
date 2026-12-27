@@ -1,0 +1,46 @@
+pub mod Exact
+pub mod Lemmas
+from Prim.Native.Nat use suc
+use RattleIeee.Arithmetic as Ieee
+pub from Rattle.blocks1d_scheme.specs use half_slope, tab
+pub from Rattle.blocks_interfaces.specs use
+    AllGood, Bool, EachSize, FactorOk, Float, List, Option, Shape, Size, SlopeContract, add_ieee, at, cells_of, false, flip, none, row, sides_of, some,
+    sub_ieee, true, ℕ, ℝ
+pub from Rattle.blocks_interfaces.specs.Exact.Pairs use double
+pub from Rattle.blocks_reconstructions.specs.Exact use minmod_shift
+
+-- The f64 state on the other side of side j of cell c, as `across` of blocks/theory
+unfoldable pub next_cell : (outside : List Float) → List (List Float) → Option ℕ → List Float
+next_cell outside u none = outside
+next_cell outside u (some q) = row u q
+
+unfoldable pub side_state : (outside : (a u : List Float) → List Float) (area : ℕ → List Float) (s : Shape) (u : List (List Float))
+    → (c f : ℕ) → Bool → List Float
+side_state outside area s u c f true = next_cell (outside (area f) (row u c)) u (s.neighbor f)
+side_state outside area s u c f false = row u (s.owner f)
+
+abbrev pub beyond_ieee : (outside : (a u : List Float) → List Float) (area : ℕ → List Float) (s : Shape) (u : List (List Float))
+    → (c j : ℕ) → List Float
+beyond_ieee outside area s u c j = side_state outside area s u c (s.face_at c j) (s.away c j)
+
+unfoldable pub moves_ieee : Bool → (x y : Float) → Float
+moves_ieee true x y = add_ieee x y
+moves_ieee false x y = sub_ieee x y
+
+mod _ (C : ℕ) (shift : (back fwd a b c : Float) → Float) (back fwd : ℕ → ℕ → Float) (outside : (a u : List Float) → List Float)
+    (area : ℕ → List Float) (s : Shape) where
+  -- The state of cell c in direction d: ahead of it (true) or behind it (false)
+  abbrev pub sample_ieee : (u : List (List Float)) → (c d : ℕ) → Bool → List Float
+  sample_ieee u c d b =
+      tab C (λ k. moves_ieee b (at (row u c) k)
+        (shift (back c d) (fwd c d) (at (beyond_ieee outside area s u c (suc (double d))) k) (at (row u c) k) (at (beyond_ieee outside area s u c (double d)) k)))
+
+  unfoldable pub from_next : (outer : List Float) (u : List (List Float)) (d : ℕ) (b : Bool) → Option ℕ → List Float
+  from_next outer u d b none = outer
+  from_next outer u d b (some q) = sample_ieee u q d b
+
+  abbrev pub left_ieee : (way : ℕ → ℕ) (ahead : ℕ → Bool) → (u : List (List Float)) → ℕ → List Float
+  left_ieee way ahead u f = sample_ieee u (s.owner f) (way f) (ahead f)
+
+  abbrev pub right_ieee : (way : ℕ → ℕ) (ahead : ℕ → Bool) → (u : List (List Float)) → ℕ → List Float
+  right_ieee way ahead u f = from_next (outside (area f) (row u (s.owner f))) u (way f) (flip (ahead f)) (s.neighbor f)
