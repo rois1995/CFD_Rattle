@@ -1,0 +1,396 @@
+SHA: b4c49ab859ca1917cd6348c346e17cf4bd4845b8
+START_TS: 2026-12-27 14:29:19
+BUILD_BAZEL_OK=PASS (14 files)
+CONTRACTS_AND_SPECS_OK=PASS (63 blocks)
+NEGATIVE_DIFF_OK=PASS (5 sources)
+Starting local Bazel server (9.3.1) and connecting to it...
+INFO: Starting clean (this may take a while). Use --async if the clean takes more than several minutes.
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/near_run:blocks_near_run (1 packages loaded)
+Analyzing: target //blocks/programs/near_run:blocks_near_run (5 packages loaded, 6 targets configured)
+Analyzing: target //blocks/programs/near_run:blocks_near_run (5 packages loaded, 6 targets configured)
+
+Analyzing: target //blocks/programs/near_run:blocks_near_run (30 packages loaded, 1265 targets configured)
+
+Analyzing: target //blocks/programs/near_run:blocks_near_run (70 packages loaded, 4675 targets configured)
+
+Analyzing: target //blocks/programs/near_run:blocks_near_run (81 packages loaded, 4677 targets configured)
+
+Analyzing: target //blocks/programs/near_run:blocks_near_run (147 packages loaded, 5129 targets configured)
+
+Analyzing: target //blocks/programs/near_run:blocks_near_run (186 packages loaded, 8230 targets configured)
+
+Analyzing: target //blocks/programs/near_run:blocks_near_run (191 packages loaded, 8501 targets configured)
+
+INFO: Analyzed target //blocks/programs/near_run:blocks_near_run (191 packages loaded, 8508 targets configured).
+[4 / 161] Action external/rattle+/bazel/compiler_logic.hashes; 0s linux-sandbox
+[8 / 161] checking cached actions
+[8 / 161] [Prepa] Executing genrule @@rattle+//:bootstrapped
+[10 / 161] Running the interface step of @rattle//library/core:core; 0s linux-sandbox ... (2 actions, 1 running)
+[11 / 161] Checking the logic of @rattle//bazel:checked_logic; 1s linux-sandbox ... (2 actions, 1 running)
+[11 / 161] Checking the logic of @rattle//bazel:checked_logic; 10s linux-sandbox ... (2 actions, 1 running)
+[11 / 161] Checking the logic of @rattle//bazel:checked_logic; 36s linux-sandbox ... (2 actions running)
+[22 / 161] Checking the theorem of @rattle//library/core:core.tests; 0s linux-sandbox ... (2 actions running)
+[24 / 161] Checking the logic of @rattle//bazel:checked_linux_logic; 0s linux-sandbox ... (2 actions running)
+[25 / 161] Checking the logic of @rattle//bazel:checked_linux_logic; 1s linux-sandbox ... (2 actions, 1 running)
+[60 / 161] Checking the logic of @rattle//bazel:checked_linux_logic; 3s linux-sandbox ... (2 actions running)
+[61 / 161] Checking the contracts of @rattle//library/core:core; 7s linux-sandbox
+[61 / 161] Checking the contracts of @rattle//library/core:core; 19s linux-sandbox
+[61 / 161] Checking the contracts of @rattle//library/core:core; 49s linux-sandbox
+[62 / 161] [Prepa] Checking the contracts of @rattle//library/global:global
+[65 / 161] Checking the theorem of @rattle//library/core:core; 1s linux-sandbox ... (2 actions, 1 running)
+[66 / 161] Checking the theorem of @rattle//library/core:core; 2s linux-sandbox ... (2 actions running)
+[67 / 161] Checking the theorem of @rattle//library/core:core; 4s linux-sandbox ... (2 actions, 1 running)
+[67 / 161] Checking the theorem of @rattle//library/core:core; 5s linux-sandbox ... (2 actions running)
+[68 / 161] Checking the theorem of @rattle//library/core:core; 6s linux-sandbox ... (2 actions running)
+[68 / 161] Checking the theorem of @rattle//library/core:core; 17s linux-sandbox ... (2 actions running)
+[69 / 161] Checking the theorem of @rattle//library/core:core; 21s linux-sandbox ... (2 actions, 1 running)
+[69 / 161] Checking the theorem of @rattle//library/core:core; 23s linux-sandbox ... (2 actions running)
+[69 / 161] Checking the theorem of @rattle//library/core:core; 32s linux-sandbox ... (2 actions running)
+[69 / 161] Checking the theorem of @rattle//library/core:core; 62s linux-sandbox ... (2 actions running)
+[70 / 161] Checking the theorem of @rattle//library/core:core; 78s linux-sandbox ... (2 actions, 1 running)
+[70 / 161] Checking the theorem of @rattle//library/core:core; 79s linux-sandbox ... (2 actions running)
+[71 / 161] Checking the theorem of @rattle//library/core:core; 81s linux-sandbox ... (2 actions, 1 running)
+[71 / 161] Checking the theorem of @rattle//library/core:core; 82s linux-sandbox ... (2 actions running)
+[72 / 161] Checking the theorem of @rattle//library/core:core; 85s linux-sandbox ... (2 actions, 1 running)
+[72 / 161] Checking the theorem of @rattle//library/core:core; 86s linux-sandbox ... (2 actions running)
+[73 / 161] Checking the theorem of @rattle//library/core:core; 87s linux-sandbox ... (2 actions running)
+[73 / 161] Checking the theorem of @rattle//library/core:core; 96s linux-sandbox ... (2 actions running)
+[74 / 161] Checking the theorem of @rattle//library/core:core; 98s linux-sandbox ... (2 actions, 1 running)
+[75 / 161] Checking the theorem of @rattle//library/core:core; 100s linux-sandbox ... (2 actions, 1 running)
+[75 / 161] Checking the theorem of @rattle//library/core:core; 101s linux-sandbox ... (2 actions running)
+[76 / 161] Checking the theorem of @rattle//library/core:core; 108s linux-sandbox ... (2 actions, 1 running)
+[76 / 161] Checking the theorem of @rattle//library/core:core; 110s linux-sandbox ... (2 actions running)
+[77 / 161] Checking the theorem of @rattle//library/core:core; 111s linux-sandbox ... (2 actions running)
+[78 / 161] Checking the theorem of @rattle//library/core:core; 112s linux-sandbox ... (2 actions, 1 running)
+[79 / 161] Checking the theorem of @rattle//library/core:core; 114s linux-sandbox ... (2 actions, 1 running)
+[79 / 161] Checking the theorem of @rattle//library/core:core; 115s linux-sandbox ... (2 actions running)
+[80 / 161] Checking the theorem of @rattle//library/core:core; 118s linux-sandbox ... (2 actions, 1 running)
+[80 / 161] Checking the theorem of @rattle//library/core:core; 119s linux-sandbox ... (2 actions running)
+[81 / 161] Checking the theorem of @rattle//library/core:core; 121s linux-sandbox ... (2 actions, 1 running)
+[81 / 161] Checking the theorem of @rattle//library/core:core; 122s linux-sandbox ... (2 actions running)
+[81 / 161] Checking the theorem of @rattle//library/core:core; 132s linux-sandbox ... (2 actions running)
+[82 / 161] Checking the theorem of @rattle//library/core:core; 159s linux-sandbox ... (2 actions, 1 running)
+[82 / 161] Checking the theorem of @rattle//library/core:core; 160s linux-sandbox ... (2 actions running)
+[83 / 161] Checking the theorem of @rattle//library/core:core; 161s linux-sandbox ... (2 actions running)
+[83 / 161] Checking the theorem of @rattle//library/core:core; 172s linux-sandbox ... (2 actions running)
+[83 / 161] Checking the theorem of @rattle//library/core:core; 202s linux-sandbox ... (2 actions running)
+[83 / 161] Checking the theorem of @rattle//library/core:core; 263s linux-sandbox ... (2 actions running)
+[83 / 161] Checking the theorem of @rattle//library/core:core; 323s linux-sandbox ... (2 actions running)
+[84 / 161] Checking the theorem of @rattle//library/core:core; 354s linux-sandbox ... (2 actions, 1 running)
+[84 / 161] Checking the theorem of @rattle//library/core:core; 355s linux-sandbox ... (2 actions running)
+[84 / 161] Checking the theorem of @rattle//library/core:core; 366s linux-sandbox ... (2 actions running)
+[85 / 161] Checking the theorem of @rattle//library/core:core; 367s linux-sandbox ... (2 actions running)
+[85 / 161] Checking the theorem of @rattle//library/core:core; 378s linux-sandbox ... (2 actions running)
+[85 / 161] Checking the theorem of @rattle//library/core:core; 408s linux-sandbox ... (2 actions running)
+[85 / 161] Checking the theorem of @rattle//library/core:core; 468s linux-sandbox ... (2 actions running)
+[85 / 161] Checking the theorem of @rattle//library/core:core; 528s linux-sandbox ... (2 actions running)
+[85 / 161] Checking the theorem of @rattle//library/core:core; 588s linux-sandbox ... (2 actions running)
+[85 / 161] Checking the theorem of @rattle//library/core:core; 648s linux-sandbox ... (2 actions running)
+[86 / 161] Checking the theorem of @rattle//library/std:std; 283s linux-sandbox ... (2 actions, 1 running)
+[86 / 161] Checking the theorem of @rattle//library/std:std; 285s linux-sandbox ... (2 actions running)
+[86 / 161] Checking the theorem of @rattle//library/std:std; 295s linux-sandbox ... (2 actions running)
+[86 / 161] Checking the theorem of @rattle//library/std:std; 325s linux-sandbox ... (2 actions running)
+[87 / 161] Checking the theorem of @rattle//library/std:std; 384s linux-sandbox ... (2 actions, 1 running)
+[87 / 161] Checking the theorem of @rattle//library/std:std; 386s linux-sandbox ... (2 actions running)
+[87 / 161] Checking the theorem of @rattle//library/std:std; 396s linux-sandbox ... (2 actions running)
+[88 / 161] Checking the theorem of @rattle//library/std:std; 401s linux-sandbox ... (2 actions, 1 running)
+[88 / 161] Checking the theorem of @rattle//library/std:std; 402s linux-sandbox ... (2 actions running)
+[88 / 161] Checking the theorem of @rattle//library/std:std; 413s linux-sandbox ... (2 actions running)
+[89 / 161] Checking the theorem of @rattle//library/std:std; 435s linux-sandbox ... (2 actions, 1 running)
+[89 / 161] Checking the theorem of @rattle//library/std:std; 436s linux-sandbox ... (2 actions running)
+[90 / 161] Checking the theorem of @rattle//library/std:std; 446s linux-sandbox
+[90 / 161] Checking the theorem of @rattle//library/std:std; 447s linux-sandbox ... (2 actions running)
+[91 / 161] Checking the theorem of @rattle//library/std:std; 449s linux-sandbox ... (2 actions, 1 running)
+[91 / 161] Checking the theorem of @rattle//library/std:std; 450s linux-sandbox ... (2 actions running)
+[92 / 161] Checking the theorem of @rattle//library/std:std; 451s linux-sandbox ... (2 actions running)
+[93 / 161] Checking the theorem of @rattle//library/std:std; 453s linux-sandbox ... (2 actions, 1 running)
+[93 / 161] Checking the theorem of @rattle//library/std:std; 454s linux-sandbox ... (2 actions running)
+[94 / 161] Checking the theorem of @rattle//library/std:std; 456s linux-sandbox ... (2 actions running)
+[94 / 161] Checking the theorem of @rattle//library/std:std; 466s linux-sandbox ... (2 actions running)
+[95 / 161] Checking the theorem of @rattle//library/std:std; 468s linux-sandbox
+[95 / 161] Checking the theorem of @rattle//library/std:std; 469s linux-sandbox ... (2 actions running)
+[95 / 161] Checking the theorem of @rattle//library/std:std; 480s linux-sandbox ... (2 actions running)
+[95 / 161] Checking the theorem of @rattle//library/std:std; 510s linux-sandbox ... (2 actions running)
+[96 / 161] Checking the theorem of @rattle//library/std:std; 530s linux-sandbox ... (2 actions, 1 running)
+[96 / 161] Checking the theorem of @rattle//library/std:std; 531s linux-sandbox ... (2 actions running)
+[97 / 161] Checking the theorem of @rattle//library/std:std; 538s linux-sandbox ... (2 actions, 1 running)
+[97 / 161] Checking the theorem of @rattle//library/std:std; 539s linux-sandbox ... (2 actions running)
+[97 / 161] Checking the theorem of @rattle//library/std:std; 550s linux-sandbox ... (2 actions running)
+[98 / 161] Checking the theorem of @rattle//library/std:std; 554s linux-sandbox ... (2 actions, 1 running)
+[98 / 161] Checking the theorem of @rattle//library/std:std; 555s linux-sandbox ... (2 actions running)
+[98 / 161] Checking the theorem of @rattle//library/std:std; 565s linux-sandbox ... (2 actions running)
+[99 / 161] Checking the theorem of @rattle//library/std:std; 580s linux-sandbox ... (2 actions, 1 running)
+[99 / 161] Checking the theorem of @rattle//library/std:std; 581s linux-sandbox ... (2 actions running)
+[100 / 161] Checking the theorem of @rattle//library/std:std; 589s linux-sandbox ... (2 actions, 1 running)
+[101 / 161] Checking the theorem of @rattle//library/std:std; 590s linux-sandbox ... (2 actions, 1 running)
+[101 / 161] Checking the theorem of @rattle//library/std:std; 591s linux-sandbox ... (2 actions running)
+[101 / 161] Checking the theorem of @rattle//library/std:std; 602s linux-sandbox ... (2 actions running)
+[102 / 161] Checking the theorem of @rattle//library/std:std; 606s linux-sandbox
+[102 / 161] Checking the theorem of @rattle//library/std:std; 607s linux-sandbox ... (2 actions running)
+[102 / 161] Checking the theorem of @rattle//library/std:std; 617s linux-sandbox ... (2 actions running)
+[103 / 161] Checking the theorem of @rattle//library/std:std; 629s linux-sandbox ... (2 actions, 1 running)
+[103 / 161] Checking the theorem of @rattle//library/std:std; 631s linux-sandbox ... (2 actions running)
+[104 / 161] Checking the theorem of @rattle//library/std:std; 640s linux-sandbox ... (2 actions, 1 running)
+[104 / 161] Checking the theorem of @rattle//library/std:std; 642s linux-sandbox ... (2 actions running)
+[105 / 161] Checking the theorem of @rattle//library/std:std; 643s linux-sandbox ... (2 actions running)
+[105 / 161] Checking the theorem of @rattle//library/std:std; 654s linux-sandbox ... (2 actions running)
+[106 / 161] Checking the theorem of @rattle//library/std:std; 666s linux-sandbox ... (2 actions, 1 running)
+[106 / 161] Checking the theorem of @rattle//library/std:std; 668s linux-sandbox ... (2 actions running)
+[106 / 161] Checking the theorem of @rattle//library/std:std; 677s linux-sandbox ... (2 actions running)
+[107 / 161] Checking the theorem of @rattle//library/std:std; 684s linux-sandbox ... (2 actions, 1 running)
+[107 / 161] Checking the theorem of @rattle//library/std:std; 686s linux-sandbox ... (2 actions running)
+[108 / 161] Checking the theorem of @rattle//library/std:std; 689s linux-sandbox ... (2 actions, 1 running)
+[108 / 161] Checking the theorem of @rattle//library/std:std; 691s linux-sandbox ... (2 actions running)
+[108 / 161] Checking the theorem of @rattle//library/std:std; 701s linux-sandbox ... (2 actions running)
+[109 / 161] Checking the theorem of @rattle//library/std:std; 714s linux-sandbox ... (2 actions, 1 running)
+[109 / 161] Checking the theorem of @rattle//library/std:std; 715s linux-sandbox ... (2 actions running)
+[109 / 161] Checking the theorem of @rattle//library/std:std; 725s linux-sandbox ... (2 actions running)
+[109 / 161] Checking the theorem of @rattle//library/std:std; 755s linux-sandbox ... (2 actions running)
+[110 / 161] Checking the theorem of @rattle//library/std:std; 760s linux-sandbox ... (2 actions, 1 running)
+[110 / 161] Checking the theorem of @rattle//library/std:std; 762s linux-sandbox ... (2 actions running)
+[111 / 161] Checking the theorem of @rattle//library/std:std; 765s linux-sandbox ... (2 actions, 1 running)
+[111 / 161] Checking the theorem of @rattle//library/std:std; 767s linux-sandbox ... (2 actions running)
+[112 / 161] Checking the theorem of @rattle//library/std:std; 771s linux-sandbox ... (2 actions, 1 running)
+[112 / 161] Checking the theorem of @rattle//library/std:std; 772s linux-sandbox ... (2 actions running)
+[112 / 161] Checking the theorem of @rattle//library/std:std; 782s linux-sandbox ... (2 actions running)
+[113 / 161] Checking the theorem of @rattle//library/std:std; 785s linux-sandbox ... (2 actions, 1 running)
+[113 / 161] Checking the theorem of @rattle//library/std:std; 787s linux-sandbox ... (2 actions running)
+[115 / 161] Checking the theorem of @rattle//library/std:std; 788s linux-sandbox ... (2 actions running)
+[116 / 161] Checking the theorem of @rattle//library/std:std; 796s linux-sandbox ... (2 actions, 1 running)
+[116 / 161] Checking the theorem of @rattle//library/std:std; 798s linux-sandbox ... (2 actions running)
+[116 / 161] Checking the theorem of @rattle//library/std:std; 808s linux-sandbox ... (2 actions running)
+[117 / 161] Checking the theorem of @rattle//library/std:std; 830s linux-sandbox ... (2 actions, 1 running)
+[117 / 161] Checking the theorem of @rattle//library/std:std; 832s linux-sandbox ... (2 actions running)
+[118 / 161] Checking the theorem of @rattle//library/std:std; 837s linux-sandbox ... (2 actions, 1 running)
+[118 / 161] Checking the theorem of @rattle//library/std:std; 838s linux-sandbox ... (2 actions running)
+[119 / 161] Checking the theorem of @rattle//library/std:std; 839s linux-sandbox ... (2 actions running)
+[120 / 161] Checking the theorem of @rattle//library/std:std; 848s linux-sandbox ... (2 actions, 1 running)
+[120 / 161] Checking the theorem of @rattle//library/std:std; 850s linux-sandbox ... (2 actions running)
+[121 / 161] Checking the theorem of @rattle//library/std:std; 856s linux-sandbox ... (2 actions, 1 running)
+[121 / 161] Checking the theorem of @rattle//library/std:std; 857s linux-sandbox ... (2 actions running)
+[122 / 161] Checking the theorem of @rattle//library/std:std; 859s linux-sandbox ... (2 actions, 1 running)
+[123 / 161] Checking the theorem of @rattle//library/std:std; 860s linux-sandbox ... (2 actions, 1 running)
+[125 / 161] Checking the theorem of @rattle//library/std:std; 861s linux-sandbox ... (2 actions, 1 running)
+[126 / 161] Checking the theorem of @rattle//library/std:std; 863s linux-sandbox ... (2 actions running)
+[127 / 161] Checking the theorem of @rattle//library/std:std; 864s linux-sandbox ... (2 actions running)
+[128 / 161] Checking the theorem of @rattle//library/std:std; 865s linux-sandbox ... (2 actions, 1 running)
+[129 / 161] Checking the theorem of @rattle//library/std:std; 867s linux-sandbox ... (2 actions, 1 running)
+[129 / 161] Checking the theorem of @rattle//library/std:std; 868s linux-sandbox ... (2 actions running)
+[129 / 161] Checking the theorem of @rattle//library/std:std; 877s linux-sandbox ... (2 actions running)
+[130 / 161] Checking the theorem of @rattle//library/std:std; 880s linux-sandbox ... (2 actions, 1 running)
+[130 / 161] Checking the theorem of @rattle//library/std:std; 881s linux-sandbox ... (2 actions running)
+[130 / 161] Checking the theorem of @rattle//library/std:std; 891s linux-sandbox ... (2 actions running)
+[131 / 161] Checking the theorem of @rattle//library/std:std; 893s linux-sandbox ... (2 actions, 1 running)
+[131 / 161] Checking the theorem of @rattle//library/std:std; 894s linux-sandbox ... (2 actions running)
+[132 / 161] Checking the theorem of @rattle//library/std:std; 896s linux-sandbox ... (2 actions, 1 running)
+[132 / 161] Checking the theorem of @rattle//library/std:std; 897s linux-sandbox ... (2 actions running)
+[134 / 161] [Prepa] Checking the contracts of //blocks/solver:blocks_solver
+[134 / 161] Checking the theorem of //blocks/fluxes/rusanov:blocks_rusanov; 1s linux-sandbox ... (2 actions running)
+[135 / 161] Checking the theorem of //blocks/fluxes/rusanov:blocks_rusanov; 8s linux-sandbox ... (2 actions, 1 running)
+[135 / 161] Checking the theorem of //blocks/fluxes/rusanov:blocks_rusanov; 9s linux-sandbox ... (2 actions running)
+[136 / 161] Checking the typing of @rattle//library/std:std; 2s linux-sandbox ... (2 actions, 1 running)
+[136 / 161] Checking the typing of @rattle//library/std:std; 4s linux-sandbox ... (2 actions running)
+[136 / 161] Checking the typing of @rattle//library/std:std; 13s linux-sandbox ... (2 actions running)
+[137 / 161] Checking the typing of @rattle//library/std:std; 18s linux-sandbox ... (2 actions, 1 running)
+[137 / 161] Checking the typing of @rattle//library/std:std; 20s linux-sandbox ... (2 actions running)
+[138 / 161] Checking the typing of @rattle//library/std:std; 23s linux-sandbox ... (2 actions, 1 running)
+[138 / 161] Checking the typing of @rattle//library/std:std; 24s linux-sandbox ... (2 actions running)
+[139 / 161] Checking the typing of @rattle//library/std:std; 31s linux-sandbox ... (2 actions, 1 running)
+[139 / 161] Checking the typing of @rattle//library/std:std; 33s linux-sandbox ... (2 actions running)
+[140 / 161] Checking the typing of @rattle//library/std:std; 38s linux-sandbox ... (2 actions, 1 running)
+[140 / 161] Checking the typing of @rattle//library/std:std; 40s linux-sandbox ... (2 actions running)
+[141 / 161] Checking the contracts of //blocks/meshes/line:blocks_line; 3s linux-sandbox ... (2 actions, 1 running)
+[141 / 161] Checking the contracts of //blocks/meshes/line:blocks_line; 4s linux-sandbox ... (2 actions running)
+[142 / 161] Checking the theorem of //blocks/theory:blocks_theory; 2s linux-sandbox ... (2 actions, 1 running)
+[142 / 161] Checking the theorem of //blocks/theory:blocks_theory; 4s linux-sandbox ... (2 actions running)
+[143 / 161] Checking the contracts of //blocks/models/gas:blocks_gas; 5s linux-sandbox ... (2 actions, 1 running)
+[144 / 161] Checking the theorem of //blocks/meshes/line:blocks_line; 1s linux-sandbox ... (2 actions, 1 running)
+[144 / 161] Checking the theorem of //blocks/meshes/line:blocks_line; 2s linux-sandbox ... (2 actions running)
+[145 / 161] Checking the theorem of //blocks/meshes/line:blocks_line; 4s linux-sandbox ... (2 actions, 1 running)
+[146 / 161] Checking the theorem of //blocks/meshes/line:blocks_line; 5s linux-sandbox ... (2 actions, 1 running)
+[146 / 161] Checking the theorem of //blocks/meshes/line:blocks_line; 7s linux-sandbox ... (2 actions running)
+[147 / 161] Checking the theorem of //blocks/models/gas:blocks_gas; 2s linux-sandbox ... (2 actions running)
+[148 / 161] Checking the theorem of //blocks/models/gas:blocks_gas; 4s linux-sandbox ... (2 actions, 1 running)
+[148 / 161] Checking the theorem of //blocks/models/gas:blocks_gas; 5s linux-sandbox ... (2 actions running)
+[149 / 161] Checking the contracts of //blocks/near:blocks_near; 3s linux-sandbox ... (2 actions, 1 running)
+[149 / 161] Checking the contracts of //blocks/near:blocks_near; 4s linux-sandbox ... (2 actions running)
+[150 / 161] Checking the contracts of //blocks/models/burgers:blocks_burgers; 2s linux-sandbox ... (2 actions running)
+[151 / 161] Checking the contracts of //blocks/models/burgers:blocks_burgers; 4s linux-sandbox ... (2 actions, 1 running)
+[151 / 161] Checking the contracts of //blocks/models/burgers:blocks_burgers; 6s linux-sandbox ... (2 actions running)
+[152 / 161] Checking the theorem of //blocks/near:blocks_near; 2s linux-sandbox ... (2 actions running)
+[153 / 161] Checking the theorem of //blocks/models/burgers:blocks_burgers; 8s linux-sandbox ... (2 actions, 1 running)
+[154 / 161] Checking the typing of //blocks/near:blocks_near; 1s linux-sandbox ... (2 actions running)
+[155 / 161] Checking the theorem of //blocks/programs/near_run:blocks_near_run; 1s linux-sandbox ... (2 actions, 1 running)
+[156 / 161] Checking the theorem of //blocks/programs/near_run:blocks_near_run; 3s linux-sandbox ... (2 actions running)
+[157 / 161] Checking the theorem of //blocks/programs/near_run:blocks_near_run; 6s linux-sandbox
+[158 / 161] [Prepa] Checking the verdict of //blocks/programs/near_run:blocks_near_run
+[158 / 161] Checking the verdict of //blocks/programs/near_run:blocks_near_run; 1s linux-sandbox
+[158 / 161] Checking the verdict of //blocks/programs/near_run:blocks_near_run; 11s linux-sandbox
+INFO: Found 1 target...
+Target //blocks/programs/near_run:blocks_near_run up-to-date:
+  bazel-bin/blocks/programs/near_run/blocks_near_run
+INFO: Elapsed time: 1516.809s, Critical Path: 1273.07s
+INFO: 161 processes: 5 internal, 156 linux-sandbox.
+INFO: Build completed successfully, 161 total actions
+PROGRAM[programs/near_run:blocks_near_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1521s peak_combined_rss_kb=14406344
+NEGATIVE_TEST[near:blocks_near.bad_first]=PASS (rc=1, proof fits-loop-c-init, near/proofs/Tests.antt:157-159)
+error: expected type `(fits generics).loop-c record {this-call = known.this-call; args = known.args; flux = known.args.flux; mesh = known.args.mesh; dt = known.args.dt; s = known.args.s; limit = known.limit-limit.result; c = 1; c-initial = 1; c-end = known.cells.result; target = known.target}`
+   --> blocks/near/proofs/Tests.antt:158:35
+found 1 error
+NEGATIVE_TEST[models/gas:blocks_gas.bad_limit]=PASS (rc=1, proof impl-NearModel-3-1-for-GasLine-limit-returns, models/gas/proofs/Lib.antt:78-79)
+error: computed as far as they go, the two types first differ where one has `1` (expected) and the other has `9007198354021067` (found)
+  --> blocks/models/gas/proofs/Lib.antt:79:50
+found 1 error
+NEGATIVE_TEST[models/burgers:blocks_burgers.bad_goal]=PASS (rc=1, proof impl NearModel<1, 1> for Burgers {, models/burgers/bad_goal/lib.rt:50-61)
+error: as printed, the two types first differ where one has `Burgers-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_burgers.types.Burgers` (found)
+  --> blocks/models/burgers/bad_goal/lib.rt:50:1
+found 1 error
+NEGATIVE_TEST[fluxes/rusanov:blocks_rusanov.bad_error]=PASS (rc=1, proof impl<const C: usize, const D: usize, M: NearModel<C, D>> NearFlux<C, D> for Rusanov<M> {, fluxes/rusanov/bad_error/lib.rt:54-67)
+error: as printed, the two types first differ where one has `Rusanov-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_rusanov.types.Rusanov` (found)
+  --> blocks/fluxes/rusanov/bad_error/lib.rt:54:1
+found 1 error
+NEGATIVE_TEST[meshes/line:blocks_line.bad_measure]=PASS (rc=1, proof impl<S: NearSizes> NearMesh<1> for Line<S> {, meshes/line/bad_measure/lib.rt:205-217)
+error: `impl-NearMesh-1-for-Line-S-measure` has goals that its tactic doesn't prove
+   --> blocks/meshes/line/bad_measure/lib.rt:210:5
+found 1 error
+S1_DISK: free_4tb_start=39000973312 free_4tb_end=38996467712 free_ssd_start=61366579200 free_ssd_end=61526528000
+S1_STATUS[R1-4]=PASS
+== older milestone R1-3
+BUILD_BAZEL_OK=PASS (14 files)
+CONTRACTS_AND_SPECS_OK=PASS (57 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/parts_run:blocks_parts_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/parts_run:blocks_parts_run (1 packages loaded, 1 target configured)
+
+INFO: Analyzed target //blocks/programs/parts_run:blocks_parts_run (4 packages loaded, 211 targets configured).
+[1 / 1] no actions running
+[146 / 154] Checking the contracts of //blocks/methods:blocks_methods; 1s linux-sandbox
+[147 / 154] [Prepa] Checking the theorem of //blocks/programs/parts_run:blocks_parts_run
+[148 / 154] Checking the theorem of //blocks/programs/parts_run:blocks_parts_run; 1s linux-sandbox ... (2 actions running)
+[150 / 154] [Prepa] Checking the typing of //blocks/methods:blocks_methods
+[150 / 154] Checking the typing of //blocks/methods:blocks_methods; 1s linux-sandbox
+[151 / 154] Checking the verdict of //blocks/programs/parts_run:blocks_parts_run; 0s linux-sandbox
+[152 / 154] [Prepa] RattlePublish blocks/programs/parts_run/blocks_parts_run
+INFO: Found 1 target...
+Target //blocks/programs/parts_run:blocks_parts_run up-to-date:
+  bazel-bin/blocks/programs/parts_run/blocks_parts_run
+INFO: Elapsed time: 25.729s, Critical Path: 23.54s
+INFO: 16 processes: 138 action cache hit, 5 internal, 11 linux-sandbox.
+INFO: Build completed successfully, 16 total actions
+PROGRAM[programs/parts_run:blocks_parts_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=26s peak_combined_rss_kb=2197304
+NEGATIVE_TEST[theory:blocks_theory.bad_theta]=PASS (rc=1, proof impl<const C: usize, const D: usize, F: Flux<C, D>, G: Mesh<D>, E: Keeps<C, D, F>, T: Method> ExactScheme<C, D> for Parts<F, G, E, T> {, theory/bad_theta/lib.rt:62-71)
+error: as printed, the two types first differ where one has `Parts-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_theory.types.Parts` (found)
+  --> blocks/theory/bad_theta/lib.rt:62:1
+found 1 error
+NEGATIVE_TEST[theory:blocks_theory.bad_outside]=PASS (rc=1, proof impl<const C: usize, const D: usize, F: Flux<C, D>, G: Mesh<D>, E: Keeps<C, D, F>, T: Method> ExactScheme<C, D> for Parts<F, G, E, T> {, theory/bad_outside/lib.rt:62-71)
+error: as printed, the two types first differ where one has `Parts-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_theory.types.Parts` (found)
+  --> blocks/theory/bad_outside/lib.rt:62:1
+found 1 error
+NEGATIVE_TEST[methods:blocks_methods.bad_weights]=PASS (rc=1, proof impl-Method-for-SspRk3-weights-returns, methods/proofs/Lib.antt:24-35)
+error: as printed, the two types first differ where one has `4598175219545276416` (expected), right after `Weights known.args.s (Bits.of_bits binary64`, and the other has `4604930618986332160` (found)
+  --> blocks/methods/proofs/Lib.antt:30:12
+found 1 error
+NEGATIVE_TEST[methods:blocks_methods.bad_sum]=PASS (rc=1, proof impl Method for SspRk2 {, methods/bad_sum/lib.rt:34-49)
+error: as printed, the two types first differ where one has `SspRk2-Value` (expected), at the start, and the other has `Rattle.blocks_methods.types.SspRk2` (found)
+  --> blocks/methods/bad_sum/lib.rt:34:1
+found 1 error
+S1_DISK: free_4tb_start=38996467712 free_4tb_end=38996381696 free_ssd_start=61506138112 free_ssd_end=61461188608
+S1_STATUS[R1-3]=PASS
+== older milestone R1-2
+BUILD_BAZEL_OK=PASS (14 files)
+CONTRACTS_AND_SPECS_OK=PASS (68 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/line_run:blocks_line_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/line_run:blocks_line_run (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/line_run:blocks_line_run (3 packages loaded, 205 targets configured).
+[139 / 148] [Prepa] Checking the theorem of //blocks/programs/line_run:blocks_line_run.tests
+[144 / 148] Checking the theorem of //blocks/programs/line_run:blocks_line_run; 1s linux-sandbox
+[145 / 148] [Prepa] Checking the verdict of //blocks/programs/line_run:blocks_line_run
+[145 / 148] Checking the verdict of //blocks/programs/line_run:blocks_line_run; 1s linux-sandbox
+[146 / 148] [Prepa] RattlePublish blocks/programs/line_run/blocks_line_run
+INFO: Found 1 target...
+Target //blocks/programs/line_run:blocks_line_run up-to-date:
+  bazel-bin/blocks/programs/line_run/blocks_line_run
+INFO: Elapsed time: 11.336s, Critical Path: 10.19s
+INFO: 10 processes: 138 action cache hit, 5 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 10 total actions
+PROGRAM[programs/line_run:blocks_line_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=11s peak_combined_rss_kb=2355696
+NEGATIVE_TEST[meshes/line:blocks_line.bad_sign]=PASS (rc=1, proof impl-Mesh-1-for-Line-S-area-returns, meshes/line/proofs/Faces.antt:29-34)
+error: `record {if-f-n : record {is : Equal Natural known.args.f known.args.self.now.n}}` has no field `value-is` — its fields are `if-f-n`
+  --> blocks/meshes/line/proofs/Faces.antt:31:14
+found 1 error
+NEGATIVE_TEST[meshes/line:blocks_line.bad_left]=PASS (rc=1, proof impl-Mesh-1-for-Line-S-side-returns, meshes/line/proofs/Faces.antt:80-108)
+error: expected type `true ≡ ?0 this_target generics known w v`, but this has type `false ≡ line_away known.args.self.now.ring known.args.c known.args.j`
+  --> blocks/meshes/line/proofs/Faces.antt:94:111
+found 1 error
+NEGATIVE_TEST[boundaries:blocks_boundaries.bad_edge]=PASS (rc=1, proof impl-Traces-C-D-G-for-Constant-E-pair-returns, boundaries/proofs/Lib.antt:12-30)
+error: `record {in-None : record {is : Equal (option-Option-Value ℕ) known.neighbor.result (option-Option-make-None {𝓁} ℕ)}; right-is : Equal (ListOf Float) known.match-neighbor.right known.element-u.value}`
+  --> blocks/boundaries/proofs/Lib.antt:27:25
+found 1 error
+NEGATIVE_TEST[solver:blocks_solver.bad_enter]=PASS (rc=1, proof leaves-loop-j-preserved, solver/proofs/Cells.antt:107-127)
+error: as printed, the two types first differ where one has `true` (expected), right after `signed_ieee`, and the other has `known.side-side.result.away` (found)
+   --> blocks/solver/proofs/Cells.antt:125:18
+found 1 error
+S1_DISK: free_4tb_start=38996381696 free_4tb_end=38993809408 free_ssd_start=61460070400 free_ssd_end=61385768960
+S1_STATUS[R1-2]=PASS
+== older milestone R1-1
+BUILD_BAZEL_OK=PASS (14 files)
+CONTRACTS_AND_SPECS_OK=PASS (57 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/faces_run:blocks_faces_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/faces_run:blocks_faces_run (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/faces_run:blocks_faces_run (3 packages loaded, 199 targets configured).
+[126 / 130] Checking the theorem of //blocks/programs/faces_run:blocks_faces_run; 1s linux-sandbox
+[127 / 130] [Prepa] Checking the verdict of //blocks/programs/faces_run:blocks_faces_run
+[127 / 130] Checking the verdict of //blocks/programs/faces_run:blocks_faces_run; 1s linux-sandbox
+[128 / 130] [Prepa] RattlePublish blocks/programs/faces_run/blocks_faces_run
+INFO: Found 1 target...
+Target //blocks/programs/faces_run:blocks_faces_run up-to-date:
+  bazel-bin/blocks/programs/faces_run/blocks_faces_run
+INFO: Elapsed time: 8.180s, Critical Path: 7.54s
+INFO: 10 processes: 120 action cache hit, 5 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 10 total actions
+PROGRAM[programs/faces_run:blocks_faces_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=8s peak_combined_rss_kb=1126260
+NEGATIVE_TEST[models/burgers:blocks_burgers.bad_central]=PASS (rc=1, proof impl Model<1, 1> for Burgers {, models/burgers/bad_central/lib.rt:18-27)
+error: as printed, the two types first differ where one has `Burgers-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_burgers.types.Burgers` (found)
+  --> blocks/models/burgers/bad_central/lib.rt:18:1
+found 1 error
+NEGATIVE_TEST[models/burgers:blocks_burgers.bad_test]=PASS (rc=1, proof impl-ModelCode-1-1-W-V-for-Burgers-tests-returns, models/burgers/proofs/Lib.antt:26-43)
+error: as printed, the two types differ only where one has `known.args.self.now.low` (expected), right after `le`, and the other has `(of_bits binary64 13875590451928498176)` (found)
+  --> blocks/models/burgers/proofs/Lib.antt:40:47
+found 1 error
+NEGATIVE_TEST[models/gas:blocks_gas.bad_area]=PASS (rc=1, proof impl-ModelCode-3-1-W-V-for-GasLine-cells-returns, models/gas/proofs/Lib.antt:54-77)
+error: expected type `LaneHolds (2 ^ 42) generics.V-Lanes.lane 3 known.cells-it.result.flux k (impl-Model-3-1-for-GasLine-members.flux_ieee known.args.self.now s v)`
+  --> blocks/models/gas/proofs/Lib.antt:60:7
+found 1 error
+NEGATIVE_TEST[fluxes/rusanov:blocks_rusanov.bad_rate]=PASS (rc=1, proof impl<const C: usize, const D: usize, M: Model<C, D>> Flux<C, D> for Rusanov<M> {, fluxes/rusanov/bad_rate/lib.rt:16-29)
+error: as printed, the two types first differ where one has `Rusanov-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_rusanov.types.Rusanov` (found)
+  --> blocks/fluxes/rusanov/bad_rate/lib.rt:16:1
+found 1 error
+S1_DISK: free_4tb_start=38993809408 free_4tb_end=38993809408 free_ssd_start=61372604416 free_ssd_end=61330915328
+S1_STATUS[R1-1]=PASS
+USB_RESETS=0
+REPLAY_RC=0
