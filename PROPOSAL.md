@@ -177,7 +177,7 @@ Scheduled after Phase 0.5 (Burgers 1D vertical slice) and before extensive manua
 - **Rules:** new code in a new folder; `burgers1d/` and `euler1d/` stay as the reference. Plan and full owner text: `docs/STATUS.md`.
 
 ### Phase 1E — Physics on the Block Skeleton (scope and order set by the owner on 2026-12-25)
-- **Order:** the owner moved this phase before Phase 1C. The order is 1S, 1E, 1C, 1D.
+- **Order:** the owner moved this phase before Phase 1C. The order is 1S, 1E, 1C, then (owner, 2026-12-27) 1R, 2A, 1D.
 - **Scope:** number of cells chosen at run time; reconstruction (constant, MUSCL with minmod), time method (forward Euler, SSP-RK2, and SSP-RK3 only if cheap), boundary (periodic and one that is not) and mesh (uniform and nonuniform periodic) as real interfaces with two instances each; HLL flux; positivity of the `f64` state closed for Rusanov with forward Euler, first order; rounding bounds as an optional law of the interface; whole programs that combine the new parts.
 - **Rules:** code in `blocks1d/`; no closed promise gets weaker; `CFD_Lean` contracts and reference cases at pin `ae314335`. Plan and full owner text: `docs/STATUS.md`.
 
@@ -186,12 +186,19 @@ Scheduled after Phase 0.5 (Burgers 1D vertical slice) and before extensive manua
 - Lane-wise arithmetic validity and numerical refinement, layout transformations, tail handling, masking, explicit FMA analysis, common quantitative specification (not requiring bitwise equivalence where rounding legitimately differs), machine-code inspection and vectorization benchmarks.
 - **Start and exit rule (owner, 2026-12-25):** first a measurement; a gain is a gain only if 4 lanes take at most `0.80` of the scalar time. Milestones `V1-*` and the full rule: `docs/STATUS.md`.
 
-### Phase 1D — Verified Shared-Memory Multithreading
-- Disjoint ownership and deterministic partitioning (`std::thread`, `chunks`, `Leveled` locks where needed).
-- Data-race freedom, complete non-overlapping partition coverage, synchronization, reproducibility under documented execution model, correspondence with scalar specification.
+### Phase 1R — Reorder of the Blocks (added by the owner on 2026-12-27)
+- **Order:** this phase comes after 1C and before 2A. The order is 1S, 1E, 1C, 1R, 2A, 1D.
+- **Scope:** one solver in a new folder, with each model and each flux written once as a library; the safe set `K` in the interface, and one theorem that every combination stays in `K` (as `firstOrder_mem` of `CFD_Lean` at pin `ae314335`); a mesh of cells and faces with area; rounding bounds and positivity proved on the solver that runs; lanes with no second text; whole programs with the same bits as before.
+- **Rules:** `blocks1d/`, `euler1d/` and `burgers1d/` do not change; times are measured, with no limit. If the theorem and its `f64` form do not close at least for Rusanov, first order, forward Euler, Phase 2A does not start. Plan and full owner text: `docs/STATUS.md`.
 
 ### Phase 2A — Cartesian Euler 2D
 - Directional fluxes, face orientations, multidimensional CFL, cell volumes/face measures, geometric conservation, constant-state preservation, physical boundary conditions, 2D invariant-domain preservation.
+- **Rule (owner, 2026-12-27):** 2D is a new mesh and a new model on the solver of Phase 1R, not a new solver. Milestones `A2-*`: `docs/STATUS.md`.
+
+### Phase 1D — Verified Shared-Memory Multithreading
+- Disjoint ownership and deterministic partitioning (`std::thread`, `chunks`, `Leveled` locks where needed).
+- Data-race freedom, complete non-overlapping partition coverage, synchronization, reproducibility under documented execution model, correspondence with scalar specification.
+- **Order (owner, 2026-12-27):** after Phase 2A.
 
 ### Phase 2B — Unstructured Euler 2D (Fixed Triangular Meshes)
 - Verified mesh validator (topology, orientation, positive cell areas).
