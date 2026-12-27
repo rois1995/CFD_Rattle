@@ -1,0 +1,74 @@
+//! The theorems of `ExactScheme` apply to these blocks: the type check asks for all laws of each combination.
+//! The weights of the time methods have the bits of the old ones in blocks1d/scheme.
+
+#![targets("x86_64-linux")]
+
+use blocks1d_scheme::Method as OldMethod;
+use blocks_boundaries::Outflow;
+use blocks_burgers::Burgers;
+use blocks_gas::GasLine;
+use blocks_interfaces::Method;
+use blocks_line::{Equal, Line, Sizes, Spaced, Widths};
+use blocks_methods::{ForwardEuler, SspRk2, SspRk3};
+use blocks_rusanov::Rusanov;
+use blocks_theory::{ExactScheme, Parts};
+
+/// `true` if both methods have the same number of stages and weights with the same bits.
+#[total]
+pub fn same_weights<T: Method, O: OldMethod>(new: &T, old: &O) -> bool {
+    let n = new.stages();
+    if n != old.extra() {
+        return false;
+    }
+    for s in 0..n {
+        let a = new.weights(s);
+        let b = old.weights(s);
+        if a.0.to_bits() != b.0.to_bits() || a.1.to_bits() != b.1.to_bits() {
+            return false;
+        }
+    }
+    true
+}
+
+/// Only a scheme with all theorems of `ExactScheme` can come in.
+#[total]
+pub fn has_theorems<const C: usize, const D: usize, S: ExactScheme<C, D>>(it: &S) {}
+
+/// Burgers and the gas with Rusanov, on a ring or an open line, for one kind of widths and one method.
+#[total]
+pub fn two<S: Sizes + Copy, T: Method + Copy>(sizes: S, ring: bool, method: T) {
+    let mesh = Line { n: 8, ring, sizes };
+    let burgers = Rusanov { model: Burgers { low: -2.0, high: 2.0 } };
+    let gas = Rusanov { model: GasLine { gamma: 1.4 } };
+    has_theorems::<1, 1, Parts<Rusanov<Burgers>, Line<S>, Outflow, T>>(&Parts { flux: burgers, mesh, edge: Outflow {}, method });
+    has_theorems::<3, 1, Parts<Rusanov<GasLine>, Line<S>, Outflow, T>>(&Parts { flux: gas, mesh, edge: Outflow {}, method });
+}
+
+/// All three kinds of widths.
+#[total]
+pub fn twelve<T: Method + Copy>(method: T, w: &[f64]) {
+    for ring in [true, false] {
+        two::<Equal, T>(Equal { width: 0.5 }, ring, method);
+        two::<Spaced, T>(Spaced { width: 0.5 }, ring, method);
+        two::<Widths, T>(Widths { w }, ring, method);
+    }
+}
+
+#[total]
+fn main() -> u8 {
+    let w = [0.5; 8];
+    twelve::<ForwardEuler>(ForwardEuler {}, &w);
+    twelve::<SspRk2>(SspRk2 {}, &w);
+    twelve::<SspRk3>(SspRk3 {}, &w);
+    if !same_weights(&SspRk2 {}, &blocks1d_scheme::SspRk2 {}) {
+        return 1;
+    }
+    if !same_weights(&SspRk3 {}, &blocks1d_scheme::SspRk3 {}) {
+        return 2;
+    }
+    let euler = ForwardEuler {};
+    if euler.stages() != 0 {
+        return 3;
+    }
+    0
+}

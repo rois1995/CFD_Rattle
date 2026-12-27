@@ -217,3 +217,27 @@ pub trait Traces<const C: usize, const D: usize, G: Mesh<D>> {
             (result.left ≡ left_ieee self.now mesh.now u.now f) × (result.right ≡ right_ieee self.now mesh.now u.now f)
         };
 }
+
+/// A time method of forward Euler steps and mean values: stage s + 1 is old s * u + new s * (Euler step of stage s).
+/// Stage 0 is the Euler step of u.
+pub trait Method {
+    /// How many stages come after the first Euler step.
+    ghost more: { Self → specs.ℕ };
+    ghost old: { Self → specs.ℕ → specs.ℝ };
+    ghost new: { Self → specs.ℕ → specs.ℝ };
+    ghost time: { (self : Self) → specs.TimeContract (more self) (old self) (new self) };
+
+    ghost old_ieee: { Self → specs.ℕ → specs.Float };
+    ghost new_ieee: { Self → specs.ℕ → specs.Float };
+    ghost near: {
+        (self : Self) (s : specs.ℕ) → s < more self
+          → specs.WeightNear (old_ieee self s) (old self s) × specs.WeightNear (new_ieee self s) (new self s)
+    };
+
+    fn stages(&self) -> usize
+        ensures { (result ≡ more self.now) × (result ≤ 8) };
+
+    fn weights(&self, s: usize) -> (f64, f64)
+        requires { s < more self.now }
+        ensures { (result.0 ≡ old_ieee self.now s) × (result.1 ≡ new_ieee self.now s) };
+}

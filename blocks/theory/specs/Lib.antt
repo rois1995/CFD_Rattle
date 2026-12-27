@@ -1,0 +1,36 @@
+pub mod Exact
+from Prim.Native.Nat use ◌<◌ as ◌<ℕ◌
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use 𝟘, ◌*◌, ◌-◌, ◌≤◌
+from std.Bool use false
+pub from std.Path use ◌≡◌
+pub from Rattle.blocks_interfaces.specs use FaceOf, RateOf, Shape, State, area_of, ℕ, ℝ
+from Rattle.blocks_interfaces.specs.Exact.Sum use total
+from Rattle.blocks_theory.specs.Exact.Balance use no_cell
+pub from Rattle.blocks_theory.specs.Exact.Method use WholeStep, left_by
+
+-- Every cell of the mesh is in K
+abbrev pub AllIn : (State → Type 0) → Shape → (ℕ → State) → Type 0
+AllIn K s u = (c : ℕ) → c <ℕ s.cells → K (u c)
+
+abbrev pub not_negative : ℝ → Type 0
+not_negative x = 𝟘 ≤ x
+
+-- The total of component k: the sum over the cells of measure * value
+abbrev pub amount : Shape → (ℕ → State) → ℕ → ℝ
+amount s u k = total s.cells (λ c. s.measure c * u c k)
+
+abbrev pub less : ℝ → ℝ → ℝ
+less x y = x - y
+
+-- No face is on the boundary
+abbrev pub Closed : Shape → Type 0
+Closed s = (f : ℕ) → f <ℕ s.faces → no_cell (s.neighbor f) ≡ false
+
+-- Every cell has the state q
+abbrev pub AllAre : Shape → (ℕ → State) → State → Type 1
+AllAre s u q = (c : ℕ) → c <ℕ s.cells → u c ≡ q
+
+-- Outside of every boundary face the state q gives q
+abbrev pub Same : Shape → (ℕ → State → State) → State → Type 1
+Same s outside q = (f : ℕ) → f <ℕ s.faces → outside f q ≡ q

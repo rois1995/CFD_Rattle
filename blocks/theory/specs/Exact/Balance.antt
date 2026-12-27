@@ -1,0 +1,110 @@
+-- Conservation, for every mesh and every flux: the total changes only by the faces on the boundary.
+-- A constant state stays: for every closed mesh and every flux that is consistent with the model.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.FieldLaws use mul-pos, not-lt_of_≤, ≤_of_not-lt
+from reals.Field.Strict use sub-pos, <_of_same_gap
+from std.Bool use Bool, false, true
+from std.Option use Option, none, some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Contracts use FaceOf, FluxContract, FluxOf, ModelContract, RateOf
+from Rattle.blocks_interfaces.specs.Exact.Mesh use MeshContract, Shape, SidesCount, is_cell, only, orient, same
+from Rattle.blocks_interfaces.specs.Exact.Pick use same_is, same_refl, total_minus, total_pick, total_zero
+from Rattle.blocks_interfaces.specs.Exact.Safe use ext
+from Rattle.blocks_interfaces.specs.Exact.Sum use State, total, total_add, total_same, total_times
+from Rattle.blocks_theory.specs.Exact.Step use FacesAre, StepOf, nothing_leaves, other
+
+unfoldable pub no_cell : Option ℕ → Bool
+no_cell none = true
+no_cell (some a) = false
+
+total_swap : (n m : ℕ) (x : ℕ → ℕ → ℝ) → total n (λ i. total m (λ j. x i j)) ≡ total m (λ j. total n (λ i. x i j))
+unfolding total
+total_swap zero m x = sym (total_zero m)
+total_swap (suc n) m x = ap₂ ◌+◌ (total_swap n m x) refl ∙ sym (total_add m _ _)
+
+-- What leaves through the boundary
+abbrev pub net : (s : Shape) → (ℕ → ℝ) → ℝ
+net s x = total s.faces (λ f. only (no_cell (s.neighbor f)) (x f))
+
+one_face : (cells : ℕ) (a : ℕ) (o : Option ℕ) (x : ℝ) → a <ℕ cells → ((c : ℕ) → o ≡ some c → c <ℕ cells)
+    → total cells (λ c. only (same a c) x - only (is_cell o c) x) ≡ only (no_cell o) x
+unfolding is_cell no_cell only
+one_face cells a none x a_in o_in =
+    total_minus cells _ _
+    ∙ ap₂ ◌-◌ (total_pick cells a (same a) (λ _. x) a_in (same_refl a) λ j inside e. sym (same_is a j e)) (total_zero cells)
+    ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+one_face cells a (some b) x a_in o_in =
+    total_minus cells _ _
+    ∙ ap₂ ◌-◌ (total_pick cells a (same a) (λ _. x) a_in (same_refl a) λ j inside e. sym (same_is a j e))
+        (total_pick cells b (same b) (λ _. x) (o_in b refl) (same_refl b) λ j inside e. sym (same_is b j e))
+    ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+pub all_leave : (s : Shape) → MeshContract s → SidesCount s → (x : ℕ → ℝ)
+    → total s.cells (λ c. total s.sides (λ j. orient (s.away c j) (x (s.face_at c j)))) ≡ net s x
+all_leave s mesh count x =
+    total_same s.cells _ _ (λ c inside. count.counted c x inside)
+    ∙ total_swap s.cells s.faces _
+    ∙ total_same s.faces _ _ (λ f inside.
+        one_face s.cells (s.owner f) (s.neighbor f) (x f) (mesh.owner_in f inside) (λ c e. mesh.neighbor_in f c inside e))
+
+pub balance : (s : Shape) → MeshContract s → SidesCount s → (dt : ℝ) (u v g : ℕ → State) → StepOf s dt g u v → (k : ℕ)
+    → total s.cells (λ c. s.measure c * v c k) ≡ total s.cells (λ c. s.measure c * u c k) - dt * net s (λ f. g f k)
+balance s mesh count dt u v g new k =
+    total_same s.cells _ _ (λ c inside. new c k inside)
+    ∙ total_minus s.cells _ _
+    ∙ ap (λ z. total s.cells (λ c. s.measure c * u c k) - z)
+        (total_times s.cells dt _ ∙ ap (λ z. dt * z) (all_leave s mesh count (λ f. g f k)))
+
+scale_less : (r x y : ℝ) → 𝟘 < r → x < y → r * x < r * y
+scale_less r x y r_pos less = 
+    <_of_same_gap 𝟘 _ (r * x) (r * y) (mul-pos r (y - x) r_pos (sub-pos x y less)) (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+
+less_of_scaled : (r x y : ℝ) → 𝟘 < r → r * x ≤ r * y → x ≤ y
+less_of_scaled r x y r_pos h = ≤_of_not-lt x y λ less. not-lt_of_≤ _ _ h (scale_less r y x r_pos less)
+
+-- m x = m y with m > 0 gives x = y
+same_scaled : (m x y : ℝ) → 𝟘 < m → m * x ≡ m * y → x ≡ y
+same_scaled m x y m_pos e =
+    RS.to_≡ (RS.lin
+      (less_of_scaled m x y m_pos (RS.lin (RS.of_≡ e) (reify RS.atom) unfold RS.follows in tt)
+        & less_of_scaled m y x m_pos (RS.lin (RS.of_≡ e) (reify RS.atom) unfold RS.follows in tt))
+      (reify RS.atom) unfold RS.follows in tt)
+
+-- A constant state, with the same state outside, stays as it is
+pub constant_stays : {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} {face : FaceOf K} {rate : RateOf K} {central : ℝ}
+    → ModelContract K Cone flux → FluxContract K Cone flux face rate central
+    → (s : Shape) → MeshContract s → (outside : ℕ → State → State) → (dt : ℝ) (u v g : ℕ → State) (q : State) (hq : K q)
+    → ((c : ℕ) → c <ℕ s.cells → u c ≡ q) → ((f : ℕ) → f <ℕ s.faces → outside f q ≡ q)
+    → FacesAre s outside u face g → StepOf s dt g u v
+    → (c : ℕ) → c <ℕ s.cells → v c ≡ q
+unfolding FacesAre other
+constant_stays {K} {flux} {face} model transfer s mesh outside dt u v g q hq all out faces new c inside =
+    ext λ k. same_scaled (s.measure c) (v c k) (q k) (mesh.positive c inside)
+      ( new c k inside
+        ∙ ap₂ ◌-◌ (ap (λ z. s.measure c * z k) (all c inside))
+            (ap (λ z. dt * z)
+              (total_same s.sides _ _ (λ j side. ap (orient (s.away c j)) (one k (s.face_at c j) (mesh.hit c j inside side).0))
+                ∙ nothing_leaves model s mesh c inside q hq k))
+        ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt) )
+  where
+    right_same : (f : ℕ) → f <ℕ s.faces → (o : Option ℕ) → ((b : ℕ) → o ≡ some b → b <ℕ s.cells) → other (outside f (u (s.owner f))) u o ≡ q
+    right_same f f_in none b_in = ap (outside f) (all (s.owner f) (mesh.owner_in f f_in)) ∙ out f f_in
+    right_same f f_in (some b) b_in = all b (b_in b refl)
+
+    at_q : (k f : ℕ) (l r : State) → l ≡ q → r ≡ q → ((hl : K l) (hr : K r) → g f k ≡ face (s.area f) l r hl hr k)
+        → g f k ≡ flux (s.area f) q hq k
+    at_q k f l r el er it =
+        subst (λ x. ((hl : K x) (hr : K q) → g f k ≡ face (s.area f) x q hl hr k) → g f k ≡ flux (s.area f) q hq k) (sym el)
+          (λ h. h hq hq ∙ transfer.consistent (s.area f) q hq hq k)
+          (subst (λ y. (hl : K l) (hr : K y) → g f k ≡ face (s.area f) l y hl hr k) er it)
+
+    one : (k f : ℕ) → f <ℕ s.faces → g f k ≡ flux (s.area f) q hq k
+    one k f f_in =
+        at_q k f _ _ (all (s.owner f) (mesh.owner_in f f_in))
+          (right_same f f_in (s.neighbor f) (λ b e. mesh.neighbor_in f b f_in e)) (λ hl hr. faces f k f_in hl hr)

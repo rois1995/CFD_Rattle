@@ -1,0 +1,11 @@
+-- Time methods made of forward Euler steps and mean values, as Shu and Osher write them (and as in CFD_Lean).
+from Prim.Native.Nat use ℕ, ◌<◌ as ◌<ℕ◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, 𝟙, ◌+◌, ◌≤◌
+from std.Path use ◌≡◌
+
+-- `more` stages come after the first Euler step. Each one is a mean of u and of the Euler step of the stage before.
+pub record TimeContract (more : ℕ) (old new : ℕ → ℝ) : Type 1 where
+  pub blends : (s : ℕ) → s <ℕ more → (𝟘 ≤ old s) × (𝟘 ≤ new s) × (old s + new s ≡ 𝟙)

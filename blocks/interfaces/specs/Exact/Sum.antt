@@ -1,10 +1,11 @@
 -- Finite sums in real numbers, and states of a cell as functions of the component.
 from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
 from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
-from reals.Field.CompleteField use 𝟘, ◌+◌
-from std.Path use ap₂, refl, ◌≡◌
+from reals.Field.CompleteField use 𝟘, ◌*◌, ◌+◌
+from std.Path use ap₂, refl, ◌∙◌, ◌≡◌
 
 abbrev pub State : Type 1
 State = ℕ → ℝ
@@ -12,6 +13,18 @@ State = ℕ → ℝ
 unfoldable pub total : ℕ → (ℕ → ℝ) → ℝ
 total zero q = 𝟘
 total (suc n) q = total n q + q n
+
+pub total_add : (n : ℕ) (p q : ℕ → ℝ) → total n (λ i. p i + q i) ≡ total n p + total n q
+unfolding total
+total_add zero p q = RS.ring (reify RS.atom) unfold RS.alike in tt
+total_add (suc n) p q =
+    ap₂ ◌+◌ (total_add n p q) refl ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+pub total_times : (n : ℕ) (a : ℝ) (q : ℕ → ℝ) → total n (λ i. a * q i) ≡ a * total n q
+unfolding total
+total_times zero a q = RS.ring (reify RS.atom) unfold RS.alike in tt
+total_times (suc n) a q =
+    ap₂ ◌+◌ (total_times n a q) refl ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
 
 pub total_same : (n : ℕ) (p q : ℕ → ℝ) → ((i : ℕ) → i <ℕ n → p i ≡ q i) → total n p ≡ total n q
 unfolding total

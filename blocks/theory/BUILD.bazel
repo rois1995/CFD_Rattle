@@ -1,0 +1,53 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_theory",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_theory.bad_theta",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_theta/lib.rt",
+    specs = [
+        "specs/Exact.antt",
+        "specs/Exact/Balance.antt",
+        "specs/Exact/Cell.antt",
+        "specs/Exact/Method.antt",
+        "specs/Exact/Step.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_theta/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_theory.bad_outside",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_outside/lib.rt",
+    specs = [
+        "specs/Exact.antt",
+        "specs/Exact/Balance.antt",
+        "specs/Exact/Cell.antt",
+        "specs/Exact/Method.antt",
+        "specs/Exact/Step.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_outside/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "@rattle//library/std",
+    ],
+)

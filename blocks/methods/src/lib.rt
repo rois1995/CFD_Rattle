@@ -1,0 +1,72 @@
+//! Phase 1R: the time methods.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_interfaces::Method;
+
+/// One forward Euler step.
+#[derive(Clone, Copy)]
+pub struct ForwardEuler {}
+
+impl Method for ForwardEuler {
+    ghost more = { λ _. 0 };
+    ghost old = { λ _ _. specs.none_r };
+    ghost new = { λ _ _. specs.one_r };
+    ghost old_ieee = { λ _ _. specs.zero_f };
+    ghost new_ieee = { λ _ _. specs.one_f };
+
+    #[total]
+    fn stages(&self) -> usize {
+        0
+    }
+
+    #[total]
+    fn weights(&self, s: usize) -> (f64, f64) {
+        (0.0, 1.0)
+    }
+}
+
+/// Two stages: u1 = E u, and 1/2 u + 1/2 E u1.
+#[derive(Clone, Copy)]
+pub struct SspRk2 {}
+
+impl Method for SspRk2 {
+    ghost more = { λ _. 1 };
+    ghost old = { λ _ _. specs.half_r };
+    ghost new = { λ _ _. specs.half_r };
+    ghost old_ieee = { λ _ _. specs.half_f };
+    ghost new_ieee = { λ _ _. specs.half_f };
+
+    #[total]
+    fn stages(&self) -> usize {
+        1
+    }
+
+    #[total]
+    fn weights(&self, s: usize) -> (f64, f64) {
+        (0.5, 0.5)
+    }
+}
+
+/// Three stages: u1 = E u, u2 = 3/4 u + 1/4 E u1, and 1/3 u + 2/3 E u2.
+#[derive(Clone, Copy)]
+pub struct SspRk3 {}
+
+impl Method for SspRk3 {
+    ghost more = { λ _. 2 };
+    ghost old = { λ _ s. specs.old3 s };
+    ghost new = { λ _ s. specs.new3 s };
+    ghost old_ieee = { λ _ s. specs.old3_ieee s };
+    ghost new_ieee = { λ _ s. specs.new3_ieee s };
+
+    #[total]
+    fn stages(&self) -> usize {
+        2
+    }
+
+    #[total]
+    fn weights(&self, s: usize) -> (f64, f64) {
+        if s == 0 { (0.75, 0.25) } else { (0.3333333333333333, 0.6666666666666666) }
+    }
+}

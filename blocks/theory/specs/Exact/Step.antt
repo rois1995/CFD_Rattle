@@ -1,0 +1,172 @@
+-- THE theorem: with the contracts and the CFL condition, one exact step keeps every cell in K.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from std.Bool use Bool, false, true
+from std.Option use Option, none, some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Contracts use FaceOf, FluxContract, FluxOf, ModelContract, RateOf
+from Rattle.blocks_interfaces.specs.Exact.Mesh use BoundaryContract, MeshContract, Shape, Touches, orient
+from Rattle.blocks_interfaces.specs.Exact.Safe use ext, moved, scaled
+from Rattle.blocks_interfaces.specs.Exact.Sum use State, total, total_times
+from Rattle.blocks_theory.specs.Exact.Cell use cell_part
+
+-- The state on the other side of face f: the neighbour, or the outside
+unfoldable pub other : (outside : State) → (ℕ → State) → Option ℕ → State
+other outside u none = outside
+other outside u (some c) = u c
+
+abbrev pub right_of : (s : Shape) → (ℕ → State → State) → (ℕ → State) → ℕ → State
+right_of s outside u f = other (outside f (u (s.owner f))) u (s.neighbor f)
+
+mod _ {K : State → Type 0} (s : Shape) (outside : ℕ → State → State) (u : ℕ → State) where
+  -- g f is the numerical flux of face f; r f is at least its rate
+  unfoldable pub FacesAre : FaceOf K → (g : ℕ → State) → Type 1
+  FacesAre face g =
+      (f k : ℕ) → f <ℕ s.faces → (hl : K (u (s.owner f))) (hr : K (right_of s outside u f))
+        → g f k ≡ face (s.area f) (u (s.owner f)) (right_of s outside u f) hl hr k
+
+  unfoldable pub RatesAre : RateOf K → (r : ℕ → ℝ) → Type 0
+  RatesAre rate r =
+      (f : ℕ) → f <ℕ s.faces → (hl : K (u (s.owner f))) (hr : K (right_of s outside u f))
+        → rate (s.area f) (u (s.owner f)) (right_of s outside u f) hl hr ≤ r f
+
+abbrev pub leaves : (s : Shape) → (ℕ → State) → (c k : ℕ) → ℝ
+leaves s g c k = total s.sides (λ j. orient (s.away c j) (g (s.face_at c j) k))
+
+-- v is the state after one forward Euler step of size dt
+abbrev pub StepOf : (s : Shape) → (dt : ℝ) → (g u v : ℕ → State) → Type 1
+StepOf s dt g u v = (c k : ℕ) → c <ℕ s.cells → s.measure c * v c k ≡ s.measure c * u c k - dt * leaves s g c k
+
+abbrev pub CflOf : (s : Shape) → (dt : ℝ) → (r : ℕ → ℝ) → Type 0
+CflOf s dt r = (c : ℕ) → c <ℕ s.cells → dt * total s.sides (λ j. r (s.face_at c j)) ≤ s.measure c
+
+mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} (model : ModelContract K Cone flux) where
+  flux_zero : (u : State) (h : K u) (k : ℕ) → flux (λ _. 𝟘) u h k ≡ 𝟘
+  flux_zero u h k =
+      let twice : flux (λ _. 𝟘) u h k ≡ flux (λ _. 𝟘) u h k + flux (λ _. 𝟘) u h k =
+            ap (λ a. flux a u h k) (ext λ d. RS.ring (reify RS.atom) unfold RS.alike in tt) ∙ model.flux_add _ _ u h k in
+      RS.to_≡ (RS.lin (RS.of_≡ twice) (reify RS.atom) unfold RS.follows in tt)
+
+  flux_turn : (away : Bool) (a u : State) (h : K u) (k : ℕ)
+      → flux (λ d. orient away (a d)) u h k ≡ orient away (flux a u h k)
+  unfolding orient
+  flux_turn true a u h k = refl
+  flux_turn false a u h k =
+      let sum : 𝟘 ≡ flux a u h k + flux (λ d. 𝟘 - a d) u h k =
+            sym (flux_zero u h k) ∙ ap (λ a. flux a u h k) (ext λ d. RS.ring (reify RS.atom) unfold RS.alike in tt)
+            ∙ model.flux_add a (λ d. 𝟘 - a d) u h k in
+      RS.to_≡ (RS.lin (RS.of_≡ sum) (reify RS.atom) unfold RS.follows in tt)
+
+  -- The flux of one state through all sides is the flux through the sum of the areas
+  flux_sum : (n : ℕ) (away : ℕ → Bool) (a : ℕ → State) (u : State) (h : K u) (k : ℕ)
+      → total n (λ j. orient (away j) (flux (a j) u h k)) ≡ flux (λ d. total n (λ j. orient (away j) (a j d))) u h k
+  unfolding total
+  flux_sum zero away a u h k = sym (flux_zero u h k)
+  flux_sum (suc n) away a u h k =
+      ap₂ ◌+◌ (flux_sum n away a u h k) (sym (flux_turn (away n) (a n) u h k)) ∙ sym (model.flux_add _ _ u h k)
+
+  pub nothing_leaves : (s : Shape) → MeshContract s → (c : ℕ) → c <ℕ s.cells → (u : State) (h : K u) (k : ℕ)
+      → total s.sides (λ j. orient (s.away c j) (flux (s.area (s.face_at c j)) u h k)) ≡ 𝟘
+  nothing_leaves s mesh c inside u h k =
+      flux_sum s.sides (s.away c) (λ j. s.area (s.face_at c j)) u h k
+      ∙ ap (λ a. flux a u h k) (ext λ d. mesh.closed c d inside) ∙ flux_zero u h k
+
+  other_in : (out : State) (u : ℕ → State) (o : Option ℕ) → K out → ((c : ℕ) → o ≡ some c → K (u c)) → K (other out u o)
+  unfolding other
+  other_in out u none h_out inside = h_out
+  other_in out u (some c) h_out inside = inside c refl
+
+  pub right_in : (s : Shape) → MeshContract s → (outside : ℕ → State → State) → BoundaryContract K outside → (u : ℕ → State)
+      → ((c : ℕ) → c <ℕ s.cells → K (u c)) → (f : ℕ) → f <ℕ s.faces → K (right_of s outside u f)
+  right_in s mesh outside boundary u old f f_in =
+      other_in _ u (s.neighbor f) (boundary.in_K f _ (old _ (mesh.owner_in f f_in)))
+        (λ c e. old c (mesh.neighbor_in f c f_in e))
+
+  other_some : (out : State) (u : ℕ → State) (c : ℕ) → other out u (some c) ≡ u c
+  unfolding other
+  other_some out u c = refl
+
+  -- The law of a face, for the fluxes g and the rates r that the step really uses: what the face takes from the owner, plus
+  -- r times the owner, is in the cone of r; the same for the neighbour
+  pub record FacesKeep (central : ℝ) (s : Shape) (outside : ℕ → State → State) (u g : ℕ → State) (r : ℕ → ℝ) : Type 1 where
+    pub owner : (f : ℕ) → f <ℕ s.faces → (hl : K (u (s.owner f)))
+        → Cone (r f) (λ k. central * flux (s.area f) (u (s.owner f)) hl k + r f * u (s.owner f) k - g f k)
+    pub neighbor : (f : ℕ) → f <ℕ s.faces → (hr : K (right_of s outside u f))
+        → Cone (r f) (λ k. r f * right_of s outside u f k - central * flux (s.area f) (right_of s outside u f) hr k + g f k)
+
+  -- One side of a cell: what leaves is central * flux + r u - w, with w in the cone of r
+  side_cone : {central : ℝ} (s : Shape) (outside : ℕ → State → State) (u g : ℕ → State) (r : ℕ → ℝ)
+      → FacesKeep central s outside u g r
+      → (c f : ℕ) (away : Bool) → f <ℕ s.faces → Touches s away c f → (hc : K (u c))
+      → Cone (r f) (λ k. central * orient away (flux (s.area f) (u c) hc k) + r f * u c k - orient away (g f k))
+  unfolding orient Touches
+  side_cone {central} s outside u g r keep c f true f_in touch =
+      subst (λ c. (hc : K (u c)) → Cone (r f) (λ k. central * flux (s.area f) (u c) hc k + r f * u c k - g f k)) touch
+        (keep.owner f f_in)
+  side_cone {central} s outside u g r keep c f false f_in touch =
+      let e : right_of s outside u f ≡ u c =
+            ap (other (outside f (u (s.owner f))) u) touch ∙ other_some (outside f (u (s.owner f))) u c in
+      subst (λ x. (h : K x) → Cone (r f) (λ k. central * (𝟘 - flux (s.area f) x h k) + r f * x k - (𝟘 - g f k))) e
+        (λ hr. moved model.safe (r f) (r f) _ _ refl (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt) (keep.neighbor f f_in hr))
+
+  -- One new cell. `keep` is the part of the measure that the rates leave free.
+  pub step_part : {central : ℝ} (s : Shape) → MeshContract s → (outside : ℕ → State → State) (dt : ℝ) (u g : ℕ → State) (r : ℕ → ℝ)
+      → 𝟘 ≤ dt → FacesKeep central s outside u g r
+      → (c : ℕ) → c <ℕ s.cells → K (u c) → (v : State) → ((k : ℕ) → s.measure c * v k ≡ s.measure c * u c k - dt * leaves s g c k)
+      → (keep : ℝ) → dt * total s.sides (λ j. r (s.face_at c j)) ≤ s.measure c - keep
+      → Cone (s.measure c - keep) (λ k. s.measure c * v k - keep * u c k)
+  step_part {central} s mesh outside dt u g r dt0 sides c inside hc v new keep cfl =
+      let part = λ (j k : ℕ). central * orient (s.away c j) (flux (s.area (s.face_at c j)) (u c) hc k) in
+      let out = λ (j k : ℕ). orient (s.away c j) (g (s.face_at c j) k) in
+      let rj = λ (j : ℕ). r (s.face_at c j) in
+      cell_part model.safe s.sides (s.measure c) keep dt (u c) v rj out part
+        (λ j k. part j k + rj j * u c k - out j k)
+        dt0 hc cfl
+        (λ j side.
+          let (f_in, touch) = mesh.hit c j inside side in
+          side_cone s outside u g r sides c (s.face_at c j) (s.away c j) f_in touch hc)
+        (λ j k side. RS.ring (reify RS.atom) unfold RS.alike in tt)
+        (λ k. total_times s.sides central _ ∙ ap (λ z. central * z) (nothing_leaves s mesh c inside (u c) hc k)
+          ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt))
+        new
+
+  -- The law of a flux gives the law of its faces
+  pub faces_keep : {face : FaceOf K} {rate : RateOf K} {central : ℝ} → FluxContract K Cone flux face rate central
+      → (s : Shape) → MeshContract s → (outside : ℕ → State → State) → BoundaryContract K outside
+      → (u g : ℕ → State) (r : ℕ → ℝ) → ((c : ℕ) → c <ℕ s.cells → K (u c))
+      → FacesAre s outside u face g → RatesAre s outside u rate r → FacesKeep central s outside u g r
+  unfolding FacesAre RatesAre
+  faces_keep {face} {rate} {central} transfer s mesh outside boundary u g r old faces rates = record {
+    owner = λ f f_in hl.
+      let hr = right_in s mesh outside boundary u old f f_in in
+      let q = rate (s.area f) (u (s.owner f)) (right_of s outside u f) hl hr in
+      let room : 𝟘 ≤ r f - q = RS.lin (rates f f_in hl hr) (reify RS.atom) unfold RS.follows in tt in
+      moved model.safe (q + (r f - q)) (r f) _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+        (λ k. RS.to_≡ (RS.lin (RS.of_≡ (faces f k f_in hl hr)) (reify RS.atom) unfold RS.follows in tt))
+        (model.safe.add _ _ _ _ (transfer.owner (s.area f) _ _ hl hr) (scaled model.safe (r f - q) _ room hl));
+    neighbor = λ f f_in hr.
+      let hl = old _ (mesh.owner_in f f_in) in
+      let q = rate (s.area f) (u (s.owner f)) (right_of s outside u f) hl hr in
+      let room : 𝟘 ≤ r f - q = RS.lin (rates f f_in hl hr) (reify RS.atom) unfold RS.follows in tt in
+      moved model.safe (q + (r f - q)) (r f) _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+        (λ k. RS.to_≡ (RS.lin (RS.of_≡ (faces f k f_in hl hr)) (reify RS.atom) unfold RS.follows in tt))
+        (model.safe.add _ _ _ _ (transfer.neighbor (s.area f) _ _ hl hr) (scaled model.safe (r f - q) _ room hr));
+  }
+
+  -- THE theorem: with the contracts and the CFL condition, every new cell is in K
+  pub step_stays : {face : FaceOf K} {rate : RateOf K} {central : ℝ}
+      → FluxContract K Cone flux face rate central
+      → (s : Shape) → MeshContract s → (outside : ℕ → State → State) → BoundaryContract K outside
+      → (dt : ℝ) (u v g : ℕ → State) (r : ℕ → ℝ)
+      → 𝟘 ≤ dt → ((c : ℕ) → c <ℕ s.cells → K (u c))
+      → FacesAre s outside u face g → RatesAre s outside u rate r → CflOf s dt r → StepOf s dt g u v
+      → (c : ℕ) → c <ℕ s.cells → K (v c)
+  step_stays transfer s mesh outside boundary dt u v g r dt0 old faces rates cfl new c inside =
+      model.safe.back (s.measure c) (v c) (mesh.positive c inside)
+        (moved model.safe _ _ _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt) (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt)
+          (step_part s mesh outside dt u g r dt0 (faces_keep transfer s mesh outside boundary u g r old faces rates)
+            c inside (old c inside) (v c) (λ k. new c k inside) 𝟘 (RS.lin (cfl c inside) (reify RS.atom) unfold RS.follows in tt)))

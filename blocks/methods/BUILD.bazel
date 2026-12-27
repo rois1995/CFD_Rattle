@@ -1,0 +1,42 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_methods",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_methods.bad_weights",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_weights/lib.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_weights/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_methods.bad_sum",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_sum/lib.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_sum/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)

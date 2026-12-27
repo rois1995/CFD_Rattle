@@ -1,0 +1,116 @@
+-- A whole time step with a method of forward Euler steps and mean values: it keeps every cell in K, it changes the totals
+-- only through the boundary, and it keeps a constant state. Once for every method with the law TimeContract.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+use native.Nat as Nat
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from std.Bool use false
+from std.Path use ap, ap₂, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Contracts use FaceOf, FluxContract, FluxOf, ModelContract, RateOf
+from Rattle.blocks_interfaces.specs.Exact.Mesh use BoundaryContract, MeshContract, Shape, SidesCount, only
+from Rattle.blocks_interfaces.specs.Exact.Pick use total_zero
+from Rattle.blocks_interfaces.specs.Exact.Safe use convex, ext
+from Rattle.blocks_interfaces.specs.Exact.Sum use State, total, total_add, total_same, total_times
+from Rattle.blocks_interfaces.specs.Exact.Time use TimeContract
+from Rattle.blocks_theory.specs.Exact.Balance use balance, constant_stays, net, no_cell
+from Rattle.blocks_theory.specs.Exact.Step use CflOf, FacesAre, RatesAre, StepOf, step_stays
+
+-- v is one forward Euler step of u with the fluxes g; r holds the rates of the faces, and the CFL condition is true
+pub record EulerStep {K : State → Type 0} (face : FaceOf K) (rate : RateOf K) (s : Shape) (outside : ℕ → State → State)
+    (dt : ℝ) (u g v : ℕ → State) (r : ℕ → ℝ) : Type 1 where
+  pub faces : FacesAre s outside u face g
+  pub rates : RatesAre s outside u rate r
+  pub cfl : CflOf s dt r
+  pub new : StepOf s dt g u v
+
+-- w 0, w 1, … are the stages, g i the fluxes and r i the rates of the Euler step e i of w i.
+-- Stage 0 is the Euler step of u; stage i + 1 is old i * u + new i * e i.
+pub record MethodStep {K : State → Type 0} (face : FaceOf K) (rate : RateOf K) (s : Shape) (outside : ℕ → State → State)
+    (dt : ℝ) (more : ℕ) (old new : ℕ → ℝ) (u g0 : ℕ → State) (r0 : ℕ → ℝ) (w g e : ℕ → ℕ → State) (r : ℕ → ℕ → ℝ) : Type 1 where
+  pub first : EulerStep face rate s outside dt u g0 (w 0) r0
+  pub later : (i : ℕ) → i <ℕ more → EulerStep face rate s outside dt (w i) (g i) (e i) (r i)
+  pub blend : (i c k : ℕ) → i <ℕ more → c <ℕ s.cells → w (suc i) c k ≡ old i * u c k + new i * e i c k
+
+-- What left through the boundary up to stage i, with the weights of the method
+unfoldable pub left_by : (s : Shape) (dt : ℝ) (new : ℕ → ℝ) (g0 : ℕ → State) (g : ℕ → ℕ → State) → (k i : ℕ) → ℝ
+left_by s dt new g0 g k zero = dt * net s (λ f. g0 f k)
+left_by s dt new g0 g k (suc i) = new i * (left_by s dt new g0 g k i + dt * net s (λ f. g i f k))
+
+-- v is the state after one whole step of the method from u: some fluxes, rates and stages give it
+pub record WholeStep {K : State → Type 0} (face : FaceOf K) (rate : RateOf K) (s : Shape) (outside : ℕ → State → State)
+    (dt : ℝ) (more : ℕ) (old new : ℕ → ℝ) (u v : ℕ → State) : Type 1 where
+  pub g0 : ℕ → State
+  pub r0 : ℕ → ℝ
+  pub w : ℕ → ℕ → State
+  pub g : ℕ → ℕ → State
+  pub e : ℕ → ℕ → State
+  pub r : ℕ → ℕ → ℝ
+  pub stages : MethodStep face rate s outside dt more old new u g0 r0 w g e r
+  pub last : (c : ℕ) → c <ℕ s.cells → v c ≡ w more c
+
+mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} {face : FaceOf K} {rate : RateOf K} {central : ℝ}
+    (model : ModelContract K Cone flux) (transfer : FluxContract K Cone flux face rate central)
+    (s : Shape) (mesh : MeshContract s) (outside : ℕ → State → State) (dt : ℝ) (more : ℕ) (old new : ℕ → ℝ)
+    (time : TimeContract more old new) (u g0 : ℕ → State) (r0 : ℕ → ℝ) (w g e : ℕ → ℕ → State) (r : ℕ → ℕ → ℝ)
+    (it : MethodStep face rate s outside dt more old new u g0 r0 w g e r) where
+
+  -- Every stage, and so the last one (i = more), is in K
+  pub method_stays : BoundaryContract K outside → 𝟘 ≤ dt → ((c : ℕ) → c <ℕ s.cells → K (u c))
+      → (i : ℕ) → i <ℕ suc more → (c : ℕ) → c <ℕ s.cells → K (w i c)
+  method_stays boundary dt0 start zero inside =
+      step_stays model transfer s mesh outside boundary dt u (w 0) g0 r0 dt0 start it.first.faces it.first.rates it.first.cfl it.first.new
+  method_stays boundary dt0 start (suc i) inside = λ c c_in.
+      let lt : i <ℕ more = omega inside in
+      let before = method_stays boundary dt0 start i (omega inside) in
+      let one = it.later i lt in
+      let euler = step_stays model transfer s mesh outside boundary dt (w i) (e i) (g i) (r i) dt0 before one.faces one.rates one.cfl one.new in
+      let (a0, b0, sum) = time.blends i lt in
+      subst K (sym (ext λ k. it.blend i c k lt c_in))
+        (convex model.safe (old i) (new i) (u c) (e i c) a0 b0 sum (start c c_in) (euler c c_in))
+
+  pub method_balance : SidesCount s → (k i : ℕ) → i <ℕ suc more
+      → total s.cells (λ c. s.measure c * w i c k) ≡ total s.cells (λ c. s.measure c * u c k) - left_by s dt new g0 g k i
+  unfolding left_by
+  method_balance count k zero inside = balance s mesh count dt u (w 0) g0 it.first.new k
+  method_balance count k (suc i) inside =
+      let lt : i <ℕ more = omega inside in
+      let before = method_balance count k i (omega inside) in
+      let euler = balance s mesh count dt (w i) (e i) (g i) (it.later i lt).new k in
+      let (a0, b0, sum) = time.blends i lt in
+      let start = total s.cells (λ c. s.measure c * u c k) in
+      total_same s.cells _ (λ c. old i * (s.measure c * u c k) + new i * (s.measure c * e i c k))
+        (λ c c_in. ap (λ z. s.measure c * z) (it.blend i c k lt c_in) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt))
+      ∙ total_add s.cells _ _ ∙ ap₂ ◌+◌ (total_times s.cells (old i) _) (total_times s.cells (new i) _)
+      ∙ ap (λ z. old i * start + new i * z) (euler ∙ ap (λ z. z - dt * net s (λ f. g i f k)) before)
+      ∙ RS.to_≡ (RS.lin (RS.multiple start (RS.of_≡ sum)) (reify RS.atom) unfold RS.follows in tt)
+
+  -- A constant state, with the same state outside, stays as it is
+  pub method_constant : (q : State) → K q → ((c : ℕ) → c <ℕ s.cells → u c ≡ q) → ((f : ℕ) → f <ℕ s.faces → outside f q ≡ q)
+      → (i : ℕ) → i <ℕ suc more → (c : ℕ) → c <ℕ s.cells → w i c ≡ q
+  method_constant q hq all out zero inside =
+      constant_stays model transfer s mesh outside dt u (w 0) g0 q hq all out it.first.faces it.first.new
+  method_constant q hq all out (suc i) inside = λ c c_in.
+      let lt : i <ℕ more = omega inside in
+      let before = method_constant q hq all out i (omega inside) in
+      let one = it.later i lt in
+      let euler = constant_stays model transfer s mesh outside dt (w i) (e i) (g i) q hq before out one.faces one.new c c_in in
+      let (a0, b0, sum) = time.blends i lt in
+      ext λ k. it.blend i c k lt c_in
+        ∙ ap₂ (λ y z. old i * y k + new i * z k) (all c c_in) euler
+        ∙ RS.to_≡ (RS.lin (RS.multiple (q k) (RS.of_≡ sum)) (reify RS.atom) unfold RS.follows in tt)
+
+-- Without boundary faces nothing leaves
+pub net_zero : (s : Shape) → ((f : ℕ) → f <ℕ s.faces → no_cell (s.neighbor f) ≡ false) → (x : ℕ → ℝ) → net s x ≡ 𝟘
+unfolding only
+net_zero s ring x = total_same s.faces _ (λ _. 𝟘) (λ f inside. ap (λ b. only b (x f)) (ring f inside)) ∙ total_zero s.faces
+
+pub left_zero : (s : Shape) → ((f : ℕ) → f <ℕ s.faces → no_cell (s.neighbor f) ≡ false)
+    → (dt : ℝ) (new : ℕ → ℝ) (g0 : ℕ → State) (g : ℕ → ℕ → State) (k i : ℕ) → left_by s dt new g0 g k i ≡ 𝟘
+unfolding left_by
+left_zero s ring dt new g0 g k zero =
+    ap (λ z. dt * z) (net_zero s ring _) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+left_zero s ring dt new g0 g k (suc i) =
+    ap₂ (λ y z. new i * (y + dt * z)) (left_zero s ring dt new g0 g k i) (net_zero s ring _) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)

@@ -1,0 +1,103 @@
+-- The laws of the weights.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ◌<◌
+use native.Nat as Nat
+from RattleFloats.Ieee use binary64
+from RattleFloats.Proofs.Real use rat_mono
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use val
+use RattleIeee.Bits as Bits
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use operations, rat
+from reals.Field.RatField use ℚ_field
+use reals.Field.RatField as RatField
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use ℚ, ◌//◌
+from std.Path use subst, ◌≡◌
+from Rattle.blocks1d_core.specs use real
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use half_sized, size_of
+from Rattle.blocks_interfaces.specs use Near
+from Rattle.blocks_methods.specs use Float, TimeContract, WeightNear, half_f, half_r, new3, new3_ieee, none_r, old3, old3_ieee, one_f, one_r, zero_f, ℕ, ℝ
+from Rattle.blocks_methods.types use ForwardEuler, SspRk2, SspRk3
+
+rat-add : (p q : ℚ) → rat {R = ℝ} (Q.◌+◌ p q) ≡ Real.◌+◌ (rat p) (rat q)
+rat-add = unfold operations ℚ_field in RatField.rat-add ℝ
+
+near_of : (w : Float) (q e : ℚ) → Q.◌≤◌ (val w) (Q.◌+◌ q e) → Q.◌≤◌ q (Q.◌+◌ (val w) e) → Near e (real w) (rat q)
+near_of w q e low high =
+    ( subst (λ z. Real.◌≤◌ (real w) z) (rat-add q e) (rat_mono _ _ low),
+      subst (λ z. Real.◌≤◌ (rat q) z) (rat-add (val w) e) (rat_mono _ _ high) )
+
+pub impl-Method-for-ForwardEuler-time : (it : ForwardEuler) → TimeContract 0 (λ s. none_r) (λ s. one_r)
+impl-Method-for-ForwardEuler-time it = record { blends = λ s never. absurd (omega never); }
+
+pub impl-Method-for-ForwardEuler-near : (it : ForwardEuler) (s : ℕ) → s < 0 → WeightNear zero_f none_r × WeightNear one_f one_r
+impl-Method-for-ForwardEuler-near it s never = absurd (omega never)
+
+pub impl-Method-for-SspRk2-time : (it : SspRk2) → TimeContract 1 (λ s. half_r) (λ s. half_r)
+impl-Method-for-SspRk2-time it = record {
+  blends = λ s inside.
+    (RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt,
+      RS.to_≡ (RS.lin tt (reify RS.atom) unfold RS.follows in tt));
+}
+
+half_near : WeightNear half_f half_r
+unfolding val
+half_near =
+    (size_of 1 half_f half_sized,
+      near_of half_f (1 // 2) _ (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt))
+
+pub impl-Method-for-SspRk2-near : (it : SspRk2) (s : ℕ) → s < 1 → WeightNear half_f half_r × WeightNear half_f half_r
+impl-Method-for-SspRk2-near it s inside = (half_near, half_near)
+
+blends3 : (s : ℕ) → s < 2 → (Real.◌≤◌ none_r (old3 s)) × (Real.◌≤◌ none_r (new3 s)) × (Real.◌+◌ (old3 s) (new3 s) ≡ one_r)
+unfolding old3 new3
+blends3 zero inside =
+    (RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt,
+      RS.to_≡ (RS.lin tt (reify RS.atom) unfold RS.follows in tt))
+blends3 (suc s) inside =
+    (RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt,
+      RS.to_≡ (RS.lin tt (reify RS.atom) unfold RS.follows in tt))
+
+pub impl-Method-for-SspRk3-time : (it : SspRk3) → TimeContract 2 (λ s. old3 s) (λ s. new3 s)
+impl-Method-for-SspRk3-time it = record { blends = blends3; }
+
+three_quarters : WeightNear (Bits.of_bits binary64 4604930618986332160) (rat (3 // 4))
+unfolding val
+three_quarters =
+    ( size_of 1 (Bits.of_bits binary64 4604930618986332160)
+        (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt),
+      near_of (Bits.of_bits binary64 4604930618986332160) (3 // 4) _
+        (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt) )
+
+quarter : WeightNear (Bits.of_bits binary64 4598175219545276416) (rat (1 // 4))
+unfolding val
+quarter =
+    ( size_of 1 (Bits.of_bits binary64 4598175219545276416)
+        (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt),
+      near_of (Bits.of_bits binary64 4598175219545276416) (1 // 4) _
+        (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt) )
+
+third : WeightNear (Bits.of_bits binary64 4599676419421066581) (rat (1 // 3))
+unfolding val
+third =
+    ( size_of 1 (Bits.of_bits binary64 4599676419421066581)
+        (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt),
+      near_of (Bits.of_bits binary64 4599676419421066581) (1 // 3) _
+        (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt) )
+
+two_thirds : WeightNear (Bits.of_bits binary64 4604180019048437077) (rat (2 // 3))
+unfolding val
+two_thirds =
+    ( size_of 1 (Bits.of_bits binary64 4604180019048437077)
+        (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt),
+      near_of (Bits.of_bits binary64 4604180019048437077) (2 // 3) _
+        (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt) )
+
+pub impl-Method-for-SspRk3-near : (it : SspRk3) (s : ℕ) → s < 2 → WeightNear (old3_ieee s) (old3 s) × WeightNear (new3_ieee s) (new3 s)
+unfolding old3 new3 old3_ieee new3_ieee
+impl-Method-for-SspRk3-near it zero inside = (three_quarters, quarter)
+impl-Method-for-SspRk3-near it (suc s) inside = (third, two_thirds)

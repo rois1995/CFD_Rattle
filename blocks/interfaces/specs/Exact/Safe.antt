@@ -1,11 +1,10 @@
 -- The safe set K of a model, its cone, and the theorem that K is convex.
 from Prim.Native.Nat use ℕ
 use RattleFloats.Solve.Real as RS
-from RattleFloats.Solve.Real use ◌&◌
 from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
-from reals.Field.CompleteField use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.CompleteField use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌<◌, ◌≤◌
 from reals.Field.FieldLaws use mul-one
 from reals.Field.Strict use zero-lt-one
 from std.Path use subst, subst₂, ◌≡◌

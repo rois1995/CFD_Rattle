@@ -1,0 +1,60 @@
+-- One new cell: the sum over its sides stays in the cone of K.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+use native.Nat as Nat
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from std.Path use ap₂, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Safe use Safe, moved, scaled
+from Rattle.blocks_interfaces.specs.Exact.Sum use State, total
+
+split_open : (out part rate w : ℕ → ℝ) (u : ℝ) (m : ℕ) → ((j : ℕ) → j <ℕ m → out j ≡ part j + rate j * u - w j)
+    → total m out ≡ total m part + total m rate * u - total m w
+unfolding total
+split_open out part rate w u zero form = RS.ring (reify RS.atom) unfold RS.alike in tt
+split_open out part rate w u (suc m) form =
+    ap₂ ◌+◌ (split_open out part rate w u m λ j inside. form j (omega inside)) (form m omega)
+    ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+pub total_split : (n : ℕ) (out part rate w : ℕ → ℝ) (u : ℝ)
+    → ((j : ℕ) → j <ℕ n → out j ≡ part j + rate j * u - w j) → total n part ≡ 𝟘
+    → total n out ≡ total n rate * u - total n w
+total_split n out part rate w u form closed =
+    let go : (m : ℕ) → ((j : ℕ) → j <ℕ m → out j ≡ part j + rate j * u - w j)
+              → total m out ≡ total m part + total m rate * u - total m w = split_open out part rate w u in
+    go n form ∙ (RS.to_≡ (RS.lin (RS.of_≡ closed) (reify RS.atom) unfold RS.follows in tt))
+
+mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} (safe : Safe K Cone) where
+  sum_cone : (n : ℕ) (r : ℝ) (x : State) (rate : ℕ → ℝ) (w : ℕ → State) → Cone r x
+      → ((j : ℕ) → j <ℕ n → Cone (rate j) (w j)) → Cone (r + total n rate) (λ k. x k + total n (λ j. w j k))
+  unfolding total
+  sum_cone zero r x rate w start sides =
+      moved safe _ _ _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt) (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt) start
+  sum_cone (suc n) r x rate w start sides =
+      moved safe _ _ _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt) (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt)
+        (safe.add _ _ _ _
+          (sum_cone n r x rate w start λ j inside. sides j (omega inside))
+          (sides n omega))
+
+  -- The new value v of a cell u with measure m and n sides. What leaves at side j is part + rate u - w, with w in the
+  -- cone of the rate; the parts cancel, because the cell is closed. If the rates leave the part `keep` of the measure free,
+  -- then m v is keep * u plus something in the cone of the rest.
+  pub cell_part : (n : ℕ) (m keep dt : ℝ) (u v : State) (rate : ℕ → ℝ) (out part w : ℕ → State)
+      → 𝟘 ≤ dt → K u → dt * total n rate ≤ m - keep
+      → ((j : ℕ) → j <ℕ n → Cone (rate j) (w j))
+      → ((j k : ℕ) → j <ℕ n → out j k ≡ part j k + rate j * u k - w j k)
+      → ((k : ℕ) → total n (λ j. part j k) ≡ 𝟘)
+      → ((k : ℕ) → m * v k ≡ m * u k - dt * total n (λ j. out j k))
+      → Cone (m - keep) (λ k. m * v k - keep * u k)
+  cell_part n m keep dt u v rate out part w dt0 ku cfl sides form closed new =
+      let r = total n rate in
+      let stay : 𝟘 ≤ m - keep - dt * r = RS.lin cfl (reify RS.atom) unfold RS.follows in tt in
+      let split : (k : ℕ) → total n (λ j. out j k) ≡ r * u k - total n (λ j. w j k) = λ k.
+            total_split n (λ j. out j k) (λ j. part j k) rate (λ j. w j k) (u k) (λ j. form j k) (closed k) in
+      moved safe _ _ _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+        (λ k. RS.to_≡ (RS.lin (RS.of_≡ (new k) & RS.multiple dt (RS.of_≡ (split k))) (reify RS.atom) unfold RS.follows in tt))
+        (safe.add _ _ _ _ (scaled safe (m - keep - dt * r) u stay ku)
+          (safe.times dt _ _ dt0 (sum_cone n 𝟘 (λ k. 𝟘) rate w safe.empty sides)))

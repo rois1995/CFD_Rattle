@@ -1,0 +1,35 @@
+-- Phase 1R: proofs for blocks/methods.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ◌-◌
+from RattleFloats.Ieee use binary64
+use RattleIeee.Bits as Bits
+from std.Logic use inl, inr
+from std.Path use refl, subst, sym, ◌≡◌
+from Rattle.blocks_methods.crate.needs {𝓁} use impl-Method-for-SspRk3-weights-returns-goal
+from Rattle.blocks_methods.specs use Float, new3_ieee, old3_ieee, ℕ
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abbrev Weights : ℕ → Float × Float → Type 0
+Weights s v = (v.0 ≡ old3_ieee s) × (v.1 ≡ new3_ieee s)
+
+first : Weights 0 (Bits.of_bits binary64 4604930618986332160, Bits.of_bits binary64 4598175219545276416)
+unfolding old3_ieee new3_ieee
+first = (refl, refl)
+
+second : (s : ℕ) → Weights (suc s) (Bits.of_bits binary64 4599676419421066581, Bits.of_bits binary64 4604180019048437077)
+unfolding old3_ieee new3_ieee
+second s = (refl, refl)
+
+pub impl-Method-for-SspRk3-weights-returns : impl-Method-for-SspRk3-weights-returns-goal
+impl-Method-for-SspRk3-weights-returns known =
+    let s = known.args.s in
+    elim known.if-s-eq0.branch [
+    | inl w ↦
+        subst (Weights s) (sym w.value-is)
+          (subst (λ z. Weights z (Bits.of_bits binary64 4604930618986332160, Bits.of_bits binary64 4598175219545276416)) (sym w.if-s-eq0.is) first)
+    | inr w ↦
+        let next : suc (s - 1) ≡ s = omega w.if-s-eq0.is in
+        subst (Weights s) (sym w.value-is)
+          (subst (λ z. Weights z (Bits.of_bits binary64 4599676419421066581, Bits.of_bits binary64 4604180019048437077)) next (second (s - 1)))
+    ]

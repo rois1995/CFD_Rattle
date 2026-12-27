@@ -1,0 +1,427 @@
+# R1-3: texts, program and negative tests. Read by scripts/blocks_check.sh.
+
+@@ interfaces/specs/Exact/Time.antt | TimeContract
+pub record TimeContract (more : ℕ) (old new : ℕ → ℝ) : Type 1 where
+  pub blends : (s : ℕ) → s <ℕ more → (𝟘 ≤ old s) × (𝟘 ≤ new s) × (old s + new s ≡ 𝟙)
+
+@@ interfaces/specs/Blocks.antt | Near
+abbrev pub Near : ℚ → (x y : ℝ) → Type 0
+Near e x y = (x ≤ y + rat e) × (y ≤ x + rat e)
+
+@@ interfaces/specs/Blocks.antt | WeightNear
+abbrev pub WeightNear : Float → ℝ → Type 0
+WeightNear w a = Size 1 w × Near (1 // (2 ^ 53)) (real w) a
+
+@@ interfaces/src/lib.rt | pub trait Method
+pub trait Method {
+    ghost more: { Self → specs.ℕ };
+    ghost old: { Self → specs.ℕ → specs.ℝ };
+    ghost new: { Self → specs.ℕ → specs.ℝ };
+    ghost time: { (self : Self) → specs.TimeContract (more self) (old self) (new self) };
+
+    ghost old_ieee: { Self → specs.ℕ → specs.Float };
+    ghost new_ieee: { Self → specs.ℕ → specs.Float };
+    ghost near: {
+        (self : Self) (s : specs.ℕ) → s < more self
+          → specs.WeightNear (old_ieee self s) (old self s) × specs.WeightNear (new_ieee self s) (new self s)
+    };
+
+    fn stages(&self) -> usize
+        ensures { (result ≡ more self.now) × (result ≤ 8) };
+
+    fn weights(&self, s: usize) -> (f64, f64)
+        requires { s < more self.now }
+        ensures { (result.0 ≡ old_ieee self.now s) × (result.1 ≡ new_ieee self.now s) };
+}
+
+@@ theory/specs/Exact/Cell.antt | cell_part
+  pub cell_part : (n : ℕ) (m keep dt : ℝ) (u v : State) (rate : ℕ → ℝ) (out part w : ℕ → State)
+      → 𝟘 ≤ dt → K u → dt * total n rate ≤ m - keep
+      → ((j : ℕ) → j <ℕ n → Cone (rate j) (w j))
+      → ((j k : ℕ) → j <ℕ n → out j k ≡ part j k + rate j * u k - w j k)
+      → ((k : ℕ) → total n (λ j. part j k) ≡ 𝟘)
+      → ((k : ℕ) → m * v k ≡ m * u k - dt * total n (λ j. out j k))
+      → Cone (m - keep) (λ k. m * v k - keep * u k)
+
+@@ theory/specs/Exact/Step.antt | other
+unfoldable pub other : (outside : State) → (ℕ → State) → Option ℕ → State
+other outside u none = outside
+other outside u (some c) = u c
+
+@@ theory/specs/Exact/Step.antt | right_of
+abbrev pub right_of : (s : Shape) → (ℕ → State → State) → (ℕ → State) → ℕ → State
+right_of s outside u f = other (outside f (u (s.owner f))) u (s.neighbor f)
+
+@@ theory/specs/Exact/Step.antt | FacesAre
+  unfoldable pub FacesAre : FaceOf K → (g : ℕ → State) → Type 1
+  FacesAre face g =
+      (f k : ℕ) → f <ℕ s.faces → (hl : K (u (s.owner f))) (hr : K (right_of s outside u f))
+        → g f k ≡ face (s.area f) (u (s.owner f)) (right_of s outside u f) hl hr k
+
+@@ theory/specs/Exact/Step.antt | RatesAre
+  unfoldable pub RatesAre : RateOf K → (r : ℕ → ℝ) → Type 0
+  RatesAre rate r =
+      (f : ℕ) → f <ℕ s.faces → (hl : K (u (s.owner f))) (hr : K (right_of s outside u f))
+        → rate (s.area f) (u (s.owner f)) (right_of s outside u f) hl hr ≤ r f
+
+@@ theory/specs/Exact/Step.antt | leaves
+abbrev pub leaves : (s : Shape) → (ℕ → State) → (c k : ℕ) → ℝ
+leaves s g c k = total s.sides (λ j. orient (s.away c j) (g (s.face_at c j) k))
+
+@@ theory/specs/Exact/Step.antt | StepOf
+abbrev pub StepOf : (s : Shape) → (dt : ℝ) → (g u v : ℕ → State) → Type 1
+StepOf s dt g u v = (c k : ℕ) → c <ℕ s.cells → s.measure c * v c k ≡ s.measure c * u c k - dt * leaves s g c k
+
+@@ theory/specs/Exact/Step.antt | CflOf
+abbrev pub CflOf : (s : Shape) → (dt : ℝ) → (r : ℕ → ℝ) → Type 0
+CflOf s dt r = (c : ℕ) → c <ℕ s.cells → dt * total s.sides (λ j. r (s.face_at c j)) ≤ s.measure c
+
+@@ theory/specs/Exact/Step.antt | FacesKeep
+  pub record FacesKeep (central : ℝ) (s : Shape) (outside : ℕ → State → State) (u g : ℕ → State) (r : ℕ → ℝ) : Type 1 where
+    pub owner : (f : ℕ) → f <ℕ s.faces → (hl : K (u (s.owner f)))
+        → Cone (r f) (λ k. central * flux (s.area f) (u (s.owner f)) hl k + r f * u (s.owner f) k - g f k)
+    pub neighbor : (f : ℕ) → f <ℕ s.faces → (hr : K (right_of s outside u f))
+        → Cone (r f) (λ k. r f * right_of s outside u f k - central * flux (s.area f) (right_of s outside u f) hr k + g f k)
+
+@@ theory/specs/Exact/Step.antt | step_part
+  pub step_part : {central : ℝ} (s : Shape) → MeshContract s → (outside : ℕ → State → State) (dt : ℝ) (u g : ℕ → State) (r : ℕ → ℝ)
+      → 𝟘 ≤ dt → FacesKeep central s outside u g r
+      → (c : ℕ) → c <ℕ s.cells → K (u c) → (v : State) → ((k : ℕ) → s.measure c * v k ≡ s.measure c * u c k - dt * leaves s g c k)
+      → (keep : ℝ) → dt * total s.sides (λ j. r (s.face_at c j)) ≤ s.measure c - keep
+      → Cone (s.measure c - keep) (λ k. s.measure c * v k - keep * u c k)
+
+@@ theory/specs/Exact/Step.antt | faces_keep
+  pub faces_keep : {face : FaceOf K} {rate : RateOf K} {central : ℝ} → FluxContract K Cone flux face rate central
+      → (s : Shape) → MeshContract s → (outside : ℕ → State → State) → BoundaryContract K outside
+      → (u g : ℕ → State) (r : ℕ → ℝ) → ((c : ℕ) → c <ℕ s.cells → K (u c))
+      → FacesAre s outside u face g → RatesAre s outside u rate r → FacesKeep central s outside u g r
+
+@@ theory/specs/Exact/Step.antt | step_stays
+  pub step_stays : {face : FaceOf K} {rate : RateOf K} {central : ℝ}
+      → FluxContract K Cone flux face rate central
+      → (s : Shape) → MeshContract s → (outside : ℕ → State → State) → BoundaryContract K outside
+      → (dt : ℝ) (u v g : ℕ → State) (r : ℕ → ℝ)
+      → 𝟘 ≤ dt → ((c : ℕ) → c <ℕ s.cells → K (u c))
+      → FacesAre s outside u face g → RatesAre s outside u rate r → CflOf s dt r → StepOf s dt g u v
+      → (c : ℕ) → c <ℕ s.cells → K (v c)
+
+@@ theory/specs/Exact/Balance.antt | no_cell
+unfoldable pub no_cell : Option ℕ → Bool
+no_cell none = true
+no_cell (some a) = false
+
+@@ theory/specs/Exact/Balance.antt | net
+abbrev pub net : (s : Shape) → (ℕ → ℝ) → ℝ
+net s x = total s.faces (λ f. only (no_cell (s.neighbor f)) (x f))
+
+@@ theory/specs/Exact/Balance.antt | balance
+pub balance : (s : Shape) → MeshContract s → SidesCount s → (dt : ℝ) (u v g : ℕ → State) → StepOf s dt g u v → (k : ℕ)
+    → total s.cells (λ c. s.measure c * v c k) ≡ total s.cells (λ c. s.measure c * u c k) - dt * net s (λ f. g f k)
+
+@@ theory/specs/Exact/Balance.antt | constant_stays
+pub constant_stays : {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} {face : FaceOf K} {rate : RateOf K} {central : ℝ}
+    → ModelContract K Cone flux → FluxContract K Cone flux face rate central
+    → (s : Shape) → MeshContract s → (outside : ℕ → State → State) → (dt : ℝ) (u v g : ℕ → State) (q : State) (hq : K q)
+    → ((c : ℕ) → c <ℕ s.cells → u c ≡ q) → ((f : ℕ) → f <ℕ s.faces → outside f q ≡ q)
+    → FacesAre s outside u face g → StepOf s dt g u v
+    → (c : ℕ) → c <ℕ s.cells → v c ≡ q
+
+@@ theory/specs/Exact/Method.antt | EulerStep
+pub record EulerStep {K : State → Type 0} (face : FaceOf K) (rate : RateOf K) (s : Shape) (outside : ℕ → State → State)
+    (dt : ℝ) (u g v : ℕ → State) (r : ℕ → ℝ) : Type 1 where
+  pub faces : FacesAre s outside u face g
+  pub rates : RatesAre s outside u rate r
+  pub cfl : CflOf s dt r
+  pub new : StepOf s dt g u v
+
+@@ theory/specs/Exact/Method.antt | MethodStep
+pub record MethodStep {K : State → Type 0} (face : FaceOf K) (rate : RateOf K) (s : Shape) (outside : ℕ → State → State)
+    (dt : ℝ) (more : ℕ) (old new : ℕ → ℝ) (u g0 : ℕ → State) (r0 : ℕ → ℝ) (w g e : ℕ → ℕ → State) (r : ℕ → ℕ → ℝ) : Type 1 where
+  pub first : EulerStep face rate s outside dt u g0 (w 0) r0
+  pub later : (i : ℕ) → i <ℕ more → EulerStep face rate s outside dt (w i) (g i) (e i) (r i)
+  pub blend : (i c k : ℕ) → i <ℕ more → c <ℕ s.cells → w (suc i) c k ≡ old i * u c k + new i * e i c k
+
+@@ theory/specs/Exact/Method.antt | left_by
+unfoldable pub left_by : (s : Shape) (dt : ℝ) (new : ℕ → ℝ) (g0 : ℕ → State) (g : ℕ → ℕ → State) → (k i : ℕ) → ℝ
+left_by s dt new g0 g k zero = dt * net s (λ f. g0 f k)
+left_by s dt new g0 g k (suc i) = new i * (left_by s dt new g0 g k i + dt * net s (λ f. g i f k))
+
+@@ theory/specs/Exact/Method.antt | WholeStep
+pub record WholeStep {K : State → Type 0} (face : FaceOf K) (rate : RateOf K) (s : Shape) (outside : ℕ → State → State)
+    (dt : ℝ) (more : ℕ) (old new : ℕ → ℝ) (u v : ℕ → State) : Type 1 where
+  pub g0 : ℕ → State
+  pub r0 : ℕ → ℝ
+  pub w : ℕ → ℕ → State
+  pub g : ℕ → ℕ → State
+  pub e : ℕ → ℕ → State
+  pub r : ℕ → ℕ → ℝ
+  pub stages : MethodStep face rate s outside dt more old new u g0 r0 w g e r
+  pub last : (c : ℕ) → c <ℕ s.cells → v c ≡ w more c
+
+@@ theory/specs/Exact/Method.antt | method_stays
+  pub method_stays : BoundaryContract K outside → 𝟘 ≤ dt → ((c : ℕ) → c <ℕ s.cells → K (u c))
+      → (i : ℕ) → i <ℕ suc more → (c : ℕ) → c <ℕ s.cells → K (w i c)
+
+@@ theory/specs/Exact/Method.antt | method_balance
+  pub method_balance : SidesCount s → (k i : ℕ) → i <ℕ suc more
+      → total s.cells (λ c. s.measure c * w i c k) ≡ total s.cells (λ c. s.measure c * u c k) - left_by s dt new g0 g k i
+
+@@ theory/specs/Exact/Method.antt | method_constant
+  pub method_constant : (q : State) → K q → ((c : ℕ) → c <ℕ s.cells → u c ≡ q) → ((f : ℕ) → f <ℕ s.faces → outside f q ≡ q)
+      → (i : ℕ) → i <ℕ suc more → (c : ℕ) → c <ℕ s.cells → w i c ≡ q
+
+@@ theory/specs/Exact/Method.antt | left_zero
+pub left_zero : (s : Shape) → ((f : ℕ) → f <ℕ s.faces → no_cell (s.neighbor f) ≡ false)
+    → (dt : ℝ) (new : ℕ → ℝ) (g0 : ℕ → State) (g : ℕ → ℕ → State) (k i : ℕ) → left_by s dt new g0 g k i ≡ 𝟘
+
+@@ theory/specs/Lib.antt | AllIn
+abbrev pub AllIn : (State → Type 0) → Shape → (ℕ → State) → Type 0
+AllIn K s u = (c : ℕ) → c <ℕ s.cells → K (u c)
+
+@@ theory/specs/Lib.antt | not_negative
+abbrev pub not_negative : ℝ → Type 0
+not_negative x = 𝟘 ≤ x
+
+@@ theory/specs/Lib.antt | amount
+abbrev pub amount : Shape → (ℕ → State) → ℕ → ℝ
+amount s u k = total s.cells (λ c. s.measure c * u c k)
+
+@@ theory/specs/Lib.antt | less
+abbrev pub less : ℝ → ℝ → ℝ
+less x y = x - y
+
+@@ theory/specs/Lib.antt | Closed
+abbrev pub Closed : Shape → Type 0
+Closed s = (f : ℕ) → f <ℕ s.faces → no_cell (s.neighbor f) ≡ false
+
+@@ theory/specs/Lib.antt | AllAre
+abbrev pub AllAre : Shape → (ℕ → State) → State → Type 1
+AllAre s u q = (c : ℕ) → c <ℕ s.cells → u c ≡ q
+
+@@ theory/specs/Lib.antt | Same
+abbrev pub Same : Shape → (ℕ → State → State) → State → Type 1
+Same s outside q = (f : ℕ) → f <ℕ s.faces → outside f q ≡ q
+
+@@ theory/src/lib.rt | pub struct Parts
+pub struct Parts<F, G, E, T> {
+    pub flux: F,
+    pub mesh: G,
+    pub edge: E,
+    pub method: T,
+}
+
+@@ theory/src/lib.rt | pub trait ExactScheme
+pub trait ExactScheme<const C: usize, const D: usize> {
+    ghost valid: { Self → Type 0 };
+    ghost safe: { Self → specs.State → Type 0 };
+    ghost face: { (self : Self) → specs.FaceOf (safe self) };
+    ghost rate: { (self : Self) → specs.RateOf (safe self) };
+    ghost shape: { Self → specs.Shape };
+    ghost outside: { Self → specs.ℕ → specs.State → specs.State };
+    ghost more: { Self → specs.ℕ };
+    ghost old: { Self → specs.ℕ → specs.ℝ };
+    ghost new: { Self → specs.ℕ → specs.ℝ };
+
+    ghost stays: {
+        (self : Self) (dt : specs.ℝ) (u v : specs.ℕ → specs.State)
+          → valid self → specs.not_negative dt
+          → specs.WholeStep (face self) (rate self) (shape self) (outside self) dt (more self) (old self) (new self) u v
+          → specs.AllIn (safe self) (shape self) u → specs.AllIn (safe self) (shape self) v
+    };
+    ghost balance: {
+        (self : Self) (dt : specs.ℝ) (u v : specs.ℕ → specs.State)
+          (it : specs.WholeStep (face self) (rate self) (shape self) (outside self) dt (more self) (old self) (new self) u v) (k : specs.ℕ)
+          → valid self → specs.amount (shape self) v k
+            ≡ specs.less (specs.amount (shape self) u k) (specs.left_by (shape self) dt (new self) it.g0 it.g k (more self))
+    };
+    ghost kept: {
+        (self : Self) (dt : specs.ℝ) (u v : specs.ℕ → specs.State) (k : specs.ℕ)
+          → valid self
+          → specs.WholeStep (face self) (rate self) (shape self) (outside self) dt (more self) (old self) (new self) u v
+          → specs.Closed (shape self) → specs.amount (shape self) v k ≡ specs.amount (shape self) u k
+    };
+    ghost steady: {
+        (self : Self) (dt : specs.ℝ) (u v : specs.ℕ → specs.State) (q : specs.State)
+          → valid self
+          → specs.WholeStep (face self) (rate self) (shape self) (outside self) dt (more self) (old self) (new self) u v
+          → safe self q → specs.AllAre (shape self) u q → specs.Same (shape self) (outside self) q → specs.AllAre (shape self) v q
+    };
+}
+
+@@ theory/src/lib.rt | impl<const C: usize
+impl<const C: usize, const D: usize, F: Flux<C, D>, G: Mesh<D>, E: Keeps<C, D, F>, T: Method> ExactScheme<C, D> for Parts<F, G, E, T> {
+    ghost valid = { λ it. F-Flux.valid it.flux × G-Mesh.valid it.mesh };
+    ghost safe = { λ it u. F-Flux.safe it.flux u };
+    ghost face = { λ it a l r hl hr k. F-Flux.face it.flux a l r hl hr k };
+    ghost rate = { λ it a l r hl hr. F-Flux.rate it.flux a l r hl hr };
+    ghost shape = { λ it. G-Mesh.shape it.mesh };
+    ghost outside = { λ it f u. E-Boundary.outside it.edge (specs.area_of (G-Mesh.shape it.mesh) f) u };
+    ghost more = { λ it. T-Method.more it.method };
+    ghost old = { λ it s. T-Method.old it.method s };
+    ghost new = { λ it s. T-Method.new it.method s };
+}
+
+@@ methods/specs/Lib.antt | none_r
+abbrev pub none_r : ℝ
+none_r = 𝟘
+
+@@ methods/specs/Lib.antt | one_r
+abbrev pub one_r : ℝ
+one_r = 𝟙
+
+@@ methods/specs/Lib.antt | half_r
+abbrev pub half_r : ℝ
+half_r = rat (1 // 2)
+
+@@ methods/specs/Lib.antt | one_f
+abbrev pub one_f : Float
+one_f = Bits.of_bits binary64 4607182418800017408
+
+@@ methods/specs/Lib.antt | old3
+unfoldable pub old3 : ℕ → ℝ
+old3 zero = rat (3 // 4)
+old3 (suc s) = rat (1 // 3)
+
+@@ methods/specs/Lib.antt | new3
+unfoldable pub new3 : ℕ → ℝ
+new3 zero = rat (1 // 4)
+new3 (suc s) = rat (2 // 3)
+
+@@ methods/specs/Lib.antt | old3_ieee
+unfoldable pub old3_ieee : ℕ → Float
+old3_ieee zero = Bits.of_bits binary64 4604930618986332160
+old3_ieee (suc s) = Bits.of_bits binary64 4599676419421066581
+
+@@ methods/specs/Lib.antt | new3_ieee
+unfoldable pub new3_ieee : ℕ → Float
+new3_ieee zero = Bits.of_bits binary64 4598175219545276416
+new3_ieee (suc s) = Bits.of_bits binary64 4604180019048437077
+
+@@ methods/src/lib.rt | pub struct ForwardEuler
+pub struct ForwardEuler {}
+
+@@ methods/src/lib.rt | impl Method for ForwardEuler
+impl Method for ForwardEuler {
+    ghost more = { λ _. 0 };
+    ghost old = { λ _ _. specs.none_r };
+    ghost new = { λ _ _. specs.one_r };
+    ghost old_ieee = { λ _ _. specs.zero_f };
+    ghost new_ieee = { λ _ _. specs.one_f };
+
+    #[total]
+    fn stages(&self) -> usize {
+        0
+    }
+
+    #[total]
+    fn weights(&self, s: usize) -> (f64, f64) {
+        (0.0, 1.0)
+    }
+}
+
+@@ methods/src/lib.rt | pub struct SspRk2
+pub struct SspRk2 {}
+
+@@ methods/src/lib.rt | impl Method for SspRk2
+impl Method for SspRk2 {
+    ghost more = { λ _. 1 };
+    ghost old = { λ _ _. specs.half_r };
+    ghost new = { λ _ _. specs.half_r };
+    ghost old_ieee = { λ _ _. specs.half_f };
+    ghost new_ieee = { λ _ _. specs.half_f };
+
+    #[total]
+    fn stages(&self) -> usize {
+        1
+    }
+
+    #[total]
+    fn weights(&self, s: usize) -> (f64, f64) {
+        (0.5, 0.5)
+    }
+}
+
+@@ methods/src/lib.rt | pub struct SspRk3
+pub struct SspRk3 {}
+
+@@ methods/src/lib.rt | impl Method for SspRk3
+impl Method for SspRk3 {
+    ghost more = { λ _. 2 };
+    ghost old = { λ _ s. specs.old3 s };
+    ghost new = { λ _ s. specs.new3 s };
+    ghost old_ieee = { λ _ s. specs.old3_ieee s };
+    ghost new_ieee = { λ _ s. specs.new3_ieee s };
+
+    #[total]
+    fn stages(&self) -> usize {
+        2
+    }
+
+    #[total]
+    fn weights(&self, s: usize) -> (f64, f64) {
+        if s == 0 { (0.75, 0.25) } else { (0.3333333333333333, 0.6666666666666666) }
+    }
+}
+
+@@ programs/parts_run/src/main.rt | pub fn same_weights
+pub fn same_weights<T: Method, O: OldMethod>(new: &T, old: &O) -> bool {
+    let n = new.stages();
+    if n != old.extra() {
+        return false;
+    }
+    for s in 0..n {
+        let a = new.weights(s);
+        let b = old.weights(s);
+        if a.0.to_bits() != b.0.to_bits() || a.1.to_bits() != b.1.to_bits() {
+            return false;
+        }
+    }
+    true
+}
+
+@@ programs/parts_run/src/main.rt | pub fn has_theorems
+pub fn has_theorems<const C: usize, const D: usize, S: ExactScheme<C, D>>(it: &S) {}
+
+@@ programs/parts_run/src/main.rt | pub fn two
+pub fn two<S: Sizes + Copy, T: Method + Copy>(sizes: S, ring: bool, method: T) {
+    let mesh = Line { n: 8, ring, sizes };
+    let burgers = Rusanov { model: Burgers { low: -2.0, high: 2.0 } };
+    let gas = Rusanov { model: GasLine { gamma: 1.4 } };
+    has_theorems::<1, 1, Parts<Rusanov<Burgers>, Line<S>, Outflow, T>>(&Parts { flux: burgers, mesh, edge: Outflow {}, method });
+    has_theorems::<3, 1, Parts<Rusanov<GasLine>, Line<S>, Outflow, T>>(&Parts { flux: gas, mesh, edge: Outflow {}, method });
+}
+
+@@ programs/parts_run/src/main.rt | pub fn twelve
+pub fn twelve<T: Method + Copy>(method: T, w: &[f64]) {
+    for ring in [true, false] {
+        two::<Equal, T>(Equal { width: 0.5 }, ring, method);
+        two::<Spaced, T>(Spaced { width: 0.5 }, ring, method);
+        two::<Widths, T>(Widths { w }, ring, method);
+    }
+}
+
+@@ programs/parts_run/src/main.rt | fn main
+fn main() -> u8 {
+    let w = [0.5; 8];
+    twelve::<ForwardEuler>(ForwardEuler {}, &w);
+    twelve::<SspRk2>(SspRk2 {}, &w);
+    twelve::<SspRk3>(SspRk3 {}, &w);
+    if !same_weights(&SspRk2 {}, &blocks1d_scheme::SspRk2 {}) {
+        return 1;
+    }
+    if !same_weights(&SspRk3 {}, &blocks1d_scheme::SspRk3 {}) {
+        return 2;
+    }
+    let euler = ForwardEuler {};
+    if euler.stages() != 0 {
+        return 3;
+    }
+    0
+}
+
+@@bin programs/parts_run:blocks_parts_run
+
+@@neg theory:blocks_theory.bad_theta | theory/bad_theta/lib.rt | theory/src/lib.rt | ghost new = { λ it s. T-Method.new it.method s }; | ghost new = { λ it s. T-Method.old it.method s }; | theory/bad_theta/lib.rt | impl<const C: usize, const D: usize, F: Flux<C, D>, G: Mesh<D>, E: Keeps<C, D, F>, T: Method> ExactScheme<C, D> for Parts<F, G, E, T> {
+@@neg theory:blocks_theory.bad_outside | theory/bad_outside/lib.rt | theory/src/lib.rt | E-Boundary.outside it.edge (specs.area_of (G-Mesh.shape it.mesh) f) u | λ k. specs.less (u k) (u k) | theory/bad_outside/lib.rt | impl<const C: usize, const D: usize, F: Flux<C, D>, G: Mesh<D>, E: Keeps<C, D, F>, T: Method> ExactScheme<C, D> for Parts<F, G, E, T> {
+@@neg methods:blocks_methods.bad_weights | methods/bad_weights/lib.rt | methods/src/lib.rt | (0.75, 0.25) | (0.25, 0.75) | methods/proofs/Lib.antt | impl-Method-for-SspRk3-weights-returns
+@@neg methods:blocks_methods.bad_sum | methods/bad_sum/lib.rt | methods/src/lib.rt | ghost new = { λ _ _. specs.half_r }; | ghost new = { λ _ _. specs.one_r }; | methods/bad_sum/lib.rt | impl Method for SspRk2 {

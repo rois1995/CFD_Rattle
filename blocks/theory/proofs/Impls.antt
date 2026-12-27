@@ -1,0 +1,63 @@
+-- The theorems as laws of every scheme.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+use native.Nat as Nat
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use ◌*◌
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.crate.declarations {𝓁} use Boundary-Members, Flux-Members, Keeps-Members, Mesh-Members, Method-Members
+from Rattle.blocks_interfaces.specs.Exact.Sum use total_same
+from Rattle.blocks_theory.specs use
+    AllAre, AllIn, Closed, Same, State, WholeStep, amount, area_of, left_by, less, not_negative, ℕ, ℝ
+from Rattle.blocks_theory.specs.Exact.Method use left_zero, method_balance, method_constant, method_stays
+from Rattle.blocks_theory.types use Parts
+
+mod _ (C D : ℕ) (F G E T : Type 0) (F-Flux : Flux-Members F C D) (G-Mesh : Mesh-Members G D)
+    (E-Boundary : Boundary-Members E C D) (E-Keeps : Keeps-Members E C D F E-Boundary F-Flux) (T-Method : Method-Members T) where
+  abbrev Valid : Parts F G E T → Type 0
+  Valid it = F-Flux.valid it.flux × G-Mesh.valid it.mesh
+
+  abbrev Out : Parts F G E T → ℕ → State → State
+  Out it f u = E-Boundary.outside it.edge (area_of (G-Mesh.shape it.mesh) f) u
+
+  abbrev Step : Parts F G E T → ℝ → (u v : ℕ → State) → Type 1
+  Step it dt u v =
+      WholeStep (F-Flux.face it.flux) (F-Flux.rate it.flux) (G-Mesh.shape it.mesh) (Out it) dt
+        (T-Method.more it.method) (T-Method.old it.method) (T-Method.new it.method) u v
+
+  pub impl-ExactScheme-C-D-for-Parts-F-G-E-T-stays : (it : Parts F G E T) (dt : ℝ) (u v : ℕ → State)
+      → Valid it → not_negative dt → Step it dt u v → AllIn (F-Flux.safe it.flux) (G-Mesh.shape it.mesh) u
+      → AllIn (F-Flux.safe it.flux) (G-Mesh.shape it.mesh) v
+  impl-ExactScheme-C-D-for-Parts-F-G-E-T-stays it dt u v ok dt0 step start c inside =
+      subst (F-Flux.safe it.flux) (sym (step.last c inside))
+        (method_stays (F-Flux.model it.flux ok.0) (F-Flux.transfer it.flux ok.0) (G-Mesh.shape it.mesh) (G-Mesh.mesh it.mesh ok.1) (Out it) dt
+          (T-Method.more it.method) (T-Method.old it.method) (T-Method.new it.method) (T-Method.time it.method) u step.g0 step.r0 step.w step.g step.e step.r step.stages
+          (E-Keeps.in_K it.edge it.flux (area_of (G-Mesh.shape it.mesh))) dt0 start (T-Method.more it.method) omega c inside)
+
+  pub impl-ExactScheme-C-D-for-Parts-F-G-E-T-balance : (it : Parts F G E T) (dt : ℝ) (u v : ℕ → State) (step : Step it dt u v) (k : ℕ)
+      → Valid it → amount (G-Mesh.shape it.mesh) v k
+        ≡ less (amount (G-Mesh.shape it.mesh) u k) (left_by (G-Mesh.shape it.mesh) dt (T-Method.new it.method) step.g0 step.g k (T-Method.more it.method))
+  impl-ExactScheme-C-D-for-Parts-F-G-E-T-balance it dt u v step k ok =
+      total_same _ _ _ (λ c inside. ap (λ z. (G-Mesh.shape it.mesh).measure c * z k) (step.last c inside))
+      ∙ method_balance (F-Flux.model it.flux ok.0) (F-Flux.transfer it.flux ok.0) (G-Mesh.shape it.mesh) (G-Mesh.mesh it.mesh ok.1) (Out it) dt
+          (T-Method.more it.method) (T-Method.old it.method) (T-Method.new it.method) (T-Method.time it.method) u step.g0 step.r0 step.w step.g step.e step.r step.stages
+          (G-Mesh.count it.mesh ok.1) k (T-Method.more it.method) omega
+
+  pub impl-ExactScheme-C-D-for-Parts-F-G-E-T-kept : (it : Parts F G E T) (dt : ℝ) (u v : ℕ → State) (k : ℕ)
+      → Valid it → Step it dt u v → Closed (G-Mesh.shape it.mesh)
+      → amount (G-Mesh.shape it.mesh) v k ≡ amount (G-Mesh.shape it.mesh) u k
+  impl-ExactScheme-C-D-for-Parts-F-G-E-T-kept it dt u v k ok step ring =
+      impl-ExactScheme-C-D-for-Parts-F-G-E-T-balance it dt u v step k ok
+      ∙ ap (less (amount (G-Mesh.shape it.mesh) u k)) (left_zero (G-Mesh.shape it.mesh) ring dt _ _ _ k _)
+      ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+  pub impl-ExactScheme-C-D-for-Parts-F-G-E-T-steady : (it : Parts F G E T) (dt : ℝ) (u v : ℕ → State) (q : State)
+      → Valid it → Step it dt u v → F-Flux.safe it.flux q → AllAre (G-Mesh.shape it.mesh) u q
+      → Same (G-Mesh.shape it.mesh) (Out it) q → AllAre (G-Mesh.shape it.mesh) v q
+  impl-ExactScheme-C-D-for-Parts-F-G-E-T-steady it dt u v q ok step hq all out c inside =
+      step.last c inside
+      ∙ method_constant (F-Flux.model it.flux ok.0) (F-Flux.transfer it.flux ok.0) (G-Mesh.shape it.mesh) (G-Mesh.mesh it.mesh ok.1) (Out it) dt
+          (T-Method.more it.method) (T-Method.old it.method) (T-Method.new it.method) (T-Method.time it.method) u step.g0 step.r0 step.w step.g step.e step.r step.stages
+          q hq all out (T-Method.more it.method) omega c inside

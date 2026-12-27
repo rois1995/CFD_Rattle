@@ -1,0 +1,39 @@
+-- The weights of the methods, exact and in f64.
+from Prim.Native.Nat use suc, zero
+from RattleFloats.Ieee use binary64
+use RattleIeee.Bits as Bits
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use rat, 𝟘, 𝟙
+from reals.Rational.Rat use ◌//◌
+pub from Rattle.blocks1d_core.specs use half_f, zero_f
+pub from Rattle.blocks_interfaces.specs use Float, TimeContract, WeightNear, ℕ, ℝ
+
+abbrev pub none_r : ℝ
+none_r = 𝟘
+
+abbrev pub one_r : ℝ
+one_r = 𝟙
+
+abbrev pub half_r : ℝ
+half_r = rat (1 // 2)
+
+abbrev pub one_f : Float
+one_f = Bits.of_bits binary64 4607182418800017408
+
+-- SSP-RK3: 3/4 and 1/4, then 1/3 and 2/3
+unfoldable pub old3 : ℕ → ℝ
+old3 zero = rat (3 // 4)
+old3 (suc s) = rat (1 // 3)
+
+unfoldable pub new3 : ℕ → ℝ
+new3 zero = rat (1 // 4)
+new3 (suc s) = rat (2 // 3)
+
+-- In f64: 3/4 and 1/4, then the numbers nearest to 1/3 and 2/3
+unfoldable pub old3_ieee : ℕ → Float
+old3_ieee zero = Bits.of_bits binary64 4604930618986332160
+old3_ieee (suc s) = Bits.of_bits binary64 4599676419421066581
+
+unfoldable pub new3_ieee : ℕ → Float
+new3_ieee zero = Bits.of_bits binary64 4598175219545276416
+new3_ieee (suc s) = Bits.of_bits binary64 4604180019048437077

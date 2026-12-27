@@ -50,7 +50,7 @@ A folder appears when its milestone needs it. No model and no flux is written in
 | `MeshContract.positive` | followed (`R1-2`) | The measure of each cell is positive. |
 | `MeshContract.closed` | followed (`R1-2`) | The oriented areas of the sides of a cell add to zero. The sum goes over the numbers of the sides of the cell, not over a `Finset` chosen with a classical axiom. A second law, `SidesCount`, says that a sum over this list is the owner/neighbour sum over all faces. One thing is narrower than in `CFD_Lean`: every cell of a mesh has the same number of sides. |
 | `BoundaryContract.inK` | followed (`R1-2`) | If the inner value is in `K`, the outer value is in `K`. Time and tag are arguments only if a boundary needs them. |
-| `TimeContract.convexBlends` | followed (`R1-3`) | Each blend has weights `a, b >= 0` with `a + b = 1`. |
+| `TimeContract.convexBlends` | changed (`R1-3`) | Each blend has weights `a, b >= 0` with `a + b = 1`, as in `CFD_Lean`. Narrower: a stage mixes only the first state `u` with the Euler step of the stage before, with one `dt`; the tableau of `CFD_Lean` mixes any two earlier stages. Forward Euler, SSP-RK2 and SSP-RK3 have this form. |
 | `ReconstructionContract.weights_nonneg`, `weights_sum`, `mean`, `samples_mem` | followed (`R1-5`) | The samples of a cell have weights that add to 1, their mean is the cell, each one is in `K`. |
 | `ReconstructionContract.selected` | followed (`R1-5`) | The value at a face is one of the samples. |
 | `ReconstructionContract.count_pos`, `multipliers_nonneg` | left out | They are for more than one point on a face. Here each face has one point with weight 1. |
@@ -128,3 +128,5 @@ Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - w
 - **Two forms of the theorem.** `step_stays` uses the law of the flux. `step_part` asks only for facts about the faces of one step, and it tells how much of the old cell stays (`keep`). `R1-4` needs the second form: there the speed of a face is the `f64` speed.
 - **The theorems are laws of a trait** (`ExactScheme` in `blocks/theory`), with one `impl` for all blocks. A new model, flux, mesh, boundary or method gets them with no new proof.
 - **`Method` has two kinds of weights:** the exact ones, with the law `TimeContract`, and the `f64` ones, with the law `near`. They differ for SSP-RK3 (`1/3`, `2/3`).
+- **The old `Method` is not used:** the methods are written again in `blocks/methods`, with exact weights. The weights of SSP-RK2 and SSP-RK3 have the same bits.
+- **`CflRule` and `Adaptive`** (the step size of a run) come with the time loop, in `R1-7`, not in `R1-3`.
