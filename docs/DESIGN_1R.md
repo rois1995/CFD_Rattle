@@ -179,7 +179,7 @@ From this law, `hll_contract` gives the law of a flux (`FluxContract`) with the 
 |---|---|
 | `weights_nonneg`, `weights_sum` | changed: the weight of each state is fixed. With one pair it is `1/2`. With more pairs, pair `d` has the part `part c d` of the measure, and each of its two states has half of it; the parts add up to the measure (`parts`). |
 | `mean` | followed, and true by construction: `(u + s) + (u - s) = 2 u` for every limiter |
-| `samples_mem` | followed (`in_K` of `SecondStep`). For limits on one component it is a theorem (`between`). `K` of Burgers is a pair of limits on component 0, so for Burgers `between` gives it. For the gas it is the run-time test of the states at the faces (`fluxes`, `R1-2`) |
+| `samples_mem` | followed (`in_K` of `SecondStep`). For limits on one component it is a theorem (`between`). `K` of Burgers is a pair of limits on component 0, so for Burgers `between` gives it. For the gas it is not proved: `fluxes` (`R1-2`) has a run-time test of the `f64` states at the faces; no link to the exact states is proved |
 | `selected` | followed: it is the lemma `sides_are` (`theory/specs/Exact/Second.antt`); the states at a face are those of its two cells, on the correct side |
 | `count_pos`, `multipliers_nonneg` | left out: each face has one point with the weight 1 |
 | `auxiliary_nonneg`, `same_multiplier` | changed: there is one transfer inside the cell for each pair, through the area of the pair, with the same flux as at the faces |
