@@ -71,7 +71,7 @@ Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - w
 
 - `K` is about exact states. A cell of `f64` numbers is also an exact state (each `f64` number is a rational), so "the new `f64` cell is in `K`" has a meaning.
 - Before the step, a stricter test asks for room: `dt * sum rate_j <= (1 - θ) m`. Then `new exact = θ u + (part in the cone)`, so the new exact cell keeps a part `θ` of the room of `u`.
-- The rounding error of the step has a bound (`NearFlux` of `P1-7`). If the room is larger than the bound, the `f64` cell is in `K`. The formula of the margin goes into the record of `R1-4`.
+- The rounding error of the step has a bound (`NearFlux` of `P1-7`). If the room is larger than the bound, the `f64` cell is in `K`. The formula of the margin is in section 11.
 
 ## 6. Each Old Piece -> the New Piece
 
@@ -130,3 +130,33 @@ Proof in one line: `m * new = (m - dt * sum rate_j) * u + dt * sum (rate_j u - w
 - **`Method` has two kinds of weights:** the exact ones, with the law `TimeContract`, and the `f64` ones, with the law `near`. They differ for SSP-RK3 (`1/3`, `2/3`).
 - **The old `Method` is not used:** the methods are written again in `blocks/methods`, with exact weights. The weights of SSP-RK2 and SSP-RK3 have the same bits.
 - **`CflRule` and `Adaptive`** (the step size of a run) come with the time loop, in `R1-7`, not in `R1-3`.
+
+## 11. What `R1-4` Fixes of This Plan
+
+**The way from exact to `f64`, in four lines.**
+1. The `f64` flux of a face is near an exact flux `x` that uses the `f64` speed, made a little larger (`near_face`). This `x` also has the owner and the neighbour law of the flux contract. So `x` is a good flux for the theorem of section 4.
+2. The test before the step asks: `dt >= 0`; for each cell `dt * (sum of the speeds of its sides) <= limit * m`; and `dt * (sum of the sizes of its areas) <= 3.9999999 * m`.
+3. If the test passes, `step_part` gives: exact new cell `= keep * u + y`, with `y` in the cone of `1 - keep`.
+4. The `f64` new cell is near the exact new cell: the distance is at most the **margin**. The model proves that its room covers the margin (`Lands`).
+
+**The margin**, for each component, with the numbers `size` (largest value of a cell), `ratio` (largest flux over speed), `error` (error of the flux for area 1) of the flux:
+
+`slip = 4 * error * (1 + 2^-20) + (size + ratio) * 2^-46`
+
+- `4` is the largest `dt * (sum of the areas) / m` that the test lets pass. The first part is the error of the fluxes. The second part is the rounding of the sum, of the product with `dt`, of the division and of the last subtraction.
+- For Rusanov: `size` is that of the model, `ratio = ratio_model + size_model`, `error = error_model * (1 + 2^-20)`. The `error` of a model is the constant of `P1-7` times `1 + 2^-20` (room for the product with the area); the table gives the constant.
+
+| | `size` | `ratio` of Rusanov | constant of the error | margin (about) | room |
+|---|---|---|---|---|---|
+| Burgers | `1024` | `1536` | `2^-32` | `9.7e-10` | the goal set is `[low - 2^-28, high + 2^-28]`; `2^-28` is about `3.7e-9` |
+| gas, density | `16` | `33` | `0` | `7.0e-13` | the new cell keeps half of the old one, and the density of the old one is at least `1/16` |
+| gas, momentum | `64` | `642` | `2^-35` | `1.3e-10` | the same, with the old pressure at least `2^-10` |
+| gas, energy | `1024` | `18433` | `2^-26` | `6.0e-8` | the same |
+
+**The part `keep`.** Burgers: `0`; its goal set is a little larger than `K`. Gas: `1/2`; its goal set is `K` itself. The price: with `keep = 1/2` the gas takes at most half of the step that the exact theorem allows. With `n` equal sides, this is `dt / dx * speed <= 1/2`.
+
+**What is used again from `P1-6` and `P1-7`:** the bounds of the number formulas (`gas_near`, `burgers_near` in `blocks1d/bounds`) and the constants of the table (`gas_size`, `gas_ratio`, `gas_error`, `burgers_size`, `burgers_ratio`, `burgers_error`). Some lemmas on the wave speed of the gas are private there; `models/gas/specs/Lemmas/Wave.antt` holds a copy. **What is new:** the law of Rusanov for every model (`P1-7` had it for each lane block), the step on every mesh, the test before the step, the landing in `K`. The bounds of the step in `P1-6` and `P1-7` are only for equal cells on a line; they are not used.
+
+**`CFD_Lean`.** Its contracts are about exact numbers. For rounding it has `CFDLean/Exec/FV/Contracts/APriori.lean`: bounds for one kernel (periodic Burgers, first order, forward Euler), computed step after step in its executed order. This is left out: here the bound must hold for every flux and mesh, so it is a law of the block (`NearModel`, `NearFlux`, `NearMesh`).
+
+**New traits in `blocks/interfaces`:** `NearModel`, `NearFlux`, `NearMesh`, and `FirstOrder` (the states at a face are the two cells). A block without them still works in the solver; it only does not get the theorem on `f64` numbers.
