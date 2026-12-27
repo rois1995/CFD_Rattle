@@ -415,3 +415,44 @@ pub trait Slope {
 pub trait Limited: Slope {
     ghost law: { (self : Self) → specs.SlopeContract (Self-Slope.shift self) };
 }
+
+/// The size of one step and the time after it; only valid if `ok`.
+#[derive(Clone, Copy)]
+pub struct Plan {
+    pub ok: bool,
+    pub dt: f64,
+    pub t: f64,
+}
+
+/// One number for all speeds of the faces: the step size is a length over this number.
+pub trait Pace<const D: usize, G: Mesh<D>> {
+    ghost pace_ieee: { Self → G → (speeds : specs.List specs.Float) → specs.Float };
+
+    fn pace(&self, mesh: &G, s: &[f64]) -> f64
+        requires {
+            G-Mesh.valid mesh.now × (length s.now ≡ specs.faces_of (G-Mesh.shape mesh.now)) × specs.AllSize (2 ^ 42) (length s.now) s.now
+        }
+        ensures { result ≡ pace_ieee self.now mesh.now s.now };
+}
+
+/// Chooses the size of each step, from the time and the speeds of the faces, and says when the run ends.
+pub trait Clock<const D: usize, G: Mesh<D>> {
+    ghost before_end: { Self → specs.Float → specs.Bool };
+    ghost dt_ieee: { Self → G → (speeds : specs.List specs.Float) → (t : specs.Float) → specs.Float };
+    ghost time_ieee: { Self → G → (speeds : specs.List specs.Float) → (t : specs.Float) → specs.Float };
+
+    fn running(&self, t: f64) -> bool
+        requires { specs.Size 1024 t }
+        ensures { result ≡ before_end self.now t };
+
+    fn plan(&self, mesh: &G, s: &[f64], t: f64) -> Plan
+        requires {
+            G-Mesh.valid mesh.now × (length s.now ≡ specs.faces_of (G-Mesh.shape mesh.now)) × specs.AllSize (2 ^ 42) (length s.now) s.now
+              × specs.Size 1024 t
+        }
+        ensures {
+            result.ok ≡ specs.true
+              → specs.Size 1024 result.t × specs.Size 1024 result.dt
+                × (result.dt ≡ dt_ieee self.now mesh.now s.now t) × (result.t ≡ time_ieee self.now mesh.now s.now t)
+        };
+}

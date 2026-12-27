@@ -1,0 +1,112 @@
+-- The formulas of a whole scheme on a line, written out for Burgers and for the gas. The programs use them in their contracts.
+from Prim.Native.Nat use suc, zero
+from RattleFloats.Ieee use binary64
+use RattleIeee.Bits as Bits
+from std.Bool use Bool, false, true
+from std.Option use Option
+from Rattle.blocks1d_core.specs use less_ieee
+from Rattle.blocks1d_hll.specs use hll_ieee, hll_speed, left_end, right_end
+from Rattle.blocks1d_scheme.specs use half_f, half_slope
+from Rattle.blocks1d_unlimited.specs use adaptive_dt, adaptive_time, free_slope
+from Rattle.blocks_burgers.specs use Between, InBox, line_flux as burgers_line, line_wave as burgers_speed
+from Rattle.blocks_clocks.specs use fastest
+from Rattle.blocks_gas.specs use Gas1, gas_good, line_fast, line_flux, line_slow, line_wave
+from Rattle.blocks_interfaces.specs use Float, List, Shape, add_ieee, at, larger_ieee, other_cell, real, row, rusanov_ieee, zero_f, ℕ
+from Rattle.blocks_line.specs use line, line_ahead, line_area, one_f
+from Rattle.blocks_march.specs use Cells, InK, Rules, Runs, rules_of
+from Rattle.blocks_methods.specs use new3_ieee, old3_ieee
+from Rattle.blocks_reconstructions.specs use left_ieee, right_ieee
+from std.Path use ◌≡◌
+
+abbrev pub num : ℕ → Float
+num n = Bits.of_bits binary64 n
+
+-- The states at the faces: outside is the nearest cell
+abbrev pub Side : Type 0
+Side = Cells → ℕ → List Float
+
+abbrev pub sloped_left : (c : ℕ) (shift : (back fwd a b c : Float) → Float) (back fwd : ℕ → Float) (n : ℕ) (s : Shape) → Side
+sloped_left c shift back fwd n s = left_ieee c shift (λ i _. back i) (λ i _. fwd i) (λ _ u. u) (line_area n) s (λ _. 0) (line_ahead n)
+
+abbrev pub sloped_right : (c : ℕ) (shift : (back fwd a b c : Float) → Float) (back fwd : ℕ → Float) (n : ℕ) (s : Shape) → Side
+sloped_right c shift back fwd n s = right_ieee c shift (λ i _. back i) (λ i _. fwd i) (λ _ u. u) (line_area n) s (λ _. 0) (line_ahead n)
+
+abbrev pub flat_left : Shape → Side
+flat_left s u f = row u (s.owner f)
+
+abbrev pub flat_right : Shape → Side
+flat_right s u f = other_cell (row u (s.owner f)) u (s.neighbor f)
+
+-- A time rule: before the end, the step size, the new time
+pub record Timing : Type 0 where
+  pub before : Float → Bool
+  pub dt : (speeds : List Float) → (t : Float) → Float
+  pub time : (speeds : List Float) → (t : Float) → Float
+
+abbrev pub fixed : (dt stop : Float) → Timing
+fixed dt stop = record { before = λ t. less_ieee t stop; dt = λ _ _. dt; time = λ _ t. add_ieee t dt; }
+
+abbrev pub cfl : (faces : ℕ) (length number stop : Float) → Timing
+cfl faces length number stop = record {
+  before = λ t. less_ieee t stop;
+  dt = λ s t. adaptive_dt length number stop t (fastest s faces);
+  time = λ s t. adaptive_time length number stop t (fastest s faces);
+}
+
+-- The weights of the stages after the first one
+pub record Weights : Type 0 where
+  pub more : ℕ
+  pub old : ℕ → Float
+  pub new : ℕ → Float
+
+abbrev pub euler : Weights
+euler = record { more = 0; old = λ _. zero_f; new = λ _. one_f; }
+
+abbrev pub ssp2 : Weights
+ssp2 = record { more = 1; old = λ _. half_f; new = λ _. half_f; }
+
+abbrev pub ssp3 : Weights
+ssp3 = record { more = 2; old = λ s. old3_ieee s; new = λ s. new3_ieee s; }
+
+-- Burgers with the flux of Rusanov. K is the interval from -2 to 2.
+abbrev pub low_f : Float
+low_f = num 13835058055282163712
+
+abbrev pub high_f : Float
+high_f = num 4611686018427387904
+
+abbrev pub burgers_rules : (s : Shape) (area : ℕ → List Float) (left right : Side) (new_cell : (dt : Float) → (cell : ℕ) → (u out : Float) → Float)
+    (w : Weights) (t : Timing) → Rules
+burgers_rules s area left right new_cell w t =
+    rules_of 1 s (λ u. InBox low_f high_f u) (λ u. Between (real low_f) (real high_f) u)
+      (λ a l r k. rusanov_ieee (larger_ieee (burgers_speed a l) (burgers_speed a r)) (burgers_line a l) (burgers_line a r) (at l k) (at r k))
+      (λ a l r. larger_ieee (burgers_speed a l) (burgers_speed a r))
+      area left right new_cell w.more w.old w.new t.before t.dt t.time
+
+-- The gas: K is positive density and positive pressure (`Gas1`)
+abbrev pub gas_rusanov : (gamma : Float) (s : Shape) (area : ℕ → List Float) (left right : Side)
+    (new_cell : (dt : Float) → (cell : ℕ) → (u out : Float) → Float) (w : Weights) (t : Timing) → Rules
+gas_rusanov gamma s area left right new_cell w t =
+    rules_of 3 s (λ u. gas_good gamma u) (λ u. Gas1 u)
+      (λ a l r k. rusanov_ieee (larger_ieee (line_wave gamma a l) (line_wave gamma a r)) (line_flux gamma a l k) (line_flux gamma a r k) (at l k) (at r k))
+      (λ a l r. larger_ieee (line_wave gamma a l) (line_wave gamma a r))
+      area left right new_cell w.more w.old w.new t.before t.dt t.time
+
+abbrev pub gas_left : (gamma : Float) (a l r : List Float) → Float
+gas_left gamma a l r = left_end (line_slow gamma a l) (line_slow gamma a r)
+
+abbrev pub gas_right : (gamma : Float) (a l r : List Float) → Float
+gas_right gamma a l r = right_end (line_fast gamma a l) (line_fast gamma a r)
+
+abbrev pub gas_hll : (gamma : Float) (s : Shape) (area : ℕ → List Float) (left right : Side)
+    (new_cell : (dt : Float) → (cell : ℕ) → (u out : Float) → Float) (w : Weights) (t : Timing) → Rules
+gas_hll gamma s area left right new_cell w t =
+    rules_of 3 s (λ u. gas_good gamma u) (λ u. Gas1 u)
+      (λ a l r k. hll_ieee (gas_left gamma a l r) (gas_right gamma a l r) (line_flux gamma a l k) (line_flux gamma a r k) (at l k) (at r k))
+      (λ a l r. hll_speed (gas_left gamma a l r) (gas_right gamma a l r))
+      area left right new_cell w.more w.old w.new t.before t.dt t.time
+
+-- `steps` steps lead from the cells `start` at t = 0 to the cells `end` at the time `time`, which is not before the end of the run.
+-- Every state before `end`, every state of a stage and `end` itself are in K.
+abbrev pub Reaches : (r : Rules) (steps : ℕ) (time : Float) (start end : Cells) → Type 0
+Reaches r steps time start end = Runs r steps zero_f start time end × InK r end × (r.before_end time ≡ false)

@@ -1,0 +1,47 @@
+-- What exit code 0 of the four cases of Burgers means.
+from Rattle.blocks1d_unlimited.specs use cells, free_slope
+from Rattle.blocks_cases.specs use initial_200, initial_27, last_fixed, last_minmod, last_time, last_unlimited
+from Rattle.blocks_cases.specs.Rules use Reaches, burgers_rules, fixed, num, sloped_left, sloped_right, ssp3
+from Rattle.blocks_interfaces.specs use Float, List, ℕ
+from Rattle.blocks_line.specs use line, line_area, one_f, spaced_ieee
+from Rattle.blocks1d_scheme.specs use half_slope
+from Rattle.blocks_march.specs use Rules
+from std.Bool use true
+
+-- A ring of n cells of width dx, SSP-RK3, steps of size dt until the time is not below `stop`
+abbrev pub rules : (slope : (back fwd a b c : Float) → Float) (n : ℕ) (dx dt stop : Float) → Rules
+rules slope n dx dt stop =
+    let s = line n true (λ _. dx) in
+    burgers_rules s (line_area n) (sloped_left 1 slope (λ _. one_f) (λ _. one_f) n s) (sloped_right 1 slope (λ _. one_f) (λ _. one_f) n s)
+      (λ h _ u out. spaced_ieee dx h u out) ssp3 (fixed dt stop)
+
+-- `steps` steps from the cells `start` at t = 0 to the cells `end` at the time `time`. Every state is in K.
+abbrev pub CaseRun : (slope : (back fwd a b c : Float) → Float) (n : ℕ) (dx dt stop : Float) (steps : ℕ) (time : Float) (start end : List Float) → Type 0
+CaseRun slope n dx dt stop steps time start end = Reaches (rules slope n dx dt stop) steps time (cells start) (cells end)
+
+-- burgers-sine-minmod: dx 1/27, dt 0.0029663086461281744, 13 steps
+abbrev pub MinmodRun : Type 0
+MinmodRun =
+    CaseRun half_slope 27 (num 4585498420594159464) (num 4568986264581157236) (num 4585718192705355821) 13 (num 4585718192705355821)
+      initial_27 last_minmod
+
+-- burgers-sine-unlimited: dx 1/27, dt 0.0029384615384615382, 13 steps to 0.0382
+abbrev pub UnlimitedRun : Type 0
+UnlimitedRun =
+    CaseRun free_slope 27 (num 4585498420594159464) (num 4568922053522617302) (num 4585666021220292126) 13 (num 4585666021220292126)
+      initial_27 last_unlimited
+
+-- burgers-sine-unlimited-fixed: dx 1/200, dt 0.00039996711687371664, 200 steps
+abbrev pub FixedRun : Type 0
+FixedRun =
+    CaseRun free_slope 200 (num 4572414629676717179) (num 4556013714687069888) (num 4590428554290406308) 200 (num 4590428554290406308)
+      initial_200 last_fixed
+
+-- burgers-sine-unlimited-time: dx 1/200, dt 0.0003980099502487562, 201 steps, the first time that is not before 0.08
+abbrev pub TimeRun : Type 0
+TimeRun =
+    CaseRun free_slope 200 (num 4572414629676717179) (num 4555977611335229637) (num 4590429028186199163) 201 (num 4590429028186199189)
+      initial_200 last_time
+
+abbrev pub FourRuns : Type 0
+FourRuns = MinmodRun × UnlimitedRun × FixedRun × TimeRun

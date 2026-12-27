@@ -1,0 +1,9 @@
+#![targets("x86_64-linux")]
+
+use blocks_turns::time_200;
+
+/// The number is that of blocks1d/lanes_whole_turns, which was computed outside Rattle (numpy).
+#[total]
+fn main() -> u8 {
+    if time_200::<1, f64>(400) == 13398187933042939088 { 0 } else { 1 }
+}

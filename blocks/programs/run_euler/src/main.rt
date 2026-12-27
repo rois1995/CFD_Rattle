@@ -1,0 +1,63 @@
+//! A whole program on the new solver: the reference case of `E1-6`. The gas with gamma = 2, flux of Rusanov, first order, a ring of
+//! 80 equal cells, forward Euler, a CFL time step, 4 lanes.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+
+use blocks1d_euler::{cells, initial_e, initial_m, initial_r, reference_e, reference_m, reference_r, same_col};
+use blocks1d_unlimited::same_f64;
+use blocks_boundaries::{Constant, Outflow};
+use blocks_clocks::{Cfl, FaceSpeeds};
+use blocks_gas::GasLine;
+use blocks_line::{Equal, Line};
+use blocks_march::{March, go};
+use blocks_methods::ForwardEuler;
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+
+/// The run to t = 0.125 from the cells u. `true` only if it takes 95 steps.
+#[total]
+pub fn gas_ok(u: &mut [[f64; 3]; 80]) -> bool
+    ensures { result ≡ true → specs.GasRun u.old u.new }
+{
+    let scheme = Scheme {
+        flux: Rusanov { model: GasLine { gamma: 2.0 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Line { n: 80, ring: true, sizes: Equal { width: 0.0125 } },
+    };
+    let clock = Cfl { pace: FaceSpeeds {}, length: 0.0125, cfl: 0.4, end: 0.125 };
+    let done = go::<3, 1, 4, Simd<f64, 4>, Rusanov<GasLine>, Constant<Outflow>, Line<Equal>, ForwardEuler, Cfl<FaceSpeeds>>(
+        &March { scheme, method: ForwardEuler {}, clock }, 0.0, u, 200,
+    );
+    if !done.ok {
+        return false;
+    }
+    if done.steps != 95 {
+        return false;
+    }
+    same_f64(done.t, 0.125)
+}
+
+/// 0: 95 steps lead from the initial table to the reference table at t = 0.125, and every state has positive density and pressure.
+/// 1: a state or a step size left the domain, or the steps or the end time differ. 2: the end is not the reference table.
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.GoodRun }
+{
+    let mut u = cells(&initial_r(), &initial_m(), &initial_e());
+    if !gas_ok(&mut u) {
+        return 1;
+    }
+    if !same_col(&u, 0, &reference_r()) {
+        return 2;
+    }
+    if !same_col(&u, 1, &reference_m()) {
+        return 2;
+    }
+    if !same_col(&u, 2, &reference_e()) {
+        return 2;
+    }
+    0
+}

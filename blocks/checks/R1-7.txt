@@ -1,0 +1,862 @@
+# R1-7: texts, programs and negative tests. Read by scripts/blocks_check.sh.
+
+@@ interfaces/specs/Blocks.antt | AllSize
+abbrev pub AllSize : (m n : ℕ) → List Float → Type 0
+AllSize m n xs = (i : ℕ) → i <ℕ n → Size m (at xs i)
+
+@@ interfaces/src/lib.rt | pub struct Plan
+pub struct Plan {
+    pub ok: bool,
+    pub dt: f64,
+    pub t: f64,
+}
+
+@@ interfaces/src/lib.rt | pub trait Pace
+pub trait Pace<const D: usize, G: Mesh<D>> {
+    ghost pace_ieee: { Self → G → (speeds : specs.List specs.Float) → specs.Float };
+
+    fn pace(&self, mesh: &G, s: &[f64]) -> f64
+        requires {
+            G-Mesh.valid mesh.now × (length s.now ≡ specs.faces_of (G-Mesh.shape mesh.now)) × specs.AllSize (2 ^ 42) (length s.now) s.now
+        }
+        ensures { result ≡ pace_ieee self.now mesh.now s.now };
+}
+
+@@ interfaces/src/lib.rt | pub trait Clock
+pub trait Clock<const D: usize, G: Mesh<D>> {
+    ghost before_end: { Self → specs.Float → specs.Bool };
+    ghost dt_ieee: { Self → G → (speeds : specs.List specs.Float) → (t : specs.Float) → specs.Float };
+    ghost time_ieee: { Self → G → (speeds : specs.List specs.Float) → (t : specs.Float) → specs.Float };
+
+    fn running(&self, t: f64) -> bool
+        requires { specs.Size 1024 t }
+        ensures { result ≡ before_end self.now t };
+
+    fn plan(&self, mesh: &G, s: &[f64], t: f64) -> Plan
+        requires {
+            G-Mesh.valid mesh.now × (length s.now ≡ specs.faces_of (G-Mesh.shape mesh.now)) × specs.AllSize (2 ^ 42) (length s.now) s.now
+              × specs.Size 1024 t
+        }
+        ensures {
+            result.ok ≡ specs.true
+              → specs.Size 1024 result.t × specs.Size 1024 result.dt
+                × (result.dt ≡ dt_ieee self.now mesh.now s.now t) × (result.t ≡ time_ieee self.now mesh.now s.now t)
+        };
+}
+
+@@ reconstructions/specs/Exact.antt | free_shift
+abbrev pub free_shift : (back fwd a b c : ℝ) → ℝ
+free_shift back fwd a b c = (back * (b - a) + fwd * (c - b)) * half * half
+
+@@ reconstructions/src/lib.rt | pub struct Unlimited
+pub struct Unlimited {}
+
+@@ reconstructions/src/lib.rt | impl Slope for Unlimited
+impl Slope for Unlimited {
+    ghost shift = { λ _ back fwd a b c. specs.free_shift back fwd a b c };
+    ghost shift_ieee = { λ _ back fwd a b c. specs.free_slope back fwd a b c };
+
+    #[total]
+    fn shift(&self, back: f64, fwd: f64, a: f64, b: f64, c: f64) -> f64 {
+        (back * (b - a) + fwd * (c - b)) * 0.5 * 0.5
+    }
+}
+
+@@ clocks/specs/Lib.antt | fastest
+unfoldable pub fastest : (s : List Float) → (n : ℕ) → Float
+fastest s zero = zero_f
+fastest s (suc n) = cond (less_ieee (fastest s n) (at s n)) (at s n) (fastest s n)
+
+@@ clocks/src/lib.rt | pub struct Fixed
+pub struct Fixed {
+    pub dt: f64,
+    pub end: f64,
+}
+
+@@ clocks/src/lib.rt | impl<const D: usize, G: Mesh<D>> Clock<D, G> for Fixed
+impl<const D: usize, G: Mesh<D>> Clock<D, G> for Fixed {
+    ghost before_end = { λ it t. specs.less_ieee t it.end };
+    ghost dt_ieee = { λ it _ _ _. it.dt };
+    ghost time_ieee = { λ it _ _ t. specs.add_ieee t it.dt };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        t < self.end
+    }
+
+    #[total]
+    fn plan(&self, mesh: &G, s: &[f64], t: f64) -> Plan {
+        let p = FixedStep { lam: self.dt, dt: self.dt, end: self.end }.plan(t, 0.0);
+        Plan { ok: p.ok, dt: p.k, t: p.t }
+    }
+}
+
+@@ clocks/src/lib.rt | pub struct FaceSpeeds
+pub struct FaceSpeeds {}
+
+@@ clocks/src/lib.rt | impl<const D: usize, G: Mesh<D>> Pace<D, G> for FaceSpeeds
+impl<const D: usize, G: Mesh<D>> Pace<D, G> for FaceSpeeds {
+    ghost pace_ieee = { λ _ mesh s. specs.fastest s (specs.faces_of (G-Mesh.shape mesh)) };
+
+    #[total]
+    fn pace(&self, mesh: &G, s: &[f64]) -> f64 {
+        let mut most = 0.0;
+        for f in 0..s.len() {
+            if most < s[f] {
+                most = s[f];
+            }
+        }
+        most
+    }
+}
+
+@@ clocks/src/lib.rt | pub struct Cfl
+pub struct Cfl<P> {
+    pub pace: P,
+    pub length: f64,
+    pub cfl: f64,
+    pub end: f64,
+}
+
+@@ clocks/src/lib.rt | impl<const D: usize, G: Mesh<D>, P: Pace<D, G>> Clock<D, G> for Cfl
+impl<const D: usize, G: Mesh<D>, P: Pace<D, G>> Clock<D, G> for Cfl<P> {
+    ghost before_end = { λ it t. specs.less_ieee t it.end };
+    ghost dt_ieee = { λ it mesh s t. specs.adaptive_dt it.length it.cfl it.end t (P-Pace.pace_ieee it.pace mesh s) };
+    ghost time_ieee = { λ it mesh s t. specs.adaptive_time it.length it.cfl it.end t (P-Pace.pace_ieee it.pace mesh s) };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        t < self.end
+    }
+
+    #[total]
+    fn plan(&self, mesh: &G, s: &[f64], t: f64) -> Plan {
+        let fast = self.pace.pace(mesh, s);
+        if !(0.0 <= fast) {
+            return Plan { ok: false, dt: 0.0, t };
+        }
+        if !(fast <= 4398046511104.0) {
+            return Plan { ok: false, dt: 0.0, t };
+        }
+        let p = Adaptive { least: self.length, cfl: self.cfl, end: self.end }.plan(t, fast);
+        Plan { ok: p.ok, dt: p.k, t: p.t }
+    }
+}
+
+@@ march/specs/Lib.antt | Cells
+abbrev pub Cells : Type 0
+Cells = List (List Float)
+
+@@ march/specs/Lib.antt | Rules
+pub record Rules : Type 1 where
+  pub c : ℕ
+  pub shape : Shape
+  pub good : List Float → Type 0
+  pub safe : State → Type 0
+  pub face : (a l r : List Float) → ℕ → Float
+  pub speed : (a l r : List Float) → Float
+  pub area : ℕ → List Float
+  pub left : Cells → ℕ → List Float
+  pub right : Cells → ℕ → List Float
+  pub new_cell : (dt : Float) → (cell : ℕ) → (u out : Float) → Float
+  pub more : ℕ
+  pub old : ℕ → Float
+  pub new : ℕ → Float
+  pub before_end : Float → Bool
+  pub dt_of : (speeds : List Float) → (t : Float) → Float
+  pub time_of : (speeds : List Float) → (t : Float) → Float
+
+@@ march/specs/Lib.antt | InK
+abbrev pub InK : (r : Rules) (u : Cells) → Type 0
+InK r u = (i : ℕ) → i <ℕ r.shape.cells → r.good (row u i) × r.safe (exact (row u i))
+
+@@ march/specs/Lib.antt | FacesOf
+abbrev pub FacesOf : (r : Rules) (u g : Cells) (s : List Float) → Type 0
+FacesOf r u g s = FacesHold r.c r.shape.faces r.good r.face r.speed r.area (r.left u) (r.right u) g s
+
+@@ march/specs/Lib.antt | EulerIs
+abbrev pub EulerIs : (r : Rules) (dt : Float) (u v : Cells) → Type 0
+EulerIs r dt u v = (g : Cells) × (s : List Float) × FacesOf r u g s × StepIs r.c r.shape (r.new_cell dt) u g v
+
+@@ march/specs/Lib.antt | Stages
+unfoldable pub Stages : (r : Rules) (dt : Float) (m : ℕ) (u w v : Cells) → Type 0
+Stages r dt zero u w v = v ≡ w
+Stages r dt (suc m) u w v =
+    (x : Cells) × (e : Cells) ×
+      Stages r dt m u w x × InK r x × EulerIs r dt x e × MixOf r.c r.shape.cells (r.old m) (r.new m) u e v
+
+@@ march/specs/Lib.antt | StepOf
+abbrev pub StepOf : (r : Rules) (t : Float) (u : Cells) (t' : Float) (v : Cells) → Type 0
+StepOf r t u t' v =
+    (g : Cells) × (s : List Float) × (w : Cells) × FacesOf r u g s × StepIs r.c r.shape (r.new_cell (r.dt_of s t)) u g w
+      × (t' ≡ r.time_of s t) × Stages r (r.dt_of s t) r.more u w v
+
+@@ march/specs/Lib.antt | Runs
+unfoldable pub Runs : (r : Rules) (n : ℕ) (t0 : Float) (u0 : Cells) (t : Float) (u : Cells) → Type 0
+Runs r zero t0 u0 t u = (t ≡ t0) × (u ≡ u0)
+Runs r (suc n) t0 u0 t u =
+    (t' : Float) × (u' : Cells) × Runs r n t0 u0 t' u' × InK r u' × (r.before_end t' ≡ true) × StepOf r t' u' t u
+
+@@ march/specs/Lib.antt | rules_of
+abbrev pub rules_of : (c : ℕ) (shape : Shape) (good : List Float → Type 0) (safe : State → Type 0) (face : (a l r : List Float) → ℕ → Float)
+    (speed : (a l r : List Float) → Float) (area : ℕ → List Float) (left right : Cells → ℕ → List Float)
+    (new_cell : (dt : Float) → (cell : ℕ) → (u out : Float) → Float) (more : ℕ) (old new : ℕ → Float) (before_end : Float → Bool)
+    (dt_of time_of : (speeds : List Float) → (t : Float) → Float) → Rules
+rules_of c shape good safe face speed area left right new_cell more old new before_end dt_of time_of = record {
+  c = c;
+  shape = shape;
+  good = good;
+  safe = safe;
+  face = face;
+  speed = speed;
+  area = area;
+  left = left;
+  right = right;
+  new_cell = new_cell;
+  more = more;
+  old = old;
+  new = new;
+  before_end = before_end;
+  dt_of = dt_of;
+  time_of = time_of;
+}
+
+@@ march/specs/Lemmas.antt | in_k
+pub in_k : (good : List Float → Type 0) (safe : State → Type 0) → ((v : List Float) → good v → safe (exact v))
+    → (n m : ℕ) (u : List (List Float)) → m ≡ n → AllGood n good u → (i : ℕ) → i <ℕ m → good (row u i) × safe (exact (row u i))
+
+@@ march/src/lib.rt | pub struct March
+pub struct March<F, T, G, M, K> {
+    pub scheme: Scheme<F, T, G>,
+    pub method: M,
+    pub clock: K,
+}
+
+@@ march/src/lib.rt | pub struct End
+pub struct End {
+    pub ok: bool,
+    pub steps: u32,
+    pub t: f64,
+}
+
+@@ march/src/lib.rt | pub fn stages<
+pub fn stages<const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V>, T: Traces<C, D, G>, G: Mesh<D>, M: Method, K: Clock<D, G>>(
+    it: &March<F, T, G, M, K>, dt: f64, u: &[[f64; C]], w: &mut [[f64; C]], g: &mut [[f64; C]], s: &mut [f64], e: &mut [[f64; C]],
+) -> bool
+    requires {
+        G-Mesh.valid it.now.scheme.mesh × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.scheme.mesh)) × (length w.old ≡ length u.now)
+          × (length g.old ≡ specs.faces_of (G-Mesh.shape it.now.scheme.mesh))
+          × (length s.old ≡ specs.faces_of (G-Mesh.shape it.now.scheme.mesh)) × (length e.old ≡ length u.now) × specs.Size 1024 dt × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures {
+        result ≡ true
+          → specs.Stages
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              dt (M-Method.more it.now.method) u.now w.old w.new
+    }
+{
+    for m in 0..it.method.stages() {
+        if !all_ok::<C, D, W, V, F>(&it.scheme.flux, w) {
+            return false;
+        }
+        if !step::<C, D, W, V, F, G, T>(&it.scheme, dt, w, g, s, e) {
+            return false;
+        }
+        let (a, b) = it.method.weights(m);
+        mix::<C>(a, b, u, e, w);
+    }
+    true
+}
+
+@@ march/src/lib.rt | pub fn whole_step<
+pub fn whole_step<const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V>, T: Traces<C, D, G>, G: Mesh<D>, M: Method, K: Clock<D, G>>(
+    it: &March<F, T, G, M, K>, t: f64, u: &[[f64; C]], w: &mut [[f64; C]], g: &mut [[f64; C]], s: &mut [f64], e: &mut [[f64; C]],
+) -> Plan
+    requires {
+        G-Mesh.valid it.now.scheme.mesh × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.scheme.mesh)) × (length w.old ≡ length u.now)
+          × (length g.old ≡ specs.faces_of (G-Mesh.shape it.now.scheme.mesh))
+          × (length s.old ≡ specs.faces_of (G-Mesh.shape it.now.scheme.mesh)) × (length e.old ≡ length u.now) × specs.Size 1024 t × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures {
+        result.ok ≡ true
+          → specs.Size 1024 result.t
+            × specs.StepOf
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              t u.now result.t w.new
+            × specs.InK
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              w.new
+    }
+{
+    let bad = Plan { ok: false, dt: 0.0, t };
+    if !fluxes::<C, D, W, V, F, G, T>(&it.scheme, u, g, s) {
+        return bad;
+    }
+    let p = it.clock.plan(&it.scheme.mesh, s, t);
+    if !p.ok {
+        return bad;
+    }
+    advance::<C, D, G>(&it.scheme.mesh, p.dt, u, g, w);
+    if !stages::<C, D, W, V, F, T, G, M, K>(it, p.dt, u, w, g, s, e) {
+        return bad;
+    }
+    if !all_ok::<C, D, W, V, F>(&it.scheme.flux, w) {
+        return bad;
+    }
+    p
+}
+
+@@ march/src/lib.rt | pub fn run<
+pub fn run<const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V>, T: Traces<C, D, G>, G: Mesh<D>, M: Method, K: Clock<D, G>>(
+    it: &March<F, T, G, M, K>, t0: f64, u: &mut [[f64; C]], w: &mut [[f64; C]], g: &mut [[f64; C]], s: &mut [f64], e: &mut [[f64; C]],
+    most: u32,
+) -> End
+    requires {
+        G-Mesh.valid it.now.scheme.mesh × (length u.old ≡ specs.cells_of (G-Mesh.shape it.now.scheme.mesh)) × (length w.old ≡ length u.old)
+          × (length g.old ≡ specs.faces_of (G-Mesh.shape it.now.scheme.mesh))
+          × (length s.old ≡ specs.faces_of (G-Mesh.shape it.now.scheme.mesh)) × (length e.old ≡ length u.old) × specs.Size 1024 t0
+    }
+    ensures {
+        result.ok ≡ true
+          → specs.Runs
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              result.steps t0 u.old result.t u.new
+            × specs.InK
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              u.new
+            × (K-Clock.before_end it.now.clock result.t ≡ false)
+    }
+{
+    let mut t = t0;
+    if !all_ok::<C, D, W, V, F>(&it.scheme.flux, u) {
+        return End { ok: false, steps: 0, t };
+    }
+    for i in 0..most {
+        if !it.clock.running(t) {
+            return End { ok: true, steps: i, t };
+        }
+        let p = whole_step::<C, D, W, V, F, T, G, M, K>(it, t, u, w, g, s, e);
+        if !p.ok {
+            return End { ok: false, steps: i, t };
+        }
+        u.copy_from_slice(w);
+        t = p.t;
+    }
+    End { ok: !it.clock.running(t), steps: most, t }
+}
+
+@@ march/src/lib.rt | pub fn go<
+pub fn go<const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V>, T: Traces<C, D, G>, G: Mesh<D>, M: Method, K: Clock<D, G>>(
+    it: &March<F, T, G, M, K>, t0: f64, u: &mut [[f64; C]], most: u32,
+) -> End
+    ensures {
+        result.ok ≡ true
+          → specs.Runs
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              result.steps t0 u.old result.t u.new
+            × specs.InK
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              u.new
+            × (K-Clock.before_end it.now.clock result.t ≡ false)
+    }
+{
+    let bad = End { ok: false, steps: 0, t: t0 };
+    if !it.scheme.mesh.check() {
+        return bad;
+    }
+    if !(-1024.0 <= t0) {
+        return bad;
+    }
+    if !(t0 <= 1024.0) {
+        return bad;
+    }
+    let n = it.scheme.mesh.cells();
+    let faces = it.scheme.mesh.faces();
+    if u.len() != n {
+        return bad;
+    }
+    if n > 1048576 {
+        return bad;
+    }
+    if faces > 4194304 {
+        return bad;
+    }
+    run::<C, D, W, V, F, T, G, M, K>(
+        it, t0, u, &mut vec![[0.0; C]; n], &mut vec![[0.0; C]; faces], &mut vec![0.0; faces], &mut vec![[0.0; C]; n], most,
+    )
+}
+
+@@ march/src/lib.rt | pub fn same_rows<
+pub fn same_rows<const C: usize>(u: &[[f64; C]], v: &[[f64; C]]) -> bool
+    ensures { result ≡ true → u.now ≡ v.now }
+{
+    let n = u.len();
+    if v.len() != n {
+        return false;
+    }
+    for i in 0..n {
+        let a = &u[i];
+        let b = &v[i];
+        for k in 0..C {
+            if !same_f64(a[k], b[k]) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+@@ march/src/lib.rt | pub fn reaches<
+pub fn reaches<const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V>, T: Traces<C, D, G>, G: Mesh<D>, M: Method, K: Clock<D, G>>(
+    it: &March<F, T, G, M, K>, u: &mut [[f64; C]], steps: u32, time: f64, end: &[[f64; C]],
+) -> bool
+    ensures {
+        result ≡ true
+          → specs.Runs
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              steps specs.zero_f u.old time end.now
+            × specs.InK
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              end.now
+            × (K-Clock.before_end it.now.clock time ≡ false)
+    }
+{
+    let done = go::<C, D, W, V, F, T, G, M, K>(it, 0.0, u, steps);
+    if !done.ok {
+        return false;
+    }
+    if done.steps != steps {
+        return false;
+    }
+    if !same_f64(done.t, time) {
+        return false;
+    }
+    same_rows::<C>(u, end)
+}
+
+@@ cases/specs/Rules.antt | num
+abbrev pub num : ℕ → Float
+num n = Bits.of_bits binary64 n
+
+@@ cases/specs/Rules.antt | Side
+abbrev pub Side : Type 0
+Side = Cells → ℕ → List Float
+
+@@ cases/specs/Rules.antt | sloped_left
+abbrev pub sloped_left : (c : ℕ) (shift : (back fwd a b c : Float) → Float) (back fwd : ℕ → Float) (n : ℕ) (s : Shape) → Side
+sloped_left c shift back fwd n s = left_ieee c shift (λ i _. back i) (λ i _. fwd i) (λ _ u. u) (line_area n) s (λ _. 0) (line_ahead n)
+
+@@ cases/specs/Rules.antt | sloped_right
+abbrev pub sloped_right : (c : ℕ) (shift : (back fwd a b c : Float) → Float) (back fwd : ℕ → Float) (n : ℕ) (s : Shape) → Side
+sloped_right c shift back fwd n s = right_ieee c shift (λ i _. back i) (λ i _. fwd i) (λ _ u. u) (line_area n) s (λ _. 0) (line_ahead n)
+
+@@ cases/specs/Rules.antt | flat_left
+abbrev pub flat_left : Shape → Side
+flat_left s u f = row u (s.owner f)
+
+@@ cases/specs/Rules.antt | flat_right
+abbrev pub flat_right : Shape → Side
+flat_right s u f = other_cell (row u (s.owner f)) u (s.neighbor f)
+
+@@ cases/specs/Rules.antt | Timing
+pub record Timing : Type 0 where
+  pub before : Float → Bool
+  pub dt : (speeds : List Float) → (t : Float) → Float
+  pub time : (speeds : List Float) → (t : Float) → Float
+
+@@ cases/specs/Rules.antt | fixed
+abbrev pub fixed : (dt stop : Float) → Timing
+fixed dt stop = record { before = λ t. less_ieee t stop; dt = λ _ _. dt; time = λ _ t. add_ieee t dt; }
+
+@@ cases/specs/Rules.antt | cfl
+abbrev pub cfl : (faces : ℕ) (length number stop : Float) → Timing
+cfl faces length number stop = record {
+  before = λ t. less_ieee t stop;
+  dt = λ s t. adaptive_dt length number stop t (fastest s faces);
+  time = λ s t. adaptive_time length number stop t (fastest s faces);
+}
+
+@@ cases/specs/Rules.antt | Weights
+pub record Weights : Type 0 where
+  pub more : ℕ
+  pub old : ℕ → Float
+  pub new : ℕ → Float
+
+@@ cases/specs/Rules.antt | euler
+abbrev pub euler : Weights
+euler = record { more = 0; old = λ _. zero_f; new = λ _. one_f; }
+
+@@ cases/specs/Rules.antt | ssp2
+abbrev pub ssp2 : Weights
+ssp2 = record { more = 1; old = λ _. half_f; new = λ _. half_f; }
+
+@@ cases/specs/Rules.antt | ssp3
+abbrev pub ssp3 : Weights
+ssp3 = record { more = 2; old = λ s. old3_ieee s; new = λ s. new3_ieee s; }
+
+@@ cases/specs/Rules.antt | low_f
+abbrev pub low_f : Float
+low_f = num 13835058055282163712
+
+@@ cases/specs/Rules.antt | high_f
+abbrev pub high_f : Float
+high_f = num 4611686018427387904
+
+@@ cases/specs/Rules.antt | burgers_rules
+abbrev pub burgers_rules : (s : Shape) (area : ℕ → List Float) (left right : Side) (new_cell : (dt : Float) → (cell : ℕ) → (u out : Float) → Float)
+    (w : Weights) (t : Timing) → Rules
+burgers_rules s area left right new_cell w t =
+    rules_of 1 s (λ u. InBox low_f high_f u) (λ u. Between (real low_f) (real high_f) u)
+      (λ a l r k. rusanov_ieee (larger_ieee (burgers_speed a l) (burgers_speed a r)) (burgers_line a l) (burgers_line a r) (at l k) (at r k))
+      (λ a l r. larger_ieee (burgers_speed a l) (burgers_speed a r))
+      area left right new_cell w.more w.old w.new t.before t.dt t.time
+
+@@ cases/specs/Rules.antt | gas_rusanov
+abbrev pub gas_rusanov : (gamma : Float) (s : Shape) (area : ℕ → List Float) (left right : Side)
+    (new_cell : (dt : Float) → (cell : ℕ) → (u out : Float) → Float) (w : Weights) (t : Timing) → Rules
+gas_rusanov gamma s area left right new_cell w t =
+    rules_of 3 s (λ u. gas_good gamma u) (λ u. Gas1 u)
+      (λ a l r k. rusanov_ieee (larger_ieee (line_wave gamma a l) (line_wave gamma a r)) (line_flux gamma a l k) (line_flux gamma a r k) (at l k) (at r k))
+      (λ a l r. larger_ieee (line_wave gamma a l) (line_wave gamma a r))
+      area left right new_cell w.more w.old w.new t.before t.dt t.time
+
+@@ cases/specs/Rules.antt | gas_left
+abbrev pub gas_left : (gamma : Float) (a l r : List Float) → Float
+gas_left gamma a l r = left_end (line_slow gamma a l) (line_slow gamma a r)
+
+@@ cases/specs/Rules.antt | gas_right
+abbrev pub gas_right : (gamma : Float) (a l r : List Float) → Float
+gas_right gamma a l r = right_end (line_fast gamma a l) (line_fast gamma a r)
+
+@@ cases/specs/Rules.antt | gas_hll
+abbrev pub gas_hll : (gamma : Float) (s : Shape) (area : ℕ → List Float) (left right : Side)
+    (new_cell : (dt : Float) → (cell : ℕ) → (u out : Float) → Float) (w : Weights) (t : Timing) → Rules
+gas_hll gamma s area left right new_cell w t =
+    rules_of 3 s (λ u. gas_good gamma u) (λ u. Gas1 u)
+      (λ a l r k. hll_ieee (gas_left gamma a l r) (gas_right gamma a l r) (line_flux gamma a l k) (line_flux gamma a r k) (at l k) (at r k))
+      (λ a l r. hll_speed (gas_left gamma a l r) (gas_right gamma a l r))
+      area left right new_cell w.more w.old w.new t.before t.dt t.time
+
+@@ cases/specs/Rules.antt | Reaches
+abbrev pub Reaches : (r : Rules) (steps : ℕ) (time : Float) (start end : Cells) → Type 0
+Reaches r steps time start end = Runs r steps zero_f start time end × InK r end × (r.before_end time ≡ false)
+
+@@ cases/specs/Tube.antt | rows
+unfoldable pub rows : ℕ → (ℕ → List Float) → List (List Float)
+rows zero f = []
+rows (suc n) f = f 0 ∷ rows n (λ i. f (suc i))
+
+@@ cases/specs/Tube.antt | start_cell
+abbrev pub start_cell : ℕ → List Float
+start_cell i =
+    cond (ltb i 25) (num 4607182418800017408 ∷ zero_f ∷ num 4612811918334230528 ∷ [])
+      (num 4593671619917905920 ∷ zero_f ∷ num 4598175219545276416 ∷ [])
+
+@@ cases/specs/Tube.antt | tube
+abbrev pub tube : List (List Float)
+tube = rows 50 start_cell
+
+@@ cases/src/lib.rt | pub fn tube
+pub fn tube() -> [[f64; 3]; 50]
+    ensures { result ≡ specs.tube }
+{
+    let mut u = [[0.0; 3]; 50];
+    for i in 0..50 {
+        u[i] = if i < 25 { [1.0, 0.0, 2.5] } else { [0.125, 0.0, 0.25] };
+    }
+    u
+}
+
+@@ programs/run_burgers/specs/Lib.antt | rules
+abbrev pub rules : (slope : (back fwd a b c : Float) → Float) (n : ℕ) (dx dt stop : Float) → Rules
+rules slope n dx dt stop =
+    let s = line n true (λ _. dx) in
+    burgers_rules s (line_area n) (sloped_left 1 slope (λ _. one_f) (λ _. one_f) n s) (sloped_right 1 slope (λ _. one_f) (λ _. one_f) n s)
+      (λ h _ u out. spaced_ieee dx h u out) ssp3 (fixed dt stop)
+
+@@ programs/run_burgers/specs/Lib.antt | CaseRun
+abbrev pub CaseRun : (slope : (back fwd a b c : Float) → Float) (n : ℕ) (dx dt stop : Float) (steps : ℕ) (time : Float) (start end : List Float) → Type 0
+CaseRun slope n dx dt stop steps time start end = Reaches (rules slope n dx dt stop) steps time (cells start) (cells end)
+
+@@ programs/run_burgers/specs/Lib.antt | MinmodRun
+abbrev pub MinmodRun : Type 0
+MinmodRun =
+    CaseRun half_slope 27 (num 4585498420594159464) (num 4568986264581157236) (num 4585718192705355821) 13 (num 4585718192705355821)
+      initial_27 last_minmod
+
+@@ programs/run_burgers/specs/Lib.antt | UnlimitedRun
+abbrev pub UnlimitedRun : Type 0
+UnlimitedRun =
+    CaseRun free_slope 27 (num 4585498420594159464) (num 4568922053522617302) (num 4585666021220292126) 13 (num 4585666021220292126)
+      initial_27 last_unlimited
+
+@@ programs/run_burgers/specs/Lib.antt | FixedRun
+abbrev pub FixedRun : Type 0
+FixedRun =
+    CaseRun free_slope 200 (num 4572414629676717179) (num 4556013714687069888) (num 4590428554290406308) 200 (num 4590428554290406308)
+      initial_200 last_fixed
+
+@@ programs/run_burgers/specs/Lib.antt | TimeRun
+abbrev pub TimeRun : Type 0
+TimeRun =
+    CaseRun free_slope 200 (num 4572414629676717179) (num 4555977611335229637) (num 4590429028186199163) 201 (num 4590429028186199189)
+      initial_200 last_time
+
+@@ programs/run_burgers/specs/Lib.antt | FourRuns
+abbrev pub FourRuns : Type 0
+FourRuns = MinmodRun × UnlimitedRun × FixedRun × TimeRun
+
+@@ programs/run_burgers/src/main.rt | fn main
+fn main() -> u8
+    ensures { result ≡ 0 → specs.FourRuns }
+{
+    let flux = Rusanov { model: Burgers { low: -2.0, high: 2.0 } };
+    let coarse = Line { n: 27, ring: true, sizes: Spaced { width: 0.037037037037037035 } };
+    let fine = Line { n: 200, ring: true, sizes: Spaced { width: 0.005 } };
+    let limited = Scheme { flux, traces: Sloped { slope: Minmod {}, edge: Outflow {} }, mesh: coarse };
+    let free = Scheme { flux, traces: Sloped { slope: Unlimited {}, edge: Outflow {} }, mesh: coarse };
+    let free_fine = Scheme { flux, traces: Sloped { slope: Unlimited {}, edge: Outflow {} }, mesh: fine };
+    let method = SspRk3 {};
+    if !reaches::<1, 1, 4, Simd<f64, 4>, Rusanov<Burgers>, Sloped<Minmod, Outflow>, Line<Spaced>, SspRk3, Fixed>(
+        &March { scheme: limited, method, clock: Fixed { dt: 0.0029663086461281744, end: 0.03856201239966626 } },
+        &mut cells(&initial_27()), 13, 0.03856201239966626, &cells(&last_minmod()),
+    ) {
+        return 1;
+    }
+    if !reaches::<1, 1, 4, Simd<f64, 4>, Rusanov<Burgers>, Sloped<Unlimited, Outflow>, Line<Spaced>, SspRk3, Fixed>(
+        &March { scheme: free, method, clock: Fixed { dt: 0.0029384615384615382, end: 0.0382 } },
+        &mut cells(&initial_27()), 13, 0.0382, &cells(&last_unlimited()),
+    ) {
+        return 2;
+    }
+    if !reaches::<1, 1, 4, Simd<f64, 4>, Rusanov<Burgers>, Sloped<Unlimited, Outflow>, Line<Spaced>, SspRk3, Fixed>(
+        &March { scheme: free_fine, method, clock: Fixed { dt: 0.00039996711687371664, end: 0.07999342337474374 } },
+        &mut cells(&initial_200()), 200, 0.07999342337474374, &cells(&last_fixed()),
+    ) {
+        return 3;
+    }
+    if !reaches::<1, 1, 4, Simd<f64, 4>, Rusanov<Burgers>, Sloped<Unlimited, Outflow>, Line<Spaced>, SspRk3, Fixed>(
+        &March { scheme: free_fine, method, clock: Fixed { dt: 0.0003980099502487562, end: 0.08 } },
+        &mut cells(&initial_200()), 201, 0.08000000000000036, &cells(&last_time()),
+    ) {
+        return 4;
+    }
+    0
+}
+
+@@ programs/run_square/specs/Lib.antt | back
+abbrev pub back : (w : List Float) → ℕ → Float
+back w i = pair_factor (at w i) (at w (prev 100 i)) (at w i)
+
+@@ programs/run_square/specs/Lib.antt | fwd
+abbrev pub fwd : (w : List Float) → ℕ → Float
+fwd w i = pair_factor (at w i) (at w i) (at w (next 100 i))
+
+@@ programs/run_square/specs/Lib.antt | rules
+abbrev pub rules : (w : List Float) → Rules
+rules w =
+    let s = line 100 true (λ i. at w i) in
+    burgers_rules s (line_area 100) (sloped_left 1 free_slope (back w) (fwd w) 100 s) (sloped_right 1 free_slope (back w) (fwd w) 100 s)
+      (λ h i u out. quotient_ieee (at w i) h u out) euler (cfl 100 (least_of (length w) w) (num 4599075939470750515) (num 4591870180066957722))
+
+@@ programs/run_square/specs/Lib.antt | SquareRun
+abbrev pub SquareRun : (w start end : List Float) → Type 0
+SquareRun w start end = Reaches (rules w) 42 (num 4591870180066957722) (cells start) (cells end)
+
+@@ programs/run_square/src/main.rt | pub fn square_ok
+pub fn square_ok<'a>(w: &'a [f64], start: &[f64; 100], end: &[f64; 100]) -> bool
+    ensures { result ≡ true → specs.SquareRun w.now start.now end.now }
+{
+    let scheme = Scheme {
+        flux: Rusanov { model: Burgers { low: -2.0, high: 2.0 } },
+        traces: Sloped { slope: Unlimited {}, edge: Outflow {} },
+        mesh: Line { n: 100, ring: true, sizes: Widths { w } },
+    };
+    let clock = Cfl { pace: FaceSpeeds {}, length: least_width(w), cfl: 0.3, end: 0.1 };
+    reaches::<1, 1, 4, Simd<f64, 4>, Rusanov<Burgers>, Sloped<Unlimited, Outflow>, Line<Widths<'a>>, ForwardEuler, Cfl<FaceSpeeds>>(
+        &March { scheme, method: ForwardEuler {}, clock }, &mut cells(start), 42, 0.1, &cells(end),
+    )
+}
+
+@@ programs/run_square/src/main.rt | fn main
+fn main() -> u8
+    ensures { result ≡ 0 → specs.SquareRun specs.square_widths specs.square_initial specs.square_last }
+{
+    if square_ok(&square_widths(), &square_initial(), &square_last()) { 0 } else { 1 }
+}
+
+@@ programs/run_tube/specs/Lib.antt | rules
+abbrev pub rules : Rules
+rules =
+    let s = line 50 false (λ _. num 4581421828931458171) in
+    gas_hll (num 4608983858650965606) s (line_area 50) (sloped_left 3 half_slope (λ _. one_f) (λ _. one_f) 50 s)
+      (sloped_right 3 half_slope (λ _. one_f) (λ _. one_f) 50 s) (λ h _ u out. quotient_ieee (num 4581421828931458171) h u out) ssp2
+      (cfl 51 (num 4581421828931458171) (num 4596373779694328218) (num 4591870180066957722))
+
+@@ programs/run_tube/specs/Lib.antt | TubeRun
+abbrev pub TubeRun : (start u : Cells) → Type 0
+TubeRun start u = Reaches rules 51 (num 4591870180066957722) start u
+
+@@ programs/run_tube/specs/Lib.antt | WholeTube
+abbrev pub WholeTube : Type 0
+WholeTube = (u : Cells) × TubeRun tube u
+
+@@ programs/run_tube/src/main.rt | pub fn tube_ok
+pub fn tube_ok(u: &mut [[f64; 3]; 50]) -> bool
+    ensures { result ≡ true → specs.TubeRun u.old u.new }
+{
+    let scheme = Scheme {
+        flux: Hll { model: GasLine { gamma: 1.4 } },
+        traces: Sloped { slope: Minmod {}, edge: Outflow {} },
+        mesh: Line { n: 50, ring: false, sizes: Equal { width: 0.02 } },
+    };
+    let clock = Cfl { pace: FaceSpeeds {}, length: 0.02, cfl: 0.2, end: 0.1 };
+    let done = go::<3, 1, 4, Simd<f64, 4>, Hll<GasLine>, Sloped<Minmod, Outflow>, Line<Equal>, SspRk2, Cfl<FaceSpeeds>>(
+        &March { scheme, method: SspRk2 {}, clock }, 0.0, u, 200,
+    );
+    if !done.ok {
+        return false;
+    }
+    if done.steps != 51 {
+        return false;
+    }
+    same_f64(done.t, 0.1)
+}
+
+@@ programs/run_tube/src/main.rt | pub fn number
+pub fn number(u: &[[f64; 3]; 50]) -> u64 {
+    let mut hash = 1_u64;
+    for i in 0..50 {
+        for c in 0..3 {
+            hash = hash.rotate_left(5) ^ u[i][c].to_bits();
+        }
+    }
+    let t: f64 = 0.1;
+    (hash.rotate_left(5) ^ t.to_bits()).rotate_left(5) ^ 51
+}
+
+@@ programs/run_tube/src/main.rt | fn main
+fn main() -> u8
+    ensures { result ≡ 0 → specs.WholeTube }
+{
+    let mut u = tube();
+    if !tube_ok(&mut u) {
+        return 1;
+    }
+    if number(&u) != 12812195475053280039 {
+        return 2;
+    }
+    0
+}
+
+@@ programs/run_euler/specs/Lib.antt | rules
+abbrev pub rules : Rules
+rules =
+    let s = line 80 true (λ _. num 4578359381184846234) in
+    gas_rusanov (num 4611686018427387904) s (line_area 80) (flat_left s) (flat_right s) (λ h _ u out. quotient_ieee (num 4578359381184846234) h u out) euler
+      (cfl 80 (num 4578359381184846234) (num 4600877379321698714) (num 4593671619917905920))
+
+@@ programs/run_euler/specs/Lib.antt | GasRun
+abbrev pub GasRun : (start u : Cells) → Type 0
+GasRun start u = Reaches rules 95 (num 4593671619917905920) start u
+
+@@ programs/run_euler/specs/Lib.antt | GoodRun
+abbrev pub GoodRun : Type 0
+GoodRun =
+    (start : Cells) × (u : Cells)
+      × (col 0 start ≡ initial_r) × (col 1 start ≡ initial_m) × (col 2 start ≡ initial_e)
+      × GasRun start u
+      × SameCells (col 0 u) reference_r × SameCells (col 1 u) reference_m × SameCells (col 2 u) reference_e
+
+@@ programs/run_euler/src/main.rt | pub fn gas_ok
+pub fn gas_ok(u: &mut [[f64; 3]; 80]) -> bool
+    ensures { result ≡ true → specs.GasRun u.old u.new }
+{
+    let scheme = Scheme {
+        flux: Rusanov { model: GasLine { gamma: 2.0 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Line { n: 80, ring: true, sizes: Equal { width: 0.0125 } },
+    };
+    let clock = Cfl { pace: FaceSpeeds {}, length: 0.0125, cfl: 0.4, end: 0.125 };
+    let done = go::<3, 1, 4, Simd<f64, 4>, Rusanov<GasLine>, Constant<Outflow>, Line<Equal>, ForwardEuler, Cfl<FaceSpeeds>>(
+        &March { scheme, method: ForwardEuler {}, clock }, 0.0, u, 200,
+    );
+    if !done.ok {
+        return false;
+    }
+    if done.steps != 95 {
+        return false;
+    }
+    same_f64(done.t, 0.125)
+}
+
+@@ programs/run_euler/src/main.rt | fn main
+fn main() -> u8
+    ensures { result ≡ 0 → specs.GoodRun }
+{
+    let mut u = cells(&initial_r(), &initial_m(), &initial_e());
+    if !gas_ok(&mut u) {
+        return 1;
+    }
+    if !same_col(&u, 0, &reference_r()) {
+        return 2;
+    }
+    if !same_col(&u, 1, &reference_m()) {
+        return 2;
+    }
+    if !same_col(&u, 2, &reference_e()) {
+        return 2;
+    }
+    0
+}
+
+@@bin programs/run_burgers:blocks_run_burgers
+@@bin programs/run_square:blocks_run_square
+@@bin programs/run_tube:blocks_run_tube
+@@bin programs/run_euler:blocks_run_euler
+@@bin turns:minmod_27_one
+@@bin turns:minmod_27_four
+@@bin turns:free_27_one
+@@bin turns:free_27_four
+@@bin turns:fixed_200_one
+@@bin turns:fixed_200_four
+@@bin turns:time_200_one
+@@bin turns:time_200_four
+@@bin turns:square_100_one
+@@bin turns:square_100_four
+@@bin turns:tube_50_one
+@@bin turns:tube_50_four
+@@bin turns:euler_80_one
+@@bin turns:euler_80_four
+
+@@neg clocks:blocks_clocks.bad_pace | clocks/bad_pace/lib.rt | clocks/src/lib.rt | most = s[f]; | most = s[0]; | clocks/proofs/Lib.antt | impl-Pace-D-G-for-FaceSpeeds-pace-loop-f-preserved
+@@neg clocks:blocks_clocks.bad_top | clocks/bad_top/lib.rt | clocks/src/lib.rt | if !(fast <= 4398046511104.0) { | if !(fast <= 8796093022208.0) { | clocks/proofs/Lib.antt | impl-Clock-D-G-for-Cfl-P-plan-plan-p-requires
+@@neg march:blocks_march.bad_dt | march/bad_dt/lib.rt | march/src/lib.rt | advance::<C, D, G>(&it.scheme.mesh, p.dt, u, g, w); | advance::<C, D, G>(&it.scheme.mesh, p.t, u, g, w); | march/proofs/Lib.antt | whole_step-returns
+@@neg march:blocks_march.bad_state | march/bad_state/lib.rt | march/src/lib.rt | if !all_ok::<C, D, W, V, F>(&it.scheme.flux, u) { | if u.len() > 1048576 { | march/proofs/Lib.antt | run-loop-i-init

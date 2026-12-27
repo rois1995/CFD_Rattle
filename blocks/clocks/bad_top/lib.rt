@@ -1,0 +1,84 @@
+//! Phase 1R: rules for the step size and the end of a run.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_core::{FixedStep, TimeRule};
+use blocks1d_unlimited::Adaptive;
+use blocks_interfaces::{Clock, Mesh, Pace, Plan};
+
+/// Steps of size dt until the time is not below `end`.
+#[derive(Clone, Copy)]
+pub struct Fixed {
+    pub dt: f64,
+    pub end: f64,
+}
+
+impl<const D: usize, G: Mesh<D>> Clock<D, G> for Fixed {
+    ghost before_end = { λ it t. specs.less_ieee t it.end };
+    ghost dt_ieee = { λ it _ _ _. it.dt };
+    ghost time_ieee = { λ it _ _ t. specs.add_ieee t it.dt };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        t < self.end
+    }
+
+    #[total]
+    fn plan(&self, mesh: &G, s: &[f64], t: f64) -> Plan {
+        let p = FixedStep { lam: self.dt, dt: self.dt, end: self.end }.plan(t, 0.0);
+        Plan { ok: p.ok, dt: p.k, t: p.t }
+    }
+}
+
+/// The largest speed of all faces, or 0.
+#[derive(Clone, Copy)]
+pub struct FaceSpeeds {}
+
+impl<const D: usize, G: Mesh<D>> Pace<D, G> for FaceSpeeds {
+    ghost pace_ieee = { λ _ mesh s. specs.fastest s (specs.faces_of (G-Mesh.shape mesh)) };
+
+    #[total]
+    fn pace(&self, mesh: &G, s: &[f64]) -> f64 {
+        let mut most = 0.0;
+        for f in 0..s.len() {
+            if most < s[f] {
+                most = s[f];
+            }
+        }
+        most
+    }
+}
+
+/// dt = cfl * length / pace, but not more than the time that is left. The run ends at the time `end`.
+#[derive(Clone, Copy)]
+pub struct Cfl<P> {
+    pub pace: P,
+    pub length: f64,
+    pub cfl: f64,
+    pub end: f64,
+}
+
+impl<const D: usize, G: Mesh<D>, P: Pace<D, G>> Clock<D, G> for Cfl<P> {
+    ghost before_end = { λ it t. specs.less_ieee t it.end };
+    ghost dt_ieee = { λ it mesh s t. specs.adaptive_dt it.length it.cfl it.end t (P-Pace.pace_ieee it.pace mesh s) };
+    ghost time_ieee = { λ it mesh s t. specs.adaptive_time it.length it.cfl it.end t (P-Pace.pace_ieee it.pace mesh s) };
+
+    #[total]
+    fn running(&self, t: f64) -> bool {
+        t < self.end
+    }
+
+    #[total]
+    fn plan(&self, mesh: &G, s: &[f64], t: f64) -> Plan {
+        let fast = self.pace.pace(mesh, s);
+        if !(0.0 <= fast) {
+            return Plan { ok: false, dt: 0.0, t };
+        }
+        if !(fast <= 8796093022208.0) {
+            return Plan { ok: false, dt: 0.0, t };
+        }
+        let p = Adaptive { least: self.length, cfl: self.cfl, end: self.end }.plan(t, fast);
+        Plan { ok: p.ok, dt: p.k, t: p.t }
+    }
+}

@@ -1,0 +1,11 @@
+#![targets("x86_64-linux")]
+
+use std::simd::Simd;
+
+use blocks_turns::minmod_27;
+
+/// The number is that of blocks1d/lanes_whole_turns, which was computed outside Rattle (numpy).
+#[total]
+fn main() -> u8 {
+    if minmod_27::<4, Simd<f64, 4>>(40000) == 16081143318343787424 { 0 } else { 1 }
+}

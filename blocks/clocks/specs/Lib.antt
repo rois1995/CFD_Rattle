@@ -1,0 +1,19 @@
+from Prim.Native.Nat use suc, zero
+from std.Bool use cond, false, true
+from std.Path use ap, ◌≡◌
+pub from Rattle.blocks1d_core.specs use less_ieee
+pub from Rattle.blocks1d_unlimited.specs use adaptive_dt, adaptive_time
+pub from Rattle.blocks_interfaces.specs use AllSize, Float, List, Size, add_ieee, at, faces_of, zero_f, ℕ
+
+-- The largest of 0 and the first n numbers of s, compared one after the other
+unfoldable pub fastest : (s : List Float) → (n : ℕ) → Float
+fastest s zero = zero_f
+fastest s (suc n) = cond (less_ieee (fastest s n) (at s n)) (at s n) (fastest s n)
+
+pub fastest_yes : (s : List Float) (n : ℕ) → less_ieee (fastest s n) (at s n) ≡ true → fastest s (suc n) ≡ at s n
+unfolding fastest
+fastest_yes s n is = ap (λ z. cond z (at s n) (fastest s n)) is
+
+pub fastest_no : (s : List Float) (n : ℕ) → less_ieee (fastest s n) (at s n) ≡ false → fastest s (suc n) ≡ fastest s n
+unfolding fastest
+fastest_no s n is = ap (λ z. cond z (at s n) (fastest s n)) is

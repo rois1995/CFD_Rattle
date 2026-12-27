@@ -1,0 +1,25 @@
+-- The start of the shock tube.
+from Prim.Native.Nat use suc, zero
+from native.Bool use ltb
+from RattleFloats.Ieee use binary64
+use RattleIeee.Bits as Bits
+from std.Bool use cond
+from std.List use [], ◌∷◌
+from Rattle.blocks1d_core.specs use Float, List, zero_f, ℕ
+
+abbrev pub num : ℕ → Float
+num n = Bits.of_bits binary64 n
+
+-- f 0, …, f (n - 1)
+unfoldable pub rows : ℕ → (ℕ → List Float) → List (List Float)
+rows zero f = []
+rows (suc n) f = f 0 ∷ rows n (λ i. f (suc i))
+
+-- Cell i of the start: (1, 0, 2.5) at the left and (0.125, 0, 0.25) at the right
+abbrev pub start_cell : ℕ → List Float
+start_cell i =
+    cond (ltb i 25) (num 4607182418800017408 ∷ zero_f ∷ num 4612811918334230528 ∷ [])
+      (num 4593671619917905920 ∷ zero_f ∷ num 4598175219545276416 ∷ [])
+
+abbrev pub tube : List (List Float)
+tube = rows 50 start_cell

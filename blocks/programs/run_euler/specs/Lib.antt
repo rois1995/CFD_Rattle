@@ -1,0 +1,25 @@
+-- What exit code 0 of the case of `E1-6` means.
+from Rattle.blocks1d_euler.specs use SameCells, col, initial_e, initial_m, initial_r, reference_e, reference_m, reference_r
+from Rattle.blocks_cases.specs.Rules use Reaches, cfl, euler, flat_left, flat_right, gas_rusanov, num
+from Rattle.blocks_line.specs use line, line_area, quotient_ieee
+from Rattle.blocks_march.specs use Cells, Rules
+from std.Bool use true
+from std.Path use ◌≡◌
+
+-- A ring of 80 cells of width 0.0125, the gas with gamma = 2, Rusanov, forward Euler, CFL number 0.4, end time 0.125
+abbrev pub rules : Rules
+rules =
+    let s = line 80 true (λ _. num 4578359381184846234) in
+    gas_rusanov (num 4611686018427387904) s (line_area 80) (flat_left s) (flat_right s) (λ h _ u out. quotient_ieee (num 4578359381184846234) h u out) euler
+      (cfl 80 (num 4578359381184846234) (num 4600877379321698714) (num 4593671619917905920))
+
+-- 95 steps from the cells `start` at t = 0 to the cells u at t = 0.125. Every state is in K.
+abbrev pub GasRun : (start u : Cells) → Type 0
+GasRun start u = Reaches rules 95 (num 4593671619917905920) start u
+
+abbrev pub GoodRun : Type 0
+GoodRun =
+    (start : Cells) × (u : Cells)
+      × (col 0 start ≡ initial_r) × (col 1 start ≡ initial_m) × (col 2 start ≡ initial_e)
+      × GasRun start u
+      × SameCells (col 0 u) reference_r × SameCells (col 1 u) reference_m × SameCells (col 2 u) reference_e

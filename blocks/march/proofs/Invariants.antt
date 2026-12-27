@@ -1,0 +1,44 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌<◌, ◌≤◌
+from native.List use length
+from std.Path use ◌≡◌
+use Rattle.blocks_march.crate.given {𝓁} as given
+from Rattle.blocks_march.specs use InK, Runs, Size, Stages, at, row, rules_of, ℕ
+
+abbrev pub stages : (generics : _) → given.stages-given generics
+stages generics = record {
+  loop-m = λ now.
+      (now.m ≤ generics.M-Method.more now.it.now.method)
+        × Stages
+            (rules_of generics.C (generics.G-Mesh.shape now.it.now.scheme.mesh) (generics.F-Flux.good now.it.now.scheme.flux) (generics.F-Flux.safe now.it.now.scheme.flux) (generics.F-Flux.face_ieee now.it.now.scheme.flux) (generics.F-Flux.speed_ieee now.it.now.scheme.flux)
+                (generics.G-Mesh.area_ieee now.it.now.scheme.mesh) (generics.T-Traces.left_ieee now.it.now.scheme.traces now.it.now.scheme.mesh) (generics.T-Traces.right_ieee now.it.now.scheme.traces now.it.now.scheme.mesh) (generics.G-Mesh.new_ieee now.it.now.scheme.mesh)
+                (generics.M-Method.more now.it.now.method) (generics.M-Method.old_ieee now.it.now.method) (generics.M-Method.new_ieee now.it.now.method)
+                (generics.K-Clock.before_end now.it.now.clock) (generics.K-Clock.dt_ieee now.it.now.clock now.it.now.scheme.mesh) (generics.K-Clock.time_ieee now.it.now.clock now.it.now.scheme.mesh))
+            now.dt now.m now.u.now now.args.w.old now.w.old;
+}
+
+abbrev pub run : (generics : _) → given.run-given generics
+run generics = record {
+  loop-i = λ now.
+      Size 1024 now.t
+        × Runs
+            (rules_of generics.C (generics.G-Mesh.shape now.it.now.scheme.mesh) (generics.F-Flux.good now.it.now.scheme.flux) (generics.F-Flux.safe now.it.now.scheme.flux) (generics.F-Flux.face_ieee now.it.now.scheme.flux) (generics.F-Flux.speed_ieee now.it.now.scheme.flux)
+                (generics.G-Mesh.area_ieee now.it.now.scheme.mesh) (generics.T-Traces.left_ieee now.it.now.scheme.traces now.it.now.scheme.mesh) (generics.T-Traces.right_ieee now.it.now.scheme.traces now.it.now.scheme.mesh) (generics.G-Mesh.new_ieee now.it.now.scheme.mesh)
+                (generics.M-Method.more now.it.now.method) (generics.M-Method.old_ieee now.it.now.method) (generics.M-Method.new_ieee now.it.now.method)
+                (generics.K-Clock.before_end now.it.now.clock) (generics.K-Clock.dt_ieee now.it.now.clock now.it.now.scheme.mesh) (generics.K-Clock.time_ieee now.it.now.clock now.it.now.scheme.mesh))
+            now.i now.t0 now.args.u.old now.t now.u.old
+        × InK
+            (rules_of generics.C (generics.G-Mesh.shape now.it.now.scheme.mesh) (generics.F-Flux.good now.it.now.scheme.flux) (generics.F-Flux.safe now.it.now.scheme.flux) (generics.F-Flux.face_ieee now.it.now.scheme.flux) (generics.F-Flux.speed_ieee now.it.now.scheme.flux)
+                (generics.G-Mesh.area_ieee now.it.now.scheme.mesh) (generics.T-Traces.left_ieee now.it.now.scheme.traces now.it.now.scheme.mesh) (generics.T-Traces.right_ieee now.it.now.scheme.traces now.it.now.scheme.mesh) (generics.G-Mesh.new_ieee now.it.now.scheme.mesh)
+                (generics.M-Method.more now.it.now.method) (generics.M-Method.old_ieee now.it.now.method) (generics.M-Method.new_ieee now.it.now.method)
+                (generics.K-Clock.before_end now.it.now.clock) (generics.K-Clock.dt_ieee now.it.now.clock now.it.now.scheme.mesh) (generics.K-Clock.time_ieee now.it.now.clock now.it.now.scheme.mesh))
+            now.u.old;
+}
+
+abbrev pub same_rows : (generics : _) → given.same_rows-given generics
+same_rows generics = record {
+  loop-i = λ now. (now.i ≤ length now.u.now) × ((j : ℕ) → j < now.i → row now.u.now j ≡ row now.v.now j);
+  loop-k = λ now.
+      (now.k ≤ generics.C) × ((j : ℕ) → j < now.k → at now.a.now j ≡ at now.b.now j);
+}

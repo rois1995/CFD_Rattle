@@ -7,7 +7,8 @@ use blocks1d_lanes::{Choose, greater_of, hll_lanes, lesser_of};
 use blocks_interfaces::{Flux, FluxCode, Moved, Signals, SignalsCode};
 
 /// The flux in the fan between the slowest and the fastest signal of the two states. In real numbers the right end of the
-/// fan is at least 2^-900, so that the fan is never empty; the f64 code takes the flux of the left state there.
+/// fan is at least 2^-900, so that the fan is never empty. The f64 code has no such floor: if both ends of the fan are 0, it takes the
+/// flux of the left state.
 #[derive(Clone, Copy)]
 pub struct Hll<M> {
     pub model: M,

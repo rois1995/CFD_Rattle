@@ -1,5 +1,5 @@
 -- What the interfaces say about f64 numbers, and how a cell of f64 numbers is an exact state.
-from Prim.Native.Nat use suc, zero, ◌*◌, ◌^◌
+from Prim.Native.Nat use suc, zero, ◌*◌, ◌<◌ as ◌<ℕ◌, ◌^◌
 from reals.Dedekind.Real use ℝ_field
 from reals.Field.CompleteField use rat, ◌+◌, ◌≤◌
 from reals.Rational.Rat use ℚ, ◌//◌
@@ -83,3 +83,7 @@ WeightNear w a = Size 1 w × Near (1 // (2 ^ 53)) (real w) a
 -- A factor of a slope: a number between 0 and 2
 abbrev pub FactorOk : Float → Type 0
 FactorOk x = Size 1024 x × UpToTwo (real x)
+
+-- The first n numbers of xs are between -m and m
+abbrev pub AllSize : (m n : ℕ) → List Float → Type 0
+AllSize m n xs = (i : ℕ) → i <ℕ n → Size m (at xs i)

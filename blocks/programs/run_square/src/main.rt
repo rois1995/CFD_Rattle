@@ -1,0 +1,44 @@
+//! A whole program on the new solver: the case of blocks1d/whole_square, burgers-square-wave of CFD_Lean. Burgers with the flux of
+//! Rusanov, MUSCL without a limiter, a ring of 100 cells of different widths, forward Euler, dt from the smallest width and the
+//! largest speed, 4 lanes.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+
+use blocks1d_unlimited::{cells, least_width};
+use blocks_boundaries::Outflow;
+use blocks_burgers::Burgers;
+use blocks_cases::{square_initial, square_last, square_widths};
+use blocks_clocks::{Cfl, FaceSpeeds};
+use blocks_line::{Line, Widths};
+use blocks_march::{March, reaches};
+use blocks_methods::ForwardEuler;
+use blocks_reconstructions::{Sloped, Unlimited};
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+
+/// The run with CFL number 0.3 to t = 0.1. `true` only if it takes 42 steps and ends at the table `end`.
+#[total]
+pub fn square_ok<'a>(w: &'a [f64], start: &[f64; 100], end: &[f64; 100]) -> bool
+    ensures { result ≡ true → specs.SquareRun w.now start.now end.now }
+{
+    let scheme = Scheme {
+        flux: Rusanov { model: Burgers { low: -2.0, high: 2.0 } },
+        traces: Sloped { slope: Unlimited {}, edge: Outflow {} },
+        mesh: Line { n: 100, ring: true, sizes: Widths { w } },
+    };
+    let clock = Cfl { pace: FaceSpeeds {}, length: least_width(w), cfl: 0.3, end: 0.1 };
+    reaches::<1, 1, 4, Simd<f64, 4>, Rusanov<Burgers>, Sloped<Unlimited, Outflow>, Line<Widths<'a>>, ForwardEuler, Cfl<FaceSpeeds>>(
+        &March { scheme, method: ForwardEuler {}, clock }, &mut cells(start), 42, 0.1, &cells(end),
+    )
+}
+
+/// 0: the run is the one of `specs.SquareRun`, and every state is in K. 1: it is not.
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.SquareRun specs.square_widths specs.square_initial specs.square_last }
+{
+    if square_ok(&square_widths(), &square_initial(), &square_last()) { 0 } else { 1 }
+}

@@ -1,0 +1,80 @@
+-- Half of the slope without a limiter: finite, and equal to the formula.
+from RattleGenerated.Prelude use ThisTarget
+mod Free {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleIeee.Arithmetic as Ieee
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from std.Path use refl
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, add_sized, half_sized, mul_sized, not_nan_T, size_of, sized_of, sub_sized, wider
+from Rattle.blocks1d_scheme.specs use half_f
+from Rattle.blocks_interfaces.specs use FactorOk, Size
+from Rattle.blocks_reconstructions.crate.needs {𝓁} use
+    impl-Slope-for-Unlimited-shift-not_nan_add-result-goal, impl-Slope-for-Unlimited-shift-not_nan_mul-result-2-goal, impl-Slope-for-Unlimited-shift-not_nan_mul-result-3-goal,
+    impl-Slope-for-Unlimited-shift-not_nan_mul-result-4-goal, impl-Slope-for-Unlimited-shift-not_nan_mul-result-goal, impl-Slope-for-Unlimited-shift-not_nan_sub-result-2-goal,
+    impl-Slope-for-Unlimited-shift-not_nan_sub-result-goal, impl-Slope-for-Unlimited-shift-returns-goal
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+gap_sized : (x y : Float) → Size 1024 x → Size 1024 y → Sized (Ieee.sub binary64 x y) (nat (2 ^ 12))
+gap_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 x x_in) (sized_of 1024 y y_in))
+
+scaled : (f x y : Float) → Size 1024 f → Size 1024 x → Size 1024 y
+    → Sized (Ieee.mul binary64 f (Ieee.sub binary64 x y)) (nat (2 ^ 23))
+scaled f x y f_in x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized f _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 f f_in) (gap_sized x y x_in y_in))
+
+sum_sized : (x y : Float) → Sized x (nat (2 ^ 23)) → Sized y (nat (2 ^ 23)) → Sized (Ieee.add binary64 x y) (nat (2 ^ 25))
+sum_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (add_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) x_in y_in)
+
+halved : (s : Float) → Sized s (nat (2 ^ 25)) → Sized (Ieee.mul binary64 s half_f) (nat (2 ^ 26))
+halved s s_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized s half_f _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) s_in half_sized)
+
+halved' : (s : Float) → Sized s (nat (2 ^ 26)) → Sized (Ieee.mul binary64 s half_f) (nat (2 ^ 27))
+halved' s s_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized s half_f _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) s_in half_sized)
+
+abbrev Five : (back fwd a b c : Float) → Type 0
+Five back fwd a b c = FactorOk back × FactorOk fwd × Size 1024 a × Size 1024 b × Size 1024 c
+
+parts : (back fwd a b c : Float) → Five back fwd a b c
+    → Sized (Ieee.add binary64 (Ieee.mul binary64 back (Ieee.sub binary64 b a)) (Ieee.mul binary64 fwd (Ieee.sub binary64 c b))) (nat (2 ^ 25))
+parts back fwd a b c (back_in, fwd_in, a_in, b_in, c_in) = sum_sized _ _ (scaled _ _ _ back_in.0 b_in a_in) (scaled _ _ _ fwd_in.0 c_in b_in)
+
+pub impl-Slope-for-Unlimited-shift-not_nan_sub-result : impl-Slope-for-Unlimited-shift-not_nan_sub-result-goal
+impl-Slope-for-Unlimited-shift-not_nan_sub-result known = let (_, _, a, b, _) = known.requires in not_nan_T _ (gap_sized _ _ b a).0
+
+pub impl-Slope-for-Unlimited-shift-not_nan_mul-result : impl-Slope-for-Unlimited-shift-not_nan_mul-result-goal
+impl-Slope-for-Unlimited-shift-not_nan_mul-result known = let (back, _, a, b, _) = known.requires in not_nan_T _ (scaled _ _ _ back.0 b a).0
+
+pub impl-Slope-for-Unlimited-shift-not_nan_sub-result-2 : impl-Slope-for-Unlimited-shift-not_nan_sub-result-2-goal
+impl-Slope-for-Unlimited-shift-not_nan_sub-result-2 known = let (_, _, _, b, c) = known.requires in not_nan_T _ (gap_sized _ _ c b).0
+
+pub impl-Slope-for-Unlimited-shift-not_nan_mul-result-2 : impl-Slope-for-Unlimited-shift-not_nan_mul-result-2-goal
+impl-Slope-for-Unlimited-shift-not_nan_mul-result-2 known = let (_, fwd, _, b, c) = known.requires in not_nan_T _ (scaled _ _ _ fwd.0 c b).0
+
+pub impl-Slope-for-Unlimited-shift-not_nan_add-result : impl-Slope-for-Unlimited-shift-not_nan_add-result-goal
+impl-Slope-for-Unlimited-shift-not_nan_add-result known = not_nan_T _ (parts _ _ _ _ _ known.requires).0
+
+pub impl-Slope-for-Unlimited-shift-not_nan_mul-result-3 : impl-Slope-for-Unlimited-shift-not_nan_mul-result-3-goal
+impl-Slope-for-Unlimited-shift-not_nan_mul-result-3 known = not_nan_T _ (halved _ (parts _ _ _ _ _ known.requires)).0
+
+pub impl-Slope-for-Unlimited-shift-not_nan_mul-result-4 : impl-Slope-for-Unlimited-shift-not_nan_mul-result-4-goal
+impl-Slope-for-Unlimited-shift-not_nan_mul-result-4 known = not_nan_T _ (halved' _ (halved _ (parts _ _ _ _ _ known.requires))).0
+
+pub impl-Slope-for-Unlimited-shift-returns : impl-Slope-for-Unlimited-shift-returns-goal
+impl-Slope-for-Unlimited-shift-returns known =
+    ( size_of (2 ^ 30) _
+        (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (halved' _ (halved _ (parts _ _ _ _ _ known.requires)))),
+      refl )

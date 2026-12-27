@@ -1,0 +1,11 @@
+#![targets("x86_64-linux")]
+
+use std::simd::Simd;
+
+use blocks_turns::euler_80;
+
+/// The number is that of blocks1d/lanes_whole_turns, which was computed outside Rattle (numpy).
+#[total]
+fn main() -> u8 {
+    if euler_80::<4, Simd<f64, 4>>(2000) == 15634200133534146799 { 0 } else { 1 }
+}

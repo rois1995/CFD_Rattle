@@ -3,11 +3,12 @@ pub mod Lemmas
 from Prim.Native.Nat use suc
 use RattleIeee.Arithmetic as Ieee
 pub from Rattle.blocks1d_scheme.specs use half_slope, tab
+pub from Rattle.blocks1d_unlimited.specs use free_slope
 pub from Rattle.blocks_interfaces.specs use
     AllGood, Bool, EachSize, FactorOk, Float, List, Option, Shape, Size, SlopeContract, add_ieee, at, cells_of, false, flip, none, row, sides_of, some,
     sub_ieee, true, ℕ, ℝ
 pub from Rattle.blocks_interfaces.specs.Exact.Pairs use double
-pub from Rattle.blocks_reconstructions.specs.Exact use minmod_shift
+pub from Rattle.blocks_reconstructions.specs.Exact use free_shift, minmod_shift
 
 -- The f64 state on the other side of side j of cell c, as `across` of blocks/theory
 unfoldable pub next_cell : (outside : List Float) → List (List Float) → Option ℕ → List Float

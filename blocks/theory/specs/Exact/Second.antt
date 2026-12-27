@@ -87,7 +87,7 @@ sides_are s mesh pairs way ahead two outside u w c d c_in d_in =
         ∙ ap₂ (λ y z. w c y (flip z)) w_is a_is ∙ ap (w c d) (twice b)
 
 -- One forward Euler step from the samples w of u. The samples must be in K: for an interval this is a theorem (`samples_between`);
--- for the gas it is the run-time test of the states at the faces. `part c d` is the part of the measure of cell c for the pair d.
+-- for the gas it is not proved: the step tests the f64 states, and no link to the exact states is proved. `part c d` is the part of the measure of cell c for the pair d.
 pub record StepFrom {K : State → Type 0} (face : FaceOf K) (rate_of : RateOf K) (s : Shape) (pairs : ℕ) (way : ℕ → ℕ) (ahead : ℕ → Bool)
     (outside : ℕ → State → State) (dt : ℝ) (w : ℕ → ℕ → Bool → State) (u v : ℕ → State) : Type 1 where
   pub g : ℕ → State

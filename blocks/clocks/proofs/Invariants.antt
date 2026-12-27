@@ -1,0 +1,12 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌≤◌
+use Rattle.blocks_clocks.crate.given {𝓁} as given
+from Rattle.blocks_clocks.specs use fastest
+from native.List use length
+from std.Path use ◌≡◌
+
+abbrev pub impl-Pace-D-G-for-FaceSpeeds-pace : (generics : _) → given.impl-Pace-D-G-for-FaceSpeeds-pace-given generics
+impl-Pace-D-G-for-FaceSpeeds-pace generics = record {
+  loop-f = λ now. (now.f ≤ length now.s.now) × (now.most ≡ fastest now.s.now now.f);
+}

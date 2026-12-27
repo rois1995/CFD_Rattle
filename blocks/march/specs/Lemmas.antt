@@ -1,0 +1,24 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+from native.List use length
+from std.List use [], ◌∷◌
+from std.Path use ap₂, refl, ◌≡◌
+from Rattle.blocks_interfaces.specs use AllGood, Float, List, at, exact, row
+from Rattle.blocks_interfaces.specs.Exact.Sum use State
+
+-- A cell that passes the test is in K
+pub in_k : (good : List Float → Type 0) (safe : State → Type 0) → ((v : List Float) → good v → safe (exact v))
+    → (n m : ℕ) (u : List (List Float)) → m ≡ n → AllGood n good u → (i : ℕ) → i <ℕ m → good (row u i) × safe (exact (row u i))
+in_k good safe law n m u same all i i_in = let h = all i (omega (i_in, same)) in (h, law _ h)
+
+-- Two lists with the same length and the same entries
+pub list_ext : (x y : List Float) → length x ≡ length y → ((k : ℕ) → k <ℕ length x → at x k ≡ at y k) → x ≡ y
+list_ext [] [] _ _ = refl
+list_ext [] (_ ∷ _) long _ = absurd (omega long)
+list_ext (_ ∷ _) [] long _ = absurd (omega long)
+list_ext (a ∷ x) (b ∷ y) long same = ap₂ (λ p q. p ∷ q) (same 0 omega) (list_ext x y (omega long) (λ k lt. same (suc k) (omega lt)))
+
+pub cells_ext : (u v : List (List Float)) → length u ≡ length v → ((k : ℕ) → k <ℕ length u → row u k ≡ row v k) → u ≡ v
+cells_ext [] [] _ _ = refl
+cells_ext [] (_ ∷ _) long _ = absurd (omega long)
+cells_ext (_ ∷ _) [] long _ = absurd (omega long)
+cells_ext (a ∷ x) (b ∷ y) long same = ap₂ (λ p q. p ∷ q) (same 0 omega) (cells_ext x y (omega long) (λ k lt. same (suc k) (omega lt)))

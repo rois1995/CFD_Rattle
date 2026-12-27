@@ -23,6 +23,21 @@ impl Slope for Minmod {
 
 impl Limited for Minmod {}
 
+/// No limiter: the slope is the mean of the two scaled differences. It has no law `Limited`: a value at a face can be outside the
+/// limits of the cells.
+#[derive(Clone, Copy)]
+pub struct Unlimited {}
+
+impl Slope for Unlimited {
+    ghost shift = { λ _ back fwd a b c. specs.free_shift back fwd a b c };
+    ghost shift_ieee = { λ _ back fwd a b c. specs.free_slope back fwd a b c };
+
+    #[total]
+    fn shift(&self, back: f64, fwd: f64, a: f64, b: f64, c: f64) -> f64 {
+        (back * (b - a) + fwd * (c - b)) * 0.5 * 0.5
+    }
+}
+
 /// The states at the faces from the slope `slope`. Outside of a boundary face there is one more cell, without a slope.
 #[derive(Clone, Copy)]
 pub struct Sloped<S, E> {

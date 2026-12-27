@@ -1,0 +1,22 @@
+-- What exit code 0 of the shock tube means.
+from Rattle.blocks1d_scheme.specs use half_slope
+from Rattle.blocks_cases.specs use tube
+from Rattle.blocks_cases.specs.Rules use Reaches, cfl, gas_hll, num, sloped_left, sloped_right, ssp2
+from Rattle.blocks_line.specs use line, line_area, one_f, quotient_ieee
+from Rattle.blocks_march.specs use Cells, Rules
+from std.Bool use false
+
+-- An open line of 50 cells of width 0.02, the gas with gamma = 1.4, HLL, minmod, SSP-RK2, CFL number 0.2, end time 0.1
+abbrev pub rules : Rules
+rules =
+    let s = line 50 false (λ _. num 4581421828931458171) in
+    gas_hll (num 4608983858650965606) s (line_area 50) (sloped_left 3 half_slope (λ _. one_f) (λ _. one_f) 50 s)
+      (sloped_right 3 half_slope (λ _. one_f) (λ _. one_f) 50 s) (λ h _ u out. quotient_ieee (num 4581421828931458171) h u out) ssp2
+      (cfl 51 (num 4581421828931458171) (num 4596373779694328218) (num 4591870180066957722))
+
+-- 51 steps from the cells `start` at t = 0 to the cells u at t = 0.1. Every state is in K.
+abbrev pub TubeRun : (start u : Cells) → Type 0
+TubeRun start u = Reaches rules 51 (num 4591870180066957722) start u
+
+abbrev pub WholeTube : Type 0
+WholeTube = (u : Cells) × TubeRun tube u

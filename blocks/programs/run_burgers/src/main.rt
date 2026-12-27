@@ -1,0 +1,59 @@
+//! A whole program on the new solver: the four cases of blocks1d/whole_burgers, which are reference cases of CFD_Lean. Flux of Rusanov,
+//! MUSCL (minmod, or without a limiter), a ring of equal cells, SSP-RK3, a constant time step, 4 lanes.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+
+use blocks1d_unlimited::cells;
+use blocks_boundaries::Outflow;
+use blocks_burgers::Burgers;
+use blocks_cases::{initial_27, initial_200, last_fixed, last_minmod, last_time, last_unlimited};
+use blocks_clocks::Fixed;
+use blocks_line::{Line, Spaced};
+use blocks_march::{March, reaches};
+use blocks_methods::SspRk3;
+use blocks_reconstructions::{Minmod, Sloped, Unlimited};
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+
+/// 0: the four runs are those of `specs.FourRuns`, and every state is in K. 1 to 4: the case with this number is not: minmod,
+/// unlimited, unlimited-fixed, unlimited-time.
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.FourRuns }
+{
+    let flux = Rusanov { model: Burgers { low: -2.0, high: 2.0 } };
+    let coarse = Line { n: 27, ring: true, sizes: Spaced { width: 0.037037037037037035 } };
+    let fine = Line { n: 200, ring: true, sizes: Spaced { width: 0.005 } };
+    let limited = Scheme { flux, traces: Sloped { slope: Minmod {}, edge: Outflow {} }, mesh: coarse };
+    let free = Scheme { flux, traces: Sloped { slope: Unlimited {}, edge: Outflow {} }, mesh: coarse };
+    let free_fine = Scheme { flux, traces: Sloped { slope: Unlimited {}, edge: Outflow {} }, mesh: fine };
+    let method = SspRk3 {};
+    if !reaches::<1, 1, 4, Simd<f64, 4>, Rusanov<Burgers>, Sloped<Minmod, Outflow>, Line<Spaced>, SspRk3, Fixed>(
+        &March { scheme: limited, method, clock: Fixed { dt: 0.0029663086461281744, end: 0.03856201239966626 } },
+        &mut cells(&initial_27()), 13, 0.03856201239966626, &cells(&last_minmod()),
+    ) {
+        return 1;
+    }
+    if !reaches::<1, 1, 4, Simd<f64, 4>, Rusanov<Burgers>, Sloped<Unlimited, Outflow>, Line<Spaced>, SspRk3, Fixed>(
+        &March { scheme: free, method, clock: Fixed { dt: 0.0029384615384615382, end: 0.0382 } },
+        &mut cells(&initial_27()), 13, 0.0382, &cells(&last_unlimited()),
+    ) {
+        return 2;
+    }
+    if !reaches::<1, 1, 4, Simd<f64, 4>, Rusanov<Burgers>, Sloped<Unlimited, Outflow>, Line<Spaced>, SspRk3, Fixed>(
+        &March { scheme: free_fine, method, clock: Fixed { dt: 0.00039996711687371664, end: 0.07999342337474374 } },
+        &mut cells(&initial_200()), 200, 0.07999342337474374, &cells(&last_fixed()),
+    ) {
+        return 3;
+    }
+    if !reaches::<1, 1, 4, Simd<f64, 4>, Rusanov<Burgers>, Sloped<Unlimited, Outflow>, Line<Spaced>, SspRk3, Fixed>(
+        &March { scheme: free_fine, method, clock: Fixed { dt: 0.0003980099502487562, end: 0.08 } },
+        &mut cells(&initial_200()), 201, 0.08000000000000036, &cells(&last_time()),
+    ) {
+        return 4;
+    }
+    0
+}

@@ -1,0 +1,26 @@
+-- What exit code 0 of the square wave means.
+from Rattle.blocks1d_unlimited.specs use cells, free_slope, least_of
+pub from Rattle.blocks_cases.specs use square_initial, square_last, square_widths
+from Rattle.blocks_cases.specs.Rules use Reaches, burgers_rules, cfl, euler, num, sloped_left, sloped_right
+from Rattle.blocks_interfaces.specs use Float, List, at, ℕ
+from Rattle.blocks_line.specs use line, line_area, next, pair_factor, prev, quotient_ieee
+from Rattle.blocks_march.specs use Rules
+from native.List use length
+from std.Bool use true
+
+-- The factors of the differences behind and ahead of cell i, for cells of the widths w
+abbrev pub back : (w : List Float) → ℕ → Float
+back w i = pair_factor (at w i) (at w (prev 100 i)) (at w i)
+
+abbrev pub fwd : (w : List Float) → ℕ → Float
+fwd w i = pair_factor (at w i) (at w i) (at w (next 100 i))
+
+abbrev pub rules : (w : List Float) → Rules
+rules w =
+    let s = line 100 true (λ i. at w i) in
+    burgers_rules s (line_area 100) (sloped_left 1 free_slope (back w) (fwd w) 100 s) (sloped_right 1 free_slope (back w) (fwd w) 100 s)
+      (λ h i u out. quotient_ieee (at w i) h u out) euler (cfl 100 (least_of (length w) w) (num 4599075939470750515) (num 4591870180066957722))
+
+-- 42 steps from the cells `start` at t = 0 to the cells `end` at t = 0.1. Every state is in K.
+abbrev pub SquareRun : (w start end : List Float) → Type 0
+SquareRun w start end = Reaches (rules w) 42 (num 4591870180066957722) (cells start) (cells end)

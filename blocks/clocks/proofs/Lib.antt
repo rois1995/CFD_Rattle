@@ -1,0 +1,70 @@
+-- Phase 1R: proofs for blocks/clocks.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ◌+◌, ◌%◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+from native.List use length
+use RattleIeee.Bits as Bits
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use HasVal, val
+from RattleLanguage.Target use address_space
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use between
+from Rattle.blocks_clocks.specs use Size, at, fastest, fastest_no, fastest_yes, less_ieee, zero_f, ℕ
+from Rattle.blocks_clocks.crate.needs {𝓁} use
+    impl-Clock-D-G-for-Cfl-P-plan-plan-p-requires-goal, impl-Clock-D-G-for-Fixed-plan-plan-p-requires-goal,
+    impl-Pace-D-G-for-FaceSpeeds-pace-loop-f-init-goal, impl-Pace-D-G-for-FaceSpeeds-pace-loop-f-preserved-goal,
+    impl-Pace-D-G-for-FaceSpeeds-pace-returns-goal
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+zero_is : HasVal (Bits.of_bits binary64 0) (nat 0)
+unfolding val
+zero_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+most_is : HasVal (Bits.of_bits binary64 4796333603149578240) (nat (2 ^ 42))
+unfolding val
+most_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+zero_in : Size (2 ^ 42) (Bits.of_bits binary64 0)
+zero_in =
+    let is = ap reals.Field.CompleteField.rat zero_is.1 in
+    (zero_is.0, RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt)
+
+pub impl-Clock-D-G-for-Fixed-plan-plan-p-requires : impl-Clock-D-G-for-Fixed-plan-plan-p-requires-goal
+impl-Clock-D-G-for-Fixed-plan-plan-p-requires generics known = (known.requires.3, zero_in)
+
+pub impl-Clock-D-G-for-Cfl-P-plan-plan-p-requires : impl-Clock-D-G-for-Cfl-P-plan-plan-p-requires-goal
+impl-Clock-D-G-for-Cfl-P-plan-plan-p-requires generics known =
+    let (fin, a, b) = between _ _ _ _ _ zero_is most_is known.if-not-fast.is known.if-not-fast-le.is in
+    (known.requires.3, (fin, RS.lin a (reify RS.atom) unfold RS.follows in tt, RS.lin b (reify RS.atom) unfold RS.follows in tt))
+
+pub impl-Pace-D-G-for-FaceSpeeds-pace-loop-f-init : impl-Pace-D-G-for-FaceSpeeds-pace-loop-f-init-goal
+unfolding fastest
+impl-Pace-D-G-for-FaceSpeeds-pace-loop-f-init generics known = (omega tt, refl)
+
+pub impl-Pace-D-G-for-FaceSpeeds-pace-loop-f-preserved : impl-Pace-D-G-for-FaceSpeeds-pace-loop-f-preserved-goal
+impl-Pace-D-G-for-FaceSpeeds-pace-loop-f-preserved generics known =
+    let f = known.loop-f.f in
+    let s = known.args.s.now in
+    let inside : f <ℕ length s = omega (known.loop-f-test.is, known.len.ensures.value) in
+    let next_f = count_up f (length s) (address_space known.target) inside (omega known.ranges.s-length) in
+    let here = read s f _ known.element-s.is inside refl in
+    let (_, before) = known.loop-f.invariant in
+    let step : known.if-most-s.most ≡ fastest s (suc f) =
+          elim known.if-most-s.branch [
+          | inl p ↦ p.most-is ∙ sym here ∙ sym (fastest_yes s f (ap₂ less_ieee (sym before) here ∙ p.if-most-s.is))
+          | inr p ↦ p.most-is ∙ before ∙ sym (fastest_no s f (ap₂ less_ieee (sym before) here ∙ p.if-most-s.is))
+          ] in
+    (omega (next_f, inside), step ∙ ap (fastest s) (sym next_f))
+
+pub impl-Pace-D-G-for-FaceSpeeds-pace-returns : impl-Pace-D-G-for-FaceSpeeds-pace-returns-goal
+impl-Pace-D-G-for-FaceSpeeds-pace-returns generics known =
+    known.loop-f.invariant.1
+    ∙ ap (fastest known.args.s.now) (omega (known.loop-f.invariant.0, known.loop-f-test.is, known.len.ensures.value, known.requires.1))

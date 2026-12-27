@@ -1,0 +1,72 @@
+//! A whole program on the new solver: the shock tube of blocks1d/whole_gas. The gas with gamma = 1.4, flux of HLL, MUSCL with minmod,
+//! 50 equal cells with free outflow, SSP-RK2, a CFL time step, 4 lanes.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+
+use blocks1d_unlimited::same_f64;
+use blocks_boundaries::Outflow;
+use blocks_cases::tube;
+use blocks_clocks::{Cfl, FaceSpeeds};
+use blocks_gas::GasLine;
+use blocks_hll::Hll;
+use blocks_line::{Equal, Line};
+use blocks_march::{March, go};
+use blocks_methods::SspRk2;
+use blocks_reconstructions::{Minmod, Sloped};
+use blocks_solver::Scheme;
+
+/// The run to t = 0.1 from the cells u. `true` only if it takes 51 steps.
+#[total]
+pub fn tube_ok(u: &mut [[f64; 3]; 50]) -> bool
+    ensures { result ≡ true → specs.TubeRun u.old u.new }
+{
+    let scheme = Scheme {
+        flux: Hll { model: GasLine { gamma: 1.4 } },
+        traces: Sloped { slope: Minmod {}, edge: Outflow {} },
+        mesh: Line { n: 50, ring: false, sizes: Equal { width: 0.02 } },
+    };
+    let clock = Cfl { pace: FaceSpeeds {}, length: 0.02, cfl: 0.2, end: 0.1 };
+    let done = go::<3, 1, 4, Simd<f64, 4>, Hll<GasLine>, Sloped<Minmod, Outflow>, Line<Equal>, SspRk2, Cfl<FaceSpeeds>>(
+        &March { scheme, method: SspRk2 {}, clock }, 0.0, u, 200,
+    );
+    if !done.ok {
+        return false;
+    }
+    if done.steps != 51 {
+        return false;
+    }
+    same_f64(done.t, 0.1)
+}
+
+/// A number made from the bits of the end, of its time 0.1 and of the number of steps.
+#[total]
+pub fn number(u: &[[f64; 3]; 50]) -> u64 {
+    let mut hash = 1_u64;
+    for i in 0..50 {
+        for c in 0..3 {
+            hash = hash.rotate_left(5) ^ u[i][c].to_bits();
+        }
+    }
+    let t: f64 = 0.1;
+    (hash.rotate_left(5) ^ t.to_bits()).rotate_left(5) ^ 51
+}
+
+/// 0: the run is one of `specs.TubeRun`: every state has positive density and pressure. Its end has the number of blocks1d/whole_gas,
+/// which was computed outside Rattle (Python f64). The contract does not speak of this number.
+/// 1: a state or a step size left the domain, or the steps or the end time differ. 2: another number.
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.WholeTube }
+{
+    let mut u = tube();
+    if !tube_ok(&mut u) {
+        return 1;
+    }
+    if number(&u) != 12812195475053280039 {
+        return 2;
+    }
+    0
+}

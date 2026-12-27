@@ -60,3 +60,7 @@ minmod_law = record {
     ( (RS.lin m2 (reify RS.atom) unfold RS.follows in tt, RS.lin m1 (reify RS.atom) unfold RS.follows in tt),
       (RS.lin m3 (reify RS.atom) unfold RS.follows in tt, RS.lin m4 (reify RS.atom) unfold RS.follows in tt) );
 }
+
+-- Half of the slope without a limiter, as `free_slope` of blocks1d/unlimited
+abbrev pub free_shift : (back fwd a b c : ℝ) → ℝ
+free_shift back fwd a b c = (back * (b - a) + fwd * (c - b)) * half * half

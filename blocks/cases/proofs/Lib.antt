@@ -1,0 +1,47 @@
+-- Phase 1R: proofs for blocks/cases.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.Path use refl
+from Rattle.blocks_cases.crate.needs {𝓁} use
+    initial_27-returns-goal, last_minmod-returns-goal, last_unlimited-returns-goal, initial_200-returns-goal, last_fixed-returns-goal, last_time-returns-goal, square_widths-returns-goal, square_initial-returns-goal, square_last-returns-goal
+from Rattle.blocks_cases.specs use initial_27, last_minmod, last_unlimited, initial_200, last_fixed, last_time, square_widths, square_initial, square_last
+from Rattle.blocks1d_unlimited.specs use floats
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+pub mod Tube
+pub from Tube use *
+
+pub initial_27-returns : initial_27-returns-goal
+unfolding initial_27 floats
+initial_27-returns _ = refl
+
+pub last_minmod-returns : last_minmod-returns-goal
+unfolding last_minmod floats
+last_minmod-returns _ = refl
+
+pub last_unlimited-returns : last_unlimited-returns-goal
+unfolding last_unlimited floats
+last_unlimited-returns _ = refl
+
+pub initial_200-returns : initial_200-returns-goal
+unfolding initial_200 floats
+initial_200-returns _ = refl
+
+pub last_fixed-returns : last_fixed-returns-goal
+unfolding last_fixed floats
+last_fixed-returns _ = refl
+
+pub last_time-returns : last_time-returns-goal
+unfolding last_time floats
+last_time-returns _ = refl
+
+pub square_widths-returns : square_widths-returns-goal
+unfolding square_widths floats
+square_widths-returns _ = refl
+
+pub square_initial-returns : square_initial-returns-goal
+unfolding square_initial floats
+square_initial-returns _ = refl
+
+pub square_last-returns : square_last-returns-goal
+unfolding square_last floats
+square_last-returns _ = refl

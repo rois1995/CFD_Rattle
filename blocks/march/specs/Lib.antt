@@ -1,0 +1,89 @@
+-- What a run is: the f64 formulas of each step, and the states of each stage. All blocks are functions here.
+pub mod Lemmas
+from Prim.Native.Nat use suc, zero, ◌<◌ as ◌<ℕ◌, ◌^◌
+from std.Bool use Bool
+pub from std.Bool use false, true
+pub from std.Path use ◌≡◌
+pub from Rattle.blocks1d_scheme.specs.Blocks use MixOf
+pub from Rattle.blocks_interfaces.specs use AllGood, AllSize, EachSize, Float, List, Shape, Size, at, cells_of, exact, faces_of, row, zero_f, ℕ
+from Rattle.blocks_interfaces.specs.Exact.Sum use State
+pub from Rattle.blocks_solver.specs use FacesHold, StepIs
+
+-- The cells, or the fluxes of the faces
+abbrev pub Cells : Type 0
+Cells = List (List Float)
+
+-- The formulas of a whole scheme
+pub record Rules : Type 1 where
+  pub c : ℕ
+  pub shape : Shape
+  -- the run-time test of a cell, and the safe set K
+  pub good : List Float → Type 0
+  pub safe : State → Type 0
+  pub face : (a l r : List Float) → ℕ → Float
+  pub speed : (a l r : List Float) → Float
+  pub area : ℕ → List Float
+  pub left : Cells → ℕ → List Float
+  pub right : Cells → ℕ → List Float
+  pub new_cell : (dt : Float) → (cell : ℕ) → (u out : Float) → Float
+  -- the stages after the first Euler step, and their weights
+  pub more : ℕ
+  pub old : ℕ → Float
+  pub new : ℕ → Float
+  pub before_end : Float → Bool
+  pub dt_of : (speeds : List Float) → (t : Float) → Float
+  pub time_of : (speeds : List Float) → (t : Float) → Float
+
+-- Every cell passes the run-time test, and in exact numbers it is in K
+abbrev pub InK : (r : Rules) (u : Cells) → Type 0
+InK r u = (i : ℕ) → i <ℕ r.shape.cells → r.good (row u i) × r.safe (exact (row u i))
+
+-- g and s are the fluxes and the speeds of the faces, for the cells u
+abbrev pub FacesOf : (r : Rules) (u g : Cells) (s : List Float) → Type 0
+FacesOf r u g s = FacesHold r.c r.shape.faces r.good r.face r.speed r.area (r.left u) (r.right u) g s
+
+-- v is u after one forward Euler step
+abbrev pub EulerIs : (r : Rules) (dt : Float) (u v : Cells) → Type 0
+EulerIs r dt u v = (g : Cells) × (s : List Float) × FacesOf r u g s × StepIs r.c r.shape (r.new_cell dt) u g v
+
+-- v comes from w by the first m stages: each one is old u + new E(x), and x is in K
+unfoldable pub Stages : (r : Rules) (dt : Float) (m : ℕ) (u w v : Cells) → Type 0
+Stages r dt zero u w v = v ≡ w
+Stages r dt (suc m) u w v =
+    (x : Cells) × (e : Cells) ×
+      Stages r dt m u w x × InK r x × EulerIs r dt x e × MixOf r.c r.shape.cells (r.old m) (r.new m) u e v
+
+-- One whole step, from the time t and the cells u to t' and v
+abbrev pub StepOf : (r : Rules) (t : Float) (u : Cells) (t' : Float) (v : Cells) → Type 0
+StepOf r t u t' v =
+    (g : Cells) × (s : List Float) × (w : Cells) × FacesOf r u g s × StepIs r.c r.shape (r.new_cell (r.dt_of s t)) u g w
+      × (t' ≡ r.time_of s t) × Stages r (r.dt_of s t) r.more u w v
+
+-- n steps lead from (t0, u0) to (t, u). Each state before (t, u) is in K and before the end of the run.
+unfoldable pub Runs : (r : Rules) (n : ℕ) (t0 : Float) (u0 : Cells) (t : Float) (u : Cells) → Type 0
+Runs r zero t0 u0 t u = (t ≡ t0) × (u ≡ u0)
+Runs r (suc n) t0 u0 t u =
+    (t' : Float) × (u' : Cells) × Runs r n t0 u0 t' u' × InK r u' × (r.before_end t' ≡ true) × StepOf r t' u' t u
+
+abbrev pub rules_of : (c : ℕ) (shape : Shape) (good : List Float → Type 0) (safe : State → Type 0) (face : (a l r : List Float) → ℕ → Float)
+    (speed : (a l r : List Float) → Float) (area : ℕ → List Float) (left right : Cells → ℕ → List Float)
+    (new_cell : (dt : Float) → (cell : ℕ) → (u out : Float) → Float) (more : ℕ) (old new : ℕ → Float) (before_end : Float → Bool)
+    (dt_of time_of : (speeds : List Float) → (t : Float) → Float) → Rules
+rules_of c shape good safe face speed area left right new_cell more old new before_end dt_of time_of = record {
+  c = c;
+  shape = shape;
+  good = good;
+  safe = safe;
+  face = face;
+  speed = speed;
+  area = area;
+  left = left;
+  right = right;
+  new_cell = new_cell;
+  more = more;
+  old = old;
+  new = new;
+  before_end = before_end;
+  dt_of = dt_of;
+  time_of = time_of;
+}

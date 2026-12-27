@@ -1,0 +1,21 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_cases",
+    deps = [
+        "//blocks/clocks:blocks_clocks",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/march:blocks_march",
+        "//blocks/meshes/line:blocks_line",
+        "//blocks/methods:blocks_methods",
+        "//blocks/models/burgers:blocks_burgers",
+        "//blocks/models/gas:blocks_gas",
+        "//blocks/reconstructions:blocks_reconstructions",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/hll:blocks1d_hll",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/simd:blocks1d_simd",
+        "//blocks1d/unlimited:blocks1d_unlimited",
+        "@rattle//library/std",
+    ],
+)

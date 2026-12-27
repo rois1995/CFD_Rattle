@@ -252,7 +252,8 @@ impl SlopeSizes for Spaced {
     }
 }
 
-/// 2 w / (w + the width of the next cell). The cells at the ends use the cell at the other end, as blocks1d/scheme.
+/// Behind: 2 w / (the width of the cell before + w). Ahead: 2 w / (w + the width of the next cell). Also on an open line, the cells at
+/// the ends use the width of the cell at the other end, as blocks1d/scheme.
 impl<'a> SlopeSizes for Widths<'a> {
     ghost back_ieee = { λ it n i. specs.pair_factor (specs.at it.w.now i) (specs.at it.w.now (specs.prev n i)) (specs.at it.w.now i) };
     ghost fwd_ieee = { λ it n i. specs.pair_factor (specs.at it.w.now i) (specs.at it.w.now i) (specs.at it.w.now (specs.next n i)) };

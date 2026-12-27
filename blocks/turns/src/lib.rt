@@ -1,0 +1,108 @@
+//! Work for the time of the whole programs on the new solver: the cases of blocks1d/lanes_whole_turns, with the same starts, steps and
+//! turns. For the time only.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::hint::black_box;
+
+use blocks1d_lanes::{Choose, Roots, Wide};
+use blocks1d_lanes_muscl_turns::bits_of;
+use blocks1d_unlimited::{cells, least_width};
+use blocks_boundaries::{Constant, Outflow};
+use blocks_burgers::Burgers;
+use blocks_cases::{initial_27, initial_200, square_initial, square_widths, tube};
+use blocks_clocks::{Cfl, FaceSpeeds, Fixed};
+use blocks_gas::GasLine;
+use blocks_hll::Hll;
+use blocks_interfaces::{Clock, FluxCode, Mesh, Method, Traces};
+use blocks_line::{Equal, Line, Spaced, Widths};
+use blocks_march::{March, go};
+use blocks_methods::{ForwardEuler, SspRk2, SspRk3};
+use blocks_reconstructions::{Minmod, Sloped, Unlimited};
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+
+/// One run from `start`. A number made from the bits of the end; 0 if the run is not ok or does not take `steps` steps.
+#[total]
+pub fn work<const C: usize, const D: usize, const N: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V>, T: Traces<C, D, G>, G: Mesh<D>, M: Method, K: Clock<D, G>>(
+    it: &March<F, T, G, M, K>, start: &[[f64; C]; N], steps: u32,
+) -> u64 {
+    let mut u = *start;
+    let done = go::<C, D, W, V, F, T, G, M, K>(it, 0.0, &mut u, steps);
+    if done.ok && done.steps == steps { bits_of::<C>(&u) } else { 0 }
+}
+
+/// `work` again and again. 0 if two turns are not equal.
+#[total]
+pub fn turns<const C: usize, const D: usize, const N: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V>, T: Traces<C, D, G>, G: Mesh<D>, M: Method, K: Clock<D, G>>(
+    it: &March<F, T, G, M, K>, start: &[[f64; C]; N], steps: u32, count: u32,
+) -> u64 {
+    let first = work::<C, D, N, W, V, F, T, G, M, K>(it, start, steps);
+    for _ in 1..count {
+        if work::<C, D, N, W, V, F, T, G, M, K>(it, start, steps) != first {
+            return 0;
+        }
+    }
+    first
+}
+
+// ---- The cases. `black_box` hides the start from the compiler.
+
+/// burgers-sine-minmod: 27 cells, SSP-RK3
+#[total]
+pub fn minmod_27<const W: usize, V: Wide<W>>(count: u32) -> u64 {
+    let start = black_box(cells(&initial_27()));
+    let scheme = Scheme { flux: Rusanov { model: Burgers { low: -2.0, high: 2.0 } }, traces: Sloped { slope: Minmod {}, edge: Outflow {} }, mesh: Line { n: 27, ring: true, sizes: Spaced { width: 0.037037037037037035 } } };
+    turns::<1, 1, 27, W, V, Rusanov<Burgers>, Sloped<Minmod, Outflow>, Line<Spaced>, SspRk3, Fixed>(&March { scheme, method: SspRk3 {}, clock: Fixed { dt: 0.0029663086461281744, end: 0.03856201239966626 } }, &start, 13, count)
+}
+
+/// burgers-sine-unlimited: 27 cells, SSP-RK3
+#[total]
+pub fn free_27<const W: usize, V: Wide<W>>(count: u32) -> u64 {
+    let start = black_box(cells(&initial_27()));
+    let scheme = Scheme { flux: Rusanov { model: Burgers { low: -2.0, high: 2.0 } }, traces: Sloped { slope: Unlimited {}, edge: Outflow {} }, mesh: Line { n: 27, ring: true, sizes: Spaced { width: 0.037037037037037035 } } };
+    turns::<1, 1, 27, W, V, Rusanov<Burgers>, Sloped<Unlimited, Outflow>, Line<Spaced>, SspRk3, Fixed>(&March { scheme, method: SspRk3 {}, clock: Fixed { dt: 0.0029384615384615382, end: 0.0382 } }, &start, 13, count)
+}
+
+/// burgers-sine-unlimited-fixed: 200 cells, SSP-RK3
+#[total]
+pub fn fixed_200<const W: usize, V: Wide<W>>(count: u32) -> u64 {
+    let start = black_box(cells(&initial_200()));
+    let scheme = Scheme { flux: Rusanov { model: Burgers { low: -2.0, high: 2.0 } }, traces: Sloped { slope: Unlimited {}, edge: Outflow {} }, mesh: Line { n: 200, ring: true, sizes: Spaced { width: 0.005 } } };
+    turns::<1, 1, 200, W, V, Rusanov<Burgers>, Sloped<Unlimited, Outflow>, Line<Spaced>, SspRk3, Fixed>(&March { scheme, method: SspRk3 {}, clock: Fixed { dt: 0.00039996711687371664, end: 0.07999342337474374 } }, &start, 200, count)
+}
+
+/// burgers-sine-unlimited-time: 200 cells, SSP-RK3
+#[total]
+pub fn time_200<const W: usize, V: Wide<W>>(count: u32) -> u64 {
+    let start = black_box(cells(&initial_200()));
+    let scheme = Scheme { flux: Rusanov { model: Burgers { low: -2.0, high: 2.0 } }, traces: Sloped { slope: Unlimited {}, edge: Outflow {} }, mesh: Line { n: 200, ring: true, sizes: Spaced { width: 0.005 } } };
+    turns::<1, 1, 200, W, V, Rusanov<Burgers>, Sloped<Unlimited, Outflow>, Line<Spaced>, SspRk3, Fixed>(&March { scheme, method: SspRk3 {}, clock: Fixed { dt: 0.0003980099502487562, end: 0.08 } }, &start, 201, count)
+}
+
+/// burgers-square-wave: 100 cells of different widths, forward Euler
+#[total]
+pub fn square_100<const W: usize, V: Wide<W>>(count: u32) -> u64 {
+    let w = square_widths();
+    let start = black_box(cells(&square_initial()));
+    let scheme = Scheme { flux: Rusanov { model: Burgers { low: -2.0, high: 2.0 } }, traces: Sloped { slope: Unlimited {}, edge: Outflow {} }, mesh: Line { n: 100, ring: true, sizes: Widths { w: &w } } };
+    turns::<1, 1, 100, W, V, Rusanov<Burgers>, Sloped<Unlimited, Outflow>, Line<Widths<'_>>, ForwardEuler, Cfl<FaceSpeeds>>(&March { scheme, method: ForwardEuler {}, clock: Cfl { pace: FaceSpeeds {}, length: least_width(&w), cfl: 0.3, end: 0.1 } }, &start, 42, count)
+}
+
+/// The shock tube: 50 cells, SSP-RK2
+#[total]
+pub fn tube_50<const W: usize, V: Choose<W> + Roots<W>>(count: u32) -> u64 {
+    let start = black_box(tube());
+    let scheme = Scheme { flux: Hll { model: GasLine { gamma: 1.4 } }, traces: Sloped { slope: Minmod {}, edge: Outflow {} }, mesh: Line { n: 50, ring: false, sizes: Equal { width: 0.02 } } };
+    turns::<3, 1, 50, W, V, Hll<GasLine>, Sloped<Minmod, Outflow>, Line<Equal>, SspRk2, Cfl<FaceSpeeds>>(&March { scheme, method: SspRk2 {}, clock: Cfl { pace: FaceSpeeds {}, length: 0.02, cfl: 0.2, end: 0.1 } }, &start, 51, count)
+}
+
+/// The case of `E1-6`: 80 cells, forward Euler
+#[total]
+pub fn euler_80<const W: usize, V: Choose<W> + Roots<W>>(count: u32) -> u64 {
+    let start = black_box(blocks1d_euler::cells(&blocks1d_euler::initial_r(), &blocks1d_euler::initial_m(), &blocks1d_euler::initial_e()));
+    let scheme = Scheme { flux: Rusanov { model: GasLine { gamma: 2.0 } }, traces: Constant { edge: Outflow {} }, mesh: Line { n: 80, ring: true, sizes: Equal { width: 0.0125 } } };
+    turns::<3, 1, 80, W, V, Rusanov<GasLine>, Constant<Outflow>, Line<Equal>, ForwardEuler, Cfl<FaceSpeeds>>(&March { scheme, method: ForwardEuler {}, clock: Cfl { pace: FaceSpeeds {}, length: 0.0125, cfl: 0.4, end: 0.125 } }, &start, 95, count)
+}
+
