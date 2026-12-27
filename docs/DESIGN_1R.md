@@ -220,3 +220,20 @@ So positivity and bounds hold with lanes without a new proof.
 **The new theorem** (`step_twice`, in `blocks/lanes`): two steps from the same cells, with `W` and with `X` lanes, give equal numbers if both pass their tests. The reason is short: the contract of `step` gives one number for each place, and this number does not depend on `W`.
 
 **What stays scalar.** The solver uses lanes for the test of the cells and for the faces. The states at the faces (`Traces`) and the update of the cells (`advance`) work on one cell at a time.
+
+
+## 14. What `R1-7` Fixes of This Plan
+
+**The time loop** (`blocks/march`) is written once, for every flux, mesh, kind of states at the faces, time method, rule for the step size and number of lanes. A program only chooses the blocks. In `blocks1d/` each whole program has its own contract with its own formulas and its own proofs.
+
+**The rule for the step size** (`Clock`) sees the mesh and the speeds of all faces. `Cfl` makes the step from one number, the `Pace`. On a line this is the largest speed of a face. A mesh in 2D needs another number; it is another `Pace`, not another loop.
+
+| `CFD_Lean` (`Exec/FV/Contracts/Blocks`, `Exec/FV/CellRates.lean`) | Rattle | Status |
+|---|---|---|
+| time method: list of stages with weights | `Method` (`R1-3`), loop `stages` | followed |
+| time step: constant, or CFL number times length over speed | `Fixed`, `Cfl` | followed; the formulas are those of `P1-1`, `P1-8` and `E1-6`, bit by bit |
+| the rate of a cell (sum of the rates of its faces over twice its measure) | not here | left out: a line does not need it; it comes in Phase 2A as a `Pace` |
+| end of the run: the time is not before the end | `Clock::running`, law `before_end` | followed |
+| a run that does not end in the largest number of steps | `End.ok = false` | changed: the program ends with another code, not with a partial result |
+
+**What code `0` of a program gives:** the run is `Reaches` its end: the number of steps, the end time, the `f64` formulas of every step, and **every state is in `K`**: each cell before each step, each cell of each stage, and each cell at the end. "In `K`" is a statement about the exact values of the `f64` numbers. It holds because the solver tests each state, and the law `works` of the model says that a state that passes is in `K`.
