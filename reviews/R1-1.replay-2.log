@@ -1,0 +1,101 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (5 files)
+CONTRACTS_AND_SPECS_OK=PASS (57 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/faces_run:blocks_faces_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/faces_run:blocks_faces_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/faces_run:blocks_faces_run (2 packages loaded, 197 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/faces_run:blocks_faces_run up-to-date:
+  bazel-bin/blocks/programs/faces_run/blocks_faces_run
+INFO: Elapsed time: 1.028s, Critical Path: 0.08s
+INFO: 1 process: 129 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/faces_run:blocks_faces_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=2s peak_combined_rss_kb=600552
+NEGATIVE_TEST[models/burgers:blocks_burgers.bad_central]=PASS (rc=1, proof impl Model<1, 1> for Burgers {, models/burgers/bad_central/lib.rt:18-27)
+error: as printed, the two types first differ where one has `Burgers-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_burgers.types.Burgers` (found)
+  --> blocks/models/burgers/bad_central/lib.rt:18:1
+found 1 error
+NEGATIVE_TEST[models/burgers:blocks_burgers.bad_test]=PASS (rc=1, proof impl-ModelCode-1-1-W-V-for-Burgers-tests-returns, models/burgers/proofs/Lib.antt:24-41)
+error: as printed, the two types differ only where one has `known.args.self.now.low` (expected), right after `le`, and the other has `(of_bits binary64 13875590451928498176)` (found)
+  --> blocks/models/burgers/proofs/Lib.antt:38:47
+found 1 error
+NEGATIVE_TEST[models/gas:blocks_gas.bad_area]=PASS (rc=1, proof impl-ModelCode-3-1-W-V-for-GasLine-cells-returns, models/gas/proofs/Lib.antt:52-74)
+error: expected type `LaneHolds (2 ^ 42) generics.V-Lanes.lane 3 known.cells-it.result.flux k (impl-Model-3-1-for-GasLine-members.flux_ieee known.args.self.now s v)`
+  --> blocks/models/gas/proofs/Lib.antt:58:7
+found 1 error
+NEGATIVE_TEST[fluxes/rusanov:blocks_rusanov.bad_rate]=PASS (rc=1, proof impl<const C: usize, const D: usize, M: Model<C, D>> Flux<C, D> for Rusanov<M> {, fluxes/rusanov/bad_rate/lib.rt:16-29)
+error: as printed, the two types first differ where one has `Rusanov-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_rusanov.types.Rusanov` (found)
+  --> blocks/fluxes/rusanov/bad_rate/lib.rt:16:1
+found 1 error
+S1_DISK: free_4tb_start=39079624704 free_4tb_end=39079440384 free_ssd_start=68492931072 free_ssd_end=68492316672
+S1_STATUS[R1-1]=PASS
+BUILD_BAZEL_OK=PASS (48 files)
+CONTRACTS_AND_SPECS_OK=PASS (29 blocks)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/cost:cost_concrete (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/cost:cost_concrete (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/cost:cost_concrete (2 packages loaded, 177 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/cost:cost_concrete up-to-date:
+  bazel-bin/blocks1d/cost/cost_concrete
+INFO: Elapsed time: 0.480s, Critical Path: 0.06s
+INFO: 1 process: 69 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[cost:cost_concrete]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/cost:cost_trait (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/cost:cost_trait (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/cost:cost_trait (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/cost:cost_trait up-to-date:
+  bazel-bin/blocks1d/cost/cost_trait
+INFO: Elapsed time: 0.168s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[cost:cost_trait]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks1d/cost:cost_closure (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks1d/cost:cost_closure (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks1d/cost:cost_closure (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks1d/cost:cost_closure up-to-date:
+  bazel-bin/blocks1d/cost/cost_closure
+INFO: Elapsed time: 0.207s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[cost:cost_closure]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks1d_build]: elapsed=1s peak_combined_rss_kb=601704
+NEGATIVE_TEST[core:blocks1d_core.bad_law]=PASS (rc=1, proof impl<const C: usize, M: ModelBlock<C>> FluxBlock<C> for Rusanov<M>, core/bad_law/lib.rt:73-104)
+error: as printed, the two types first differ where one has `Rusanov-Value` (expected), right after `(self :`, and the other has `Rattle.blocks1d_core.types.Rusanov` (found)
+  --> blocks1d/core/bad_law/lib.rt:73:1
+found 1 error
+NEGATIVE_TEST[core:blocks1d_core.bad_formula]=PASS (rc=1, proof burgers_flux_f64-returns, core/proofs/Lib.antt:125-127)
+error: computed as far as they go, the two types differ only where one has `1` (expected) and the other has `0` (found), in 4 places
+   --> blocks1d/core/proofs/Lib.antt:126:34
+found 1 error
+INLINE[cost:cost_concrete]=PASS (blocks1d_cost::work_concrete: 35 f64 products in it, 3 calls or jumps out of it, all to: blocks1d_cost::samples, _overflow)
+INLINE[cost:cost_trait]=PASS (blocks1d_cost::work_trait: 35 f64 products in it, 3 calls or jumps out of it, all to: blocks1d_cost::samples, _overflow)
+INLINE[cost:cost_closure]=PASS (blocks1d_cost::work_closure: 35 f64 products in it, 3 calls or jumps out of it, all to: blocks1d_cost::samples, _overflow)
+TIME[cost:cost_concrete]: median=0.205512s min=0.202624s max=0.211738s runs=21
+TIME[cost:cost_trait]: median=0.206948s min=0.204772s max=0.211009s runs=21
+TIME[cost:cost_closure]: median=0.207358s min=0.204570s max=0.209686s runs=21
+RATIO[cost:cost_trait / cost:cost_concrete]=1.0070 limit=1.10 PASS
+RATIO[cost:cost_closure / cost:cost_concrete]=1.0090 limit=1.10 PASS
+S1_DISK: free_4tb_start=39079440384 free_4tb_end=39079436288 free_ssd_start=68492333056 free_ssd_end=68492013568
+S1_STATUS[S1-1]=PASS
