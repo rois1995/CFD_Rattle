@@ -24,3 +24,22 @@ The rule of this phase: a mesh of triangles is a new mesh, not a new solver. Eac
 **What the validator does not say.** It does not test that two cells do not overlap. It does not test that a boundary face has no other boundary face on the same place, so a crack in the mesh passes as two boundaries. The conservation laws hold also for such meshes; the picture is wrong.
 
 **Lines that changed in the interfaces and in the solver for this milestone: 0.**
+
+## 2. What `B2-2` Adds: the Gas on Triangles
+
+Only a program and its tables. The gas, the flux, the boundary, the time method and the solver are those of Phases 1R and 2A.
+
+**The scale.** The case `fixed-euler-triangles` has areas with a component `2`, and the interface allows at most `1` (`AreaOk`). The limit is a law of every mesh, so it also holds when a run only compares numbers. The way out changes no interface: all lengths and the time step are times `1/2`. Then the areas are times `1/2` and the measures times `1/4`. The new cell is `u - (dt / V) R`. `dt / V` is times `2`, and `R` is times `1/2`. All factors are powers of two, so no digit changes, if no number is too small or too large for `f64`.
+
+| `CFD_Lean` | Rattle | Status |
+|---|---|---|
+| `cases/fixed-euler-triangles.json` | `pair` in `triangles_gas`, with lengths and time step times `1/2` | followed, bit by bit |
+| `boundary_condition`: `copy-owner` | `Constant { edge: Outflow {} }`: outside is the state of the owner | followed |
+| `Exec/FixedMesh.lean`, `advance`: `u - (dt / V) R` | `quotient_ieee` (`R1-2`) | followed, bit by bit |
+| `scatter`: a loop over the faces adds to the owner and subtracts from the neighbour | a loop over the three sides of a cell | changed: the same terms; the last one is the same, so the bits are too |
+| the volumes and areas of the file | computed from the corners | changed: the same numbers in these cases |
+| `"policy": "fixed"` | `Fixed` | followed |
+| `"policy": "adaptive"` | not here | left out: the other cases with triangles do not need it |
+| `cases/fixed-scalar-triangles.json` (advection), `cases/hll-burgers-indexed-triangles.json` | not here | left out: both have a `prescribed` boundary, with one number for each face. There is no such boundary block here |
+
+**Lines that changed in the interfaces and in the solver for this milestone: 0.**
