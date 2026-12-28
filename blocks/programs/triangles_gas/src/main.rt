@@ -1,0 +1,82 @@
+//! Phase 2B: the gas on triangles, on the solver of phase 1R. Flux of Rusanov, first order, forward Euler, fixed time step. Two cases, bit
+//! by bit against fv2d of CFD_Lean: fixed-euler-triangles, with all lengths and the time step times 1/2, and a square of 32 uneven triangles.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+
+use blocks1d_lanes::Roots;
+use blocks_boundaries::{Constant, Outflow};
+use blocks_cases2_triangles::{
+    pair_first, pair_last, uneven_corner, uneven_face, uneven_first, uneven_last, uneven_other, uneven_owner, uneven_x, uneven_y,
+};
+use blocks_clocks::Fixed;
+use blocks_gas2::GasPlane;
+use blocks_interfaces::Mesh;
+use blocks_march::{March, reaches};
+use blocks_methods::ForwardEuler;
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+use blocks_triangles::Triangles;
+
+/// `true` only if the mesh is accepted, and `steps` steps of size `dt` lead from the cells `u` to the cells `end` at the time `time`, bit by bit.
+#[total]
+fn equal<const W: usize, V: Roots<W>>(
+    mesh: Triangles<'_>, gamma: f64, dt: f64, u: &mut [[f64; 4]], steps: u32, time: f64, end: &[[f64; 4]],
+) -> bool {
+    if !mesh.check() {
+        return false;
+    }
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma } }, traces: Constant { edge: Outflow {} }, mesh };
+    let clock = Fixed { dt, end: time };
+    reaches::<4, 2, W, V, Rusanov<GasPlane>, Constant<Outflow>, Triangles<'_>, ForwardEuler, Fixed>(
+        &March { scheme, method: ForwardEuler {}, clock }, u, steps, time, end,
+    )
+}
+
+/// The case fixed-euler-triangles: one step. The corners are (0,0), (2,0), (2,1), (0,2) times 1/2, and dt is 0.125 times 1/2.
+#[total]
+fn pair<const W: usize, V: Roots<W>>() -> bool {
+    let mesh = Triangles {
+        x: &[0, 1048576, 1048576, 0],
+        y: &[0, 0, 524288, 1048576],
+        corner: &[2, 0, 1, 0, 2, 3],
+        face: &[0, 1, 2, 0, 3, 4],
+        owner: &[0, 1, 2, 4, 5],
+        other: &[3, 6, 6, 6, 6],
+    };
+    equal::<W, V>(mesh, 2.0, 0.0625, &mut pair_first(), 1, 0.0625, &pair_last())
+}
+
+/// The case euler2d-triangles of this repository: 16 steps, with the lengths and the time step of the case file.
+#[total]
+fn uneven<const W: usize, V: Roots<W>>() -> bool {
+    let mesh = Triangles {
+        x: &uneven_x(),
+        y: &uneven_y(),
+        corner: &uneven_corner(),
+        face: &uneven_face(),
+        owner: &uneven_owner(),
+        other: &uneven_other(),
+    };
+    equal::<W, V>(mesh, 1.4, 0.0078125, &mut uneven_first(), 16, 0.125, &uneven_last())
+}
+
+/// 0: both cases end with the bits of CFD_Lean. 1, 2: the first case does not, with 1 lane, with 4 lanes. 3, 4: the second one.
+#[total]
+fn main() -> u8 {
+    if !pair::<1, f64>() {
+        return 1;
+    }
+    if !pair::<4, Simd<f64, 4>>() {
+        return 2;
+    }
+    if !uneven::<1, f64>() {
+        return 3;
+    }
+    if !uneven::<4, Simd<f64, 4>>() {
+        return 4;
+    }
+    0
+}

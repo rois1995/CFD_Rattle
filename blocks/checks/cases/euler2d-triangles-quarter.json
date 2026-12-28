@@ -1,0 +1,120 @@
+{
+ "schema_version": 2,
+ "description": "The mesh and the first cells of fixed-euler-triangles, 8 steps with a quarter of the time step. Case of CFD_Rattle.",
+ "model": {
+  "name": "euler",
+  "gamma": 2
+ },
+ "mesh": {
+  "kind": "indexed-2d",
+  "name": "triangles",
+  "cells": [
+   {
+    "volume": 1,
+    "vertices": [
+     [
+      0,
+      0
+     ],
+     [
+      2,
+      0
+     ],
+     [
+      2,
+      1
+     ]
+    ]
+   },
+   {
+    "volume": 2,
+    "vertices": [
+     [
+      0,
+      0
+     ],
+     [
+      2,
+      1
+     ],
+     [
+      0,
+      2
+     ]
+    ]
+   }
+  ],
+  "faces": [
+   {
+    "owner": 0,
+    "neighbour": 1,
+    "area": [
+     -1,
+     2
+    ]
+   }
+  ],
+  "boundaries": [
+   {
+    "owner": 0,
+    "area": [
+     0,
+     -2
+    ]
+   },
+   {
+    "owner": 0,
+    "area": [
+     1,
+     0
+    ]
+   },
+   {
+    "owner": 1,
+    "area": [
+     1,
+     2
+    ]
+   },
+   {
+    "owner": 1,
+    "area": [
+     -2,
+     0
+    ]
+   }
+  ]
+ },
+ "boundary_condition": {
+  "kind": "copy-owner"
+ },
+ "initial_condition": {
+  "values": [
+   {
+    "density": 2,
+    "velocity": [
+     1,
+     -1
+    ],
+    "pressure": 5
+   },
+   {
+    "density": 4,
+    "velocity": [
+     1,
+     -1
+    ],
+    "pressure": 10
+   }
+  ]
+ },
+ "scheme": {
+  "reconstruction": "first-order"
+ },
+ "time": {
+  "integrator": "fe",
+  "policy": "fixed",
+  "dt": 0.03125,
+  "steps": 8
+ }
+}

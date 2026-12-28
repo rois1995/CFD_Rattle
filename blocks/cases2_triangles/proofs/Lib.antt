@@ -1,0 +1,52 @@
+-- Phase 2B: proofs for blocks/cases2_triangles.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.Path use refl
+from Rattle.blocks_cases2_triangles.crate.needs {𝓁} use pair_first-returns-goal, pair_last-returns-goal, quarter_last-returns-goal, uneven_first-returns-goal, uneven_last-returns-goal, uneven_x-returns-goal, uneven_y-returns-goal, uneven_corner-returns-goal, uneven_face-returns-goal, uneven_owner-returns-goal, uneven_other-returns-goal
+from Rattle.blocks_cases2_triangles.specs use pair_first, pair_last, quarter_last, uneven_first, uneven_last, uneven_x, uneven_y, uneven_corner, uneven_face, uneven_owner, uneven_other
+from Rattle.blocks1d_unlimited.specs use floats
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub pair_first-returns : pair_first-returns-goal
+unfolding pair_first floats
+pair_first-returns _ = refl
+
+pub pair_last-returns : pair_last-returns-goal
+unfolding pair_last floats
+pair_last-returns _ = refl
+
+pub quarter_last-returns : quarter_last-returns-goal
+unfolding quarter_last floats
+quarter_last-returns _ = refl
+
+pub uneven_first-returns : uneven_first-returns-goal
+unfolding uneven_first floats
+uneven_first-returns known = known.large_term.is
+
+pub uneven_last-returns : uneven_last-returns-goal
+unfolding uneven_last floats
+uneven_last-returns _ = refl
+
+pub uneven_x-returns : uneven_x-returns-goal
+unfolding uneven_x
+uneven_x-returns _ = refl
+
+pub uneven_y-returns : uneven_y-returns-goal
+unfolding uneven_y
+uneven_y-returns _ = refl
+
+pub uneven_corner-returns : uneven_corner-returns-goal
+unfolding uneven_corner
+uneven_corner-returns _ = refl
+
+pub uneven_face-returns : uneven_face-returns-goal
+unfolding uneven_face
+uneven_face-returns _ = refl
+
+pub uneven_owner-returns : uneven_owner-returns-goal
+unfolding uneven_owner
+uneven_owner-returns _ = refl
+
+pub uneven_other-returns : uneven_other-returns-goal
+unfolding uneven_other
+uneven_other-returns _ = refl

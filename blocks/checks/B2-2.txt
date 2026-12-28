@@ -1,0 +1,124 @@
+# B2-2: texts, program and negative tests. Read by scripts/blocks_check.sh.
+
+@@ cases2_triangles/src/lib.rt | pub fn uneven_x
+pub fn uneven_x() -> [usize; 25]
+    ensures { result ≡ specs.uneven_x }
+{
+    [
+        0, 253952, 491520, 786432, 1048576, 0, 212992, 540672, 778240, 1048576, 0, 237568, 483328, 786432, 1048576, 0, 278528,
+        475136, 745472, 1048576, 0, 294912, 548864, 737280, 1048576,
+    ]
+}
+
+@@ cases2_triangles/src/lib.rt | pub fn uneven_y
+pub fn uneven_y() -> [usize; 25]
+    ensures { result ≡ specs.uneven_y }
+{
+    [
+        0, 0, 0, 0, 0, 294912, 221184, 221184, 286720, 212992, 540672, 475136, 524288, 483328, 499712, 745472, 786432, 811008,
+        761856, 819200, 1048576, 1048576, 1048576, 1048576, 1048576,
+    ]
+}
+
+@@ cases2_triangles/src/lib.rt | pub fn uneven_corner
+pub fn uneven_corner() -> [usize; 96]
+    ensures { result ≡ specs.uneven_corner }
+{
+    [
+        1, 6, 0, 0, 6, 5, 2, 6, 1, 6, 2, 7, 3, 8, 2, 7, 2, 8, 4, 8, 3, 9, 8, 4, 5, 6, 10, 10, 6, 11, 6, 7, 12, 11, 6, 12, 12, 7,
+        8, 12, 8, 13, 14, 8, 9, 13, 8, 14, 10, 11, 16, 10, 16, 15, 16, 11, 12, 16, 12, 17, 12, 13, 18, 17, 12, 18, 18, 13, 14, 19,
+        18, 14, 15, 16, 20, 20, 16, 21, 16, 17, 22, 21, 16, 22, 22, 17, 18, 22, 18, 23, 24, 18, 19, 23, 18, 24,
+    ]
+}
+
+@@ cases2_triangles/src/lib.rt | pub fn uneven_face
+pub fn uneven_face() -> [usize; 96]
+    ensures { result ≡ specs.uneven_face }
+{
+    [
+        0, 1, 40, 1, 2, 41, 3, 0, 42, 3, 4, 5, 6, 7, 43, 4, 7, 8, 9, 6, 44, 10, 9, 45, 2, 11, 46, 11, 12, 13, 5, 14, 15, 12, 15,
+        16, 14, 8, 17, 17, 18, 19, 20, 10, 47, 18, 20, 21, 13, 22, 23, 23, 24, 48, 22, 16, 25, 25, 26, 27, 19, 28, 29, 26, 29, 30,
+        28, 21, 31, 32, 31, 49, 24, 33, 50, 33, 34, 51, 27, 35, 36, 34, 36, 52, 35, 30, 37, 37, 38, 53, 39, 32, 54, 38, 39, 55,
+    ]
+}
+
+@@ cases2_triangles/src/lib.rt | pub fn uneven_owner
+pub fn uneven_owner() -> [usize; 56]
+    ensures { result ≡ specs.uneven_owner }
+{
+    [
+        0, 1, 4, 6, 10, 11, 12, 13, 17, 18, 21, 25, 28, 29, 31, 32, 35, 38, 40, 41, 42, 47, 49, 50, 52, 56, 58, 59, 61, 62, 65,
+        68, 69, 73, 76, 79, 80, 86, 88, 90, 2, 5, 8, 14, 20, 23, 26, 44, 53, 71, 74, 77, 83, 89, 92, 95,
+    ]
+}
+
+@@ cases2_triangles/src/lib.rt | pub fn uneven_other
+pub fn uneven_other() -> [usize; 56]
+    ensures { result ≡ specs.uneven_other }
+{
+    [
+        7, 3, 24, 9, 15, 30, 19, 16, 37, 22, 43, 27, 33, 48, 36, 34, 55, 39, 45, 60, 46, 67, 54, 51, 72, 57, 63, 78, 66, 64, 85,
+        70, 91, 75, 81, 84, 82, 87, 93, 94, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96, 96,
+    ]
+}
+
+@@ programs/triangles_gas/src/main.rt | fn equal<
+fn equal<const W: usize, V: Roots<W>>(
+    mesh: Triangles<'_>, gamma: f64, dt: f64, u: &mut [[f64; 4]], steps: u32, time: f64, end: &[[f64; 4]],
+) -> bool {
+    if !mesh.check() {
+        return false;
+    }
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma } }, traces: Constant { edge: Outflow {} }, mesh };
+    let clock = Fixed { dt, end: time };
+    reaches::<4, 2, W, V, Rusanov<GasPlane>, Constant<Outflow>, Triangles<'_>, ForwardEuler, Fixed>(
+        &March { scheme, method: ForwardEuler {}, clock }, u, steps, time, end,
+    )
+}
+
+@@ programs/triangles_gas/src/main.rt | fn pair<
+fn pair<const W: usize, V: Roots<W>>() -> bool {
+    let mesh = Triangles {
+        x: &[0, 1048576, 1048576, 0],
+        y: &[0, 0, 524288, 1048576],
+        corner: &[2, 0, 1, 0, 2, 3],
+        face: &[0, 1, 2, 0, 3, 4],
+        owner: &[0, 1, 2, 4, 5],
+        other: &[3, 6, 6, 6, 6],
+    };
+    equal::<W, V>(mesh, 2.0, 0.0625, &mut pair_first(), 1, 0.0625, &pair_last())
+}
+
+@@ programs/triangles_gas/src/main.rt | fn uneven<
+fn uneven<const W: usize, V: Roots<W>>() -> bool {
+    let mesh = Triangles {
+        x: &uneven_x(),
+        y: &uneven_y(),
+        corner: &uneven_corner(),
+        face: &uneven_face(),
+        owner: &uneven_owner(),
+        other: &uneven_other(),
+    };
+    equal::<W, V>(mesh, 1.4, 0.0078125, &mut uneven_first(), 16, 0.125, &uneven_last())
+}
+
+@@ programs/triangles_gas/src/main.rt | fn main
+fn main() -> u8 {
+    if !pair::<1, f64>() {
+        return 1;
+    }
+    if !pair::<4, Simd<f64, 4>>() {
+        return 2;
+    }
+    if !uneven::<1, f64>() {
+        return 3;
+    }
+    if !uneven::<4, Simd<f64, 4>>() {
+        return 4;
+    }
+    0
+}
+
+@@bin programs/triangles_gas:blocks_triangles_gas
+
+@@neg cases2_triangles:blocks_cases2_triangles.bad_digit | cases2_triangles/bad_digit/lib.rt | cases2_triangles/src/lib.rt | [3.6875, 3.84375, -4.0, 13.375], | [3.6875, 3.84375, -4.0, 13.374], | cases2_triangles/proofs/Lib.antt | pair_last-returns
