@@ -134,3 +134,11 @@ What does not use lanes: the sum of the fluxes of each cell, the new values, the
 **Times.** `scripts/blocks_time2.sh` measures three grids. Each program does the same number of cell updates (`2^16` cells times 32 steps, 3 stages). There is no limit. The owner decided on 2026-12-27 that speed does not matter in this phase.
 
 **Lines that changed in the interfaces and in the solver for this milestone: 0.**
+
+## 7. What `A2-7` Adds: Whole Programs in 2D
+
+The contract of a program needs the formulas of the whole scheme. `blocks/plane_rules` writes them for a square grid. The solver does not know this text: its contract speaks about any flux, mesh and time method. Rattle checks that the formulas of the blocks, put together, are this text.
+
+`Reaches` is that of `R1-7`: the same definition for one and for two dimensions. So "every state is in `K`" needed no new proof.
+
+**Lines that changed in the interfaces and in the solver for this milestone: 0.**
