@@ -1,0 +1,39 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (51 files)
+CONTRACTS_AND_SPECS_OK=PASS (10 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/triangles_gas:blocks_triangles_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/triangles_gas:blocks_triangles_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/triangles_gas:blocks_triangles_gas (2 packages loaded, 215 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/triangles_gas:blocks_triangles_gas up-to-date:
+  bazel-bin/blocks/programs/triangles_gas/blocks_triangles_gas
+INFO: Elapsed time: 0.658s, Critical Path: 0.08s
+INFO: 1 process: 183 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/triangles_gas:blocks_triangles_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=1206824
+NEGATIVE_TEST[cases2_triangles:blocks_cases2_triangles.bad_digit]=PASS (rc=1, proof pair_last-returns, cases2_triangles/proofs/Lib.antt:14-17)
+error: computed as far as they go, the two types differ only where one has `fin false 107 (negsuc 2) ∷ []` (expected) and the other has `fin false 7528892677056627 (negsuc 48) ∷ []` (found)
+  --> blocks/cases2_triangles/proofs/Lib.antt:16:23
+found 1 error
+S1_DISK: free_4tb_start=63684370432 free_4tb_end=63684345856 free_ssd_start=56907669504 free_ssd_end=56907681792
+S1_STATUS[B2-2]=PASS
+Build completed successfully (11332 jobs).
+OWN_CASE: euler2d-triangles (not in cases/ of CFD_Lean)
+before 1.360308 0.188769 0.043977 3.008877
+boundary -0.121455 -0.359898 0.273172 -0.685311
+after 1.369965 0.244126 -0.008245 3.069104
+OWN_CASE: euler2d-triangles-quarter (not in cases/ of CFD_Lean)
+before 10.000000 10.000000 -10.000000 35.000000
+boundary -0.799220 -1.541391 2.283562 -4.333842
+after 10.679286 11.260751 -11.842215 38.956958
+before 10.000000 10.000000 -10.000000 35.000000
+boundary -6.000000 -11.000000 16.000000 -36.000000
+after 10.750000 11.375000 -12.000000 39.500000
+TABLES_EQUAL_CFD_LEAN=PASS (6 tables, 288 values)
+BLOCKS_TABLES_STATUS[B2-2]=PASS
