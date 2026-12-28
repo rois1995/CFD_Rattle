@@ -1,0 +1,37 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (49 files)
+CONTRACTS_AND_SPECS_OK=PASS (59 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/triangles_run:blocks_triangles_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/triangles_run:blocks_triangles_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/triangles_run:blocks_triangles_run (2 packages loaded, 215 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/triangles_run:blocks_triangles_run up-to-date:
+  bazel-bin/blocks/programs/triangles_run/blocks_triangles_run
+INFO: Elapsed time: 0.982s, Critical Path: 0.09s
+INFO: 1 process: 183 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/triangles_run:blocks_triangles_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=1147648
+NEGATIVE_TEST[meshes/triangles:blocks_triangles.bad_turn]=PASS (rc=1, proof impl-Triangles-a-face_joined-returns, meshes/triangles/proofs/Code.antt:123-146)
+error: as printed, the two types differ only where one has `eqb` (expected), at the start, and the other has `leb` (found)
+   --> blocks/meshes/triangles/proofs/Code.antt:142:130
+found 1 error
+NEGATIVE_TEST[meshes/triangles:blocks_triangles.bad_known]=PASS (rc=1, proof impl-Triangles-a-side_known-returns, meshes/triangles/proofs/Code.antt:88-95)
+error: computed as far as they go, the two types differ only where one has `is_eq` (expected) and the other has `is_le` (found)
+  --> blocks/meshes/triangles/proofs/Code.antt:94:145
+found 1 error
+NEGATIVE_TEST[meshes/triangles:blocks_triangles.bad_after]=PASS (rc=1, proof after-returns, meshes/triangles/proofs/Code.antt:41-46)
+error: expected type `known.args.s - 1 ≡ ?0 this_target known w`, but this has type `known.args.s - 2 ≡ after known.args.s`
+  --> blocks/meshes/triangles/proofs/Code.antt:43:26
+found 1 error
+NEGATIVE_TEST[meshes/triangles:blocks_triangles.bad_wide]=PASS (rc=1, proof impl<'a> Triangles<'a> {, meshes/triangles/bad_wide/lib.rt:59-271)
+error: `impl-Triangles-a-all_wide` has goals that its tactic doesn't prove
+   --> blocks/meshes/triangles/bad_wide/lib.rt:255:5
+found 1 error
+S1_DISK: free_4tb_start=64098119680 free_4tb_end=64098103296 free_ssd_start=54277320704 free_ssd_end=54277148672
+S1_STATUS[B2-1]=PASS
