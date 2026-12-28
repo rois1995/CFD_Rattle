@@ -48,3 +48,21 @@ The rule of this phase: 2D is a new mesh and a new model, not a new solver. Each
 | any `f64` state may start a run; a bad state gives a NaN | a run-time test of the box before each stage | changed: the run stops with an error code |
 
 **Lines that changed in the interfaces and in the solver for this milestone: 0.**
+
+## 3. What `A2-3` Adds: Solid Walls
+
+`Wall` (`blocks/boundaries/wall`) gives the state outside of an end face: the mirror image of the cell. Rusanov then does the rest. Nothing in the solver knows that a wall is there.
+
+| `CFD_Lean` (`Exec/FV/Contracts/EulerBoundary/Wall.lean`) | Rattle | Status |
+|---|---|---|
+| `reflectedState`: the momentum loses two times its part through the area; needs `abs(a)^2` and a division | `mirror`: the sign of one momentum changes | changed: for an area along the grid the two are the same state. Without the division every `f64` cell has an exact mirror image, so the wall adds no rounding |
+| `WallRealization.reflectedRusanov`: Rusanov with the mirror image | `Constant<Wall>` with `Rusanov` | followed for walls along the grid |
+| `WallRealization.pressure`: the flux is only the pressure of the cell | not here | left out: it is a flux and not a state outside; the interface `Boundary` gives states |
+| `BoundaryContract.inK`: the outer state is in `K` | the law `Keeps` | followed, for the gas with Rusanov |
+| `reflectedWall` has no mass and no energy | `closed_x`, `closed_y` | followed |
+| `reflectedState_involutive`, entropy at the wall | not here | left out: no theorem of this phase needs them |
+| `Policy.symmetry` | the same `Wall` | followed: for this gas a symmetry plane and a wall are the same |
+| `Policy.openBoundary`, `farField` | `Outflow` (outside is as inside) | left out: inflow and far field need a given outer state |
+| a case with a wall in `cases/` | none at the pin | no reference table; the test is the ring with the mirror image |
+
+**Lines that changed in the interfaces and in the solver for this milestone: 0.**
