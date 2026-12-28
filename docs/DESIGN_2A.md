@@ -72,7 +72,7 @@ The rule of this phase: 2D is a new mesh and a new model, not a new solver. Each
 
 ## 4. What `A2-4` Adds: Positivity and Rounding in 2D
 
-**What came for nothing.** The theorem of `safe_step`, the bounds of the sums, the bounds for Rusanov, the lanes and the boundary are those of `R1-4` and `R1-6`. They speak about any model, any number of directions `D` and any mesh. No line of them changed.
+**What came for nothing.** The theorem of `safe_step`, the bounds of the sums, the bounds for Rusanov, the lanes and the boundary are those of `R1-4` and `R1-6`. They speak about any model, any number of directions `D` and any mesh. No line of them changed. In the 1D gas one word is new: `pub` before the lemma `root_sq_near` (`blocks/models/gas/specs/Lemmas/Wave.antt`), so that the 2D proof can use it.
 
 **What had to be new.** Only the model knows its flux. So each new model must prove two laws:
 
@@ -83,6 +83,8 @@ The rule of this phase: 2D is a new mesh and a new model, not a new solver. Each
 |---|---|---|
 | all lines of this milestone, without the program and the negative tests | 267 | 1110 |
 | code that runs (the function `limit`) | 4 | 4 |
+
+The counts are those of the implementation commit of this milestone. No check tests them.
 
 **Why the gas needs so many lines.** The flux in 2D has other formulas than in 1D: two momenta, a velocity through a slanted area, and the length of the area under a root. Each `f64` operation of these formulas needs its own bound. The proof has the same steps as the 1D proof, but not the same text.
 
