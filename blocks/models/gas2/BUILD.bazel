@@ -18,10 +18,12 @@ rattle_library(
     proofs = [
         "proofs/Impls.antt",
         "proofs/Lib.antt",
+        "proofs/Signals.antt",
     ],
     root = "bad_order/lib.rt",
     specs = [
         "specs/Exact.antt",
+        "specs/Exact/Fan2.antt",
         "specs/Exact/Lands2.antt",
         "specs/Exact/Plane.antt",
         "specs/Lemmas.antt",
@@ -49,10 +51,12 @@ rattle_library(
     proofs = [
         "proofs/Impls.antt",
         "proofs/Lib.antt",
+        "proofs/Signals.antt",
     ],
     root = "bad_low/lib.rt",
     specs = [
         "specs/Exact.antt",
+        "specs/Exact/Fan2.antt",
         "specs/Exact/Lands2.antt",
         "specs/Exact/Plane.antt",
         "specs/Lemmas.antt",
@@ -80,10 +84,12 @@ rattle_library(
     proofs = [
         "proofs/Impls.antt",
         "proofs/Lib.antt",
+        "proofs/Signals.antt",
     ],
     root = "bad_limit/lib.rt",
     specs = [
         "specs/Exact.antt",
+        "specs/Exact/Fan2.antt",
         "specs/Exact/Lands2.antt",
         "specs/Exact/Plane.antt",
         "specs/Lemmas.antt",
@@ -95,6 +101,39 @@ rattle_library(
         "specs/Lib.antt",
     ],
     srcs = ["bad_limit/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/models/gas:blocks_gas",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/euler:blocks1d_euler",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/simd:blocks1d_simd",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_gas2.bad_signals",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+        "proofs/Signals.antt",
+    ],
+    root = "bad_signals/lib.rt",
+    specs = [
+        "specs/Exact.antt",
+        "specs/Exact/Fan2.antt",
+        "specs/Exact/Lands2.antt",
+        "specs/Exact/Plane.antt",
+        "specs/Lemmas.antt",
+        "specs/Lemmas/Near.antt",
+        "specs/Lemmas/Numbers.antt",
+        "specs/Lemmas/Plane.antt",
+        "specs/Lemmas/Pressure.antt",
+        "specs/Lemmas/Sizes.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_signals/lib.rt"],
     deps = [
         "//blocks/interfaces:blocks_interfaces",
         "//blocks/models/gas:blocks_gas",

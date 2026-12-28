@@ -1,0 +1,16 @@
+-- Phase 2A: proofs for blocks/cases2_second.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.Path use refl
+from Rattle.blocks_cases2_second.crate.needs {𝓁} use sine_last-returns-goal, density_last-returns-goal
+from Rattle.blocks_cases2_second.specs use sine_last, density_last
+from Rattle.blocks1d_unlimited.specs use floats
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub sine_last-returns : sine_last-returns-goal
+unfolding sine_last floats
+sine_last-returns _ = refl
+
+pub density_last-returns : density_last-returns-goal
+unfolding density_last floats
+density_last-returns _ = refl

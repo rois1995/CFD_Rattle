@@ -5,7 +5,7 @@ from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, Sized, Within, add_siz
 from Rattle.blocks_gas.specs.Lemmas.Line use size_one
 from Rattle.blocks_gas.specs.Lemmas.Pressure use gamma_sized, inverse_high, nonzero, one_sized
 from Rattle.blocks_gas2.specs use
-    AreaOk, EachSize, Float, GammaDomain, List, PlaneBox, Size, abs_ieee, add_ieee, at, div_ieee, kinetic2, diagonal_of, floor_of, larger_ieee, length_of, mul_ieee, one_f, plane_flux, plane_good, plane_wave,
+    AreaOk, EachSize, Float, GammaDomain, List, PlaneBox, Size, abs_ieee, add_ieee, at, div_ieee, kinetic2, diagonal_of, floor_of, larger_ieee, length_of, mul_ieee, one_f, plane_flux, plane_good, plane_fast, plane_slow, plane_wave,
     press2, press_of, root_ieee, sound2, speed2, sub_ieee, through2, two_f, ℕ
 from RattleFloats.Ieee use binary64
 from RattleFloats.Proofs.FloatOps use abs_val, add_val, div_val, mul_val, root_nonneg, root_squares, root_to_round_near, sqrt_val
@@ -208,6 +208,8 @@ pub record CellSteps (gamma : Float) (a u : List Float) : Type 0 where
   pub loud : IsFinite (mul_ieee (sound2 gamma u) (length_of a))
   pub speed : Size (2 ^ 42) (plane_wave gamma a u)
   pub speed_low : Q.◌≤◌ Q.𝟘 (val (plane_wave gamma a u))
+  pub slow : Size (2 ^ 42) (plane_slow gamma a u)
+  pub fast : Size (2 ^ 42) (plane_fast gamma a u)
 
 pub cell_steps : (gamma : Float) (a u : List Float) → AreaOk 2 a → plane_good gamma u → CellSteps gamma a u
 unfolding plane_flux
@@ -261,4 +263,6 @@ cell_steps gamma a u a_in (g_in, (((r_fin, r1, _), m_in, n_in, (e_fin, e1, e2)),
       sum = sum.0; en = made _ _ (lin tt (reify atom) unfold follows in tt) en;
       heat = heat.0; ratio = ratio.0; sound = sound.0; xx = xx.0; yy = yy.0; square = square.0; diagonal = diagonal.0; flat = flat.0; three = three.0; floor = floor.0; length = size_of _ _ (sized_pos _ _ length); length_low = length.1; loud = loud.0;
       speed = made _ _ (lin tt (reify atom) unfold follows in tt) (sized_pos _ _ speed); speed_low = speed.1;
+      slow = made _ _ (lin tt (reify atom) unfold follows in tt) (sub_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) vel (sized_pos _ _ loud));
+      fast = made _ _ (lin tt (reify atom) unfold follows in tt) (add_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) vel (sized_pos _ _ loud));
     }

@@ -1,0 +1,67 @@
+-- The two signals of the gas in two dimensions, and the law that HLL asks for.
+from Prim.Native.Nat use ℕ
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Analysis.Sqrt use sqrt, sqrt-mul-sqrt_of_nonneg, sqrt_nonneg
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Rational.Rat use nat, ◌//◌
+from Rattle.blocks_gas.specs.Exact.Half use half_signed, normal, pressure
+from Rattle.blocks_gas2.specs.Exact.Plane use Gas2, Gas2Cone, flux2, gas2_safe, length2, moved_cone, over2, sides2, square2
+from Rattle.blocks_interfaces.specs.Exact.Contracts use half
+from Rattle.blocks_interfaces.specs.Exact.Fan use FanContract
+from Rattle.blocks_interfaces.specs.Exact.Safe use moved
+from Rattle.blocks_interfaces.specs.Exact.Sum use State
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abbrev pub sound2r : (g : ℝ) (u : State) → Gas2 u → ℝ
+sound2r g u h = sqrt (g * pressure g (over2 u h) (u 1) (u 2) (u 3) * over2 u h)
+
+abbrev pub signal_low2 : (g : ℝ) → (a u : State) → Gas2 u → ℝ
+signal_low2 g a u h = normal (over2 u h) (u 1) (u 2) (a 0) (a 1) - sound2r g u h * length2 a
+
+abbrev pub signal_high2 : (g : ℝ) → (a u : State) → Gas2 u → ℝ
+signal_high2 g a u h = normal (over2 u h) (u 1) (u 2) (a 0) (a 1) + sound2r g u h * length2 a
+
+-- One state, with the area as it is
+toward2 : (g : ℝ) → 𝟘 < g - 𝟙 → (a u : State) (h : Gas2 u) (s : ℝ) → 𝟘 ≤ s → 𝟘 - s ≤ signal_low2 g a u h
+    → Gas2Cone (half * s) (λ k. half * (s * u k + flux2 g a u h k))
+unfolding flux2
+toward2 g g_pos a u h s s0 slow =
+    half_signed g (u 0) (over2 u h) (u 1) (u 2) (u 3) (a 0) (a 1) (length2 a) s (sides2 g u h g_pos) h.1
+      (sqrt_nonneg _) (sqrt-mul-sqrt_of_nonneg _ (square2 a)) s0
+      (RS.lin (slow & sqrt_nonneg (g * pressure g (over2 u h) (u 1) (u 2) (u 3) * over2 u h) ✕ sqrt_nonneg (a 0 * a 0 + a 1 * a 1)) (reify RS.atom) unfold RS.follows in tt)
+
+-- One state, with the area turned
+away2 : (g : ℝ) → 𝟘 < g - 𝟙 → (a u : State) (h : Gas2 u) (s : ℝ) → 𝟘 ≤ s → signal_high2 g a u h ≤ s
+    → Gas2Cone (half * s) (λ k. half * (s * u k - flux2 g a u h k))
+unfolding flux2
+away2 g g_pos a u h s s0 fast =
+    let it = half_signed g (u 0) (over2 u h) (u 1) (u 2) (u 3) (𝟘 - a 0) (𝟘 - a 1) (length2 a) s (sides2 g u h g_pos) h.1
+          (sqrt_nonneg _)
+          (RS.to_≡ (RS.lin (RS.of_≡ (sqrt-mul-sqrt_of_nonneg _ (square2 a))) (reify RS.atom) unfold RS.follows in tt)) s0
+          (RS.lin (fast & sqrt_nonneg (g * pressure g (over2 u h) (u 1) (u 2) (u 3) * over2 u h) ✕ sqrt_nonneg (a 0 * a 0 + a 1 * a 1)) (reify RS.atom) unfold RS.follows in tt) in
+    moved_cone _ _ _ _ _ _ _ _ _
+      (RS.ring (reify RS.atom) unfold RS.alike in tt) (RS.ring (reify RS.atom) unfold RS.alike in tt)
+      (RS.ring (reify RS.atom) unfold RS.alike in tt) (RS.ring (reify RS.atom) unfold RS.alike in tt) it
+
+pub gas2_fan : (g : ℝ) → 𝟘 < g - 𝟙 → FanContract Gas2 Gas2Cone (flux2 g) (signal_low2 g) (signal_high2 g) half
+gas2_fan g g_pos = record {
+  weight = (RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt);
+  fan = λ a l r hl hr sl sr sl0 sr0 sl_l sl_r sr_l sr_r.
+    moved gas2_safe _ _ (λ k. rat (nat 2) * (half * (sr * r k - flux2 g a r hr k) + half * ((𝟘 - sl) * l k + flux2 g a l hl k)))
+        (λ k. (sr * r k - flux2 g a r hr k) + (flux2 g a l hl k - sl * l k))
+      (RS.ring (reify RS.atom) unfold RS.alike in tt) (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt)
+      (gas2_safe.times (rat (nat 2)) (half * sr + half * (𝟘 - sl))
+        (λ k. half * (sr * r k - flux2 g a r hr k) + half * ((𝟘 - sl) * l k + flux2 g a l hl k)) (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+        (gas2_safe.add (half * sr) (half * (𝟘 - sl)) (λ k. half * (sr * r k - flux2 g a r hr k))
+          (λ k. half * ((𝟘 - sl) * l k + flux2 g a l hl k))
+          (away2 g g_pos a r hr sr sr0 sr_r) (toward2 g g_pos a l hl (𝟘 - sl) (RS.lin sl0 (reify RS.atom) unfold RS.follows in tt) (RS.lin sl_l (reify RS.atom) unfold RS.follows in tt))));
+  high = λ a u h s s0 fast.
+    moved gas2_safe _ _ (λ k. half * (s * u k - flux2 g a u h k)) (λ k. (𝟙 - half) * (s * u k - flux2 g a u h k))
+      (RS.ring (reify RS.atom) unfold RS.alike in tt) (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt) (away2 g g_pos a u h s s0 fast);
+  low = λ a u h s s0 slow.
+    moved gas2_safe _ _ (λ k. half * (s * u k + flux2 g a u h k)) (λ k. (𝟙 - half) * (s * u k + flux2 g a u h k))
+      (RS.ring (reify RS.atom) unfold RS.alike in tt) (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt) (toward2 g g_pos a u h s s0 slow);
+}

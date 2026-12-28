@@ -22,6 +22,7 @@ rattle_library(
         "specs/Ends.antt",
         "specs/Lemmas.antt",
         "specs/Lib.antt",
+        "specs/Pairs.antt",
         "specs/Shape.antt",
         "specs/Spans.antt",
         "specs/Way.antt",
@@ -48,12 +49,40 @@ rattle_library(
         "specs/Ends.antt",
         "specs/Lemmas.antt",
         "specs/Lib.antt",
+        "specs/Pairs.antt",
         "specs/Shape.antt",
         "specs/Spans.antt",
         "specs/Way.antt",
         "specs/WayLemmas.antt",
     ],
     srcs = ["bad_turn/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/line:blocks_line",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_grid.bad_way",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_way/lib.rt",
+    specs = [
+        "specs/Ends.antt",
+        "specs/Lemmas.antt",
+        "specs/Lib.antt",
+        "specs/Pairs.antt",
+        "specs/Shape.antt",
+        "specs/Spans.antt",
+        "specs/Way.antt",
+        "specs/WayLemmas.antt",
+    ],
+    srcs = ["bad_way/lib.rt"],
     deps = [
         "//blocks/interfaces:blocks_interfaces",
         "//blocks/meshes/line:blocks_line",

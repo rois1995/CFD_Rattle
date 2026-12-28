@@ -1,0 +1,23 @@
+from Prim.Native.Nat use ◌*◌
+from std.Bool use Bool, false
+pub from Rattle.blocks_grid.specs use ends, grid, grid_ahead, grid_area, grid_way
+pub from Rattle.blocks_grid.specs use one_f
+from Rattle.blocks_interfaces.specs use Float, List, Shape, ℕ
+from Rattle.blocks_reconstructions.specs use left_ieee, right_ieee
+
+-- The grid with the simple order of the sides
+abbrev pub simple : (nx ny : ℕ) (ring_x ring_y : Bool) (hx hy : Float) → Shape
+simple nx ny ring_x ring_y hx hy = grid nx ny ring_x ring_y hx hy (λ _. false)
+
+mod _ (C : ℕ) (shift : (back fwd a b c : Float) → Float) (outside : (a u : List Float) → List Float) (nx ny : ℕ) (ring_x ring_y : Bool)
+    (hx hy : Float) where
+  -- The states at the faces from the slopes on that grid
+  abbrev pub grid_left : List (List Float) → ℕ → List Float
+  grid_left =
+      left_ieee C shift (λ _ _. one_f) (λ _ _. one_f) outside (grid_area nx ny ring_x hx hy) (simple nx ny ring_x ring_y hx hy)
+        (grid_way (nx * ny) (ends ring_x ny)) (grid_ahead (nx * ny) (ends ring_x ny))
+
+  abbrev pub grid_right : List (List Float) → ℕ → List Float
+  grid_right =
+      right_ieee C shift (λ _ _. one_f) (λ _ _. one_f) outside (grid_area nx ny ring_x hx hy) (simple nx ny ring_x ring_y hx hy)
+        (grid_way (nx * ny) (ends ring_x ny)) (grid_ahead (nx * ny) (ends ring_x ny))

@@ -3,7 +3,7 @@
 #![targets("x86_64-linux")]
 #![total]
 
-use blocks_interfaces::{Mesh, NearMesh, Side};
+use blocks_interfaces::{Mesh, NearMesh, Pairs, Side};
 use blocks_line::{Equal, Sizes};
 
 /// The order in which a cell adds its two faces of the second direction. It changes only the rounding.
@@ -247,5 +247,41 @@ impl<O: Order> NearMesh<2> for Grid<O> {
     #[total]
     fn span(&self, f: usize) -> f64 {
         if self.hx <= self.hy { self.hy } else { self.hx }
+    }
+}
+
+/// The sides in pairs, for the simple order of the sides. All cells are equal, so the differences are not scaled.
+impl Pairs<2> for Grid<ByPair> {
+    ghost pairs = { λ _. 2 };
+    ghost way = { λ it f. specs.grid_way (it.nx * it.ny) (specs.ends it.ring_x it.ny) f };
+    ghost ahead = { λ it f. specs.grid_ahead (it.nx * it.ny) (specs.ends it.ring_x it.ny) f };
+    ghost back_ieee = { λ _ _ _. specs.one_f };
+    ghost fwd_ieee = { λ _ _ _. specs.one_f };
+
+    #[total]
+    fn way(&self, f: usize) -> usize {
+        let n = self.nx * self.ny;
+        if f < n {
+            return 0;
+        }
+        if f < n + n {
+            return 1;
+        }
+        let m = if self.ring_x { 0 } else { self.ny };
+        if f < n + n + m { 0 } else { 1 }
+    }
+
+    #[total]
+    fn ahead(&self, f: usize) -> bool {
+        let n = self.nx * self.ny;
+        if f < n {
+            return true;
+        }
+        f < n + n
+    }
+
+    #[total]
+    fn factors(&self, c: usize, d: usize) -> (f64, f64) {
+        (1.0, 1.0)
     }
 }

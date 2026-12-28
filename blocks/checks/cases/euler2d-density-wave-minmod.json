@@ -1,0 +1,49 @@
+{
+  "schema_version": 2,
+  "description": "Periodic Euler contact wave with a nonconstant density and two nonzero velocity components.",
+  "model": {
+    "name": "euler",
+    "gamma": 1.4
+  },
+  "mesh": {
+    "kind": "periodic-2d",
+    "cells": 16
+  },
+  "initial_condition": {
+    "sampling": {
+      "kind": "gauss",
+      "points": 4
+    },
+    "density": "1 + 0.15*sin(2*pi*(x+y)) + 0.07*cos(2*pi*y)",
+    "velocity": [
+      "0.4",
+      "0.2"
+    ],
+    "pressure": "1"
+  },
+  "exact_solution": {
+    "sampling": {
+      "kind": "gauss",
+      "points": 4
+    },
+    "density": "1 + 0.15*sin(2*pi*(x+y-0.6*t)) + 0.07*cos(2*pi*(y-0.2*t))",
+    "velocity": [
+      "0.4",
+      "0.2"
+    ],
+    "pressure": "1"
+  },
+  "scheme": {
+    "reconstruction": "muscl",
+    "limiter": "minmod"
+  },
+  "time": {
+    "integrator": "ssprk2",
+    "policy": "adaptive",
+    "cfl": 0.2,
+    "final_time": 0.12
+  },
+  "output": {
+    "snapshot_every": 4
+  }
+}

@@ -1,0 +1,86 @@
+-- The sides of a cell of a grid are two pairs: ahead and behind in the row, ahead and behind in the column.
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌ as ◌+ℕ◌, ◌<◌ as ◌<ℕ◌
+from RattleFloats.Ieee use Float
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use 𝟘, ◌+◌, ◌-◌, ◌<◌
+from std.Bool use Bool, cond, false, true
+from std.List use List
+from std.Path use refl, ◌≡◌
+from Rattle.blocks_grid.specs.Lemmas use closed_x, closed_y, pick_a, pick_b, pick_c, pick_d
+from Rattle.blocks_grid.specs.Shape use behind_x, behind_y, crossed, grid_away, grid_face, pick
+from Rattle.blocks_grid.specs.Way use Way, WayLaws
+from Rattle.blocks_interfaces.specs use exact
+from Rattle.blocks_interfaces.specs.Exact.Mesh use Shape, orient
+from Rattle.blocks_interfaces.specs.Exact.Pairs use PairsContract, double, flip
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- Direction 0 is the row, direction 1 the column. The end faces are behind their cells.
+abbrev pub grid_way : (n m : ℕ) → ℕ → ℕ
+grid_way n m = pick n m (λ _. 0) (λ _. 1) (λ _. 0) (λ _. 1)
+
+abbrev pub grid_ahead : (n m : ℕ) → ℕ → Bool
+grid_ahead n m = pick n m (λ _. true) (λ _. true) (λ _. false) (λ _. false)
+
+minus_of : (p q : ℝ) → p + q ≡ 𝟘 → q ≡ 𝟘 - p
+minus_of p q e = RS.to_≡ (RS.lin (RS.of_≡ e) (reify RS.atom) unfold RS.follows in tt)
+
+mod _ (n m k : ℕ) (x y : Way) (ax ay ex ey : List Float) (measure : ℝ)
+    (x_laws : WayLaws n m x) (y_laws : WayLaws n k y) where
+  abbrev s : Shape
+  s = crossed n m k x y ax ay ex ey measure (λ _. false)
+
+
+  behind_row : (c : ℕ) → c <ℕ n → (b : Bool) → x.border c ≡ b
+      → (grid_way n m (cond b (n +ℕ n +ℕ x.back c) (x.back c)) ≡ 0) × (grid_ahead n m (cond b (n +ℕ n +ℕ x.back c) (x.back c)) ≡ flip b)
+  unfolding flip
+  behind_row c c_in false is = let lt = (x_laws.back_in c c_in is).0 in (pick_a n m (λ _. 0) (λ _. 1) (λ _. 0) (λ _. 1) _ lt, pick_a n m (λ _. true) (λ _. true) (λ _. false) (λ _. false) _ lt)
+  behind_row c c_in true is = let lt = (x_laws.end_in c c_in is).0 in (pick_c n m (λ _. 0) (λ _. 1) (λ _. 0) (λ _. 1) _ lt, pick_c n m (λ _. true) (λ _. true) (λ _. false) (λ _. false) _ lt)
+
+  behind_column : (c : ℕ) → c <ℕ n → (b : Bool) → y.border c ≡ b
+      → (grid_way n m (cond b (n +ℕ n +ℕ m +ℕ y.back c) (n +ℕ y.back c)) ≡ 1)
+          × (grid_ahead n m (cond b (n +ℕ n +ℕ m +ℕ y.back c) (n +ℕ y.back c)) ≡ flip b)
+  unfolding flip
+  behind_column c c_in false is = let lt = (y_laws.back_in c c_in is).0 in (pick_b n m (λ _. 0) (λ _. 1) (λ _. 0) (λ _. 1) _ lt, pick_b n m (λ _. true) (λ _. true) (λ _. false) (λ _. false) _ lt)
+  behind_column c c_in true is = (pick_d n m (λ _. 0) (λ _. 1) (λ _. 0) (λ _. 1) _, pick_d n m (λ _. true) (λ _. true) (λ _. false) (λ _. false) _)
+
+  mod _ (positive : 𝟘 < measure) (x_ends : (d : ℕ) → exact ex d ≡ 𝟘 - exact ax d) (y_ends : (d : ℕ) → exact ey d ≡ 𝟘 - exact ay d) where
+    opposite : (c d i : ℕ) → c <ℕ n → d <ℕ 2
+        → orient (grid_away x y (λ _. false) c (suc (double d))) (s.area (grid_face n m x y (λ _. false) c (suc (double d))) i)
+          ≡ 𝟘 - orient (grid_away x y (λ _. false) c (double d)) (s.area (grid_face n m x y (λ _. false) c (double d)) i)
+    unfolding double grid_face grid_away
+    opposite c zero i c_in _ =
+        minus_of _ _ (closed_x n m k x y ax ay ex ey measure (λ _. false) x_laws y_laws positive x_ends y_ends c i c_in _ refl)
+    opposite c (suc zero) i c_in _ =
+        minus_of _ _ (closed_y n m k x y ax ay ex ey measure (λ _. false) x_laws y_laws positive x_ends y_ends c i c_in _ refl)
+    opposite c (suc (suc d)) i c_in d_in = absurd (omega d_in)
+
+    first_side : (c d : ℕ) → c <ℕ n → d <ℕ 2
+        → (grid_way n m (grid_face n m x y (λ _. false) c (double d)) ≡ d)
+            × (grid_ahead n m (grid_face n m x y (λ _. false) c (double d)) ≡ grid_away x y (λ _. false) c (double d))
+    unfolding double grid_face grid_away
+    first_side c zero c_in _ = (pick_a n m (λ _. 0) (λ _. 1) (λ _. 0) (λ _. 1) c c_in, pick_a n m (λ _. true) (λ _. true) (λ _. false) (λ _. false) c c_in)
+    first_side c (suc zero) c_in _ = (pick_b n m (λ _. 0) (λ _. 1) (λ _. 0) (λ _. 1) c c_in, pick_b n m (λ _. true) (λ _. true) (λ _. false) (λ _. false) c c_in)
+    first_side c (suc (suc d)) c_in d_in = absurd (omega d_in)
+
+    second_side : (c d : ℕ) → c <ℕ n → d <ℕ 2
+        → (grid_way n m (grid_face n m x y (λ _. false) c (suc (double d))) ≡ d)
+            × (grid_ahead n m (grid_face n m x y (λ _. false) c (suc (double d))) ≡ flip (grid_away x y (λ _. false) c (suc (double d))))
+    unfolding double grid_face grid_away
+    second_side c zero c_in _ = behind_row c c_in _ refl
+    second_side c (suc zero) c_in _ = behind_column c c_in _ refl
+    second_side c (suc (suc d)) c_in d_in = absurd (omega d_in)
+
+    pub crossed_pairs : PairsContract s 2 (grid_way n m) (grid_ahead n m)
+    unfolding double
+    crossed_pairs = record { sides = refl; opposite = opposite; at_first = first_side; at_second = second_side; }
+
+pub way_below : (n m f : ℕ) → grid_way n m f <ℕ 2
+way_below n m f = go _ _ _
+  where
+    go : (a b c : Bool) → cond a 0 (cond b 1 (cond c 0 1)) <ℕ 2
+    go true _ _ = omega tt
+    go false true _ = omega tt
+    go false false true = omega tt
+    go false false false = omega tt

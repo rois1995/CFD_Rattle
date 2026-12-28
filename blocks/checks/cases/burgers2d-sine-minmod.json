@@ -1,0 +1,35 @@
+{
+  "schema_version": 2,
+  "model": {
+    "name": "burgers"
+  },
+  "constants": [
+    {
+      "name": "s",
+      "value": "0"
+    }
+  ],
+  "mesh": {
+    "kind": "periodic-2d",
+    "cells": 16,
+    "shear": 0
+  },
+  "initial_condition": {
+    "sampling": {
+      "kind": "gauss",
+      "points": 8
+    },
+    "u": "1 + sin(2*pi*(x - s*y + y))/4"
+  },
+  "scheme": {
+    "reconstruction": "muscl",
+    "limiter": "minmod"
+  },
+  "time": {
+    "integrator": "ssprk2",
+    "policy": "adaptive",
+    "cfl": 0.25,
+    "cfl_max": 1,
+    "final_time": 0.125
+  }
+}

@@ -2,7 +2,8 @@
 # Phase 2A: tables of numbers in blocks/ are the values that fv2d of CFD_Lean writes at the pin.
 #   blocks_tables.sh ID
 # blocks/checks/ID.tables has one line for each table:  CASE | STEP | COLUMNS | FILE | FUNCTION
-# CASE.json is in cases/ of CFD_Lean. The numbers of FUNCTION in blocks/FILE must be, bit for bit, the columns COLUMNS (names with
+# CASE.json is in cases/ of CFD_Lean. If it is not there, it is in blocks/checks/cases/: then the case is ours, and only the numbers
+# are from CFD_Lean. The numbers of FUNCTION in blocks/FILE must be, bit for bit, the columns COLUMNS (names with
 # commas) of the snapshot of step STEP, cell after cell. A line  CASE | steps | N  says that the run ends at step N.
 # The contract of a table is  ensures { result ≡ specs.FUNCTION }  and no other.
 set -euo pipefail
@@ -34,8 +35,10 @@ esac
 OUT="$(mktemp -d "$TOOLCHAIN_DIR/tmp/blocks_tables.XXXXXX")"
 trap 'rm -rf "$OUT"' EXIT
 sed 's/ |.*//' "$LIST" | sort -u | while read -r CASE; do
-  [ -f "$CO/cases/$CASE.json" ] || { echo "ERROR: no case $CASE" >&2; exit 1; }
-  (cd "$CO" && .lake/build/bin/fv2d --case "cases/$CASE.json" --output "$OUT/$CASE" --snapshot-every 1)
+  FILE="$CO/cases/$CASE.json"
+  [ -f "$FILE" ] || { FILE="$REPO_ROOT/blocks/checks/cases/$CASE.json"; echo "OWN_CASE: $CASE (not in cases/ of CFD_Lean)"; }
+  [ -f "$FILE" ] || { echo "ERROR: no case $CASE" >&2; exit 1; }
+  (cd "$CO" && .lake/build/bin/fv2d --case "$FILE" --output "$OUT/$CASE" --snapshot-every 1)
 done
 [ -z "$(git -C "$CO" status --porcelain)" ] || { echo "ERROR: $CO changed" >&2; exit 1; }
 

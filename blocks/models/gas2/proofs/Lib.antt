@@ -1,6 +1,8 @@
 -- The code of the gas in two dimensions gives the f64 formulas in every lane.
 from RattleGenerated.Prelude use ThisTarget
 mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+pub mod Signals
+pub from Signals use *
 from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
 from native.List use get_elem?
 from std.Bool use true, true≢false

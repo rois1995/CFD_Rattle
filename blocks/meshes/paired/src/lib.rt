@@ -1,0 +1,31 @@
+//! Phase 2A: second order on a grid that adds the sides of a cell in another order than `ByPair`.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_grid::{ByPair, Grid, Order};
+use blocks_interfaces::{Pair, Slope, SmallEdge, Traces};
+use blocks_reconstructions::Sloped;
+
+/// The states at the faces are those of `inner` on the grid with the simple order. The two grids have the same cells, faces and areas.
+#[derive(Clone, Copy)]
+pub struct Paired<T> {
+    pub inner: T,
+}
+
+impl<const C: usize, O: Order, S: Slope, E: SmallEdge<C, 2>> Traces<C, 2, Grid<O>> for Paired<Sloped<S, E>> {
+    ghost left_ieee = {
+        λ it mesh. specs.grid_left C (S-Slope.shift_ieee it.inner.slope) (E-Boundary.outside_ieee it.inner.edge)
+          mesh.nx mesh.ny mesh.ring_x mesh.ring_y mesh.hx mesh.hy
+    };
+    ghost right_ieee = {
+        λ it mesh. specs.grid_right C (S-Slope.shift_ieee it.inner.slope) (E-Boundary.outside_ieee it.inner.edge)
+          mesh.nx mesh.ny mesh.ring_x mesh.ring_y mesh.hx mesh.hy
+    };
+
+    #[total]
+    fn pair(&self, mesh: &Grid<O>, u: &[[f64; C]], f: usize) -> Pair<C> {
+        let same = Grid { nx: mesh.nx, ny: mesh.ny, ring_x: mesh.ring_x, ring_y: mesh.ring_y, hx: mesh.hx, hy: mesh.hy, order: ByPair {} };
+        self.inner.pair(&same, u, f)
+    }
+}

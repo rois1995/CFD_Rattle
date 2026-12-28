@@ -1,0 +1,275 @@
+# A2-5: texts, programs and negative tests. Read by scripts/blocks_check.sh.
+
+@@ meshes/grid/specs/Pairs.antt | grid_way
+abbrev pub grid_way : (n m : ℕ) → ℕ → ℕ
+grid_way n m = pick n m (λ _. 0) (λ _. 1) (λ _. 0) (λ _. 1)
+
+@@ meshes/grid/specs/Pairs.antt | grid_ahead
+abbrev pub grid_ahead : (n m : ℕ) → ℕ → Bool
+grid_ahead n m = pick n m (λ _. true) (λ _. true) (λ _. false) (λ _. false)
+
+@@ meshes/grid/specs/Pairs.antt | crossed_pairs
+    pub crossed_pairs : PairsContract s 2 (grid_way n m) (grid_ahead n m)
+
+@@ meshes/grid/src/lib.rt | impl Pairs<2> for Grid<ByPair>
+impl Pairs<2> for Grid<ByPair> {
+    ghost pairs = { λ _. 2 };
+    ghost way = { λ it f. specs.grid_way (it.nx * it.ny) (specs.ends it.ring_x it.ny) f };
+    ghost ahead = { λ it f. specs.grid_ahead (it.nx * it.ny) (specs.ends it.ring_x it.ny) f };
+    ghost back_ieee = { λ _ _ _. specs.one_f };
+    ghost fwd_ieee = { λ _ _ _. specs.one_f };
+
+    #[total]
+    fn way(&self, f: usize) -> usize {
+        let n = self.nx * self.ny;
+        if f < n {
+            return 0;
+        }
+        if f < n + n {
+            return 1;
+        }
+        let m = if self.ring_x { 0 } else { self.ny };
+        if f < n + n + m { 0 } else { 1 }
+    }
+
+    #[total]
+    fn ahead(&self, f: usize) -> bool {
+        let n = self.nx * self.ny;
+        if f < n {
+            return true;
+        }
+        f < n + n
+    }
+
+    #[total]
+    fn factors(&self, c: usize, d: usize) -> (f64, f64) {
+        (1.0, 1.0)
+    }
+}
+
+@@ meshes/grid/proofs/Impls.antt | impl-Pairs-2-for-Grid-ByPair-paired
+pub impl-Pairs-2-for-Grid-ByPair-paired : (it : Grid ByPair) → GridOk it.nx it.ny it.hx it.hy
+    → PairsContract (pairs_of it) 2 (grid_way (it.nx * it.ny) (ends it.ring_x it.ny)) (grid_ahead (it.nx * it.ny) (ends it.ring_x it.ny))
+
+@@ meshes/grid/proofs/Impls.antt | impl-Pairs-2-for-Grid-ByPair-way_in
+pub impl-Pairs-2-for-Grid-ByPair-way_in : (it : Grid ByPair) (f : ℕ) → GridOk it.nx it.ny it.hx it.hy → f < (pairs_of it).faces
+    → grid_way (it.nx * it.ny) (ends it.ring_x it.ny) f < 2
+
+@@ meshes/grid/proofs/Impls.antt | impl-Pairs-2-for-Grid-ByPair-factors_ok
+pub impl-Pairs-2-for-Grid-ByPair-factors_ok : (it : Grid ByPair) (c d : ℕ) → GridOk it.nx it.ny it.hx it.hy → c < it.nx * it.ny → d < 2
+    → FactorOk one_f × FactorOk one_f
+
+@@ meshes/paired/specs/Lib.antt | simple
+abbrev pub simple : (nx ny : ℕ) (ring_x ring_y : Bool) (hx hy : Float) → Shape
+simple nx ny ring_x ring_y hx hy = grid nx ny ring_x ring_y hx hy (λ _. false)
+
+@@ meshes/paired/specs/Lib.antt | grid_left
+  abbrev pub grid_left : List (List Float) → ℕ → List Float
+  grid_left =
+      left_ieee C shift (λ _ _. one_f) (λ _ _. one_f) outside (grid_area nx ny ring_x hx hy) (simple nx ny ring_x ring_y hx hy)
+        (grid_way (nx * ny) (ends ring_x ny)) (grid_ahead (nx * ny) (ends ring_x ny))
+
+@@ meshes/paired/specs/Lib.antt | grid_right
+  abbrev pub grid_right : List (List Float) → ℕ → List Float
+  grid_right =
+      right_ieee C shift (λ _ _. one_f) (λ _ _. one_f) outside (grid_area nx ny ring_x hx hy) (simple nx ny ring_x ring_y hx hy)
+        (grid_way (nx * ny) (ends ring_x ny)) (grid_ahead (nx * ny) (ends ring_x ny))
+
+@@ meshes/paired/src/lib.rt | pub struct Paired
+pub struct Paired<T> {
+    pub inner: T,
+}
+
+@@ meshes/paired/src/lib.rt | impl<const C: usize, O: Order, S: Slope, E: SmallEdge<C, 2>> Traces<C, 2, Grid<O>> for Paired<Sloped<S, E>>
+impl<const C: usize, O: Order, S: Slope, E: SmallEdge<C, 2>> Traces<C, 2, Grid<O>> for Paired<Sloped<S, E>> {
+    ghost left_ieee = {
+        λ it mesh. specs.grid_left C (S-Slope.shift_ieee it.inner.slope) (E-Boundary.outside_ieee it.inner.edge)
+          mesh.nx mesh.ny mesh.ring_x mesh.ring_y mesh.hx mesh.hy
+    };
+    ghost right_ieee = {
+        λ it mesh. specs.grid_right C (S-Slope.shift_ieee it.inner.slope) (E-Boundary.outside_ieee it.inner.edge)
+          mesh.nx mesh.ny mesh.ring_x mesh.ring_y mesh.hx mesh.hy
+    };
+
+    #[total]
+    fn pair(&self, mesh: &Grid<O>, u: &[[f64; C]], f: usize) -> Pair<C> {
+        let same = Grid { nx: mesh.nx, ny: mesh.ny, ring_x: mesh.ring_x, ring_y: mesh.ring_y, hx: mesh.hx, hy: mesh.hy, order: ByPair {} };
+        self.inner.pair(&same, u, f)
+    }
+}
+
+@@ models/gas2/specs/Exact/Fan2.antt | signal_low2
+abbrev pub signal_low2 : (g : ℝ) → (a u : State) → Gas2 u → ℝ
+signal_low2 g a u h = normal (over2 u h) (u 1) (u 2) (a 0) (a 1) - sound2r g u h * length2 a
+
+@@ models/gas2/specs/Exact/Fan2.antt | signal_high2
+abbrev pub signal_high2 : (g : ℝ) → (a u : State) → Gas2 u → ℝ
+signal_high2 g a u h = normal (over2 u h) (u 1) (u 2) (a 0) (a 1) + sound2r g u h * length2 a
+
+@@ models/gas2/specs/Exact/Fan2.antt | gas2_fan
+pub gas2_fan : (g : ℝ) → 𝟘 < g - 𝟙 → FanContract Gas2 Gas2Cone (flux2 g) (signal_low2 g) (signal_high2 g) half
+
+@@ models/gas2/specs/Lib.antt | plane_slow
+abbrev pub plane_slow : (gamma : Float) (a u : List Float) → Float
+plane_slow gamma a u = sub_ieee (speed2 a u) (mul_ieee (sound2 gamma u) (length_of a))
+
+@@ models/gas2/specs/Lib.antt | plane_fast
+abbrev pub plane_fast : (gamma : Float) (a u : List Float) → Float
+plane_fast gamma a u = add_ieee (speed2 a u) (mul_ieee (sound2 gamma u) (length_of a))
+
+@@ models/gas2/src/lib.rt | impl Signals<4, 2> for GasPlane
+impl Signals<4, 2> for GasPlane {
+    ghost slow = { λ it a u h. specs.signal_low2 (specs.real it.gamma) a u h };
+    ghost fast = { λ it a u h. specs.signal_high2 (specs.real it.gamma) a u h };
+    ghost slow_ieee = { λ it a u. specs.plane_slow it.gamma a u };
+    ghost fast_ieee = { λ it a u. specs.plane_fast it.gamma a u };
+}
+
+@@ models/gas2/src/lib.rt | impl<const W: usize, V: Roots<W>> SignalsCode<4, 2, W, V> for GasPlane
+impl<const W: usize, V: Roots<W>> SignalsCode<4, 2, W, V> for GasPlane {
+    #[inline]
+    #[total]
+    fn ends(&self, a: &[V; 2], u: &[V; 4]) -> Ends<V> {
+        let ax = a[0];
+        let ay = a[1];
+        let r = u[0];
+        let m = u[1];
+        let n = u[2];
+        let e = u[3];
+        let mx = m.times(ax);
+        let ny = n.times(ay);
+        let through = mx.plus(ny);
+        let vel = through.over(r);
+        let p = pressure::<W, V>(self.gamma, r, m, n, e);
+        let heat = V::all(self.gamma).times(p);
+        let ratio = heat.over(r);
+        let sound = ratio.root();
+        let xx = ax.times(ax);
+        let yy = ay.times(ay);
+        let square = xx.plus(yy);
+        let diagonal = square.root();
+        let sx = ax.size();
+        let sy = ay.size();
+        let flat = sx.plus(sy);
+        let most = sx.larger(sy);
+        let three = flat.plus(most);
+        let floor = V::all(0.4).times(three);
+        let length = diagonal.larger(floor);
+        let loud = sound.times(length);
+        let slow = vel.minus(loud);
+        let fast = vel.plus(loud);
+        Ends { slow, fast }
+    }
+}
+
+@@ models/gas2/proofs/Impls.antt | impl-Signals-4-2-for-GasPlane-fan
+pub impl-Signals-4-2-for-GasPlane-fan : (it : GasPlane) → GammaDomain it.gamma
+    → FanContract Gas2 Gas2Cone (flux2 (real it.gamma)) (signal_low2 (real it.gamma)) (signal_high2 (real it.gamma)) half
+
+@@ boundaries/wall/src/lib.rt | impl Keeps<4, 2, Hll<GasPlane>> for Wall
+impl Keeps<4, 2, Hll<GasPlane>> for Wall {}
+
+@@ boundaries/wall/proofs/Impls.antt | impl-Keeps-4-2-Hll-GasPlane-for-Wall-in_K
+pub impl-Keeps-4-2-Hll-GasPlane-for-Wall-in_K : (it : Wall) (flux : Hll GasPlane) (area : ℕ → State)
+    → BoundaryContract Gas2 (λ f u. mirror it.turn_x it.turn_y u)
+
+@@ programs/plane_second/src/main.rt | fn sine<
+fn sine<const W: usize, V: Wide<W>>() -> bool {
+    let scheme = Scheme {
+        flux: Rusanov { model: Burgers2 { low: 0.75, high: 1.25 } },
+        traces: Paired { inner: Sloped { slope: Minmod {}, edge: Outflow {} } },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.125 };
+    reaches::<1, 2, W, V, Rusanov<Burgers2>, Paired<Sloped<Minmod, Outflow>>, Grid<ByFace>, SspRk2, Cfl<CellRates>>(
+        &March { scheme, method: SspRk2 {}, clock }, &mut cells(&waves_first()), 20, 0.125, &cells(&sine_last()),
+    )
+}
+
+@@ programs/plane_second/src/main.rt | fn density<
+fn density<const W: usize, V: Roots<W>>() -> bool {
+    let scheme = Scheme {
+        flux: Rusanov { model: GasPlane { gamma: 1.4 } },
+        traces: Paired { inner: Sloped { slope: Minmod {}, edge: Outflow {} } },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.2, end: 0.12 };
+    reaches::<4, 2, W, V, Rusanov<GasPlane>, Paired<Sloped<Minmod, Outflow>>, Grid<ByFace>, SspRk2, Cfl<CellRates>>(
+        &March { scheme, method: SspRk2 {}, clock }, &mut gas_first(), 32, 0.12, &density_last(),
+    )
+}
+
+@@ programs/plane_second/src/main.rt | fn fan<
+fn fan<const W: usize, V: Choose<W>>() -> bool {
+    let scheme = Scheme {
+        flux: Hll { model: Burgers2 { low: -1.0, high: 2.0 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Grid { nx: 64, ny: 64, ring_x: true, ring_y: true, hx: 0.03125, hy: 0.03125, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.2, end: 0.2 };
+    reaches::<1, 2, W, V, Hll<Burgers2>, Constant<Outflow>, Grid<ByFace>, ForwardEuler, Cfl<CellRates>>(
+        &March { scheme, method: ForwardEuler {}, clock }, &mut cells(&fan_first()), 95, 0.2, &cells(&fan_last()),
+    )
+}
+
+@@ programs/plane_second/src/main.rt | fn blast<
+fn blast<const W: usize, V: Choose<W>>(nx: usize, ny: usize, ring_x: bool, ring_y: bool) -> bool {
+    let n = nx.wrapping_mul(ny);
+    if n > 256 {
+        return false;
+    }
+    let mut u = vec![[1.0, 0.0, 0.0, 2.5]; n];
+    for i in 0..n {
+        if i < u.len() && i % 5 == 0 {
+            u[i] = [2.0, 0.5, -0.25, 6.0];
+        }
+    }
+    let scheme = Scheme {
+        flux: Hll { model: GasPlane { gamma: 1.4 } },
+        traces: Sloped { slope: Minmod {}, edge: Outflow {} },
+        mesh: Grid { nx, ny, ring_x, ring_y, hx: 0.0625, hy: 0.125, order: ByPair {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.0625 };
+    let done = go::<4, 2, W, V, Hll<GasPlane>, Sloped<Minmod, Outflow>, Grid<ByPair>, SspRk2, Cfl<CellRates>>(
+        &March { scheme, method: SspRk2 {}, clock }, 0.0, &mut u, 100,
+    );
+    done.ok
+}
+
+@@ programs/plane_second/src/main.rt | fn main
+fn main() -> u8 {
+    if !sine::<1, f64>() {
+        return 1;
+    }
+    if !sine::<4, Simd<f64, 4>>() {
+        return 2;
+    }
+    if !density::<1, f64>() {
+        return 3;
+    }
+    if !density::<4, Simd<f64, 4>>() {
+        return 4;
+    }
+    if !fan::<1, f64>() {
+        return 5;
+    }
+    if !fan::<4, Simd<f64, 4>>() {
+        return 6;
+    }
+    if !blast::<1, f64>(9, 4, true, true) {
+        return 7;
+    }
+    if !blast::<4, Simd<f64, 4>>(5, 7, false, true) {
+        return 8;
+    }
+    if !blast::<4, Simd<f64, 4>>(8, 6, false, false) {
+        return 9;
+    }
+    0
+}
+
+@@bin programs/plane_second:blocks_plane_second
+
+@@neg meshes/grid:blocks_grid.bad_way | meshes/grid/bad_way/lib.rt | meshes/grid/src/lib.rt | if f < n + n + m { 0 } else { 1 } | if f < n + n + m { 1 } else { 0 } | meshes/grid/bad_way/lib.rt | impl Pairs<2> for Grid<ByPair> {
+@@neg meshes/paired:blocks_paired.bad_width | meshes/paired/bad_width/lib.rt | meshes/paired/src/lib.rt | hx: mesh.hx, hy: mesh.hy, order | hx: mesh.hy, hy: mesh.hx, order | meshes/paired/bad_width/lib.rt | impl<const C: usize, O: Order
+@@neg models/gas2:blocks_gas2.bad_signals | models/gas2/bad_signals/lib.rt | models/gas2/src/lib.rt | specs.signal_high2 (specs.real it.gamma) a u h | specs.signal_low2 (specs.real it.gamma) a u h | models/gas2/bad_signals/lib.rt | impl Signals<4, 2> for GasPlane {

@@ -2,8 +2,9 @@
 from RattleGenerated.Prelude use ThisTarget
 mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 from std.List use List
-from Rattle.blocks_gas2.specs use EachSize, Float, Gas2, Gas2Cone, GammaDomain, ModelContract, WaveContract, exact, flux2, half, plane_good, real, wave2,
+from Rattle.blocks_gas2.specs use EachSize, FanContract, Float, Gas2, Gas2Cone, GammaDomain, ModelContract, WaveContract, exact, flux2, half, plane_good, real, signal_high2, signal_low2, wave2,
     Lands, ModelNear, face_ratio, plane2_error, plane2_ratio, plane2_real, plane2_size, plane_flux, plane_wave, wide_error
+from Rattle.blocks_gas2.specs.Exact.Fan2 use gas2_fan
 from Rattle.blocks_gas2.specs.Exact.Plane use gas2_model, gas2_waves
 from Rattle.blocks_gas.specs.Lemmas.Line use gamma_above
 from Rattle.blocks_gas2.specs.Lemmas.Plane use plane_safe, plane_small
@@ -34,3 +35,7 @@ impl-NearModel-4-2-for-GasPlane-near it g_in = plane_near it.gamma g_in
 pub impl-NearModel-4-2-for-GasPlane-lands : (it : GasPlane) → GammaDomain it.gamma
     → Lands 4 Gas2Cone (plane_good it.gamma) Gas2 half plane2_size (λ k. face_ratio (plane2_size k) (plane2_ratio k)) (λ k. wide_error (plane2_error k))
 impl-NearModel-4-2-for-GasPlane-lands it _ = plane_lands it.gamma
+
+pub impl-Signals-4-2-for-GasPlane-fan : (it : GasPlane) → GammaDomain it.gamma
+    → FanContract Gas2 Gas2Cone (flux2 (real it.gamma)) (signal_low2 (real it.gamma)) (signal_high2 (real it.gamma)) half
+impl-Signals-4-2-for-GasPlane-fan it g_in = gas2_fan (real it.gamma) (gamma_above it.gamma g_in)

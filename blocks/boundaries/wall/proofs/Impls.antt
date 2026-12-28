@@ -4,6 +4,7 @@ mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 from std.Path use ◌≡◌
 from Rattle.blocks_gas2.specs use Gas2
 from Rattle.blocks_gas2.types use GasPlane
+from Rattle.blocks_hll.types use Hll
 from Rattle.blocks_rusanov.types use Rusanov
 from Rattle.blocks_wall.specs use BoundaryContract, EachSize, Float, List, State, exact, mirror, mirror_ieee, ℕ
 from Rattle.blocks_wall.specs.Lemmas use mirror_is, mirror_safe, mirror_small
@@ -16,6 +17,10 @@ impl-Boundary-4-2-for-Wall-outside_is it a u = λ t k. mirror_is it.turn_x it.tu
 pub impl-Keeps-4-2-Rusanov-GasPlane-for-Wall-in_K : (it : Wall) (flux : Rusanov GasPlane) (area : ℕ → State)
     → BoundaryContract Gas2 (λ f u. mirror it.turn_x it.turn_y u)
 impl-Keeps-4-2-Rusanov-GasPlane-for-Wall-in_K it flux area = record { in_K = λ f u u_in. mirror_safe it.turn_x it.turn_y u u_in; }
+
+pub impl-Keeps-4-2-Hll-GasPlane-for-Wall-in_K : (it : Wall) (flux : Hll GasPlane) (area : ℕ → State)
+    → BoundaryContract Gas2 (λ f u. mirror it.turn_x it.turn_y u)
+impl-Keeps-4-2-Hll-GasPlane-for-Wall-in_K it flux area = record { in_K = λ f u u_in. mirror_safe it.turn_x it.turn_y u u_in; }
 
 pub impl-SmallEdge-4-2-for-Wall-small : (it : Wall) (a u : List Float) → EachSize 1024 4 u → EachSize 1024 4 (mirror_ieee it.turn_x it.turn_y u)
 impl-SmallEdge-4-2-for-Wall-small it a u small = mirror_small it.turn_x it.turn_y u small

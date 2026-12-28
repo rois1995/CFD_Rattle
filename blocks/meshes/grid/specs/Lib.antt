@@ -4,6 +4,7 @@ pub mod Shape
 pub mod Lemmas
 pub mod Ends
 pub mod Spans
+pub mod Pairs
 from Prim.Native.Nat use ◌^◌, ◌≤◌
 pub from native.Bool use ltb
 pub from std.Bool use Bool, cond, false, true
@@ -11,6 +12,8 @@ pub from std.Path use ◌≡◌
 pub from Rattle.blocks_line.specs use WidthOk, quotient_ieee
 pub from Rattle.blocks_interfaces.specs use Float, List, Option, Size, add_ieee, at, exact, mul_ieee, real, sub_ieee, ℕ, ℝ
 pub from Rattle.blocks_grid.specs.Way use across, along
+pub from Rattle.blocks_grid.specs.Pairs use grid_ahead, grid_way
+pub from Rattle.blocks_line.specs use FactorOk, one_f
 pub from Rattle.blocks_grid.specs.Shape use UnitOk, behind_x, behind_y, ends, grid, grid_area, longer
 
 from Rattle.blocks_grid.specs.Way use Way as OneWay

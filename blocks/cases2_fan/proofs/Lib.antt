@@ -1,0 +1,16 @@
+-- Phase 2A: proofs for blocks/cases2_fan.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.Path use refl
+from Rattle.blocks_cases2_fan.crate.needs {𝓁} use fan_first-returns-goal, fan_last-returns-goal
+from Rattle.blocks_cases2_fan.specs use fan_first, fan_last
+from Rattle.blocks1d_unlimited.specs use floats
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub fan_first-returns : fan_first-returns-goal
+unfolding fan_first floats
+fan_first-returns _ = refl
+
+pub fan_last-returns : fan_last-returns-goal
+unfolding fan_last floats
+fan_last-returns _ = refl

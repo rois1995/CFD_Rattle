@@ -104,20 +104,22 @@ For each piece: does it work in 2D with no new proof, with a few, or not?
 | Piece | New proofs | Why |
 |---|---|---|
 | SSP-RK2 | none | the method knows only cells and one Euler step |
-| MUSCL with minmod (`Sloped<Minmod>`) | none for the reconstruction; a few for the grid (107 lines) | the reconstruction works on pairs of opposite sides. The grid must prove which sides are opposite (`PairsContract`) |
+| MUSCL with minmod (`Sloped<Minmod>`) | none for the reconstruction; a few for the grid (86 lines of definitions and proofs in `Pairs.antt`, 64 lines around it) | the reconstruction works on pairs of opposite sides. The grid must prove which sides are opposite (`PairsContract`) |
 | the order of the sides of `CFD_Lean` with slopes | none; 57 lines of code and definitions (`Paired`) | the law of pairs needs the simple order. The adapter takes the slopes on the grid with this order |
 | HLL for Burgers | none in this milestone | `A2-1` has the signals: they are those of the line |
-| HLL for the gas | 67 lines for the exact law, 145 lines for the `f64` signals | each model must prove that its own signals bound its waves. The formulas are new in 2D |
-| HLL with the wall | 3 lines | the good states are the same as for Rusanov |
+| HLL for the gas | 67 lines for the exact law, 145 lines for the proofs of the `f64` signals, 68 lines around them | each model must prove that its own signals bound its waves. The formulas are new in 2D |
+| HLL with the wall | 10 lines | the good states are the same as for Rusanov |
 | slopes without a limiter | does not match `CFD_Lean` | see the table below |
+
+The counts are those of the implementation commit of this milestone, without the negative tests and `BUILD.bazel`. No check tests them.
 
 | `CFD_Lean` | Rattle | Status |
 |---|---|---|
 | `Exec/FV/Reconstruction2D.lean`, `directional`: in each direction the slope from the cell before and the cell after, with a limiter | `Sloped<Minmod>` with the pairs of the grid | followed, bit by bit in two runs |
 | the same file, limiter `none`: a gradient from all neighbours (`rawGradient`, `solve`) | not here | left out: another formula. `Sloped<Unlimited>` works on a grid, but its bits are not those of `CFD_Lean` |
 | `ReconstructionContract`, `SubcellPartitionContract`, `FaceQuadrature` | the contracts of `R1-5` | no change in 2D: `docs/DESIGN_1R.md` has the row of each field |
-| the slope is moved to the middle of the face with `centers` and `midpoints` | half of the difference, as on the line | changed: on equal rectangles it is the same number |
-| `fromSignals` of `BurgersHLL.lean`, normal `a1 + a2` | `Hll<Burgers2>` | followed, bit by bit in one run |
+| `directional_muscl_midpoints` (`Contracts/Blocks/HO/MUSCL.lean`): the slope is moved to the middle of the face with `centers` and `midpoints` | half of the difference, as on the line | changed: on equal rectangles it is the same number |
+| `fromSignals` of `BurgersHLL.lean`, normal `a1 + a2` | `Hll<Burgers2>` | followed, bit by bit in one run; there all lengths and times are two times as large, because of the smallest volume of the grid |
 | rate of a cell with HLL: the full sum of the speeds | `CellRates`: half of the sum | changed: the CFL number is half as large for the same step |
 | HLL for the gas in 2D | `Hll<GasPlane>` | not in `CFD_Lean` at the pin; no reference |
 

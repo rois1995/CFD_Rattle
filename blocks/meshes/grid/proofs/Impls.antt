@@ -1,19 +1,22 @@
 -- The laws of the grid.
 from RattleGenerated.Prelude use ThisTarget
 mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
-from Prim.Native.Nat use ℕ, ◌*◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌*◌, ◌<◌, ◌≤◌
 use native.Nat as Nat
 from std.Bool use Bool, cond, false, true
 from std.Path use refl, ◌≡◌
 from Rattle.blocks_grid.crate.declarations {𝓁} use Order-Members
-from Rattle.blocks_grid.specs use GridOk, exact, grid, grid_area, longer, mul_ieee, quotient_ieee
+from Rattle.blocks_grid.specs use GridOk, ends, exact, grid, grid_area, longer, mul_ieee, quotient_ieee
 from Rattle.blocks_grid.specs.Ends use areas_ok, ends_x, ends_y
 from Rattle.blocks_grid.specs.Lemmas use crossed_count, crossed_mesh
 from Rattle.blocks_grid.specs.WayLemmas use column_laws, row_laws
 from Rattle.blocks_grid.specs.Spans use longer_covers
-from Rattle.blocks_grid.types use Grid
-from Rattle.blocks_interfaces.specs use AreaOk, MeasureIs, MeshContract, Shape, SidesCount, SpanIs, UpdateNear, area_of
+from Rattle.blocks_grid.specs.Pairs use crossed_pairs, grid_ahead, grid_way, way_below
+from Rattle.blocks_grid.types use ByPair, Grid
+from Rattle.blocks_interfaces.specs use AreaOk, MeasureIs, MeshContract, Shape, SidesCount, PairsContract, SpanIs, UpdateNear, area_of
 from Rattle.blocks_line.specs.Lemmas use width_pos
+from Rattle.blocks_line.specs.Pairs use one_ok
+from Rattle.blocks_line.specs use FactorOk, one_f
 from Rattle.blocks_line.specs.Update use quotient_near, width_fine
 from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
@@ -58,3 +61,20 @@ mod _ (O : Type 0) (O-Order : Order-Members O) where
 
   pub impl-NearMesh-2-for-Grid-O-span_is : (it : Grid O) → Ok it → SpanIs 2 (shape_of it) (λ _. longer it.hx it.hy)
   impl-NearMesh-2-for-Grid-O-span_is it (_, _, _, _, hx_in, hy_in, _) f _ = longer_covers _ _ it.hx it.hy hx_in hy_in f
+
+abbrev pairs_of : Grid ByPair → Shape
+pairs_of it = grid it.nx it.ny it.ring_x it.ring_y it.hx it.hy (λ _. false)
+
+pub impl-Pairs-2-for-Grid-ByPair-paired : (it : Grid ByPair) → GridOk it.nx it.ny it.hx it.hy
+    → PairsContract (pairs_of it) 2 (grid_way (it.nx * it.ny) (ends it.ring_x it.ny)) (grid_ahead (it.nx * it.ny) (ends it.ring_x it.ny))
+impl-Pairs-2-for-Grid-ByPair-paired it (some_x, _, some_y, _, hx_in, hy_in, v_in) =
+    crossed_pairs _ _ _ _ _ _ _ _ _ _ (row_laws it.nx it.ny it.ring_x some_x)
+      (column_laws it.nx (it.nx * it.ny) it.ring_y some_x (fits it.nx it.ny some_y)) (width_pos _ v_in) (ends_x it.hy hy_in) (ends_y it.hx hx_in)
+
+pub impl-Pairs-2-for-Grid-ByPair-way_in : (it : Grid ByPair) (f : ℕ) → GridOk it.nx it.ny it.hx it.hy → f < (pairs_of it).faces
+    → grid_way (it.nx * it.ny) (ends it.ring_x it.ny) f < 2
+impl-Pairs-2-for-Grid-ByPair-way_in it f _ _ = way_below (it.nx * it.ny) (ends it.ring_x it.ny) f
+
+pub impl-Pairs-2-for-Grid-ByPair-factors_ok : (it : Grid ByPair) (c d : ℕ) → GridOk it.nx it.ny it.hx it.hy → c < it.nx * it.ny → d < 2
+    → FactorOk one_f × FactorOk one_f
+impl-Pairs-2-for-Grid-ByPair-factors_ok it c d _ _ _ = (one_ok, one_ok)

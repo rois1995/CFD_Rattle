@@ -3,6 +3,7 @@ load("@rattle//bazel:rules.bzl", "rattle_library")
 rattle_library(
     name = "blocks_wall",
     deps = [
+        "//blocks/fluxes/hll:blocks_hll",
         "//blocks/fluxes/rusanov:blocks_rusanov",
         "//blocks/interfaces:blocks_interfaces",
         "//blocks/meshes/grid:blocks_grid",
@@ -28,6 +29,7 @@ rattle_library(
     ],
     srcs = ["bad_turn/lib.rt"],
     deps = [
+        "//blocks/fluxes/hll:blocks_hll",
         "//blocks/fluxes/rusanov:blocks_rusanov",
         "//blocks/interfaces:blocks_interfaces",
         "//blocks/meshes/grid:blocks_grid",

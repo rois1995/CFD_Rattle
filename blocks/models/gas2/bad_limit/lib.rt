@@ -4,7 +4,7 @@
 #![total]
 
 use blocks1d_lanes::Roots;
-use blocks_interfaces::{Model, ModelCode, Moved, NearModel};
+use blocks_interfaces::{Ends, Model, ModelCode, Moved, NearModel, Signals, SignalsCode};
 
 /// Density, the two momenta and total energy. Through an area (a1, a2): the f64 formulas of `Euler2D` of CFD_Lean, with one more test:
 /// the length of the area is not below 0.4 (|a1| + |a2| + the larger of the two), also if a1 a1 + a2 a2 is too small for f64.
@@ -117,5 +117,49 @@ impl<const W: usize, V: Roots<W>> ModelCode<4, 2, W, V> for GasPlane {
         let size = vel.size();
         let speed = size.plus(loud);
         Moved { flux: [through, mom_m, mom_n, en], speed }
+    }
+}
+
+/// The slowest and the fastest signal through the area: the velocity, minus and plus the speed of sound times the length.
+impl Signals<4, 2> for GasPlane {
+    ghost slow = { λ it a u h. specs.signal_low2 (specs.real it.gamma) a u h };
+    ghost fast = { λ it a u h. specs.signal_high2 (specs.real it.gamma) a u h };
+    ghost slow_ieee = { λ it a u. specs.plane_slow it.gamma a u };
+    ghost fast_ieee = { λ it a u. specs.plane_fast it.gamma a u };
+}
+
+impl<const W: usize, V: Roots<W>> SignalsCode<4, 2, W, V> for GasPlane {
+    #[inline]
+    #[total]
+    fn ends(&self, a: &[V; 2], u: &[V; 4]) -> Ends<V> {
+        let ax = a[0];
+        let ay = a[1];
+        let r = u[0];
+        let m = u[1];
+        let n = u[2];
+        let e = u[3];
+        let mx = m.times(ax);
+        let ny = n.times(ay);
+        let through = mx.plus(ny);
+        let vel = through.over(r);
+        let p = pressure::<W, V>(self.gamma, r, m, n, e);
+        let heat = V::all(self.gamma).times(p);
+        let ratio = heat.over(r);
+        let sound = ratio.root();
+        let xx = ax.times(ax);
+        let yy = ay.times(ay);
+        let square = xx.plus(yy);
+        let diagonal = square.root();
+        let sx = ax.size();
+        let sy = ay.size();
+        let flat = sx.plus(sy);
+        let most = sx.larger(sy);
+        let three = flat.plus(most);
+        let floor = V::all(0.4).times(three);
+        let length = diagonal.larger(floor);
+        let loud = sound.times(length);
+        let slow = vel.minus(loud);
+        let fast = vel.plus(loud);
+        Ends { slow, fast }
     }
 }

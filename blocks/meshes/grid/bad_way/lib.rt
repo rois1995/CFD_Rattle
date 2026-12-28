@@ -1,0 +1,287 @@
+//! Phase 2A: the cells and faces of a grid of nx columns and ny rows. Each direction is a ring, or it is open at its two ends.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_interfaces::{Mesh, NearMesh, Pairs, Side};
+use blocks_line::{Equal, Sizes};
+
+/// The order in which a cell adds its two faces of the second direction. It changes only the rounding.
+pub trait Order {
+    ghost swap: { Self → (nx c : specs.ℕ) → specs.Bool };
+
+    fn swap(&self, nx: usize, c: usize) -> bool
+        ensures { result ≡ swap self.now nx c };
+}
+
+/// The order of the numbers of the faces, as the sum over all faces of CFD_Lean: the face behind comes first, but not in the first row.
+#[derive(Clone, Copy)]
+pub struct ByFace {}
+
+impl Order for ByFace {
+    ghost swap = { λ _ nx c. specs.cond (specs.ltb c nx) specs.false specs.true };
+
+    #[total]
+    fn swap(&self, nx: usize, c: usize) -> bool {
+        if c < nx { false } else { true }
+    }
+}
+
+/// The face ahead comes first in every cell, as in the first direction.
+#[derive(Clone, Copy)]
+pub struct ByPair {}
+
+impl Order for ByPair {
+    ghost swap = { λ _ _ _. specs.false };
+
+    #[total]
+    fn swap(&self, nx: usize, c: usize) -> bool {
+        false
+    }
+}
+
+/// Cell c is in column c % nx and row c / nx. With n = nx ny: face c is between cell c and the next one of its row, face n + c is
+/// between cell c and the one of the next row. Then come the end faces of the open rows, then those of the open columns.
+#[derive(Clone, Copy)]
+pub struct Grid<O> {
+    pub nx: usize,
+    pub ny: usize,
+    pub ring_x: bool,
+    pub ring_y: bool,
+    /// The width and the height of a cell.
+    pub hx: f64,
+    pub hy: f64,
+    pub order: O,
+}
+
+/// The cell after f in its row.
+#[total]
+pub fn next_along(nx: usize, ring: bool, f: usize) -> Option<usize>
+    requires { (1 ≤ nx) × (nx ≤ 2 ^ 20) × (f < 2 ^ 40) }
+    ensures { result ≡ specs.next_of (specs.along nx ring) f }
+{
+    if f % nx + 1 < nx {
+        Some(f + 1)
+    } else if ring {
+        Some(f + 1 - nx)
+    } else {
+        None
+    }
+}
+
+/// The cell of the next row.
+#[total]
+pub fn next_across(nx: usize, n: usize, ring: bool, f: usize) -> Option<usize>
+    requires { (nx ≤ 2 ^ 20) × (n ≤ 2 ^ 40) × (f < n) }
+    ensures { result ≡ specs.next_of (specs.across nx n ring) f }
+{
+    if f + nx < n {
+        Some(f + nx)
+    } else if ring {
+        Some(f + nx - n)
+    } else {
+        None
+    }
+}
+
+/// The face behind cell c in its row.
+#[total]
+pub fn behind_along(nx: usize, n: usize, ring: bool, c: usize) -> Side
+    requires { (1 ≤ nx) × (nx ≤ 2 ^ 20) × (n ≤ 2 ^ 40) × (c < n) }
+    ensures {
+        (result.face ≡ specs.behind_x n (specs.along nx ring) c) × (result.away ≡ specs.border_of (specs.along nx ring) c)
+    }
+{
+    if 0 < c % nx {
+        Side { face: c - 1, away: false }
+    } else if ring {
+        Side { face: c + nx - 1, away: false }
+    } else {
+        Side { face: n + n + c / nx, away: true }
+    }
+}
+
+/// The face between cell c and the row before it. m is the number of the end faces of the rows.
+#[total]
+pub fn behind_across(nx: usize, n: usize, m: usize, ring: bool, c: usize) -> Side
+    requires { (nx ≤ n) × (n ≤ 2 ^ 40) × (m ≤ 2 ^ 20) × (c < n) }
+    ensures {
+        (result.face ≡ specs.behind_y n m (specs.across nx n ring) c) × (result.away ≡ specs.border_of (specs.across nx n ring) c)
+    }
+{
+    if c < nx {
+        if ring { Side { face: n + (c + n - nx), away: false } } else { Side { face: n + n + m + c, away: true } }
+    } else {
+        Side { face: n + (c - nx), away: false }
+    }
+}
+
+impl<O: Order> Mesh<2> for Grid<O> {
+    ghost valid = { λ it. specs.GridOk it.nx it.ny it.hx it.hy };
+    ghost shape = { λ it. specs.grid it.nx it.ny it.ring_x it.ring_y it.hx it.hy (λ c. O-Order.swap it.order it.nx c) };
+    ghost area_ieee = { λ it f. specs.grid_area it.nx it.ny it.ring_x it.hx it.hy f };
+    ghost new_ieee = { λ it dt _ u out. specs.quotient_ieee (specs.mul_ieee it.hx it.hy) dt u out };
+
+    #[total]
+    fn check(&self) -> bool {
+        if self.nx < 1 {
+            return false;
+        }
+        if self.ny < 1 {
+            return false;
+        }
+        if self.nx > 1048576 {
+            return false;
+        }
+        if self.ny > 1048576 {
+            return false;
+        }
+        if !(0.0 <= self.hx) {
+            return false;
+        }
+        if !(self.hx <= 1.0) {
+            return false;
+        }
+        if !(0.0 <= self.hy) {
+            return false;
+        }
+        if !(self.hy <= 1.0) {
+            return false;
+        }
+        Equal { width: self.hx * self.hy }.check(1)
+    }
+
+    #[total]
+    fn cells(&self) -> usize {
+        self.nx * self.ny
+    }
+
+    #[total]
+    fn faces(&self) -> usize {
+        let n = self.nx * self.ny;
+        n + n + (if self.ring_x { 0 } else { self.ny }) + (if self.ring_y { 0 } else { self.nx })
+    }
+
+    #[total]
+    fn sides(&self) -> usize {
+        4
+    }
+
+    #[total]
+    fn owner(&self, f: usize) -> usize {
+        let n = self.nx * self.ny;
+        if f < n {
+            return f;
+        }
+        if f < n + n {
+            return f - n;
+        }
+        let m = if self.ring_x { 0 } else { self.ny };
+        if f < n + n + m {
+            return (f - (n + n)) * self.nx;
+        }
+        f - (n + n + m)
+    }
+
+    #[total]
+    fn neighbor(&self, f: usize) -> Option<usize> {
+        let n = self.nx * self.ny;
+        if f < n {
+            return next_along(self.nx, self.ring_x, f);
+        }
+        if f < n + n {
+            return next_across(self.nx, n, self.ring_y, f - n);
+        }
+        None
+    }
+
+    #[total]
+    fn area(&self, f: usize) -> [f64; 2] {
+        let n = self.nx * self.ny;
+        if f < n {
+            return [self.hy, -0.0];
+        }
+        if f < n + n {
+            return [0.0, self.hx];
+        }
+        let m = if self.ring_x { 0 } else { self.ny };
+        if f < n + n + m {
+            return [-self.hy, 0.0];
+        }
+        [0.0, -self.hx]
+    }
+
+    #[total]
+    fn side(&self, c: usize, j: usize) -> Side {
+        if j == 0 {
+            return Side { face: c, away: true };
+        }
+        let n = self.nx * self.ny;
+        if j == 1 {
+            return behind_along(self.nx, n, self.ring_x, c);
+        }
+        let swap = self.order.swap(self.nx, c);
+        let ahead = if j == 2 { !swap } else { swap };
+        if ahead {
+            return Side { face: n + c, away: true };
+        }
+        let m = if self.ring_x { 0 } else { self.ny };
+        behind_across(self.nx, n, m, self.ring_y, c)
+    }
+
+    #[total]
+    fn advance(&self, dt: f64, c: usize, u: f64, out: f64) -> f64 {
+        Equal { width: self.hx * self.hy }.advance(1, dt, 0, u, out)
+    }
+}
+
+impl<O: Order> NearMesh<2> for Grid<O> {
+    ghost measure_ieee = { λ it _. specs.mul_ieee it.hx it.hy };
+    ghost span_ieee = { λ it _. specs.longer it.hx it.hy };
+
+    #[total]
+    fn measure(&self, c: usize) -> f64 {
+        self.hx * self.hy
+    }
+
+    #[total]
+    fn span(&self, f: usize) -> f64 {
+        if self.hx <= self.hy { self.hy } else { self.hx }
+    }
+}
+
+/// The sides in pairs, for the simple order of the sides. All cells are equal, so the differences are not scaled.
+impl Pairs<2> for Grid<ByPair> {
+    ghost pairs = { λ _. 2 };
+    ghost way = { λ it f. specs.grid_way (it.nx * it.ny) (specs.ends it.ring_x it.ny) f };
+    ghost ahead = { λ it f. specs.grid_ahead (it.nx * it.ny) (specs.ends it.ring_x it.ny) f };
+    ghost back_ieee = { λ _ _ _. specs.one_f };
+    ghost fwd_ieee = { λ _ _ _. specs.one_f };
+
+    #[total]
+    fn way(&self, f: usize) -> usize {
+        let n = self.nx * self.ny;
+        if f < n {
+            return 0;
+        }
+        if f < n + n {
+            return 1;
+        }
+        let m = if self.ring_x { 0 } else { self.ny };
+        if f < n + n + m { 1 } else { 0 }
+    }
+
+    #[total]
+    fn ahead(&self, f: usize) -> bool {
+        let n = self.nx * self.ny;
+        if f < n {
+            return true;
+        }
+        f < n + n
+    }
+
+    #[total]
+    fn factors(&self, c: usize, d: usize) -> (f64, f64) {
+        (1.0, 1.0)
+    }
+}

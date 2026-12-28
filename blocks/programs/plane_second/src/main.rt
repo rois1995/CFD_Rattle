@@ -1,0 +1,129 @@
+//! Phase 2A: second order in space in two dimensions (MUSCL with minmod in each direction) with SSP-RK2, and HLL, on the one solver.
+//! Three cases are compared with CFD_Lean, bit by bit. Grids with open sides run with the tests on.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+
+use blocks1d_lanes::{Choose, Roots, Wide};
+use blocks1d_unlimited::cells;
+use blocks_boundaries::{Constant, Outflow};
+use blocks_burgers2::Burgers2;
+use blocks_cases2::waves_first;
+use blocks_cases2_fan::{fan_first, fan_last};
+use blocks_cases2_gas::gas_first;
+use blocks_cases2_second::{density_last, sine_last};
+use blocks_clocks::Cfl;
+use blocks_gas2::GasPlane;
+use blocks_grid::{ByFace, ByPair, Grid};
+use blocks_hll::Hll;
+use blocks_march::{March, go, reaches};
+use blocks_methods::{ForwardEuler, SspRk2};
+use blocks_paired::Paired;
+use blocks_rates::CellRates;
+use blocks_reconstructions::{Minmod, Sloped};
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+
+/// `true` only if 20 steps of Burgers with slopes and Rusanov lead from the first table to the last one at t = 0.125, bit by bit.
+#[total]
+fn sine<const W: usize, V: Wide<W>>() -> bool {
+    let scheme = Scheme {
+        flux: Rusanov { model: Burgers2 { low: 0.75, high: 1.25 } },
+        traces: Paired { inner: Sloped { slope: Minmod {}, edge: Outflow {} } },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.125 };
+    reaches::<1, 2, W, V, Rusanov<Burgers2>, Paired<Sloped<Minmod, Outflow>>, Grid<ByFace>, SspRk2, Cfl<CellRates>>(
+        &March { scheme, method: SspRk2 {}, clock }, &mut cells(&waves_first()), 20, 0.125, &cells(&sine_last()),
+    )
+}
+
+/// The same for 32 steps of the gas, at t = 0.12.
+#[total]
+fn density<const W: usize, V: Roots<W>>() -> bool {
+    let scheme = Scheme {
+        flux: Rusanov { model: GasPlane { gamma: 1.4 } },
+        traces: Paired { inner: Sloped { slope: Minmod {}, edge: Outflow {} } },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.2, end: 0.12 };
+    reaches::<4, 2, W, V, Rusanov<GasPlane>, Paired<Sloped<Minmod, Outflow>>, Grid<ByFace>, SspRk2, Cfl<CellRates>>(
+        &March { scheme, method: SspRk2 {}, clock }, &mut gas_first(), 32, 0.12, &density_last(),
+    )
+}
+
+/// The same for 95 steps of Burgers with HLL, first order and forward Euler on 64 x 64 cells. The solver takes no cell as small as
+/// 1/64 x 1/64. So all lengths and all times are two times those of the case. The values are the same, bit by bit.
+/// CFD_Lean does not divide the rate of a cell by 2 if the flux is HLL. `CellRates` always does. So the CFL number is 0.2 and not 0.4.
+#[total]
+fn fan<const W: usize, V: Choose<W>>() -> bool {
+    let scheme = Scheme {
+        flux: Hll { model: Burgers2 { low: -1.0, high: 2.0 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Grid { nx: 64, ny: 64, ring_x: true, ring_y: true, hx: 0.03125, hy: 0.03125, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.2, end: 0.2 };
+    reaches::<1, 2, W, V, Hll<Burgers2>, Constant<Outflow>, Grid<ByFace>, ForwardEuler, Cfl<CellRates>>(
+        &March { scheme, method: ForwardEuler {}, clock }, &mut cells(&fan_first()), 95, 0.2, &cells(&fan_last()),
+    )
+}
+
+/// `true` only if the gas with HLL, slopes and SSP-RK2 passes all tests on nx x ny cells: dense gas at a high pressure, in a gas at rest.
+#[total]
+fn blast<const W: usize, V: Choose<W>>(nx: usize, ny: usize, ring_x: bool, ring_y: bool) -> bool {
+    let n = nx.wrapping_mul(ny);
+    if n > 256 {
+        return false;
+    }
+    let mut u = vec![[1.0, 0.0, 0.0, 2.5]; n];
+    for i in 0..n {
+        if i < u.len() && i % 5 == 0 {
+            u[i] = [2.0, 0.5, -0.25, 6.0];
+        }
+    }
+    let scheme = Scheme {
+        flux: Hll { model: GasPlane { gamma: 1.4 } },
+        traces: Sloped { slope: Minmod {}, edge: Outflow {} },
+        mesh: Grid { nx, ny, ring_x, ring_y, hx: 0.0625, hy: 0.125, order: ByPair {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.0625 };
+    let done = go::<4, 2, W, V, Hll<GasPlane>, Sloped<Minmod, Outflow>, Grid<ByPair>, SspRk2, Cfl<CellRates>>(
+        &March { scheme, method: SspRk2 {}, clock }, 0.0, &mut u, 100,
+    );
+    done.ok
+}
+
+/// 0: all runs are as promised. Else the number of the first run that is not.
+#[total]
+fn main() -> u8 {
+    if !sine::<1, f64>() {
+        return 1;
+    }
+    if !sine::<4, Simd<f64, 4>>() {
+        return 2;
+    }
+    if !density::<1, f64>() {
+        return 3;
+    }
+    if !density::<4, Simd<f64, 4>>() {
+        return 4;
+    }
+    if !fan::<1, f64>() {
+        return 5;
+    }
+    if !fan::<4, Simd<f64, 4>>() {
+        return 6;
+    }
+    if !blast::<1, f64>(9, 4, true, true) {
+        return 7;
+    }
+    if !blast::<4, Simd<f64, 4>>(5, 7, false, true) {
+        return 8;
+    }
+    if !blast::<4, Simd<f64, 4>>(8, 6, false, false) {
+        return 9;
+    }
+    0
+}
