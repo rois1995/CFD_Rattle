@@ -1,0 +1,127 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (44 files)
+CONTRACTS_AND_SPECS_OK=PASS (8 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/lanes_plane:blocks_lanes_plane (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/lanes_plane:blocks_lanes_plane (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/lanes_plane:blocks_lanes_plane (2 packages loaded, 217 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/lanes_plane:blocks_lanes_plane up-to-date:
+  bazel-bin/blocks/programs/lanes_plane/blocks_lanes_plane
+INFO: Elapsed time: 0.620s, Critical Path: 0.07s
+INFO: 1 process: 189 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/lanes_plane:blocks_lanes_plane]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns2:grid_16_one (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns2:grid_16_one (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns2:grid_16_one (0 packages loaded, 16 targets configured).
+INFO: Found 1 target...
+Target //blocks/turns2:grid_16_one up-to-date:
+  bazel-bin/blocks/turns2/grid_16_one
+INFO: Elapsed time: 0.246s, Critical Path: 0.01s
+INFO: 1 process: 51 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[turns2:grid_16_one]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns2:grid_16_four (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns2:grid_16_four (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns2:grid_16_four (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks/turns2:grid_16_four up-to-date:
+  bazel-bin/blocks/turns2/grid_16_four
+INFO: Elapsed time: 0.181s, Critical Path: 0.02s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[turns2:grid_16_four]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns2:grid_64_one (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns2:grid_64_one (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns2:grid_64_one (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks/turns2:grid_64_one up-to-date:
+  bazel-bin/blocks/turns2/grid_64_one
+INFO: Elapsed time: 0.176s, Critical Path: 0.00s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[turns2:grid_64_one]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns2:grid_64_four (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns2:grid_64_four (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns2:grid_64_four (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks/turns2:grid_64_four up-to-date:
+  bazel-bin/blocks/turns2/grid_64_four
+INFO: Elapsed time: 0.181s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[turns2:grid_64_four]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns2:grid_256_one (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns2:grid_256_one (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns2:grid_256_one (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks/turns2:grid_256_one up-to-date:
+  bazel-bin/blocks/turns2/grid_256_one
+INFO: Elapsed time: 0.169s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[turns2:grid_256_one]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns2:grid_256_four (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns2:grid_256_four (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns2:grid_256_four (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks/turns2:grid_256_four up-to-date:
+  bazel-bin/blocks/turns2/grid_256_four
+INFO: Elapsed time: 0.189s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[turns2:grid_256_four]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=5s peak_combined_rss_kb=647800
+NEGATIVE_TEST[programs/lanes_plane:blocks_lanes_plane.bad_order]=PASS (rc=1, proof go-loop-m-preserved, programs/lanes_plane/proofs/Lib.antt:50-52)
+error: record `Rattle.blocks_lanes_plane.crate.needs.go-known-47` has no field `if-not-step_twice`
+  --> blocks/programs/lanes_plane/proofs/Lib.antt:51:77
+found 1 error
+S1_DISK: free_4tb_start=66313490432 free_4tb_end=66313420800 free_ssd_start=57374994432 free_ssd_end=57374621696
+S1_STATUS[A2-6]=PASS
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: 6 targets (0 packages loaded, 0 targets configured)
+Analyzing: 6 targets (0 packages loaded, 1 target configured)
+
+INFO: Analyzed 6 targets (0 packages loaded, 26 targets configured).
+INFO: Found 6 targets...
+INFO: Elapsed time: 0.317s, Critical Path: 0.02s
+INFO: 1 process: 96 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+TIME[grid_16]: 1 lane 0.2748s, 4 lanes 0.3338s
+RATIO[grid_16]: 4 lanes / 1 lane 1.215
+TIME[grid_64]: 1 lane 0.2785s, 4 lanes 0.3275s
+RATIO[grid_64]: 4 lanes / 1 lane 1.176
+TIME[grid_256]: 1 lane 0.3386s, 4 lanes 0.4213s
+RATIO[grid_256]: 4 lanes / 1 lane 1.244
+BLOCKS_TIME2=PASS (no limit)
