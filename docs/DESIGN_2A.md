@@ -60,9 +60,12 @@ The rule of this phase: 2D is a new mesh and a new model, not a new solver. Each
 | `WallRealization.pressure`: the flux is only the pressure of the cell | not here | left out: it is a flux and not a state outside; the interface `Boundary` gives states |
 | `BoundaryContract.inK`: the outer state is in `K` | the law `Keeps` | followed, for the gas with Rusanov |
 | `reflectedWall` has no mass and no energy | `closed_x`, `closed_y` | followed |
+| `reflectedWall_eq_rusanov`, with `reflectedPressure`: the momentum part is the pressure of the cell plus a term with the momentum through the wall | the flux code of Rusanov computes the same sum from the two states | the mass and energy parts are followed (`closed_x`, `closed_y`); the formula of the momentum part is left out: no theorem of this phase needs it |
+| `reflectedEndpoint_eq_owner`: the wave speed outside is that of the cell | not here | left out: Rusanov takes the larger of the two, so the proof does not need that they are equal |
+| `pressureWall_eq_physical`, `pressureWall_reverse`, `pressureWall_agrees_M4` | not here | left out with `WallRealization.pressure` |
 | `reflectedState_involutive`, entropy at the wall | not here | left out: no theorem of this phase needs them |
 | `Policy.symmetry` | the same `Wall` | followed: for this gas a symmetry plane and a wall are the same |
-| `Policy.openBoundary`, `farField` | `Outflow` (outside is as inside) | left out: inflow and far field need a given outer state |
+| `Policy.openBoundary` with a given outer state, `farField` | not here | left out: no case of this phase needs a given outer state. Free outflow (`Outflow`, outside is as inside) is from `R1-2` |
 | a case with a wall in `cases/` | none at the pin | no reference table; the test is the ring with the mirror image |
 
 **Lines that changed in the interfaces and in the solver for this milestone: 0.**
