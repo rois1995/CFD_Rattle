@@ -69,3 +69,28 @@ The rule of this phase: 2D is a new mesh and a new model, not a new solver. Each
 | a case with a wall in `cases/` | none at the pin | no reference table; the test is the ring with the mirror image |
 
 **Lines that changed in the interfaces and in the solver for this milestone: 0.**
+
+## 4. What `A2-4` Adds: Positivity and Rounding in 2D
+
+**What came for nothing.** The theorem of `safe_step`, the bounds of the sums, the bounds for Rusanov, the lanes and the boundary are those of `R1-4` and `R1-6`. They speak about any model, any number of directions `D` and any mesh. No line of them changed.
+
+**What had to be new.** Only the model knows its flux. So each new model must prove two laws:
+
+1. `ModelNear`: the `f64` flux is near the exact flux, and the exact flux is not larger than `ratio` times the wave speed.
+2. `Lands`: the goal set has room for the margin.
+
+| New lines | `burgers2` | `gas2` |
+|---|---|---|
+| all lines of this milestone, without the program and the negative tests | 267 | 1110 |
+| code that runs (the function `limit`) | 4 | 4 |
+
+**Why the gas needs so many lines.** The flux in 2D has other formulas than in 1D: two momenta, a velocity through a slanted area, and the length of the area under a root. Each `f64` operation of these formulas needs its own bound. The proof has the same steps as the 1D proof, but not the same text.
+
+| | `size` | `ratio` of the model | error of the model |
+|---|---|---|---|
+| Burgers | `1024` | as in 1D | `2^-31` |
+| gas, density | `16` | `17` | `2^-45` |
+| gas, each momentum | `64` | `720` | `2^-35` |
+| gas, energy | `1024` | `17409` | `2^-26` |
+
+**Lines that changed in the interfaces and in the solver for this milestone: 0.**
