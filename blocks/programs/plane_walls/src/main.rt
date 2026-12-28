@@ -1,0 +1,130 @@
+//! Phase 2A: solid walls on the one solver. The gas with gamma = 1.4 on small grids with a wall at the open ends, flux of Rusanov, first order.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+
+use blocks1d_lanes::Roots;
+use blocks_boundaries::{Constant, Outflow};
+use blocks_clocks::Cfl;
+use blocks_gas2::GasPlane;
+use blocks_grid::{ByPair, Grid};
+use blocks_interfaces::{Boundary, Keeps};
+use blocks_march::{March, go};
+use blocks_methods::ForwardEuler;
+use blocks_rates::CellRates;
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+use blocks_wall::Wall;
+
+/// Gas that moves: dense and light cells, with a speed in both directions.
+#[total]
+fn start(i: usize) -> [f64; 4] {
+    if i % 5 == 0 {
+        [2.0, 0.5, -0.25, 6.0]
+    } else if i % 3 == 0 {
+        [1.0, -0.25, 0.5, 3.0]
+    } else {
+        [1.5, 0.125, 0.75, 4.0]
+    }
+}
+
+/// Go from t = 0 to `end`. `false` if a cell does not pass its tests.
+#[total]
+fn run<const W: usize, V: Roots<W>, E: Boundary<4, 2> + Keeps<4, 2, Rusanov<GasPlane>> + Copy>(
+    edge: E, nx: usize, ny: usize, ring_x: bool, ring_y: bool, end: f64, most: u32, u: &mut [[f64; 4]],
+) -> bool {
+    let scheme = Scheme {
+        flux: Rusanov { model: GasPlane { gamma: 1.4 } },
+        traces: Constant { edge },
+        mesh: Grid { nx, ny, ring_x, ring_y, hx: 0.0625, hy: 0.125, order: ByPair {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end };
+    let done = go::<4, 2, W, V, Rusanov<GasPlane>, Constant<E>, Grid<ByPair>, ForwardEuler, Cfl<CellRates>>(
+        &March { scheme, method: ForwardEuler {}, clock }, 0.0, u, most,
+    );
+    done.ok
+}
+
+/// `true` only if one step between two walls gives the same numbers as one step on a ring of 2 ny rows, where the rows
+/// ny to 2 ny - 1 are the mirror image of the rows ny - 1 to 0.
+#[total]
+fn mirror<const W: usize, V: Roots<W>>(nx: usize, ny: usize) -> bool {
+    if nx > 32 || ny > 32 {
+        return false;
+    }
+    let n = nx * ny;
+    let mut u = vec![[1.0, 0.0, 0.0, 2.5]; n];
+    let mut w = vec![[1.0, 0.0, 0.0, 2.5]; 2 * n];
+    for i in 0..n {
+        if i < u.len() {
+            u[i] = start(i);
+        }
+    }
+    for j in 0..ny {
+        for k in 0..nx {
+            let c = (nx * j).wrapping_add(k);
+            let d = (nx * (2 * ny - 1 - j)).wrapping_add(k);
+            let s = start(c);
+            if c < w.len() {
+                w[c] = s;
+            }
+            if d < w.len() {
+                w[d] = [s[0], s[1], -s[2], s[3]];
+            }
+        }
+    }
+    if !run::<W, V, Wall>(Wall { turn_x: false, turn_y: true }, nx, ny, true, false, 0.0009765625, 1, &mut u) {
+        return false;
+    }
+    if !run::<W, V, Outflow>(Outflow {}, nx, 2 * ny, true, true, 0.0009765625, 1, &mut w) {
+        return false;
+    }
+    for i in 0..n {
+        if i < u.len() && i < w.len() {
+            let a = u[i];
+            let b = w[i];
+            if !(a[0] == b[0] && a[1] == b[1] && a[2] == b[2] && a[3] == b[3]) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// `true` only if many steps between walls pass all tests.
+#[total]
+fn long<const W: usize, V: Roots<W>>(edge: Wall, nx: usize, ny: usize, ring_x: bool, ring_y: bool) -> bool {
+    if nx > 32 || ny > 32 {
+        return false;
+    }
+    let mut u = vec![[1.0, 0.0, 0.0, 2.5]; nx * ny];
+    for i in 0..nx * ny {
+        if i < u.len() {
+            u[i] = start(i);
+        }
+    }
+    run::<W, V, Wall>(edge, nx, ny, ring_x, ring_y, 0.125, 200, &mut u)
+}
+
+/// 0: all runs are as promised. Else the number of the first run that is not.
+#[total]
+fn main() -> u8 {
+    if !mirror::<1, f64>(8, 5) {
+        return 1;
+    }
+    if !mirror::<4, Simd<f64, 4>>(7, 6) {
+        return 2;
+    }
+    if !long::<1, f64>(Wall { turn_x: false, turn_y: true }, 9, 6, true, false) {
+        return 3;
+    }
+    if !long::<4, Simd<f64, 4>>(Wall { turn_x: true, turn_y: false }, 6, 7, false, true) {
+        return 4;
+    }
+    if !long::<4, Simd<f64, 4>>(Wall { turn_x: true, turn_y: true }, 5, 5, false, false) {
+        return 5;
+    }
+    0
+}

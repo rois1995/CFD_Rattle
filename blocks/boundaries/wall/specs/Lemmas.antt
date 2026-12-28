@@ -1,0 +1,69 @@
+-- The mirror image of f64 numbers is the exact one, and it stays in the state set of the gas.
+from Prim.Native.Nat use suc, zero
+from RattleFloats.Ieee use fin, inf, nan
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use IsFinite, val
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use rat, 𝟘, ◌-◌, ◌<◌
+from reals.Rational.Rat use nat, neg
+from std.Bool use cond, false, true
+from std.Path use ap, refl, subst, sym, ◌∙◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use rat-neg
+from Rattle.blocks1d_scheme.specs use neg_ieee
+from Rattle.blocks_gas.specs.Exact.Cone use inner
+from Rattle.blocks_gas2.specs use Gas2
+from Rattle.blocks_grid.specs.Ends use neg_real, zero_real
+from Rattle.blocks_interfaces.specs use Bool, EachSize, Float, List, Size, State, at, exact, real, ℕ, ◌≡◌
+from Rattle.blocks_wall.specs use mirror, mirror_ieee
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+minus_zero_is : 𝟘 {R = ℝ} ≡ 𝟘 - 𝟘
+minus_zero_is = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+-- Also for a NaN and an infinity: their value is 0, and so is that of their opposite
+neg_is : (x : Float) → real (neg_ieee x) ≡ 𝟘 - real x
+unfolding val
+neg_is (nan a b c) = minus_zero_is
+neg_is (inf s) = minus_zero_is
+neg_is (fin s m e) = (neg_real (fin s m e) tt).1
+
+turn_is : (b : Bool) (x : Float) → real (cond b (neg_ieee x) x) ≡ cond b (𝟘 - real x) (real x)
+turn_is false x = refl
+turn_is true x = neg_is x
+
+pub mirror_is : (turn_x turn_y : Bool) (u : List Float) (k : ℕ) → exact (mirror_ieee turn_x turn_y u) k ≡ mirror turn_x turn_y (exact u) k
+unfolding mirror
+mirror_is turn_x turn_y u zero = refl
+mirror_is turn_x turn_y u (suc zero) = turn_is turn_x (at u 1)
+mirror_is turn_x turn_y u (suc (suc zero)) = turn_is turn_y (at u 2)
+mirror_is turn_x turn_y u (suc (suc (suc zero))) = refl
+mirror_is turn_x turn_y u (suc (suc (suc (suc k)))) = zero_real
+
+-- The kinetic energy has only squares, so it does not change
+turned : (b c : Bool) (r m n e : ℝ) → inner r (cond b (𝟘 - m) m) (cond c (𝟘 - n) n) e ≡ inner r m n e
+turned false false r m n e = refl
+turned true false r m n e = RS.ring (reify RS.atom) unfold RS.alike in tt
+turned false true r m n e = RS.ring (reify RS.atom) unfold RS.alike in tt
+turned true true r m n e = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+pub mirror_safe : (turn_x turn_y : Bool) (u : State) → Gas2 u → Gas2 (mirror turn_x turn_y u)
+unfolding mirror
+mirror_safe turn_x turn_y u (r0, i0) = (r0, subst (λ z. 𝟘 < z) (sym (turned turn_x turn_y (u 0) (u 1) (u 2) (u 3))) i0)
+
+neg_small : (x : Float) → Size 1024 x → Size 1024 (neg_ieee x)
+neg_small x (x_fin, low, high) =
+    let (n_fin, n_is) = neg_real x x_fin in
+    ( n_fin, RS.lin (RS.of_≡ n_is RS.& high) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (RS.of_≡ n_is RS.& low) (reify RS.atom) unfold RS.follows in tt )
+
+turn_small : (b : Bool) (x : Float) → Size 1024 x → Size 1024 (cond b (neg_ieee x) x)
+turn_small false x x_in = x_in
+turn_small true x x_in = neg_small x x_in
+
+pub mirror_small : (turn_x turn_y : Bool) (u : List Float) → EachSize 1024 4 u → EachSize 1024 4 (mirror_ieee turn_x turn_y u)
+mirror_small turn_x turn_y u small zero _ = small 0 (omega tt)
+mirror_small turn_x turn_y u small (suc zero) _ = turn_small turn_x (at u 1) (small 1 (omega tt))
+mirror_small turn_x turn_y u small (suc (suc zero)) _ = turn_small turn_y (at u 2) (small 2 (omega tt))
+mirror_small turn_x turn_y u small (suc (suc (suc zero))) _ = small 3 (omega tt)
+mirror_small turn_x turn_y u small (suc (suc (suc (suc k)))) lt = absurd (omega lt)

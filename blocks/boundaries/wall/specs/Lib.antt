@@ -1,0 +1,22 @@
+pub mod Lemmas
+pub mod Closed
+from Prim.Native.Nat use suc, zero
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use 𝟘, ◌-◌
+from std.Bool use cond
+from std.List use [], ◌∷◌
+from Rattle.blocks1d_scheme.specs use neg_ieee
+pub from std.Path use ◌≡◌
+pub from Rattle.blocks_interfaces.specs use Bool, BoundaryContract, EachSize, Float, List, State, at, exact, ℕ
+
+-- The mirror image of a state: the sign of the first momentum, of the second one, or of both changes
+unfoldable pub mirror : (turn_x turn_y : Bool) → State → State
+mirror turn_x turn_y u zero = u 0
+mirror turn_x turn_y u (suc zero) = cond turn_x (𝟘 - u 1) (u 1)
+mirror turn_x turn_y u (suc (suc zero)) = cond turn_y (𝟘 - u 2) (u 2)
+mirror turn_x turn_y u (suc (suc (suc zero))) = u 3
+mirror turn_x turn_y u (suc (suc (suc (suc _)))) = 𝟘
+
+abbrev pub mirror_ieee : (turn_x turn_y : Bool) → List Float → List Float
+mirror_ieee turn_x turn_y u = at u 0 ∷ cond turn_x (neg_ieee (at u 1)) (at u 1) ∷ cond turn_y (neg_ieee (at u 2)) (at u 2) ∷ at u 3 ∷ []
+

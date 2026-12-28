@@ -1,0 +1,69 @@
+-- No mass and no energy go through a wall: with the mirror image outside, these two components of the exact flux of Rusanov are 0.
+from Prim.Native.Nat use suc, zero
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use inv, 𝟘, ◌*◌, ◌+◌, ◌-◌, ◌<◌
+from reals.Field.FieldLaws use <_prop
+from std.Bool use false, true
+from std.Logic use inr
+from std.Path use ap, ◌∙◌
+from Rattle.blocks_gas.specs.Exact.Half use normal, pressure
+from Rattle.blocks_gas2.specs.Exact.Plane use Gas2, flux2, wave2
+from Rattle.blocks_interfaces.specs.Exact.Contracts use half, rusanov_face, rusanov_form, rusanov_speed
+from Rattle.blocks_interfaces.specs use State, ◌≡◌
+from Rattle.blocks_wall.specs use mirror
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- The density has one inverse, whatever the proof that it is positive
+one_inverse : (r : ℝ) (p q : 𝟘 < r) → inv r (inr q) ≡ inv r (inr p)
+one_inverse r p q = ap (λ z. inv r (inr z)) (<_prop 𝟘 r q p)
+
+-- The part of the mass that goes along the wall; a is the component of the area along the wall
+mass : (s r m n a b : ℝ) → rusanov_form s (m * a + n * b) (m * a + (𝟘 - n) * b) r r ≡ m * a
+mass s r m n a b = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+energy : (s g j m n e a b : ℝ)
+    → rusanov_form s ((e + pressure g j m n e) * normal j m n a b) ((e + pressure g j m (𝟘 - n) e) * normal j m (𝟘 - n) a b) e e
+        ≡ (e + pressure g j m n e) * (m * j) * a
+energy s g j m n e a b = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+nothing : (x a : ℝ) → a ≡ 𝟘 → x * a ≡ 𝟘
+nothing x a is = ap (λ z. x * z) is ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+-- The same with the two components in the other order
+mass' : (s r m n a b : ℝ) → rusanov_form s (m * a + n * b) ((𝟘 - m) * a + n * b) r r ≡ n * b
+mass' s r m n a b = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+energy' : (s g j m n e a b : ℝ)
+    → rusanov_form s ((e + pressure g j m n e) * normal j m n a b) ((e + pressure g j (𝟘 - m) n e) * normal j (𝟘 - m) n a b) e e
+        ≡ (e + pressure g j m n e) * (n * j) * b
+energy' s g j m n e a b = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+-- A wall below or above: its area has no first component, and the second momentum turns
+pub closed_y : (g : ℝ) (a u : State) → a 0 ≡ 𝟘 → (hl : Gas2 u) (hr : Gas2 (mirror false true u))
+    → (rusanov_face (flux2 g) (wave2 g) a u (mirror false true u) hl hr 0 ≡ 𝟘)
+        × (rusanov_face (flux2 g) (wave2 g) a u (mirror false true u) hl hr 3 ≡ 𝟘)
+unfolding mirror flux2
+closed_y g a u flat hl hr =
+    let s = rusanov_speed (wave2 g) a u (mirror false true u) hl hr in
+    let j = inv (u 0) (inr hl.0) in
+    let left = (u 3 + pressure g j (u 1) (u 2) (u 3)) * normal j (u 1) (u 2) (a 0) (a 1) in
+    ( mass s (u 0) (u 1) (u 2) (a 0) (a 1) ∙ nothing (u 1) (a 0) flat,
+      ap (λ i. rusanov_form s left ((u 3 + pressure g i (u 1) (𝟘 - u 2) (u 3)) * normal i (u 1) (𝟘 - u 2) (a 0) (a 1)) (u 3) (u 3))
+          (one_inverse (u 0) hl.0 hr.0)
+        ∙ energy s g j (u 1) (u 2) (u 3) (a 0) (a 1) ∙ nothing ((u 3 + pressure g j (u 1) (u 2) (u 3)) * (u 1 * j)) (a 0) flat )
+
+-- A wall at the left or at the right: its area has no second component, and the first momentum turns
+pub closed_x : (g : ℝ) (a u : State) → a 1 ≡ 𝟘 → (hl : Gas2 u) (hr : Gas2 (mirror true false u))
+    → (rusanov_face (flux2 g) (wave2 g) a u (mirror true false u) hl hr 0 ≡ 𝟘)
+        × (rusanov_face (flux2 g) (wave2 g) a u (mirror true false u) hl hr 3 ≡ 𝟘)
+unfolding mirror flux2
+closed_x g a u flat hl hr =
+    let s = rusanov_speed (wave2 g) a u (mirror true false u) hl hr in
+    let j = inv (u 0) (inr hl.0) in
+    let left = (u 3 + pressure g j (u 1) (u 2) (u 3)) * normal j (u 1) (u 2) (a 0) (a 1) in
+    ( mass' s (u 0) (u 1) (u 2) (a 0) (a 1) ∙ nothing (u 2) (a 1) flat,
+      ap (λ i. rusanov_form s left ((u 3 + pressure g i (𝟘 - u 1) (u 2) (u 3)) * normal i (𝟘 - u 1) (u 2) (a 0) (a 1)) (u 3) (u 3))
+          (one_inverse (u 0) hl.0 hr.0)
+        ∙ energy' s g j (u 1) (u 2) (u 3) (a 0) (a 1) ∙ nothing ((u 3 + pressure g j (u 1) (u 2) (u 3)) * (u 2 * j)) (a 1) flat )

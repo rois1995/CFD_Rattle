@@ -1,0 +1,168 @@
+# A2-3: texts, program and negative tests. Read by scripts/blocks_check.sh.
+
+@@ boundaries/wall/specs/Lib.antt | mirror
+unfoldable pub mirror : (turn_x turn_y : Bool) → State → State
+mirror turn_x turn_y u zero = u 0
+mirror turn_x turn_y u (suc zero) = cond turn_x (𝟘 - u 1) (u 1)
+mirror turn_x turn_y u (suc (suc zero)) = cond turn_y (𝟘 - u 2) (u 2)
+mirror turn_x turn_y u (suc (suc (suc zero))) = u 3
+mirror turn_x turn_y u (suc (suc (suc (suc _)))) = 𝟘
+
+@@ boundaries/wall/specs/Lib.antt | mirror_ieee
+abbrev pub mirror_ieee : (turn_x turn_y : Bool) → List Float → List Float
+mirror_ieee turn_x turn_y u = at u 0 ∷ cond turn_x (neg_ieee (at u 1)) (at u 1) ∷ cond turn_y (neg_ieee (at u 2)) (at u 2) ∷ at u 3 ∷ []
+
+@@ boundaries/wall/specs/Closed.antt | closed_y
+pub closed_y : (g : ℝ) (a u : State) → a 0 ≡ 𝟘 → (hl : Gas2 u) (hr : Gas2 (mirror false true u))
+    → (rusanov_face (flux2 g) (wave2 g) a u (mirror false true u) hl hr 0 ≡ 𝟘)
+        × (rusanov_face (flux2 g) (wave2 g) a u (mirror false true u) hl hr 3 ≡ 𝟘)
+
+@@ boundaries/wall/specs/Closed.antt | closed_x
+pub closed_x : (g : ℝ) (a u : State) → a 1 ≡ 𝟘 → (hl : Gas2 u) (hr : Gas2 (mirror true false u))
+    → (rusanov_face (flux2 g) (wave2 g) a u (mirror true false u) hl hr 0 ≡ 𝟘)
+        × (rusanov_face (flux2 g) (wave2 g) a u (mirror true false u) hl hr 3 ≡ 𝟘)
+
+@@ boundaries/wall/src/lib.rt | pub struct Wall
+pub struct Wall {
+    pub turn_x: bool,
+    pub turn_y: bool,
+}
+
+@@ boundaries/wall/src/lib.rt | impl Boundary<4, 2> for Wall
+impl Boundary<4, 2> for Wall {
+    ghost outside = { λ it _ u. specs.mirror it.turn_x it.turn_y u };
+    ghost outside_ieee = { λ it _ u. specs.mirror_ieee it.turn_x it.turn_y u };
+
+    #[total]
+    fn outside(&self, a: &[f64; 2], u: &[f64; 4]) -> [f64; 4] {
+        let m = if self.turn_x { -u[1] } else { u[1] };
+        let n = if self.turn_y { -u[2] } else { u[2] };
+        [u[0], m, n, u[3]]
+    }
+}
+
+@@ boundaries/wall/src/lib.rt | impl Keeps<4, 2, Rusanov<GasPlane>> for Wall
+impl Keeps<4, 2, Rusanov<GasPlane>> for Wall {}
+
+@@ boundaries/wall/src/lib.rt | impl SmallEdge<4, 2> for Wall
+impl SmallEdge<4, 2> for Wall {}
+
+@@ boundaries/wall/proofs/Impls.antt | impl-Boundary-4-2-for-Wall-outside_is
+pub impl-Boundary-4-2-for-Wall-outside_is : (it : Wall) (a u : List Float)
+    → exact (mirror_ieee it.turn_x it.turn_y u) ≡ mirror it.turn_x it.turn_y (exact u)
+
+@@ boundaries/wall/proofs/Impls.antt | impl-Keeps-4-2-Rusanov-GasPlane-for-Wall-in_K
+pub impl-Keeps-4-2-Rusanov-GasPlane-for-Wall-in_K : (it : Wall) (flux : Rusanov GasPlane) (area : ℕ → State)
+    → BoundaryContract Gas2 (λ f u. mirror it.turn_x it.turn_y u)
+
+@@ boundaries/wall/proofs/Impls.antt | impl-SmallEdge-4-2-for-Wall-small
+pub impl-SmallEdge-4-2-for-Wall-small : (it : Wall) (a u : List Float) → EachSize 1024 4 u → EachSize 1024 4 (mirror_ieee it.turn_x it.turn_y u)
+
+@@ programs/plane_walls/src/main.rt | fn start
+fn start(i: usize) -> [f64; 4] {
+    if i % 5 == 0 {
+        [2.0, 0.5, -0.25, 6.0]
+    } else if i % 3 == 0 {
+        [1.0, -0.25, 0.5, 3.0]
+    } else {
+        [1.5, 0.125, 0.75, 4.0]
+    }
+}
+
+@@ programs/plane_walls/src/main.rt | fn run<
+fn run<const W: usize, V: Roots<W>, E: Boundary<4, 2> + Keeps<4, 2, Rusanov<GasPlane>> + Copy>(
+    edge: E, nx: usize, ny: usize, ring_x: bool, ring_y: bool, end: f64, most: u32, u: &mut [[f64; 4]],
+) -> bool {
+    let scheme = Scheme {
+        flux: Rusanov { model: GasPlane { gamma: 1.4 } },
+        traces: Constant { edge },
+        mesh: Grid { nx, ny, ring_x, ring_y, hx: 0.0625, hy: 0.125, order: ByPair {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end };
+    let done = go::<4, 2, W, V, Rusanov<GasPlane>, Constant<E>, Grid<ByPair>, ForwardEuler, Cfl<CellRates>>(
+        &March { scheme, method: ForwardEuler {}, clock }, 0.0, u, most,
+    );
+    done.ok
+}
+
+@@ programs/plane_walls/src/main.rt | fn mirror<
+fn mirror<const W: usize, V: Roots<W>>(nx: usize, ny: usize) -> bool {
+    if nx > 32 || ny > 32 {
+        return false;
+    }
+    let n = nx * ny;
+    let mut u = vec![[1.0, 0.0, 0.0, 2.5]; n];
+    let mut w = vec![[1.0, 0.0, 0.0, 2.5]; 2 * n];
+    for i in 0..n {
+        if i < u.len() {
+            u[i] = start(i);
+        }
+    }
+    for j in 0..ny {
+        for k in 0..nx {
+            let c = (nx * j).wrapping_add(k);
+            let d = (nx * (2 * ny - 1 - j)).wrapping_add(k);
+            let s = start(c);
+            if c < w.len() {
+                w[c] = s;
+            }
+            if d < w.len() {
+                w[d] = [s[0], s[1], -s[2], s[3]];
+            }
+        }
+    }
+    if !run::<W, V, Wall>(Wall { turn_x: false, turn_y: true }, nx, ny, true, false, 0.0009765625, 1, &mut u) {
+        return false;
+    }
+    if !run::<W, V, Outflow>(Outflow {}, nx, 2 * ny, true, true, 0.0009765625, 1, &mut w) {
+        return false;
+    }
+    for i in 0..n {
+        if i < u.len() && i < w.len() {
+            let a = u[i];
+            let b = w[i];
+            if !(a[0] == b[0] && a[1] == b[1] && a[2] == b[2] && a[3] == b[3]) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+@@ programs/plane_walls/src/main.rt | fn long<
+fn long<const W: usize, V: Roots<W>>(edge: Wall, nx: usize, ny: usize, ring_x: bool, ring_y: bool) -> bool {
+    if nx > 32 || ny > 32 {
+        return false;
+    }
+    let mut u = vec![[1.0, 0.0, 0.0, 2.5]; nx * ny];
+    for i in 0..nx * ny {
+        if i < u.len() {
+            u[i] = start(i);
+        }
+    }
+    run::<W, V, Wall>(edge, nx, ny, ring_x, ring_y, 0.125, 200, &mut u)
+}
+
+@@ programs/plane_walls/src/main.rt | fn main
+fn main() -> u8 {
+    if !mirror::<1, f64>(8, 5) {
+        return 1;
+    }
+    if !mirror::<4, Simd<f64, 4>>(7, 6) {
+        return 2;
+    }
+    if !long::<1, f64>(Wall { turn_x: false, turn_y: true }, 9, 6, true, false) {
+        return 3;
+    }
+    if !long::<4, Simd<f64, 4>>(Wall { turn_x: true, turn_y: false }, 6, 7, false, true) {
+        return 4;
+    }
+    if !long::<4, Simd<f64, 4>>(Wall { turn_x: true, turn_y: true }, 5, 5, false, false) {
+        return 5;
+    }
+    0
+}
+
+@@bin programs/plane_walls:blocks_plane_walls
+
+@@neg boundaries/wall:blocks_wall.bad_turn | boundaries/wall/bad_turn/lib.rt | boundaries/wall/src/lib.rt | let n = if self.turn_y { -u[2] } else { u[2] }; | let n = if self.turn_x { -u[2] } else { u[2] }; | boundaries/wall/bad_turn/lib.rt | impl Boundary<4, 2> for Wall {

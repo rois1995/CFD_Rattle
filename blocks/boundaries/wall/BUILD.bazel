@@ -1,0 +1,40 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_wall",
+    deps = [
+        "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/grid:blocks_grid",
+        "//blocks/models/gas:blocks_gas",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_wall.bad_turn",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_turn/lib.rt",
+    specs = [
+        "specs/Closed.antt",
+        "specs/Lemmas.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_turn/lib.rt"],
+    deps = [
+        "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/grid:blocks_grid",
+        "//blocks/models/gas:blocks_gas",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)

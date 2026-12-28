@@ -1,0 +1,33 @@
+//! Phase 2A: a solid wall for the gas in two dimensions. Outside is the mirror image of the cell at the wall.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_gas2::GasPlane;
+use blocks_interfaces::{Boundary, Keeps, SmallEdge};
+use blocks_rusanov::Rusanov;
+
+/// The mirror turns the first momentum, the second one, or both. Walls below and above (the open ends of the columns of a grid)
+/// need `turn_y`. Walls at the left and at the right (the open ends of the rows) need `turn_x`. With both, the gas sticks to the wall.
+#[derive(Clone, Copy)]
+pub struct Wall {
+    pub turn_x: bool,
+    pub turn_y: bool,
+}
+
+impl Boundary<4, 2> for Wall {
+    ghost outside = { λ it _ u. specs.mirror it.turn_x it.turn_y u };
+    ghost outside_ieee = { λ it _ u. specs.mirror_ieee it.turn_x it.turn_y u };
+
+    #[total]
+    fn outside(&self, a: &[f64; 2], u: &[f64; 4]) -> [f64; 4] {
+        let m = if self.turn_x { -u[1] } else { u[1] };
+        let n = if self.turn_y { -u[2] } else { u[2] };
+        [u[0], m, n, u[3]]
+    }
+}
+
+/// A state with positive density and pressure has such a mirror image.
+impl Keeps<4, 2, Rusanov<GasPlane>> for Wall {}
+
+impl SmallEdge<4, 2> for Wall {}
