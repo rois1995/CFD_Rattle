@@ -1,0 +1,37 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (35 files)
+CONTRACTS_AND_SPECS_OK=PASS (30 blocks)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/plane_gas:blocks_plane_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/plane_gas:blocks_plane_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/plane_gas:blocks_plane_gas (2 packages loaded, 217 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/plane_gas:blocks_plane_gas up-to-date:
+  bazel-bin/blocks/programs/plane_gas/blocks_plane_gas
+INFO: Elapsed time: 0.658s, Critical Path: 0.07s
+INFO: 1 process: 189 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/plane_gas:blocks_plane_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=0s peak_combined_rss_kb=1294632
+NEGATIVE_TEST[models/gas2:blocks_gas2.bad_order]=PASS (rc=1, proof impl-ModelCode-4-2-W-V-for-GasPlane-cells-returns, models/gas2/proofs/Lib.antt:265-291)
+error: as printed, the two types first differ where one has `known.plus-mom_n.result` (expected), right after `generics.V-Lanes.lane`, and the other has `known.plus-mom_m.result` (found)
+   --> blocks/models/gas2/proofs/Lib.antt:272:18
+found 1 error
+NEGATIVE_TEST[models/gas2:blocks_gas2.bad_low]=PASS (rc=1, proof impl-ModelCode-4-2-W-V-for-GasPlane-tests-returns, models/gas2/proofs/Lib.antt:119-134)
+error: as printed, the two types differ only where one has `4562146422526312448` (expected), right after `Between (of_bits binary64`, and the other has `0` (found)
+   --> blocks/models/gas2/proofs/Lib.antt:129:72
+found 1 error
+S1_DISK: free_4tb_start=38677512192 free_4tb_end=38676852736 free_ssd_start=57796481024 free_ssd_end=57796325376
+S1_STATUS[A2-2]=PASS
+Build completed successfully (11332 jobs).
+before 1.000000 0.400000 0.200000 2.600000
+boundary 0.000000 0.000000 0.000000 0.000000
+after 1.000000 0.400000 0.200000 2.600000
+steps 31 time 1.200000000000e-1
+L1 errors = 3.400243396290e-2 1.360097358516e-2 6.800486792579e-3 3.400243396290e-3
+TABLES_EQUAL_CFD_LEAN=PASS (2 tables, 2048 values)
+BLOCKS_TABLES_STATUS[A2-2]=PASS
