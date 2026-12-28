@@ -1,0 +1,158 @@
+//! The f64 step with its test on grids in two dimensions, first order and forward Euler: Burgers and the gas, with 1 lane and with 4.
+//! The function `safe_step` and its theorem are those of phase 1R. After the last step every cell is in the goal set of the flux
+//! (for the gas: density and pressure are positive). A step that is too large does not pass the test.
+
+#![targets("x86_64-linux")]
+
+use std::hint::black_box;
+use std::simd::Simd;
+
+use blocks1d_lanes::Wide;
+use blocks_boundaries::{Constant, Outflow};
+use blocks_burgers2::Burgers2;
+use blocks_gas2::GasPlane;
+use blocks_grid::{ByFace, Grid};
+use blocks_interfaces::{Boundary, Flux, FluxCode, Mesh, NearFlux};
+use blocks_near::safe_step;
+use blocks_rusanov::Rusanov;
+use blocks_solver::{Scheme, all_ok};
+use blocks_wall::Wall;
+
+/// `true` if `steps` steps of size dt from the cells `u` pass all tests. Then every cell of `next` is in the goal set.
+#[total]
+pub fn go<const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 2, W, V> + NearFlux<C, 2>, E: Boundary<C, 2>>(
+    it: &Scheme<F, Constant<E>, Grid<ByFace>>, dt: f64, steps: usize, u: &mut [[f64; C]], next: &mut [[f64; C]],
+    flux: &mut [[f64; C]], speed: &mut [f64],
+) -> bool
+    requires { F-Flux.valid it.now.flux }
+    ensures {
+        result ≡ true → 1 ≤ steps
+          → specs.CellsLand (F-NearFlux.goal it.now.flux)
+              (specs.shape_of it.now.mesh.nx it.now.mesh.ny it.now.mesh.ring_x it.now.mesh.ring_y it.now.mesh.hx it.now.mesh.hy) next.new
+    }
+{
+    if !it.mesh.check() {
+        return false;
+    }
+    if !(0.0 <= dt) {
+        return false;
+    }
+    if !(dt <= 1.0) {
+        return false;
+    }
+    let n = it.mesh.cells();
+    let faces = it.mesh.faces();
+    if u.len() != n {
+        return false;
+    }
+    if next.len() != n {
+        return false;
+    }
+    if flux.len() != faces {
+        return false;
+    }
+    if speed.len() != faces {
+        return false;
+    }
+    for s in 0..steps {
+        if !all_ok::<C, 2, W, V, F>(&it.flux, u) {
+            return false;
+        }
+        if !safe_step::<C, 2, W, V, F, Grid<ByFace>, Constant<E>>(it, dt, u, flux, speed, next) {
+            return false;
+        }
+        for i in 0..n {
+            u[i] = next[i];
+        }
+    }
+    true
+}
+
+/// 20 steps from the cells `start`, which stay as they are.
+#[total]
+pub fn run<const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 2, W, V> + NearFlux<C, 2>, E: Boundary<C, 2>>(
+    it: &Scheme<F, Constant<E>, Grid<ByFace>>, dt: f64, start: &[[f64; C]],
+) -> bool
+    requires { F-Flux.valid it.now.flux }
+{
+    let n = start.len();
+    if n > 1024 {
+        return false;
+    }
+    if !it.mesh.check() {
+        return false;
+    }
+    let faces = it.mesh.faces();
+    if faces > 4096 {
+        return false;
+    }
+    go::<C, W, V, F, E>(it, dt, 20, &mut start.to_vec(), &mut vec![[0.0; C]; n], &mut vec![[0.0; C]; faces], &mut vec![0.0; faces])
+}
+
+/// Rings and open sides in both directions; `edge` is what is outside of an open side. The step 1 is too large.
+#[total]
+pub fn grids<const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 2, W, V> + NearFlux<C, 2> + Copy, E: Boundary<C, 2> + Copy>(
+    flux: F, edge: E, nx: usize, ny: usize, start: &[[f64; C]], dt: f64,
+) -> bool
+    requires { F-Flux.valid flux }
+{
+    let traces = Constant { edge };
+    let order = ByFace {};
+    run::<C, W, V, F, E>(&Scheme { flux, traces, mesh: Grid { nx, ny, ring_x: true, ring_y: true, hx: 1.0, hy: 0.7, order } }, dt, start)
+        && run::<C, W, V, F, E>(&Scheme { flux, traces, mesh: Grid { nx, ny, ring_x: false, ring_y: true, hx: 0.8, hy: 1.0, order } }, dt, start)
+        && run::<C, W, V, F, E>(&Scheme { flux, traces, mesh: Grid { nx, ny, ring_x: false, ring_y: false, hx: 1.0, hy: 1.0, order } }, dt, start)
+        && !run::<C, W, V, F, E>(&Scheme { flux, traces, mesh: Grid { nx, ny, ring_x: true, ring_y: true, hx: 1.0, hy: 0.7, order } }, 1.0, start)
+}
+
+/// The first cells of Burgers and of the gas. Each number comes back after 7, 5 or 8 cells.
+#[total]
+pub fn fill(b: &mut [[f64; 1]], g: &mut [[f64; 4]]) {
+    let speeds = [0.3, -1.1, 1.7, 0.0, -0.4, 1.9, -1.6];
+    let dense = [1.0, 0.6, 0.8, 1.7, 2.9];
+    let momenta = [0.1, -0.7, 0.0, 1.2, -0.3, 0.6, -1.3];
+    let energies = [4.5, 5.1, 7.7, 9.3, 4.6, 12.1, 8.2, 5.9];
+    for j in 0..b.len() {
+        b[j] = [speeds[j % 7]];
+    }
+    for j in 0..g.len() {
+        g[j] = [dense[j % 5], momenta[j % 7], momenta[j % 5], energies[j % 8]];
+    }
+}
+
+/// All cases, with 1 lane and with 4: Burgers with free outflow, the gas with free outflow and with walls.
+#[total]
+pub fn all_cases(nx: usize, ny: usize, b: &mut [[f64; 1]], g: &mut [[f64; 4]]) -> bool {
+    fill(b, g);
+    let burgers = Rusanov { model: Burgers2 { low: -2.0, high: 2.0 } };
+    let gas = Rusanov { model: GasPlane { gamma: 1.4 } };
+    let free = Outflow {};
+    let wall = Wall { turn_x: true, turn_y: true };
+    grids::<1, 1, f64, Rusanov<Burgers2>, Outflow>(burgers, free, nx, ny, b, 0.03125)
+        && grids::<1, 4, Simd<f64, 4>, Rusanov<Burgers2>, Outflow>(burgers, free, nx, ny, b, 0.03125)
+        && grids::<4, 1, f64, Rusanov<GasPlane>, Outflow>(gas, free, nx, ny, g, 0.0078125)
+        && grids::<4, 4, Simd<f64, 4>, Rusanov<GasPlane>, Outflow>(gas, free, nx, ny, g, 0.0078125)
+        && grids::<4, 1, f64, Rusanov<GasPlane>, Wall>(gas, wall, nx, ny, g, 0.0078125)
+        && grids::<4, 4, Simd<f64, 4>, Rusanov<GasPlane>, Wall>(gas, wall, nx, ny, g, 0.0078125)
+}
+
+/// The exit code names the first grid that fails.
+#[total]
+fn main() -> u8 {
+    let columns: [usize; 4] = black_box([2, 7, 5, 32]);
+    let rows: [usize; 4] = black_box([1, 3, 8, 16]);
+    for i in 0..4 {
+        let nx = columns[i];
+        let ny = rows[i];
+        if nx > 1024 {
+            return 9;
+        }
+        if ny > 1024 {
+            return 9;
+        }
+        let n = nx * ny;
+        if !all_cases(nx, ny, &mut vec![[0.0; 1]; n], &mut vec![[0.0; 4]; n]) {
+            return i as u8 + 1;
+        }
+    }
+    0
+}

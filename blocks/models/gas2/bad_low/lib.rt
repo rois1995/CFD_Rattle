@@ -4,7 +4,7 @@
 #![total]
 
 use blocks1d_lanes::Roots;
-use blocks_interfaces::{Model, ModelCode, Moved};
+use blocks_interfaces::{Model, ModelCode, Moved, NearModel};
 
 /// Density, the two momenta and total energy. Through an area (a1, a2): the f64 formulas of `Euler2D` of CFD_Lean, with one more test:
 /// the length of the area is not below 0.4 (|a1| + |a2| + the larger of the two), also if a1 a1 + a2 a2 is too small for f64.
@@ -46,6 +46,21 @@ impl Model<4, 2> for GasPlane {
     ghost good = { λ it u. specs.plane_good it.gamma u };
     ghost flux_ieee = { λ it a u k. specs.plane_flux it.gamma a u k };
     ghost wave_ieee = { λ it a u. specs.plane_wave it.gamma a u };
+}
+
+/// The f64 numbers of the gas. A new cell is in K; half of the measure of a cell stays free for the rounding.
+impl NearModel<4, 2> for GasPlane {
+    ghost size = { λ _ k. specs.plane2_size k };
+    ghost ratio = { λ _ k. specs.plane2_ratio k };
+    ghost error = { λ _ k. specs.plane2_error k };
+    ghost flux_real = { λ it a u k. specs.plane2_real it.gamma a u k };
+    ghost goal = { λ _ u. specs.Gas2 u };
+    ghost keep = { λ _. specs.half };
+
+    #[total]
+    fn limit(&self) -> f64 {
+        0.9999999
+    }
 }
 
 impl<const W: usize, V: Roots<W>> ModelCode<4, 2, W, V> for GasPlane {

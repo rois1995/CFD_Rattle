@@ -208,7 +208,7 @@ arg_near g p v p1 a x1 g1 g2 v1 v2 p_low p_high near a_is x_is =
     let c2 : (Q.◌≤◌ (Q.◌-◌ (Q.◌*◌ a v) x1) (Q.◌+◌ (Q.◌*◌ (Q.◌*◌ a v) (1 // (2 ^ 53))) (1 // (2 ^ 1075)))) = (lin (x_is & x_near.1 & y_size) (reify atom) unfold follows in tt) in
     ( ((lin (c2 & b2 & n2 & b1 & n1 & k1 & k3) (reify atom) unfold follows in tt), (lin (c1 & b1 & n1 & k1 & k3) (reify atom) unfold follows in tt)), (k1, k4, k3, k2) )
 
-root_sq_near : (x1 c1 : ℚ) → (Q.◌≤◌ (1 // (2 ^ 16)) x1) → (Q.◌≤◌ x1 (nat (2 ^ 23))) → c1 ≡ fl binary64 (root_to_round x1)
+pub root_sq_near : (x1 c1 : ℚ) → (Q.◌≤◌ (1 // (2 ^ 16)) x1) → (Q.◌≤◌ x1 (nat (2 ^ 23))) → c1 ≡ fl binary64 (root_to_round x1)
     → Within (Q.◌-◌ (Q.◌*◌ c1 c1) x1) (Q.◌*◌ x1 (1 // (2 ^ 51))) × Within c1 (nat (2 ^ 12)) × (Q.◌≤◌ (nat 0) c1)
 root_sq_near x1 c1 low high c_is =
     let x0 : (Q.◌≤◌ (nat 0) x1) = (lin (low) (reify atom) unfold follows in tt) in

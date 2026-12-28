@@ -203,8 +203,11 @@ pub record CellSteps (gamma : Float) (a u : List Float) : Type 0 where
   pub flat : IsFinite (add_ieee (abs_ieee (at a 0)) (abs_ieee (at a 1)))
   pub three : IsFinite (add_ieee (add_ieee (abs_ieee (at a 0)) (abs_ieee (at a 1))) (larger_ieee (abs_ieee (at a 0)) (abs_ieee (at a 1))))
   pub floor : IsFinite (floor_of a)
+  pub length : Size (2 ^ 6) (length_of a)
+  pub length_low : Q.◌≤◌ Q.𝟘 (val (length_of a))
   pub loud : IsFinite (mul_ieee (sound2 gamma u) (length_of a))
   pub speed : Size (2 ^ 42) (plane_wave gamma a u)
+  pub speed_low : Q.◌≤◌ Q.𝟘 (val (plane_wave gamma a u))
 
 pub cell_steps : (gamma : Float) (a u : List Float) → AreaOk 2 a → plane_good gamma u → CellSteps gamma a u
 unfolding plane_flux
@@ -256,6 +259,6 @@ cell_steps gamma a u a_in (g_in, (((r_fin, r1, _), m_in, n_in, (e_fin, e1, e2)),
       push_m = push_m.0; wall_m = wall_m.0; mom_m = made _ _ (lin tt (reify atom) unfold follows in tt) mom_m;
       push_n = push_n.0; wall_n = wall_n.0; mom_n = made _ _ (lin tt (reify atom) unfold follows in tt) mom_n;
       sum = sum.0; en = made _ _ (lin tt (reify atom) unfold follows in tt) en;
-      heat = heat.0; ratio = ratio.0; sound = sound.0; xx = xx.0; yy = yy.0; square = square.0; diagonal = diagonal.0; flat = flat.0; three = three.0; floor = floor.0; loud = loud.0;
-      speed = made _ _ (lin tt (reify atom) unfold follows in tt) (sized_pos _ _ speed);
+      heat = heat.0; ratio = ratio.0; sound = sound.0; xx = xx.0; yy = yy.0; square = square.0; diagonal = diagonal.0; flat = flat.0; three = three.0; floor = floor.0; length = size_of _ _ (sized_pos _ _ length); length_low = length.1; loud = loud.0;
+      speed = made _ _ (lin tt (reify atom) unfold follows in tt) (sized_pos _ _ speed); speed_low = speed.1;
     }

@@ -14,6 +14,7 @@ use reals.Field.CompleteField as Real
 from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box
 from Rattle.blocks1d_simd.specs use IsFinite
 from Rattle.blocks_burgers2.crate.needs {𝓁} use
+    impl-NearModel-1-2-for-Burgers2-limit-returns-goal,
     impl-ModelCode-1-2-W-V-for-Burgers2-tests-returns-goal, impl-ModelCode-1-2-W-V-for-Burgers2-cells-burgers_flux-requires-goal,
     impl-ModelCode-1-2-W-V-for-Burgers2-cells-plus-s-requires-goal, impl-SignalsCode-1-2-W-V-for-Burgers2-ends-plus-requires-goal,
     impl-ModelCode-1-2-W-V-for-Burgers2-cells-times-flux-requires-goal, impl-ModelCode-1-2-W-V-for-Burgers2-cells-times-requires-goal,
@@ -21,8 +22,12 @@ from Rattle.blocks_burgers2.crate.needs {𝓁} use
     impl-SignalsCode-1-2-W-V-for-Burgers2-ends-times-s-requires-goal
 from Rattle.blocks_burgers2.specs use Size, abs_ieee, add_ieee, both, burgers_ieee, mul_ieee, plane_flux
 from Rattle.blocks_burgers.specs.Lemmas use passed
+from Rattle.blocks_burgers.specs.Near use line_limit
 from Rattle.blocks_burgers2.specs.Lemmas use flux_small, signal_small, sum_small, wave_small
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub impl-NearModel-1-2-for-Burgers2-limit-returns : impl-NearModel-1-2-for-Burgers2-limit-returns-goal
+impl-NearModel-1-2-for-Burgers2-limit-returns _ = line_limit
 
 pub impl-ModelCode-1-2-W-V-for-Burgers2-tests-returns : impl-ModelCode-1-2-W-V-for-Burgers2-tests-returns-goal
 impl-ModelCode-1-2-W-V-for-Burgers2-tests-returns generics known ok k v lt is =

@@ -1,0 +1,90 @@
+-- The cells pass the test of the flux before each step, and all arrays have the lengths of the mesh.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌^◌
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use HasVal, val
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use rat, whole, ◌<◌
+from reals.Field.FieldLaws use rat-lt
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat, ◌//◌
+from std.Bool use true
+from std.Path use ap, subst, sym, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use between
+from Rattle.blocks_gas2.specs use GammaDomain
+from Rattle.blocks_interfaces.specs use Size
+from Rattle.blocks_near_plane.specs use CellsLand, shape_of
+from Rattle.blocks_near_plane.crate.needs {𝓁} use
+    all_cases-grids-then-grids-2-requires-goal, all_cases-grids-then-grids-3-requires-goal,
+    all_cases-grids-then-grids-4-requires-goal, all_cases-grids-then-grids-5-requires-goal, go-loop-s-init-goal, go-loop-s-preserved-goal,
+    go-returns-goal, go-safe_step-requires-goal
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+zero_is : HasVal (Bits.of_bits binary64 0) (nat 0)
+unfolding val
+zero_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+one_is : HasVal (Bits.of_bits binary64 4607182418800017408) (nat 1)
+unfolding val
+one_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+abbrev gamma_f : Float
+gamma_f = Bits.of_bits binary64 4608983858650965606
+
+gamma_is : HasVal gamma_f (6305039478318694 // (2 ^ 52))
+unfolding val
+gamma_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+gamma_ok : GammaDomain gamma_f
+gamma_ok =
+    let is : real gamma_f ≡ rat (6305039478318694 // (2 ^ 52)) = ap rat gamma_is.1 in
+    ( gamma_is.0,
+      subst (λ z. whole {R = ℝ} 1 < z) (sym is) ((rat-lt ℝ (nat 1) (6305039478318694 // (2 ^ 52))).0 (lin tt (reify atom) unfold follows in tt)),
+      RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt )
+
+-- A step size between 0 and 1
+step_ok : (dt : Float) → Compare.le (Bits.of_bits binary64 0) dt ≡ true → Compare.le dt (Bits.of_bits binary64 4607182418800017408) ≡ true
+    → Size 1024 dt
+step_ok dt low high =
+    let (fin, a, b) = between _ _ _ _ _ zero_is one_is low high in
+    (fin, RS.lin a (reify RS.atom) unfold RS.follows in tt, RS.lin b (reify RS.atom) unfold RS.follows in tt)
+
+pub go-loop-s-init : go-loop-s-init-goal
+go-loop-s-init generics known one = absurd (omega one)
+
+pub go-safe_step-requires : go-safe_step-requires-goal
+go-safe_step-requires generics known =
+    let valid = known.check.ensures.value known.if-not-check.is in
+    let n_is = known.cells-n.ensures.value in
+    let faces_is = known.faces-faces.ensures.value.0 in
+    ( valid, known.requires, omega (known, n_is), omega (known, faces_is), omega (known, faces_is), omega (known, n_is),
+      step_ok known.args.dt known.if-not-dt.is known.if-not-dt-le.is,
+      known.all_ok.ensures.value known.if-not-all_ok.is )
+
+pub go-loop-s-preserved : go-loop-s-preserved-goal
+go-loop-s-preserved generics known _ = (known.safe_step.ensures.value known.if-not-safe_step.is).2
+
+pub go-returns : go-returns-goal
+go-returns generics known _ one =
+    subst (CellsLand (generics.F-NearFlux.goal known.args.it.now.flux)
+        (shape_of known.args.it.now.mesh.nx known.args.it.now.mesh.ny known.args.it.now.mesh.ring_x known.args.it.now.mesh.ring_y known.args.it.now.mesh.hx known.args.it.now.mesh.hy)) (sym known.end-next)
+      (known.loop-s.invariant (omega (one, known.loop-s-test.is)))
+
+pub all_cases-grids-then-grids-2-requires : all_cases-grids-then-grids-2-requires-goal
+all_cases-grids-then-grids-2-requires known = gamma_ok
+
+pub all_cases-grids-then-grids-3-requires : all_cases-grids-then-grids-3-requires-goal
+all_cases-grids-then-grids-3-requires known = gamma_ok
+
+pub all_cases-grids-then-grids-4-requires : all_cases-grids-then-grids-4-requires-goal
+all_cases-grids-then-grids-4-requires known = gamma_ok
+
+pub all_cases-grids-then-grids-5-requires : all_cases-grids-then-grids-5-requires-goal
+all_cases-grids-then-grids-5-requires known = gamma_ok

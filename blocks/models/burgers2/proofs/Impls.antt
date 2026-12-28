@@ -4,8 +4,10 @@ mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use suc, zero
 from std.List use List
 from Rattle.blocks_burgers2.specs use
-    Between, BetweenCone, EachSize, FanContract, Float, InBox, ModelContract, WaveContract, diagonal_flux, diagonal_signal, diagonal_wave, exact, one, real
+    Between, BetweenCone, EachSize, FanContract, Float, InBox, ModelContract, WaveContract, diagonal_flux, diagonal_signal, diagonal_wave, exact, one, real,
+    Lands, ModelNear, Wider, burgers_ratio, burgers_size, face_ratio, nothing, plane_error, plane_flux, plane_real, plane_wave, wide_error
 from Rattle.blocks_burgers2.specs.Exact use diagonal_fan, diagonal_model, diagonal_waves
+from Rattle.blocks_burgers2.specs.Near use plane_lands, plane_near
 from Rattle.blocks_burgers2.types use Burgers2
 
 pub impl-Model-1-2-for-Burgers2-model : (it : Burgers2) → ⊤
@@ -27,6 +29,16 @@ impl-Model-1-2-for-Burgers2-good_valid _ _ _ = tt
 pub impl-Model-1-2-for-Burgers2-good_safe : (it : Burgers2) (u : List Float) → InBox it.low it.high u
     → Between (real it.low) (real it.high) (exact u)
 impl-Model-1-2-for-Burgers2-good_safe it u u_in = (u_in.1, u_in.2)
+
+pub impl-NearModel-1-2-for-Burgers2-near : (it : Burgers2) → ⊤
+    → ModelNear 1 2 (BetweenCone (real it.low) (real it.high)) (diagonal_flux (real it.low) (real it.high)) one (InBox it.low it.high)
+        (λ a u _. plane_flux a u) plane_wave plane_real (λ _. burgers_size) (λ _. burgers_ratio) (λ _. plane_error)
+impl-NearModel-1-2-for-Burgers2-near it _ = plane_near it.low it.high
+
+pub impl-NearModel-1-2-for-Burgers2-lands : (it : Burgers2) → ⊤
+    → Lands 1 (BetweenCone (real it.low) (real it.high)) (InBox it.low it.high) (Wider (real it.low) (real it.high)) nothing
+        (λ _. burgers_size) (λ _. face_ratio burgers_size burgers_ratio) (λ _. wide_error plane_error)
+impl-NearModel-1-2-for-Burgers2-lands it _ = plane_lands it.low it.high
 
 pub impl-Signals-1-2-for-Burgers2-fan : (it : Burgers2) → ⊤
     → FanContract (Between (real it.low) (real it.high)) (BetweenCone (real it.low) (real it.high)) (diagonal_flux (real it.low) (real it.high))

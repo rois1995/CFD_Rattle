@@ -1,0 +1,11 @@
+from native.Bool use ltb
+from std.Bool use Bool, cond, false
+pub from std.Bool use true
+pub from std.Path use ◌≡◌
+from Rattle.blocks_grid.specs use grid
+from Rattle.blocks_interfaces.specs use Float, Shape, ℕ
+pub from Rattle.blocks_near.specs use CellsLand
+
+-- The grid with the order of the sides `ByFace`
+abbrev pub shape_of : (nx ny : ℕ) (ring_x ring_y : Bool) (hx hy : Float) → Shape
+shape_of nx ny ring_x ring_y hx hy = grid nx ny ring_x ring_y hx hy (λ c. cond (ltb c nx) false true)

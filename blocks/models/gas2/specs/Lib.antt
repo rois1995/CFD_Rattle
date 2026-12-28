@@ -5,7 +5,9 @@ use RattleIeee.Arithmetic as Ieee
 use RattleIeee.Bits as Bits
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
-from reals.Rational.Rat use nat, ◌//◌
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ, ◌//◌
+from RattleFloats.Value use val
 from Prim.Native.Nat use suc, zero, ◌^◌
 pub from Rattle.blocks1d_euler.specs use GammaDomain, one_f, two_f
 pub from Rattle.blocks1d_simd.specs use IsFinite, add_ieee, mul_ieee, sub_ieee
@@ -14,6 +16,7 @@ pub from Rattle.blocks1d_lanes.specs use div_ieee, root_ieee
 pub from Rattle.blocks_interfaces.specs use
     AreaOk, EachSize, Float, LaneHolds, LaneIs, List, ModelContract, Size, State, WaveContract, abs_ieee, at, exact, larger_ieee, real, ℕ, ℝ
 pub from Rattle.blocks_gas2.specs.Exact.Plane use Gas2, Gas2Cone, flux2, wave2
+pub from Rattle.blocks_interfaces.specs use Lands, LimitOk, ModelNear, face_ratio, wide_error
 pub from Rattle.blocks_interfaces.specs.Exact.Contracts use half
 
 -- 1/16 ≤ r ≤ 16, |m| ≤ 64, |n| ≤ 64, 0 ≤ e ≤ 1024
@@ -73,3 +76,41 @@ plane_flux gamma a u (suc (suc (suc _))) = mul_ieee (add_ieee (at u 3) (press_of
 
 abbrev pub plane_wave : (gamma : Float) (a u : List Float) → Float
 plane_wave gamma a u = add_ieee (abs_ieee (speed2 a u)) (mul_ieee (sound2 gamma u) (length_of a))
+
+-- ---- The numbers of the law `ModelNear`: the size of a cell, the ratio of the exact flux to the wave speed, the error of the flux
+unfoldable pub plane2_size : ℕ → ℚ
+plane2_size zero = nat 16
+plane2_size (suc zero) = nat 64
+plane2_size (suc (suc zero)) = nat 64
+plane2_size (suc (suc (suc _))) = nat 1024
+
+unfoldable pub plane2_ratio : ℕ → ℚ
+plane2_ratio zero = nat 17
+plane2_ratio (suc zero) = nat 720
+plane2_ratio (suc (suc zero)) = nat 720
+plane2_ratio (suc (suc (suc _))) = nat 17409
+
+unfoldable pub plane2_error : ℕ → ℚ
+plane2_error zero = 1 // (2 ^ 45)
+plane2_error (suc zero) = 1 // (2 ^ 35)
+plane2_error (suc (suc zero)) = 1 // (2 ^ 35)
+plane2_error (suc (suc (suc _))) = 1 // (2 ^ 26)
+
+-- The exact flux of a cell of f64 numbers; j is the exact inverse of the density
+abbrev pub under : List Float → ℝ
+under u = Real.rat (Q.inv (val (at u 0)))
+
+abbrev pub press_real : (gamma : Float) (u : List Float) → ℝ
+press_real gamma u =
+    Real.◌*◌ (Real.◌-◌ (real gamma) Real.𝟙)
+      (Real.◌-◌ (real (at u 3)) (Real.◌*◌ (Real.◌*◌ (Real.◌+◌ (Real.◌*◌ (real (at u 1)) (real (at u 1))) (Real.◌*◌ (real (at u 2)) (real (at u 2)))) half) (under u)))
+
+abbrev pub vel_real : (a u : List Float) → ℝ
+vel_real a u = Real.◌*◌ (Real.◌+◌ (Real.◌*◌ (real (at u 1)) (real (at a 0))) (Real.◌*◌ (real (at u 2)) (real (at a 1)))) (under u)
+
+unfoldable pub plane2_real : (gamma : Float) (a u : List Float) → State
+plane2_real gamma a u zero = Real.◌+◌ (Real.◌*◌ (real (at u 1)) (real (at a 0))) (Real.◌*◌ (real (at u 2)) (real (at a 1)))
+plane2_real gamma a u (suc zero) = Real.◌+◌ (Real.◌*◌ (real (at u 1)) (vel_real a u)) (Real.◌*◌ (press_real gamma u) (real (at a 0)))
+plane2_real gamma a u (suc (suc zero)) = Real.◌+◌ (Real.◌*◌ (real (at u 2)) (vel_real a u)) (Real.◌*◌ (press_real gamma u) (real (at a 1)))
+plane2_real gamma a u (suc (suc (suc zero))) = Real.◌*◌ (Real.◌+◌ (real (at u 3)) (press_real gamma u)) (vel_real a u)
+plane2_real gamma a u (suc (suc (suc (suc _)))) = Real.𝟘

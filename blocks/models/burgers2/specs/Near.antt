@@ -1,0 +1,214 @@
+-- The law of Burgers in two dimensions for f64: `ModelNear` and `Lands`. The one new fact: the sum of the two area components is rounded.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.Real use rat_mono
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Field.FieldLaws use ≤_trans
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ, ◌//◌
+from std.List use List
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_bounds.specs use burgers_ratio, burgers_size
+from Rattle.blocks1d_bounds.specs.Lemmas.Burgers use burgers_near
+from Rattle.blocks_burgers.specs.Exact use Between, BetweenCone
+from Rattle.blocks_burgers.specs.Near use Wider
+from Rattle.blocks_burgers2.specs.Exact use diagonal_flux, diagonal_waves
+from Rattle.blocks_burgers2.specs.Lemmas use flux_small, sum_small, wave_small
+from Rattle.blocks_burgers2.specs use InBox, both, burgers_ieee, plane_error, plane_flux, plane_real, plane_wave
+from Rattle.blocks_interfaces.specs.Blocks use AreaOk, EachSize, Size, State, abs_ieee, at, exact
+from Rattle.blocks_interfaces.specs.Exact.Abs use abs_nonneg
+from Rattle.blocks_interfaces.specs.Exact.Contracts use half, one
+from Rattle.blocks_interfaces.specs.Exact.Sum use total
+from Rattle.blocks_interfaces.specs.Bounds use Inside, Lands, ModelNear, above, face_ratio, span, tiny, wide_error
+from Rattle.blocks_interfaces.specs.Products use times
+from Rattle.blocks_interfaces.specs.Rounding use Rounds, abs_is, add_near, fair, inside, mul_low, mul_near, small
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+span_two : (a : List Float) → span 2 (exact a) ≡ Real.abs (real (at a 0)) + Real.abs (real (at a 1))
+unfolding total
+span_two a = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+-- b is the exact sum of the area, f its f64 value, w the size of the cell value, v the f64 wave speed, x the flux for a unit area,
+-- h its f64 value, g the f64 flux
+mod _ (b f w v x h g : ℝ) (f_is : Rounds f b) (w0 : 𝟘 ≤ w) (w1 : w ≤ rat (nat 1024)) (v_is : Rounds v (Real.abs f * w))
+    (x_in : Inside x (rat burgers_ratio * w)) (h_near : Inside (h - x) (rat (1 // (2 ^ 32)))) (g_is : Rounds g (f * h)) where
+  abbrev s : ℝ
+  s = Real.abs b
+
+  abbrev t : ℝ
+  t = Real.abs f
+
+  s0 : 𝟘 ≤ s
+  s0 = abs_nonneg b
+
+  t0 : 𝟘 ≤ t
+  t0 = abs_nonneg f
+
+  b_in : Inside b s
+  b_in = inside _ _ (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+
+  f_in : Inside f t
+  f_in = inside _ _ (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+
+  gap : ℝ
+  gap = s * rat (1 // (2 ^ 53)) + rat (1 // (2 ^ 1075))
+
+  f_near : Inside (f - b) (s * rat (1 // (2 ^ 53)) + rat (1 // (2 ^ 1075)))
+  f_near = let (p, q) = f_is s b_in in (RS.lin p (reify RS.atom) unfold RS.follows in tt, RS.lin q (reify RS.atom) unfold RS.follows in tt)
+
+  -- |b| is at most |f| and the rounding; |f| is at most |b| and the rounding
+  s_high : s ≤ t + s * rat (1 // (2 ^ 53)) + rat (1 // (2 ^ 1075))
+  s_high = small b _ (RS.lin (f_in.0 & f_near.1) (reify RS.atom) unfold RS.follows in tt, RS.lin (f_in.1 & f_near.0) (reify RS.atom) unfold RS.follows in tt)
+
+  t_high : t ≤ s + s * rat (1 // (2 ^ 53)) + rat (1 // (2 ^ 1075))
+  t_high = small f _ (RS.lin (b_in.0 & f_near.0) (reify RS.atom) unfold RS.follows in tt, RS.lin (b_in.1 & f_near.1) (reify RS.atom) unfold RS.follows in tt)
+
+  tw : 𝟘 ≤ t * w
+  tw = RS.lin (t0 ✕ w0) (reify RS.atom) unfold RS.follows in tt
+
+  v_low : t * w ≤ v + t * w * rat (1 // (2 ^ 53)) + rat (1 // (2 ^ 1075))
+  v_low =
+      let (p, _) = v_is (t * w) (RS.lin tw (reify RS.atom) unfold RS.follows in tt, RS.lin tw (reify RS.atom) unfold RS.follows in tt) in
+      RS.lin p (reify RS.atom) unfold RS.follows in tt
+
+  pub sum_above : s * w ≤ above v
+  sum_above = RS.lin (s_high ✕ w0 & w0 & w1 & v_low & tw & s0 ✕ w0) (reify RS.atom) unfold RS.follows in tt
+
+  some : tiny * rat (1 // 2) ≤ above v
+  some = RS.lin (v_low & tw) (reify RS.atom) unfold RS.follows in tt
+
+  pub sum_below : Inside (b * x) (rat burgers_ratio * above v)
+  sum_below =
+      let (p, q) = times _ _ _ _ b_in x_in in
+      (RS.lin (p & sum_above) (reify RS.atom) unfold RS.follows in tt, RS.lin (q & sum_above) (reify RS.atom) unfold RS.follows in tt)
+
+  pub sum_close : Inside (g - b * x) (rat plane_error * s + rat (1 // (2 ^ 52)) * (rat burgers_ratio * above v))
+  sum_close =
+      let (l1, h1) = times _ _ _ _ f_in x_in in
+      let (l2, h2) = times _ _ _ _ f_in h_near in
+      let (l4, h4) = times _ _ _ _ f_near x_in in
+      let (l3, h3) = g_is (t * (rat burgers_ratio * w) + t * rat (1 // (2 ^ 32)))
+            (RS.lin (l1 & l2) (reify RS.atom) unfold RS.follows in tt, RS.lin (h1 & h2) (reify RS.atom) unfold RS.follows in tt) in
+      let sw : 𝟘 ≤ s * w = RS.lin (s0 ✕ w0) (reify RS.atom) unfold RS.follows in tt in
+      let tw1 : t * w ≤ s * w + s * w * rat (1 // (2 ^ 53)) + rat (1 // (2 ^ 1060)) = RS.lin (t_high ✕ w0 & w0 & w1) (reify RS.atom) unfold RS.follows in tt in
+      let top : s * w ≤ rat (nat 1024) * s = RS.lin (s0 ✕ w1) (reify RS.atom) unfold RS.follows in tt in
+      ( RS.lin (l2 & l3 & l4 & t_high & sum_above & some & sw & tw1 & top & s0 & w0 & w1) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (h2 & h3 & h4 & t_high & sum_above & some & sw & tw1 & top & s0 & w0 & w1) (reify RS.atom) unfold RS.follows in tt )
+
+mod _ (a u : List Float) (a_in : AreaOk 2 a) (u_in : Size 1024 (at u 0)) where
+  good : EachSize 1024 1 u
+  good zero lt = u_in
+  good (suc k) lt = absurd (omega lt)
+
+  f_size : Size 4 (both a)
+  f_size = sum_small _ _ (a_in 0 omega) (a_in 1 omega)
+
+  abbrev w : ℝ
+  w = real (abs_ieee (at u 0))
+
+  w_fin : Size (2 ^ 13) (abs_ieee (at u 0)) × (𝟘 ≤ w)
+  w_fin =
+      let (f, low, high) = burgers_near.waves u good in
+      ((f, RS.lin low (reify RS.atom) unfold RS.follows in tt, RS.lin high (reify RS.atom) unfold RS.follows in tt), low)
+
+  w_top : w ≤ rat (nat 1024)
+  w_top =
+      let top = small (real (at u 0)) (rat (nat 1024)) (RS.lin u_in.1 (reify RS.atom) unfold RS.follows in tt, RS.lin u_in.2 (reify RS.atom) unfold RS.follows in tt) in
+      RS.lin (top & RS.of_≡ (abs_is (at u 0) u_in.0).1) (reify RS.atom) unfold RS.follows in tt
+
+  size_f : Size 4 (abs_ieee (both a))
+  size_f =
+      let (b_fin, b_is) = abs_is (both a) f_size.0 in
+      let n = abs_nonneg (real (both a)) in
+      let top = small (real (both a)) (rat (nat 4)) (RS.lin f_size.1 (reify RS.atom) unfold RS.follows in tt, RS.lin f_size.2 (reify RS.atom) unfold RS.follows in tt) in
+      (b_fin, RS.lin (RS.of_≡ b_is & n) (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ b_is & top) (reify RS.atom) unfold RS.follows in tt)
+
+  wave_is : Rounds (real (plane_wave a u)) (Real.abs (real (both a)) * w)
+  wave_is =
+      subst (λ z. Rounds (real (plane_wave a u)) (z * w)) (abs_is (both a) f_size.0).1
+        (mul_near _ _ (fair 4 _ omega size_f) (fair (2 ^ 13) _ omega w_fin.0)).1
+
+  wave_low : 𝟘 ≤ real (plane_wave a u)
+  wave_low =
+      mul_low _ _ (fair 4 _ omega size_f) (fair (2 ^ 13) _ omega w_fin.0)
+        (subst (λ z. 𝟘 ≤ z) (sym (abs_is (both a) f_size.0).1) (abs_nonneg _)) w_fin.1
+
+  sum_is : Rounds (real (both a)) (real (at a 0) + real (at a 1))
+  sum_is = (add_near _ _ (fair 1 _ omega (a_in 0 omega)) (fair 1 _ omega (a_in 1 omega))).1
+
+  half_small : Size (2 ^ 42) (burgers_ieee (at u 0))
+  half_small =
+      let ok = burgers_near.fluxes u good 0 omega in
+      let (x0, x1) = inside _ _ ok.below in
+      let (d0, d1) = inside _ _ ok.close in
+      ( ok.finite, RS.lin (x0 & d0 & w_fin.0.2) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (x1 & d1 & w_fin.0.2) (reify RS.atom) unfold RS.follows in tt )
+
+  flux_is : Rounds (real (plane_flux a u)) (real (both a) * real (burgers_ieee (at u 0)))
+  flux_is = (mul_near _ _ (fair 4 _ omega f_size) (fair (2 ^ 42) _ omega half_small)).1
+
+  slow_above : Real.abs (real (at a 0) + real (at a 1)) * Real.abs (real (at u 0)) ≤ above (real (plane_wave a u))
+  slow_above =
+      let ok = burgers_near.fluxes u good 0 omega in
+      let low = sum_above _ _ _ _ _ _ _ sum_is w_fin.1 w_top wave_is (inside _ _ ok.below) (inside _ _ ok.close) flux_is in
+      RS.lin (low & RS.multiple (Real.abs (real (at a 0) + real (at a 1))) (RS.of_≡ (abs_is (at u 0) u_in.0).1)) (reify RS.atom) unfold RS.follows in tt
+
+  span_low : Real.abs (real (at a 0) + real (at a 1)) ≤ span 2 (exact a)
+  span_low =
+      let (p0, p1) = inside (real (at a 0)) (Real.abs (real (at a 0))) (RS.lin tt (reify RS.atom) unfold RS.follows in tt) in
+      let (q0, q1) = inside (real (at a 1)) (Real.abs (real (at a 1))) (RS.lin tt (reify RS.atom) unfold RS.follows in tt) in
+      small _ _ (RS.lin (p0 & q0 & RS.of_≡ (span_two a)) (reify RS.atom) unfold RS.follows in tt, RS.lin (p1 & q1 & RS.of_≡ (span_two a)) (reify RS.atom) unfold RS.follows in tt)
+
+  flux_near : (k : ℕ)
+      → Size (2 ^ 42) (plane_flux a u)
+        × (Real.abs (plane_real a u k) ≤ rat burgers_ratio * above (real (plane_wave a u)))
+        × (Real.abs (real (plane_flux a u) - plane_real a u k)
+            ≤ rat plane_error * span 2 (exact a) + rat (1 // (2 ^ 52)) * (rat burgers_ratio * above (real (plane_wave a u))))
+  flux_near k =
+      let ok = burgers_near.fluxes u good 0 omega in
+      let below = sum_below _ _ _ _ _ _ _ sum_is w_fin.1 w_top wave_is (inside _ _ ok.below) (inside _ _ ok.close) flux_is in
+      let close = sum_close _ _ _ _ _ _ _ sum_is w_fin.1 w_top wave_is (inside _ _ ok.below) (inside _ _ ok.close) flux_is in
+      ( flux_small _ _ f_size u_in, small _ _ below,
+        small _ _ (RS.lin (close.0 & span_low) (reify RS.atom) unfold RS.follows in tt, RS.lin (close.1 & span_low) (reify RS.atom) unfold RS.follows in tt) )
+
+pub plane_near : (low high : Float)
+    → ModelNear 1 2 (BetweenCone (real low) (real high)) (diagonal_flux (real low) (real high)) one (InBox low high)
+        (λ a u _. plane_flux a u) plane_wave plane_real (λ _. burgers_size) (λ _. burgers_ratio) (λ _. plane_error)
+plane_near low high = record {
+  ranges = λ k lt.
+    ( (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt),
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt),
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) );
+  weight = (RS.lin tt (reify RS.atom) unfold RS.follows in tt, RS.lin tt (reify RS.atom) unfold RS.follows in tt);
+  sizes = sizes;
+  waves = λ a u a_in u_in. (wave_small _ _ (f_size a u a_in u_in.0) u_in.0, wave_low a u a_in u_in.0);
+  fluxes = λ a u a_in u_in k lt. flux_near a u a_in u_in.0 k;
+  same = λ a u _ h k. refl;
+  bar_owner = λ a l r a_in hl hr s wl wr.
+    (diagonal_waves (real low) (real high)).bar_owner (exact a) (exact l) (exact r) (hl.1, hl.2) (hr.1, hr.2) s
+      (≤_trans _ _ _ (slow_above a l a_in hl.0) wl) (≤_trans _ _ _ (slow_above a r a_in hr.0) wr);
+  bar_neighbor = λ a l r a_in hl hr s wl wr.
+    (diagonal_waves (real low) (real high)).bar_neighbor (exact a) (exact l) (exact r) (hl.1, hl.2) (hr.1, hr.2) s
+      (≤_trans _ _ _ (slow_above a l a_in hl.0) wl) (≤_trans _ _ _ (slow_above a r a_in hr.0) wr);
+}
+  where
+    sizes : (u : List Float) → InBox low high u → (k : ℕ) → k <ℕ 1 → Real.abs (exact u k) ≤ rat burgers_size
+    sizes u u_in zero _ =
+        small _ _ (RS.lin u_in.0.1 (reify RS.atom) unfold RS.follows in tt, RS.lin u_in.0.2 (reify RS.atom) unfold RS.follows in tt)
+    sizes u u_in (suc k) lt = absurd (omega lt)
+
+pub plane_lands : (low high : Float)
+    → Lands 1 (BetweenCone (real low) (real high)) (InBox low high) (Wider (real low) (real high)) 𝟘
+        (λ _. burgers_size) (λ _. face_ratio burgers_size burgers_ratio) (λ _. wide_error plane_error)
+plane_lands low high u y z good (_, y0, y1) below near =
+    let (d0, d1) = inside _ _ (≤_trans _ _ _ (near 0 omega) (rat_mono _ (1 // (2 ^ 28)) (lin tt (reify atom) unfold follows in tt))) in
+    ( RS.lin (y0 & d0) (reify RS.atom) unfold RS.follows in tt, RS.lin (y1 & d1) (reify RS.atom) unfold RS.follows in tt )
+

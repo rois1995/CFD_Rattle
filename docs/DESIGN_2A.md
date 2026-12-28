@@ -81,7 +81,7 @@ The rule of this phase: 2D is a new mesh and a new model, not a new solver. Each
 
 | New lines | `burgers2` | `gas2` |
 |---|---|---|
-| all lines of this milestone, without the program and the negative tests | 267 | 1110 |
+| all lines of this milestone, without the program and the negative tests | 266 | 1110 |
 | code that runs (the function `limit`) | 4 | 4 |
 
 The counts are those of the implementation commit of this milestone. No check tests them.

@@ -9,6 +9,7 @@ from std.Logic use inl, inr
 from std.Option use some
 from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
 from Rattle.blocks_gas2.crate.needs {𝓁} use
+    impl-NearModel-4-2-for-GasPlane-limit-returns-goal,
     pressure-times-square-requires-goal,
     pressure-times-other-requires-goal,
     pressure-plus-both-requires-goal,
@@ -45,6 +46,7 @@ from Rattle.blocks_gas2.crate.needs {𝓁} use
     impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-loud-requires-goal,
     impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-speed-requires-goal,
     impl-ModelCode-4-2-W-V-for-GasPlane-cells-returns-goal
+from Rattle.blocks_gas.specs.Lemmas.Near use line_limit
 from Rattle.blocks_gas2.specs use Float, PlaneBox, PlaneState, IsFinite, Size, abs_ieee, add_ieee, div_ieee, larger_ieee, mul_ieee, plane_flux, press2, root_ieee, sub_ieee
 from Rattle.blocks1d_lanes.specs.Lemmas.Gas use gamma_tested
 from Rattle.blocks_gas2.specs.Lemmas.Plane use plane_tested, press_tested
@@ -289,3 +291,6 @@ impl-ModelCode-4-2-W-V-for-GasPlane-cells-returns generics known k s v lt s_in s
     all x y z t a b c d (suc (suc zero)) w _ seen = (let same : z ≡ w = grind seen in subst (Q 2) same c)
     all x y z t a b c d (suc (suc (suc zero))) w _ seen = (let same : t ≡ w = grind seen in subst (Q 3) same d)
     all x y z t a b c d (suc (suc (suc (suc j)))) w j_in _ = absurd (omega j_in)
+
+pub impl-NearModel-4-2-for-GasPlane-limit-returns : impl-NearModel-4-2-for-GasPlane-limit-returns-goal
+impl-NearModel-4-2-for-GasPlane-limit-returns _ = line_limit

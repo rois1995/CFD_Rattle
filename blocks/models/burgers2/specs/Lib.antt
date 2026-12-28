@@ -1,11 +1,22 @@
 pub mod Exact
 pub mod Lemmas
+pub mod Near
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use ◌*◌, ◌+◌
+from reals.Rational.Rat use ℚ, ◌//◌
+from Prim.Native.Nat use ◌^◌
+from Rattle.blocks_interfaces.specs.Exact.Contracts use half
 pub from Rattle.blocks_burgers.specs use InBox, burgers_ieee
 pub from Rattle.blocks_burgers.specs.Exact use Between, BetweenCone
 pub from Rattle.blocks_interfaces.specs use
     AreaOk, EachSize, Float, LaneHolds, LaneIs, List, ModelContract, Size, State, WaveContract, FanContract, abs_ieee, add_ieee, at, exact, mul_ieee,
     real, ℕ, ℝ
 pub from Rattle.blocks_interfaces.specs.Exact.Contracts use one
+pub from Rattle.blocks1d_bounds.specs use burgers_ratio, burgers_size
+pub from Rattle.blocks_burgers.specs use nothing
+pub from Rattle.blocks_burgers.specs.Near use Wider
+pub from Rattle.blocks_interfaces.specs use Lands, LimitOk, ModelNear, face_ratio, wide_error
 pub from Rattle.blocks_burgers2.specs.Exact use diagonal_flux, diagonal_signal, diagonal_wave
 
 abbrev pub both : List Float → Float
@@ -19,3 +30,10 @@ plane_wave a u = mul_ieee (abs_ieee (both a)) (abs_ieee (at u 0))
 
 abbrev pub plane_signal : (a u : List Float) → Float
 plane_signal a u = mul_ieee (both a) (at u 0)
+
+abbrev pub plane_error : ℚ
+plane_error = 1 // (2 ^ 31)
+
+-- The exact flux of a cell of f64 numbers
+abbrev pub plane_real : (a u : List Float) → State
+plane_real a u k = (real (at a 0) + real (at a 1)) * (real (at u 0) * real (at u 0) * half)

@@ -1,0 +1,429 @@
+-- The rounding of one cell of the gas in two dimensions, as statements about real numbers. `Rounds x y`: x is the f64 result of y.
+from Prim.Native.Nat use ◌^◌
+from RattleFloats.Proofs.Real use stable as r_stable, total as r_total
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Rational.Rat use nat, ◌//◌
+from std.Path use ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Abs use abs-square, abs_nonneg
+from Rattle.blocks_interfaces.specs.Exact.Contracts use half
+from Rattle.blocks_interfaces.specs.Bounds use Inside, above, tiny
+from Rattle.blocks_interfaces.specs.Products use times
+from Rattle.blocks_interfaces.specs.Rounding use Rounds, inside, small
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- 2^-53, and the error of a very small number
+abbrev pub ulp : ℝ
+ulp = rat (1 // (2 ^ 53))
+
+abbrev pub dust : ℝ
+dust = rat (1 // (2 ^ 1075))
+
+-- A proof with its statement
+pub claim : (T : Type 0) → T → T
+claim T x = x
+
+-- ---- Sizes that come first
+pub kinetic_size : (r m n mm nn s d i : ℝ) → Inside m (rat (nat 64)) → Inside n (rat (nat 64)) → Rounds mm (m * m) → Rounds nn (n * n) → Rounds s (mm + nn)
+    → Rounds d ((rat (nat 2)) * r) → rat (1 // 16) ≤ r → d * i ≡ 𝟙 → 𝟘 ≤ i → Inside (s * i) (rat (nat (2 ^ 20)))
+kinetic_size r m n mm nn s d i m_in n_in mm_is nn_is s_is d_is r1 di i0 =
+    let (a0, a1) = times _ _ _ _ m_in m_in in
+    let (b0, b1) = times _ _ _ _ n_in n_in in
+    let (c0, c1) = mm_is (rat (nat 4096)) ((RS.lin (a0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (a1) (reify RS.atom) unfold RS.follows in tt)) in
+    let (d0, d1) = nn_is (rat (nat 4096)) ((RS.lin (b0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (b1) (reify RS.atom) unfold RS.follows in tt)) in
+    let (e0, e1) = s_is (rat (nat 8194)) ((RS.lin (a0 & b0 & c0 & d0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (a1 & b1 & c1 & d1) (reify RS.atom) unfold RS.follows in tt)) in
+    let low : rat (1 // 16) ≤ d = let (f0, _) = d_is ((rat (nat 2)) * r) ((RS.lin (r1) (reify RS.atom) unfold RS.follows in tt), (RS.lin (r1) (reify RS.atom) unfold RS.follows in tt)) in (RS.lin (f0 & r1) (reify RS.atom) unfold RS.follows in tt) in
+    let i1 : i ≤ (rat (nat 16)) = (RS.lin (RS.of_≡ di & low ✕ i0) (reify RS.atom) unfold RS.follows in tt) in
+    let s_low : 𝟘 ≤ (rat (nat 8200)) + s = (RS.lin (a0 & b0 & c0 & d0 & e0) (reify RS.atom) unfold RS.follows in tt) in
+    let s_high : 𝟘 ≤ (rat (nat 8200)) - s = (RS.lin (a1 & b1 & c1 & d1 & e1) (reify RS.atom) unfold RS.follows in tt) in
+    ((RS.lin (s_low ✕ i0 & i1) (reify RS.atom) unfold RS.follows in tt), (RS.lin (s_high ✕ i0 & i1) (reify RS.atom) unfold RS.follows in tt))
+
+pub heat_low : (g p1 y : ℝ) → 𝟙 ≤ g → rat (1 // 1024) ≤ p1 → Rounds y (g * p1) → rat (1 // (2 ^ 11)) ≤ y
+heat_low g p1 y g1 low y_is =
+    let gp : rat (1 // 1024) ≤ g * p1 = (RS.lin (g1 ✕ low & g1 & low) (reify RS.atom) unfold RS.follows in tt) in
+    let (a, _) = y_is (g * p1) ((RS.lin (gp) (reify RS.atom) unfold RS.follows in tt), (RS.lin (gp) (reify RS.atom) unfold RS.follows in tt)) in
+    (RS.lin (a & gp) (reify RS.atom) unfold RS.follows in tt)
+
+pub ratio_low : (z x : ℝ) → rat (1 // (2 ^ 15)) ≤ z → Rounds x z → rat (1 // (2 ^ 16)) ≤ x
+ratio_low z x low x_is = let (a, _) = x_is z ((RS.lin (low) (reify RS.atom) unfold RS.follows in tt), (RS.lin (low) (reify RS.atom) unfold RS.follows in tt)) in (RS.lin (a & low) (reify RS.atom) unfold RS.follows in tt)
+
+-- ---- The pressure: 2^-36
+-- mm, nn, s, d, k, z, h, p are the f64 numbers of m m, n n, their sum, 2 r, s / d, e - k, g - 1 and the pressure; i is 1 / d
+mod _ (g r m n e j i mm nn s d k z h p : ℝ)
+    (g1 : 𝟙 ≤ g) (g2 : g ≤ (rat (nat 16))) (r1 : rat (1 // 16) ≤ r) (r2 : r ≤ (rat (nat 16))) (rj : r * j ≡ 𝟙) (j0 : 𝟘 ≤ j) (j1 : j ≤ (rat (nat 16)))
+    (m_in : Inside m (rat (nat 64))) (n_in : Inside n (rat (nat 64))) (e0 : 𝟘 ≤ e) (e1 : e ≤ (rat (nat 1024))) (room : 𝟘 ≤ e - (m * m + n * n) * j * half)
+    (mm_is : Rounds mm (m * m)) (nn_is : Rounds nn (n * n)) (s_is : Rounds s (mm + nn)) (d_is : Rounds d ((rat (nat 2)) * r)) (di : d * i ≡ 𝟙) (i0 : 𝟘 ≤ i)
+    (k_is : Rounds k (s * i)) (z_is : Rounds z (e - k)) (h_is : Rounds h (g - 𝟙)) (p_is : Rounds p (h * z)) where
+  abbrev q : ℝ
+  q = m * m + n * n
+
+  abbrev kin : ℝ
+  kin = (m * m + n * n) * j * half
+
+  m2 : (𝟘 ≤ m * m) × (m * m ≤ (rat (nat 4096)))
+  m2 = let (_, b) = times _ _ _ _ m_in m_in in ((RS.lin (RS.square m) (reify RS.atom) unfold RS.follows in tt), (RS.lin (b) (reify RS.atom) unfold RS.follows in tt))
+
+  n2 : (𝟘 ≤ n * n) × (n * n ≤ (rat (nat 4096)))
+  n2 = let (_, b) = times _ _ _ _ n_in n_in in ((RS.lin (RS.square n) (reify RS.atom) unfold RS.follows in tt), (RS.lin (b) (reify RS.atom) unfold RS.follows in tt))
+
+  q0 : 𝟘 ≤ q
+  q0 = (RS.lin (m2.0 & n2.0) (reify RS.atom) unfold RS.follows in tt)
+
+  q1 : q ≤ (rat (nat 8192))
+  q1 = (RS.lin (m2.1 & n2.1) (reify RS.atom) unfold RS.follows in tt)
+
+  kin0 : 𝟘 ≤ kin
+  kin0 = (RS.lin (q0 ✕ j0) (reify RS.atom) unfold RS.follows in tt)
+
+  kin1 : kin ≤ (rat (nat 1024))
+  kin1 = (RS.lin (room & e1) (reify RS.atom) unfold RS.follows in tt)
+
+  s_near : Inside (s - q) (q * rat (17 // (2 ^ 56)) + (rat (nat 4)) * dust)
+  s_near =
+      let (a0, a1) = mm_is (m * m) ((RS.lin (m2.0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (m2.0) (reify RS.atom) unfold RS.follows in tt)) in
+      let (b0, b1) = nn_is (n * n) ((RS.lin (n2.0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (n2.0) (reify RS.atom) unfold RS.follows in tt)) in
+      let (c0, c1) = s_is (q * (𝟙 + ulp) + (rat (nat 2)) * dust) ((RS.lin (a0 & b0 & q0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (a1 & b1) (reify RS.atom) unfold RS.follows in tt)) in
+      ((RS.lin (a0 & b0 & c0 & q0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (a1 & b1 & c1 & q0) (reify RS.atom) unfold RS.follows in tt))
+
+  d_near : Inside (d - (rat (nat 2)) * r) ((rat (nat 2)) * r * ulp + dust)
+  d_near = let (a, b) = d_is ((rat (nat 2)) * r) ((RS.lin (r1) (reify RS.atom) unfold RS.follows in tt), (RS.lin (r1) (reify RS.atom) unfold RS.follows in tt)) in ((RS.lin (a) (reify RS.atom) unfold RS.follows in tt), (RS.lin (b) (reify RS.atom) unfold RS.follows in tt))
+
+  d_low : rat (1 // 16) ≤ d
+  d_low = (RS.lin (d_near.0 & r1) (reify RS.atom) unfold RS.follows in tt)
+
+  i1 : i ≤ (rat (nat 16))
+  i1 = (RS.lin (RS.of_≡ di & d_low ✕ i0) (reify RS.atom) unfold RS.follows in tt)
+
+  ij0 : 𝟘 ≤ i * j
+  ij0 = (RS.lin (i0 ✕ j0) (reify RS.atom) unfold RS.follows in tt)
+
+  ij1 : i * j ≤ (rat (nat 256))
+  ij1 = (RS.lin (i1 ✕ j0 & j1) (reify RS.atom) unfold RS.follows in tt)
+
+  i_near : Inside (i - j * half) (i * ulp + (rat (nat 128)) * dust)
+  i_near =
+      ( (RS.lin (d_near.0 ✕ ij0 & d_near.1 ✕ ij0 & RS.multiple j (RS.of_≡ di) & RS.multiple i (RS.of_≡ rj) & ij1) (reify RS.atom) unfold RS.follows in tt),
+        (RS.lin (d_near.0 ✕ ij0 & d_near.1 ✕ ij0 & RS.multiple j (RS.of_≡ di) & RS.multiple i (RS.of_≡ rj) & ij1) (reify RS.atom) unfold RS.follows in tt) )
+
+  qi1 : q * i ≤ (rat (nat 1025))
+  qi1 = (RS.lin (i_near.1 ✕ q0 & kin1 & q1) (reify RS.atom) unfold RS.follows in tt)
+
+  k_near : Inside (k - kin) (rat (4400 // (2 ^ 53)))
+  k_near =
+      let a = (RS.lin (s_near.0 ✕ i0 & i_near.0 ✕ q0 & qi1 & i1 & q1 & i0) (reify RS.atom) unfold RS.follows in tt) in
+      let b = (RS.lin (s_near.1 ✕ i0 & i_near.1 ✕ q0 & qi1 & i1 & q1 & i0) (reify RS.atom) unfold RS.follows in tt) in
+      let part : Inside (s * i - kin) (rat (3300 // (2 ^ 53))) = (a, b) in
+      let (c, d) = k_is (rat (nat 1026)) ((RS.lin (part.0 & kin0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (part.1 & kin1) (reify RS.atom) unfold RS.follows in tt)) in
+      ((RS.lin (part.0 & c) (reify RS.atom) unfold RS.follows in tt), (RS.lin (part.1 & d) (reify RS.atom) unfold RS.follows in tt))
+
+  z_near : Inside (z - (e - kin)) (rat (5500 // (2 ^ 53)))
+  z_near =
+      let (a, b) = z_is (rat (nat 1025)) ((RS.lin (k_near.1 & kin1 & e0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (k_near.0 & kin0 & e1) (reify RS.atom) unfold RS.follows in tt)) in
+      ((RS.lin (a & k_near.1) (reify RS.atom) unfold RS.follows in tt), (RS.lin (b & k_near.0) (reify RS.atom) unfold RS.follows in tt))
+
+  g_in : Inside (g - 𝟙) (rat (nat 15))
+  g_in = ((RS.lin (g1) (reify RS.atom) unfold RS.follows in tt), (RS.lin (g2) (reify RS.atom) unfold RS.follows in tt))
+
+  pub press_close : Inside (p - (g - 𝟙) * (e - (m * m + n * n) * j * half)) (rat (1 // (2 ^ 36)))
+  press_close =
+      let h_near = h_is (rat (nat 15)) g_in in
+      let whole : Inside (e - kin) (rat (nat 1024)) = ((RS.lin (room) (reify RS.atom) unfold RS.follows in tt), (RS.lin (kin0 & e1) (reify RS.atom) unfold RS.follows in tt)) in
+      let z_in : Inside z (rat (nat 1025)) = ((RS.lin (z_near.0 & whole.0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (z_near.1 & whole.1) (reify RS.atom) unfold RS.follows in tt)) in
+      let (a0, a1) = times _ _ _ _ h_near z_in in
+      let (b0, b1) = times _ _ _ _ g_in z_near in
+      let (c0, c1) = times _ _ _ _ g_in whole in
+      let (d0, d1) = p_is (rat (nat 15400)) ((RS.lin (a0 & b0 & c0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (a1 & b1 & c1) (reify RS.atom) unfold RS.follows in tt)) in
+      ((RS.lin (a0 & b0 & d0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (a1 & b1 & d1) (reify RS.atom) unfold RS.follows in tt))
+
+-- ---- The sound speed: c is its f64 value, big the exact one
+-- p is the exact pressure, p1 its f64 value, y and x the f64 values of g p and g p / r
+mod _ (g j p p1 y x c big : ℝ) (g1 : 𝟙 ≤ g) (j_low : rat (1 // 16) ≤ j) (p_low : rat (1 // (2 ^ 11)) ≤ p) (p_high : p ≤ (rat (nat 15360)))
+    (p_near : Inside (p1 - p) (rat (1 // (2 ^ 36)))) (y_is : Rounds y (g * p1)) (x_is : Rounds x (y * j))
+    (c0 : 𝟘 ≤ c) (square : x ≤ c * c + x * rat (1 // (2 ^ 51))) (big0 : 𝟘 ≤ big) (big_is : big * big ≡ g * p * j) where
+  g0 : 𝟘 ≤ g
+  g0 = (RS.lin (g1) (reify RS.atom) unfold RS.follows in tt)
+
+  p1_low : p * (𝟙 - rat (1 // (2 ^ 25))) ≤ p1
+  p1_low = (RS.lin (p_near.0 & p_low) (reify RS.atom) unfold RS.follows in tt)
+
+  gp_low : rat (1 // (2 ^ 11)) ≤ g * p
+  gp_low = (RS.lin (g1 ✕ p_low & g1 & p_low) (reify RS.atom) unfold RS.follows in tt)
+
+  y_low : g * p * (𝟙 - rat (1 // (2 ^ 24))) ≤ y
+  y_low =
+      let a : g * p * (𝟙 - rat (1 // (2 ^ 25))) ≤ g * p1 = (RS.lin (p1_low ✕ g0) (reify RS.atom) unfold RS.follows in tt) in
+      let gp1 : 𝟘 ≤ g * p1 = (RS.lin (a & gp_low) (reify RS.atom) unfold RS.follows in tt) in
+      let (b, _) = y_is (g * p1) ((RS.lin (gp1) (reify RS.atom) unfold RS.follows in tt), (RS.lin (gp1) (reify RS.atom) unfold RS.follows in tt)) in
+      (RS.lin (a & b & gp_low) (reify RS.atom) unfold RS.follows in tt)
+
+  y0 : rat (1 // (2 ^ 12)) ≤ y
+  y0 = (RS.lin (y_low & gp_low) (reify RS.atom) unfold RS.follows in tt)
+
+  gpj_low : g * p * rat (1 // 16) ≤ g * p * j
+  gpj_low = (RS.lin ((claim (𝟘 ≤ g * p) ((RS.lin (gp_low) (reify RS.atom) unfold RS.follows in tt))) ✕ j_low) (reify RS.atom) unfold RS.follows in tt)
+
+  x_low : g * p * j * (𝟙 - rat (1 // (2 ^ 23))) ≤ x
+  x_low =
+      let a : g * p * j * (𝟙 - rat (1 // (2 ^ 24))) ≤ y * j = (RS.lin (y_low ✕ (claim (𝟘 ≤ j) ((RS.lin (j_low) (reify RS.atom) unfold RS.follows in tt)))) (reify RS.atom) unfold RS.follows in tt) in
+      let yj : 𝟘 ≤ y * j = (RS.lin (a & gpj_low & gp_low) (reify RS.atom) unfold RS.follows in tt) in
+      let (b, _) = x_is (y * j) ((RS.lin (yj) (reify RS.atom) unfold RS.follows in tt), (RS.lin (yj) (reify RS.atom) unfold RS.follows in tt)) in
+      (RS.lin (a & b & gpj_low & gp_low) (reify RS.atom) unfold RS.follows in tt)
+
+  square_low : g * p * j ≤ c * c * (𝟙 + rat (1 // (2 ^ 20)))
+  square_low = (RS.lin (x_low & square & gpj_low & gp_low) (reify RS.atom) unfold RS.follows in tt)
+
+  pub sound_low : rat (1 // (2 ^ 8)) ≤ c
+  sound_low = r_stable _ _ λ no.
+      let b = r_total _ _ no in
+      (RS.lin (b ✕ c0 & b & square_low & gpj_low & gp_low) (reify RS.atom) unfold RS.follows in tt)
+
+  pub press_sound : p ≤ (rat (nat 500)) * c
+  press_sound = r_stable _ _ λ no.
+      let b = r_total _ _ no in
+      let p0 : 𝟘 ≤ p = (RS.lin (p_low) (reify RS.atom) unfold RS.follows in tt) in
+      let gp : p ≤ g * p = (RS.lin (g1 ✕ p0) (reify RS.atom) unfold RS.follows in tt) in
+      (RS.lin (b ✕ p0 & b ✕ c0 & b & square_low & gpj_low & gp & p0 ✕ p_high & p_low) (reify RS.atom) unfold RS.follows in tt)
+
+  pub sound_exact : big ≤ c * (𝟙 + rat (1 // (2 ^ 10)))
+  sound_exact = r_stable _ _ λ no.
+      let b = r_total _ _ no in
+      (RS.lin (b ✕ big0 & b ✕ c0 & b & square_low & RS.of_≡ big_is & gpj_low & gp_low) (reify RS.atom) unfold RS.follows in tt)
+
+-- ---- The length of an area. s0 and s1 are the sizes of its components, l the f64 length, len the exact one
+mod _ (s0 s1 most flat three part low l len : ℝ) (s0_in : 𝟘 ≤ s0) (s1_in : 𝟘 ≤ s1) (m0 : s0 ≤ most) (m1 : s1 ≤ most)
+    (flat_is : Rounds flat (s0 + s1)) (three_is : Rounds three (flat + most)) (part_low : rat (399999 // 1000000) ≤ part) (part_high : part ≤ 𝟙)
+    (low_is : Rounds low (part * three)) (l_low : low ≤ l) (len0 : 𝟘 ≤ len) (len_is : len * len ≡ s0 * s0 + s1 * s1) where
+  abbrev sum : ℝ
+  sum = s0 + s1 + most
+
+  half_sum : len ≤ sum * half + dust
+  half_sum = r_stable _ _ λ no.
+      let b = r_total _ _ no in
+      let room = (claim (𝟘 ≤ most - s0 + s1) ((RS.lin (m0 & s1_in) (reify RS.atom) unfold RS.follows in tt))) ✕ (claim (𝟘 ≤ most + s0 - s1) ((RS.lin (m1 & s0_in) (reify RS.atom) unfold RS.follows in tt))) in
+      (RS.lin (b & s0_in & s1_in & m0 & b ✕ len0 & b ✕ (claim (𝟘 ≤ sum) ((RS.lin (s0_in & s1_in & m0) (reify RS.atom) unfold RS.follows in tt))) & RS.of_≡ len_is & room & (claim (𝟘 ≤ most - s0) ((RS.lin (m0) (reify RS.atom) unfold RS.follows in tt))) ✕ s0_in & (claim (𝟘 ≤ most - s1) ((RS.lin (m1) (reify RS.atom) unfold RS.follows in tt))) ✕ s1_in) (reify RS.atom) unfold RS.follows in tt)
+
+  sum_low : sum ≤ l * rat (25001 // 10000) + (rat (nat 16)) * dust
+  sum_low =
+      let (a, _) = flat_is (s0 + s1) ((RS.lin (s0_in & s1_in) (reify RS.atom) unfold RS.follows in tt), (RS.lin (s0_in & s1_in) (reify RS.atom) unfold RS.follows in tt)) in
+      let flat0 : (s0 + s1) * (𝟙 - ulp) - dust ≤ flat = (RS.lin (a) (reify RS.atom) unfold RS.follows in tt) in
+      let (_, a1) = flat_is (s0 + s1) ((RS.lin (s0_in & s1_in) (reify RS.atom) unfold RS.follows in tt), (RS.lin (s0_in & s1_in) (reify RS.atom) unfold RS.follows in tt)) in
+      let size : ℝ = sum + (rat (nat 2)) * dust in
+      let (b, b1) = three_is (sum * (𝟙 + ulp) + dust) ((RS.lin (flat0 & s0_in & s1_in & m0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (a1 & s0_in & s1_in & m0) (reify RS.atom) unfold RS.follows in tt)) in
+      let three_low : sum * (𝟙 - rat (3 // (2 ^ 53))) - (rat (nat 3)) * dust ≤ three = (RS.lin (flat0 & b & s0_in & s1_in & m0) (reify RS.atom) unfold RS.follows in tt) in
+      let three_high : three ≤ sum * (rat (nat 2)) + (rat (nat 4)) * dust = (RS.lin (a1 & b1 & s0_in & s1_in & m0) (reify RS.atom) unfold RS.follows in tt) in
+      let part0 : 𝟘 ≤ part = (RS.lin (part_low) (reify RS.atom) unfold RS.follows in tt) in
+      let c = part0 ✕ (claim (𝟘 ≤ three - (sum * (𝟙 - rat (3 // (2 ^ 53))) - (rat (nat 3)) * dust)) ((RS.lin (three_low) (reify RS.atom) unfold RS.follows in tt))) in
+      let c1 = part0 ✕ (claim (𝟘 ≤ sum * (rat (nat 2)) + (rat (nat 4)) * dust - three) ((RS.lin (three_high) (reify RS.atom) unfold RS.follows in tt))) in
+      let sum0 : 𝟘 ≤ sum = (RS.lin (s0_in & s1_in & m0) (reify RS.atom) unfold RS.follows in tt) in
+      let ps = part_low ✕ sum0 in
+      let ps1 = part_high ✕ sum0 in
+      let (d, _) = low_is (sum * (rat (nat 2)) + (rat (nat 4)) * dust) ((RS.lin (c & ps & sum0 & part_high) (reify RS.atom) unfold RS.follows in tt), (RS.lin (c1 & ps1 & sum0 & part_high) (reify RS.atom) unfold RS.follows in tt)) in
+      (RS.lin (c & ps & d & l_low & sum0 & part_high) (reify RS.atom) unfold RS.follows in tt)
+
+  pub length_exact : len ≤ l * rat (12501 // 10000) + (rat (nat 16)) * dust
+  length_exact = (RS.lin (half_sum & sum_low & s0_in & s1_in & m0) (reify RS.atom) unfold RS.follows in tt)
+
+  pub first_side : s0 ≤ l * rat (12501 // 10000) + (rat (nat 16)) * dust
+  first_side = (RS.lin (sum_low & m0 & s0_in & s1_in) (reify RS.atom) unfold RS.follows in tt)
+
+  pub second_side : s1 ≤ l * rat (12501 // 10000) + (rat (nat 16)) * dust
+  second_side = (RS.lin (sum_low & m1 & s0_in & s1_in) (reify RS.atom) unfold RS.follows in tt)
+
+  pub length_low : 𝟘 ≤ l + (rat (nat 16)) * dust
+  length_low = (RS.lin (sum_low & s0_in & s1_in & m0) (reify RS.atom) unfold RS.follows in tt)
+
+  pub span_low : s0 + s1 ≤ l * rat (16668 // 10000) + (rat (nat 16)) * dust
+  span_low = (RS.lin (sum_low & m0 & m1 & s0_in & s1_in) (reify RS.atom) unfold RS.follows in tt)
+
+-- ---- The momentum through the area, and the velocity: x, y, q1, v1 are the f64 numbers of m a0, n a1, their sum, and the velocity
+mod _ (m n a0 a1 j x y q1 v1 : ℝ) (j0 : 𝟘 ≤ j) (j1 : j ≤ (rat (nat 16))) (room : (m * m + n * n) * j ≤ (rat (nat 2048)))
+    (m_in : Inside m (rat (nat 64))) (n_in : Inside n (rat (nat 64)))
+    (x_is : Rounds x (m * a0)) (y_is : Rounds y (n * a1)) (q_is : Rounds q1 (x + y)) (v_is : Rounds v1 (q1 * j)) where
+  abbrev sm : ℝ
+  sm = Real.abs m
+
+  abbrev sn : ℝ
+  sn = Real.abs n
+
+  abbrev s0 : ℝ
+  s0 = Real.abs a0
+
+  abbrev s1 : ℝ
+  s1 = Real.abs a1
+
+  own : (z : ℝ) → Inside z (Real.abs z)
+  own z = inside z _ (RS.lin (tt) (reify RS.atom) unfold RS.follows in tt)
+
+  -- The size of a momentum times 1 / r is at most 256
+  fast : (z other : ℝ) → (z * z + other * other) * j ≤ (rat (nat 2048)) → Real.abs z * j ≤ (rat (nat 256))
+  fast z other h = r_stable _ _ λ no.
+      let b = r_total _ _ no in
+      let zj : 𝟘 ≤ Real.abs z * j = (RS.lin (abs_nonneg z ✕ j0) (reify RS.atom) unfold RS.follows in tt) in
+      let part : z * z * j ≤ (rat (nat 2048)) = (RS.lin (h & RS.square other ✕ j0) (reify RS.atom) unfold RS.follows in tt) in
+      (RS.lin (b ✕ zj & b & part ✕ j0 & j1 & RS.multiple (j * j) (RS.of_≡ (abs-square z))) (reify RS.atom) unfold RS.follows in tt)
+
+  mj : sm * j ≤ (rat (nat 256))
+  mj = fast m n room
+
+  nj : sn * j ≤ (rat (nat 256))
+  nj = fast n m (RS.lin (room) (reify RS.atom) unfold RS.follows in tt)
+
+  sm1 : sm ≤ (rat (nat 64))
+  sm1 = small m _ m_in
+
+  sn1 : sn ≤ (rat (nat 64))
+  sn1 = small n _ n_in
+
+  a_part : 𝟘 ≤ sm * s0
+  a_part = (RS.lin (abs_nonneg m ✕ abs_nonneg a0) (reify RS.atom) unfold RS.follows in tt)
+
+  b_part : 𝟘 ≤ sn * s1
+  b_part = (RS.lin (abs_nonneg n ✕ abs_nonneg a1) (reify RS.atom) unfold RS.follows in tt)
+
+  q_size : Inside (m * a0 + n * a1) (sm * s0 + sn * s1)
+  q_size =
+      let (a, b) = times _ _ _ _ (own m) (own a0) in
+      let (c, d) = times _ _ _ _ (own n) (own a1) in
+      ((RS.lin (a & c) (reify RS.atom) unfold RS.follows in tt), (RS.lin (b & d) (reify RS.atom) unfold RS.follows in tt))
+
+  q_near : Inside (q1 - (m * a0 + n * a1)) ((sm * s0 + sn * s1) * rat (17 // (2 ^ 56)) + (rat (nat 4)) * dust)
+  q_near =
+      let (a0', a1') = x_is _ (times _ _ _ _ (own m) (own a0)) in
+      let (b0, b1) = y_is _ (times _ _ _ _ (own n) (own a1)) in
+      let (c0, c1) = q_is ((sm * s0 + sn * s1) * (𝟙 + ulp) + (rat (nat 2)) * dust) ((RS.lin (a0' & b0 & q_size.0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (a1' & b1 & q_size.1) (reify RS.atom) unfold RS.follows in tt)) in
+      ((RS.lin (a0' & b0 & c0 & a_part & b_part) (reify RS.atom) unfold RS.follows in tt), (RS.lin (a1' & b1 & c1 & a_part & b_part) (reify RS.atom) unfold RS.follows in tt))
+
+  flow_top : (sm * s0 + sn * s1) * j ≤ (rat (nat 256)) * (s0 + s1)
+  flow_top = (RS.lin (mj ✕ abs_nonneg a0 & nj ✕ abs_nonneg a1) (reify RS.atom) unfold RS.follows in tt)
+
+  flow_low : 𝟘 ≤ (sm * s0 + sn * s1) * j
+  flow_low = (RS.lin (a_part ✕ j0 & b_part ✕ j0) (reify RS.atom) unfold RS.follows in tt)
+
+  pub vel_size : Inside ((m * a0 + n * a1) * j) ((rat (nat 256)) * (s0 + s1))
+  vel_size = ((RS.lin (q_size.0 ✕ j0 & flow_top) (reify RS.atom) unfold RS.follows in tt), (RS.lin (q_size.1 ✕ j0 & flow_top) (reify RS.atom) unfold RS.follows in tt))
+
+  pub momentum_near : Inside (q1 - (m * a0 + n * a1)) (rat (1 // (2 ^ 45)) * (s0 + s1) + (rat (nat 4)) * dust)
+  momentum_near =
+      let a : (sm * s0 + sn * s1) ≤ (rat (nat 64)) * (s0 + s1) = (RS.lin (sm1 ✕ abs_nonneg a0 & sn1 ✕ abs_nonneg a1) (reify RS.atom) unfold RS.follows in tt) in
+      ((RS.lin (q_near.0 & a & abs_nonneg a0 & abs_nonneg a1) (reify RS.atom) unfold RS.follows in tt), (RS.lin (q_near.1 & a & abs_nonneg a0 & abs_nonneg a1) (reify RS.atom) unfold RS.follows in tt))
+
+  pub vel_near : Inside (v1 - (m * a0 + n * a1) * j) (rat (1 // (2 ^ 43)) * (s0 + s1) + rat (1 // (2 ^ 1060)))
+  vel_near =
+      let part : Inside ((q1 - (m * a0 + n * a1)) * j) ((s0 + s1) * rat (544 // (2 ^ 53)) + (rat (nat 64)) * dust) =
+            ((RS.lin (q_near.0 ✕ j0 & flow_top & j1) (reify RS.atom) unfold RS.follows in tt), (RS.lin (q_near.1 ✕ j0 & flow_top & j1) (reify RS.atom) unfold RS.follows in tt)) in
+      let sizes = abs_nonneg a0 & abs_nonneg a1 in
+      let (a, b) = v_is ((rat (nat 257)) * (s0 + s1) + (rat (nat 64)) * dust) ((RS.lin (part.0 & vel_size.0 & sizes) (reify RS.atom) unfold RS.follows in tt), (RS.lin (part.1 & vel_size.1 & sizes) (reify RS.atom) unfold RS.follows in tt)) in
+      ((RS.lin (part.0 & a & sizes) (reify RS.atom) unfold RS.follows in tt), (RS.lin (part.1 & b & sizes) (reify RS.atom) unfold RS.follows in tt))
+
+-- ---- The wave speed w = |v1| + c l in f64, and the fluxes. v is the exact velocity, big and len the exact sound speed and length.
+mod _ (v v1 c l o w big len span : ℝ) (span0 : 𝟘 ≤ span) (v_near : Inside (v1 - v) (rat (1 // (2 ^ 43)) * span + rat (1 // (2 ^ 1060))))
+    (c_low : rat (1 // (2 ^ 8)) ≤ c) (c_high : c ≤ (rat (nat 8192))) (l0 : 𝟘 ≤ l) (big0 : 𝟘 ≤ big) (big_in : big ≤ c * (𝟙 + rat (1 // (2 ^ 10))))
+    (len0 : 𝟘 ≤ len) (len_in : len ≤ l * rat (12501 // 10000) + (rat (nat 16)) * dust) (span_in : span ≤ l * rat (16668 // 10000) + (rat (nat 16)) * dust)
+    (o_is : Rounds o (c * l)) (w_is : Rounds w (Real.abs v1 + o)) where
+  abbrev t : ℝ
+  t = Real.abs v1
+
+  cl : 𝟘 ≤ c * l
+  cl = (RS.lin ((claim (𝟘 ≤ c) ((RS.lin (c_low) (reify RS.atom) unfold RS.follows in tt))) ✕ l0) (reify RS.atom) unfold RS.follows in tt)
+
+  l_top : l ≤ (rat (nat 256)) * (c * l)
+  l_top = (RS.lin (c_low ✕ l0) (reify RS.atom) unfold RS.follows in tt)
+
+  loud : (o ≤ c * l * (𝟙 + ulp) + dust) × (c * l * (𝟙 - ulp) - dust ≤ o)
+  loud = let (a, b) = o_is (c * l) ((RS.lin (cl) (reify RS.atom) unfold RS.follows in tt), (RS.lin (cl) (reify RS.atom) unfold RS.follows in tt)) in ((RS.lin (b) (reify RS.atom) unfold RS.follows in tt), (RS.lin (a) (reify RS.atom) unfold RS.follows in tt))
+
+  pub core : t + c * l * rat (99 // 100) + tiny * rat (1 // 2) ≤ above w
+  core =
+      let (a, _) = w_is (t + c * l * (𝟙 + ulp) + dust) ((RS.lin (abs_nonneg v1 & loud.1 & cl) (reify RS.atom) unfold RS.follows in tt), (RS.lin (loud.0) (reify RS.atom) unfold RS.follows in tt)) in
+      (RS.lin (a & loud.1 & cl & abs_nonneg v1) (reify RS.atom) unfold RS.follows in tt)
+
+  v_top : Real.abs v ≤ t + rat (1 // (2 ^ 43)) * span + rat (1 // (2 ^ 1060))
+  v_top =
+      let (a, b) = inside v1 t (RS.lin (tt) (reify RS.atom) unfold RS.follows in tt) in
+      small v _ ((RS.lin (a & v_near.1) (reify RS.atom) unfold RS.follows in tt), (RS.lin (b & v_near.0) (reify RS.atom) unfold RS.follows in tt))
+
+  v_core : Real.abs v ≤ t + c * l * rat (1 // (2 ^ 30)) + rat (1 // (2 ^ 1050))
+  v_core = (RS.lin (v_top & span_in & l_top & cl) (reify RS.atom) unfold RS.follows in tt)
+
+  pub slow_core : Real.abs v + rat (3 // 4) * big * len ≤ above w
+  slow_core =
+      let a = big_in ✕ len0 in
+      let b = len_in ✕ (claim (𝟘 ≤ c) ((RS.lin (c_low) (reify RS.atom) unfold RS.follows in tt))) in
+      (RS.lin (a & b & v_core & core & cl & c_high) (reify RS.atom) unfold RS.follows in tt)
+
+  v_own : Inside v (Real.abs v)
+  v_own = inside v _ (RS.lin (tt) (reify RS.atom) unfold RS.follows in tt)
+
+  -- Density
+  pub density_below : (r : ℝ) → 𝟘 ≤ r → r ≤ (rat (nat 16)) → Inside (r * v) ((rat (nat 17)) * above w)
+  density_below r r0 r1 =
+      let a : r * Real.abs v ≤ (rat (nat 16)) * Real.abs v = (RS.lin (r1 ✕ abs_nonneg v) (reify RS.atom) unfold RS.follows in tt) in
+      let (b0, b1) = v_own in
+      ((RS.lin (b0 ✕ r0 & a & v_core & core & cl & abs_nonneg v1) (reify RS.atom) unfold RS.follows in tt), (RS.lin (b1 ✕ r0 & a & v_core & core & cl & abs_nonneg v1) (reify RS.atom) unfold RS.follows in tt))
+
+  above_low : tiny * rat (1 // 2) ≤ above w
+  above_low = (RS.lin (core & cl & abs_nonneg v1) (reify RS.atom) unfold RS.follows in tt)
+
+  pub density_close : (q1 q : ℝ) → Inside (q1 - q) (rat (1 // (2 ^ 45)) * span + (rat (nat 4)) * dust)
+      → Inside (q1 - q) (rat (1 // (2 ^ 45)) * span + rat (1 // (2 ^ 52)) * ((rat (nat 17)) * above w))
+  density_close q1 q (a, b) = ((RS.lin (a & above_low) (reify RS.atom) unfold RS.follows in tt), (RS.lin (b & above_low) (reify RS.atom) unfold RS.follows in tt))
+
+  -- Momentum: p is the exact pressure, p1 the f64 one; a1, b1, f1 are the f64 numbers of m v1, p1 a and their sum
+  mod _ (p p1 : ℝ) (p0 : 𝟘 ≤ p) (p_in : p ≤ (rat (nat 500)) * c) (p_near : Inside (p1 - p) (rat (1 // (2 ^ 36)))) where
+    mod _ (m a : ℝ) (m_in : Inside m (rat (nat 64))) (side : Real.abs a ≤ span) (side_in : Real.abs a ≤ l * rat (12501 // 10000) + (rat (nat 16)) * dust) where
+      press_top : p * Real.abs a ≤ (rat (nat 626)) * (c * l) + rat (1 // (2 ^ 1000))
+      press_top = (RS.lin (p_in ✕ abs_nonneg a & side_in ✕ (claim (𝟘 ≤ c) ((RS.lin (c_low) (reify RS.atom) unfold RS.follows in tt))) & cl & c_high) (reify RS.atom) unfold RS.follows in tt)
+
+      a_own : Inside a (Real.abs a)
+      a_own = inside a _ (RS.lin (tt) (reify RS.atom) unfold RS.follows in tt)
+
+      push : Inside (m * v) ((rat (nat 64)) * Real.abs v)
+      push = times _ _ _ _ m_in v_own
+
+      wall : Inside (p * a) (p * Real.abs a)
+      wall = ((RS.lin (a_own.0 ✕ p0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (a_own.1 ✕ p0) (reify RS.atom) unfold RS.follows in tt))
+
+      pub mom_below : Inside (m * v + p * a) ((rat (nat 720)) * above w)
+      mom_below = ((RS.lin (push.0 & wall.0 & press_top & v_core & core & cl & abs_nonneg v1) (reify RS.atom) unfold RS.follows in tt), (RS.lin (push.1 & wall.1 & press_top & v_core & core & cl & abs_nonneg v1) (reify RS.atom) unfold RS.follows in tt))
+
+      pub mom_close : (x1 y1 f1 : ℝ) → Rounds x1 (m * v1) → Rounds y1 (p1 * a) → Rounds f1 (x1 + y1)
+          → Inside (f1 - (m * v + p * a)) (rat (1 // (2 ^ 35)) * span + rat (1 // (2 ^ 52)) * ((rat (nat 720)) * above w))
+      mom_close x1 y1 f1 x_is y_is f_is =
+          let (a0, a1) = times _ _ _ _ m_in (inside v1 t (RS.lin (tt) (reify RS.atom) unfold RS.follows in tt)) in
+          let (b0, b1) = times _ _ _ _ p_near a_own in
+          let (c0, c1) = times _ _ _ _ m_in v_near in
+          let press1 : Inside (p1 * a) ((rat (nat 626)) * (c * l) + rat (1 // (2 ^ 1000)) + rat (1 // (2 ^ 36)) * span) =
+                ((RS.lin (b0 & wall.0 & press_top & side) (reify RS.atom) unfold RS.follows in tt), (RS.lin (b1 & wall.1 & press_top & side) (reify RS.atom) unfold RS.follows in tt)) in
+          let (x0, x2) = x_is _ (a0, a1) in
+          let (y0, y2) = y_is _ press1 in
+          let total : ℝ = ((rat (nat 64)) * t + (rat (nat 626)) * (c * l) + rat (1 // (2 ^ 1000)) + rat (1 // (2 ^ 36)) * span) * (𝟙 + ulp) + (rat (nat 2)) * dust in
+          let (f0, f2) = f_is total ((RS.lin (x0 & y0 & a0 & press1.0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (x2 & y2 & a1 & press1.1) (reify RS.atom) unfold RS.follows in tt)) in
+          ( (RS.lin (x0 & y0 & f0 & b0 & c0 & side & span0 & core & cl & abs_nonneg v1) (reify RS.atom) unfold RS.follows in tt), (RS.lin (x2 & y2 & f2 & b1 & c1 & side & span0 & core & cl & abs_nonneg v1) (reify RS.atom) unfold RS.follows in tt) )
+
+    -- Energy: s1 and f1 are the f64 numbers of e + p1 and of the flux
+    mod _ (e : ℝ) (e0 : 𝟘 ≤ e) (e1 : e ≤ (rat (nat 1024))) (p_high : p ≤ (rat (nat 15360))) where
+      sum_in : Inside (e + p) (rat (nat 16384))
+      sum_in = ((RS.lin (e0 & p0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (e1 & p_high) (reify RS.atom) unfold RS.follows in tt))
+
+      pub en_below : Inside ((e + p) * v) ((rat (nat 17409)) * above w)
+      en_below =
+          let (a, b) = times _ _ _ _ sum_in v_own in
+          ((RS.lin (a & v_core & core & cl & abs_nonneg v1) (reify RS.atom) unfold RS.follows in tt), (RS.lin (b & v_core & core & cl & abs_nonneg v1) (reify RS.atom) unfold RS.follows in tt))
+
+      pub en_close : (v_size : Inside v ((rat (nat 256)) * span)) (s1 f1 : ℝ) → Rounds s1 (e + p1) → Rounds f1 (s1 * v1)
+          → Inside (f1 - (e + p) * v) (rat (1 // (2 ^ 26)) * span + rat (1 // (2 ^ 52)) * ((rat (nat 17409)) * above w))
+      en_close v_size s1 f1 s_is f_is =
+          let (a, b) = s_is (rat (nat 16385)) ((RS.lin (p_near.0 & sum_in.0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (p_near.1 & sum_in.1) (reify RS.atom) unfold RS.follows in tt)) in
+          let near : Inside (s1 - (e + p)) (rat (3 // (2 ^ 37))) = ((RS.lin (a & p_near.0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (b & p_near.1) (reify RS.atom) unfold RS.follows in tt)) in
+          let whole : Inside s1 (rat (nat 16385)) = ((RS.lin (near.0 & sum_in.0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (near.1 & sum_in.1) (reify RS.atom) unfold RS.follows in tt)) in
+          let t_top : t ≤ (rat (nat 257)) * span + rat (1 // (2 ^ 1060)) =
+                small v1 _ ((RS.lin (v_near.0 & v_size.0 & span0) (reify RS.atom) unfold RS.follows in tt), (RS.lin (v_near.1 & v_size.1 & span0) (reify RS.atom) unfold RS.follows in tt)) in
+          let (c0, c1) = times _ _ _ _ near (inside v1 t (RS.lin (tt) (reify RS.atom) unfold RS.follows in tt)) in
+          let (d0, d1) = times _ _ _ _ sum_in v_near in
+          let (g0, g1) = times _ _ _ _ whole (inside v1 t (RS.lin (tt) (reify RS.atom) unfold RS.follows in tt)) in
+          let (f0, f2) = f_is _ (g0, g1) in
+          ( (RS.lin (c0 & d0 & f0 & t_top & span0 & core & cl & abs_nonneg v1) (reify RS.atom) unfold RS.follows in tt), (RS.lin (c1 & d1 & f2 & t_top & span0 & core & cl & abs_nonneg v1) (reify RS.atom) unfold RS.follows in tt) )

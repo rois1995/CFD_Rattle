@@ -1,0 +1,14 @@
+from RattleGenerated.Prelude use ThisTarget, ⊤
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌≤◌
+use Rattle.blocks_near_plane.crate.given {𝓁} as given
+from Rattle.blocks_near_plane.specs use CellsLand, shape_of
+
+abbrev pub go : (generics : _) → given.go-given generics
+go generics = record {
+  loop-s = λ now.
+      1 ≤ now.s
+        → CellsLand (generics.F-NearFlux.goal now.it.now.flux)
+            (shape_of now.it.now.mesh.nx now.it.now.mesh.ny now.it.now.mesh.ring_x now.it.now.mesh.ring_y now.it.now.mesh.hx now.it.now.mesh.hy) now.next.old;
+  loop-i = λ now. ⊤;
+}
