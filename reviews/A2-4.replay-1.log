@@ -1,0 +1,117 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (38 files)
+CONTRACTS_AND_SPECS_OK=PASS (22 blocks)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/near_plane:blocks_near_plane (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/near_plane:blocks_near_plane (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/near_plane:blocks_near_plane (2 packages loaded, 215 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/near_plane:blocks_near_plane up-to-date:
+  bazel-bin/blocks/programs/near_plane/blocks_near_plane
+INFO: Elapsed time: 0.674s, Critical Path: 0.08s
+INFO: 1 process: 183 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/near_plane:blocks_near_plane]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=0s peak_combined_rss_kb=610108
+NEGATIVE_TEST[models/gas2:blocks_gas2.bad_limit]=PASS (rc=1, proof impl-NearModel-4-2-for-GasPlane-limit-returns, models/gas2/proofs/Lib.antt:295-296)
+error: computed as far as they go, the two types first differ where one has `1` (expected) and the other has `9007198354021067` (found)
+   --> blocks/models/gas2/proofs/Lib.antt:296:51
+found 1 error
+NEGATIVE_TEST[models/burgers2:blocks_burgers2.bad_goal]=PASS (rc=1, proof impl NearModel<1, 2> for Burgers2 {, models/burgers2/bad_goal/lib.rt:51-62)
+error: as printed, the two types first differ where one has `Burgers2-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_burgers2.types.Burgers2` (found)
+  --> blocks/models/burgers2/bad_goal/lib.rt:51:1
+found 1 error
+S1_DISK: free_4tb_start=69167435776 free_4tb_end=69167292416 free_ssd_start=57701535744 free_ssd_end=57701453824
+S1_STATUS[A2-4]=PASS
+BUILD_BAZEL_OK=PASS (38 files)
+CONTRACTS_AND_SPECS_OK=PASS (63 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/plane_run:blocks_plane_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/plane_run:blocks_plane_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/plane_run:blocks_plane_run (2 packages loaded, 217 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/plane_run:blocks_plane_run up-to-date:
+  bazel-bin/blocks/programs/plane_run/blocks_plane_run
+INFO: Elapsed time: 0.601s, Critical Path: 0.07s
+INFO: 1 process: 189 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/plane_run:blocks_plane_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=610868
+NEGATIVE_TEST[meshes/grid:blocks_grid.bad_owner]=PASS (rc=1, proof impl<O: Order> Mesh<2> for Grid<O> {, meshes/grid/bad_owner/lib.rt:119-235)
+error: `impl-Mesh-2-for-Grid-O-owner` has goals that its tactic doesn't prove
+   --> blocks/meshes/grid/bad_owner/lib.rt:171:5
+found 1 error
+NEGATIVE_TEST[meshes/grid:blocks_grid.bad_turn]=PASS (rc=1, proof impl<O: Order> Mesh<2> for Grid<O> {, meshes/grid/bad_turn/lib.rt:119-235)
+error: `impl-Mesh-2-for-Grid-O-area` has goals that its tactic doesn't prove
+   --> blocks/meshes/grid/bad_turn/lib.rt:199:5
+found 1 error
+NEGATIVE_TEST[rates:blocks_rates.bad_most]=PASS (rc=1, proof impl-Pace-D-G-for-CellRates-pace-loop-c-preserved, rates/proofs/Lib.antt:117-131)
+error: as printed, the two types first differ where one has `of_bits binary64 4607182418800017408` (expected), at the start, and the other has `known.cell_rate-rate.result` (found)
+   --> blocks/rates/proofs/Lib.antt:128:33
+found 1 error
+NEGATIVE_TEST[models/burgers2:blocks_burgers2.bad_test]=PASS (rc=1, proof impl-ModelCode-1-2-W-V-for-Burgers2-tests-returns, models/burgers2/proofs/Lib.antt:32-49)
+error: as printed, the two types differ only where one has `known.args.self.now.low` (expected), right after `le`, and the other has `(of_bits binary64 13875590451928498176)` (found)
+  --> blocks/models/burgers2/proofs/Lib.antt:46:47
+found 1 error
+S1_DISK: free_4tb_start=69167292416 free_4tb_end=69167271936 free_ssd_start=57701474304 free_ssd_end=57701351424
+S1_STATUS[A2-1]=PASS
+BUILD_BAZEL_OK=PASS (38 files)
+CONTRACTS_AND_SPECS_OK=PASS (30 blocks)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/plane_gas:blocks_plane_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/plane_gas:blocks_plane_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/plane_gas:blocks_plane_gas (2 packages loaded, 217 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/plane_gas:blocks_plane_gas up-to-date:
+  bazel-bin/blocks/programs/plane_gas/blocks_plane_gas
+INFO: Elapsed time: 0.645s, Critical Path: 0.07s
+INFO: 1 process: 189 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/plane_gas:blocks_plane_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=611816
+NEGATIVE_TEST[models/gas2:blocks_gas2.bad_order]=PASS (rc=1, proof impl-ModelCode-4-2-W-V-for-GasPlane-cells-returns, models/gas2/proofs/Lib.antt:267-294)
+error: as printed, the two types first differ where one has `known.plus-mom_n.result` (expected), right after `generics.V-Lanes.lane`, and the other has `known.plus-mom_m.result` (found)
+   --> blocks/models/gas2/proofs/Lib.antt:274:18
+found 1 error
+NEGATIVE_TEST[models/gas2:blocks_gas2.bad_low]=PASS (rc=1, proof impl-ModelCode-4-2-W-V-for-GasPlane-tests-returns, models/gas2/proofs/Lib.antt:121-136)
+error: as printed, the two types differ only where one has `4562146422526312448` (expected), right after `Between (of_bits binary64`, and the other has `0` (found)
+   --> blocks/models/gas2/proofs/Lib.antt:131:72
+found 1 error
+S1_DISK: free_4tb_start=69167271936 free_4tb_end=69167284224 free_ssd_start=57701367808 free_ssd_end=57701216256
+S1_STATUS[A2-2]=PASS
+BUILD_BAZEL_OK=PASS (38 files)
+CONTRACTS_AND_SPECS_OK=PASS (16 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/plane_walls:blocks_plane_walls (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/plane_walls:blocks_plane_walls (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/plane_walls:blocks_plane_walls (2 packages loaded, 217 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/plane_walls:blocks_plane_walls up-to-date:
+  bazel-bin/blocks/programs/plane_walls/blocks_plane_walls
+INFO: Elapsed time: 0.645s, Critical Path: 0.07s
+INFO: 1 process: 189 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/plane_walls:blocks_plane_walls]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=636988
+NEGATIVE_TEST[boundaries/wall:blocks_wall.bad_turn]=PASS (rc=1, proof impl Boundary<4, 2> for Wall {, boundaries/wall/bad_turn/lib.rt:18-27)
+error: `impl-Boundary-4-2-for-Wall-outside` has goals that its tactic doesn't prove
+  --> blocks/boundaries/wall/bad_turn/lib.rt:23:5
+found 1 error
+S1_DISK: free_4tb_start=69167284224 free_4tb_end=69167247360 free_ssd_start=57701232640 free_ssd_end=57701122048
+S1_STATUS[A2-3]=PASS
