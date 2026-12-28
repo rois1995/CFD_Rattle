@@ -1,0 +1,266 @@
+# A2-2: texts, program and negative tests. Read by scripts/blocks_check.sh.
+
+@@ models/gas2/specs/Exact/Plane.antt | Gas2
+abbrev pub Gas2 : State → Type 0
+Gas2 u = Open (u 0) (u 1) (u 2) (u 3)
+
+@@ models/gas2/specs/Exact/Plane.antt | Gas2Cone
+abbrev pub Gas2Cone : ℝ → State → Type 0
+Gas2Cone s x = GasCone s (x 0) (x 1) (x 2) (x 3)
+
+@@ models/gas2/specs/Exact/Plane.antt | over2
+abbrev pub over2 : (u : State) → Gas2 u → ℝ
+over2 u h = inv (u 0) (inr h.0)
+
+@@ models/gas2/specs/Exact/Plane.antt | flux2
+unfoldable pub flux2 : (g : ℝ) → FluxOf Gas2
+flux2 g a u h zero = u 1 * a 0 + u 2 * a 1
+flux2 g a u h (suc zero) = u 1 * normal (over2 u h) (u 1) (u 2) (a 0) (a 1) + pressure g (over2 u h) (u 1) (u 2) (u 3) * a 0
+flux2 g a u h (suc (suc zero)) = u 2 * normal (over2 u h) (u 1) (u 2) (a 0) (a 1) + pressure g (over2 u h) (u 1) (u 2) (u 3) * a 1
+flux2 g a u h (suc (suc (suc zero))) = (u 3 + pressure g (over2 u h) (u 1) (u 2) (u 3)) * normal (over2 u h) (u 1) (u 2) (a 0) (a 1)
+flux2 g a u h (suc (suc (suc (suc _)))) = 𝟘
+
+@@ models/gas2/specs/Exact/Plane.antt | length2
+abbrev pub length2 : State → ℝ
+length2 a = sqrt (a 0 * a 0 + a 1 * a 1)
+
+@@ models/gas2/specs/Exact/Plane.antt | wave2
+abbrev pub wave2 : (g : ℝ) → (a u : State) → Gas2 u → ℝ
+wave2 g a u h =
+    Real.abs (normal (over2 u h) (u 1) (u 2) (a 0) (a 1)) + sqrt (g * pressure g (over2 u h) (u 1) (u 2) (u 3) * over2 u h) * length2 a
+
+@@ models/gas2/specs/Exact/Plane.antt | gas2_safe
+pub gas2_safe : Safe Gas2 Gas2Cone
+
+@@ models/gas2/specs/Exact/Plane.antt | gas2_model
+pub gas2_model : (g : ℝ) → ModelContract Gas2 Gas2Cone (flux2 g)
+
+@@ models/gas2/specs/Exact/Plane.antt | gas2_waves
+pub gas2_waves : (g : ℝ) → 𝟘 < g - 𝟙 → WaveContract Gas2 Gas2Cone (flux2 g) (wave2 g) half
+
+@@ models/gas2/specs/Lib.antt | PlaneBox
+abbrev pub PlaneBox : (r m n e : Float) → Type 0
+PlaneBox r m n e =
+    (IsFinite r × (Real.◌≤◌ (Real.rat (1 // 16)) (real r)) × (Real.◌≤◌ (real r) (Real.rat (nat 16))))
+      × Size 64 m × Size 64 n
+      × (IsFinite e × (Real.◌≤◌ Real.𝟘 (real e)) × (Real.◌≤◌ (real e) (Real.rat (nat 1024))))
+
+@@ models/gas2/specs/Lib.antt | kinetic2
+abbrev pub kinetic2 : (r m n : Float) → Float
+kinetic2 r m n = div_ieee (add_ieee (mul_ieee m m) (mul_ieee n n)) (mul_ieee two_f r)
+
+@@ models/gas2/specs/Lib.antt | press2
+abbrev pub press2 : (gamma r m n e : Float) → Float
+press2 gamma r m n e = mul_ieee (sub_ieee gamma one_f) (sub_ieee e (kinetic2 r m n))
+
+@@ models/gas2/specs/Lib.antt | PlaneState
+abbrev pub PlaneState : (gamma r m n e : Float) → Type 0
+PlaneState gamma r m n e =
+    PlaneBox r m n e
+      × (IsFinite (press2 gamma r m n e) × (Real.◌≤◌ (Real.rat (1 // 1024)) (real (press2 gamma r m n e)))
+        × (Real.◌≤◌ (real (press2 gamma r m n e)) (Real.rat (nat (2 ^ 16)))))
+
+@@ models/gas2/specs/Lib.antt | plane_good
+abbrev pub plane_good : (gamma : Float) (u : List Float) → Type 0
+plane_good gamma u = GammaDomain gamma × PlaneState gamma (at u 0) (at u 1) (at u 2) (at u 3)
+
+@@ models/gas2/specs/Lib.antt | through2
+abbrev pub through2 : (a u : List Float) → Float
+through2 a u = add_ieee (mul_ieee (at u 1) (at a 0)) (mul_ieee (at u 2) (at a 1))
+
+@@ models/gas2/specs/Lib.antt | speed2
+abbrev pub speed2 : (a u : List Float) → Float
+speed2 a u = div_ieee (through2 a u) (at u 0)
+
+@@ models/gas2/specs/Lib.antt | press_of
+abbrev pub press_of : (gamma : Float) (u : List Float) → Float
+press_of gamma u = press2 gamma (at u 0) (at u 1) (at u 2) (at u 3)
+
+@@ models/gas2/specs/Lib.antt | sound2
+abbrev pub sound2 : (gamma : Float) (u : List Float) → Float
+sound2 gamma u = root_ieee (div_ieee (mul_ieee gamma (press_of gamma u)) (at u 0))
+
+@@ models/gas2/specs/Lib.antt | diagonal_of
+abbrev pub diagonal_of : (a : List Float) → Float
+diagonal_of a = root_ieee (add_ieee (mul_ieee (at a 0) (at a 0)) (mul_ieee (at a 1) (at a 1)))
+
+@@ models/gas2/specs/Lib.antt | floor_of
+abbrev pub floor_of : (a : List Float) → Float
+floor_of a =
+    mul_ieee (Bits.of_bits binary64 4600877379321698714)
+      (add_ieee (add_ieee (abs_ieee (at a 0)) (abs_ieee (at a 1))) (larger_ieee (abs_ieee (at a 0)) (abs_ieee (at a 1))))
+
+@@ models/gas2/specs/Lib.antt | length_of
+abbrev pub length_of : (a : List Float) → Float
+length_of a = larger_ieee (diagonal_of a) (floor_of a)
+
+@@ models/gas2/specs/Lib.antt | plane_flux
+unfoldable pub plane_flux : (gamma : Float) (a u : List Float) → ℕ → Float
+plane_flux gamma a u zero = through2 a u
+plane_flux gamma a u (suc zero) = add_ieee (mul_ieee (at u 1) (speed2 a u)) (mul_ieee (press_of gamma u) (at a 0))
+plane_flux gamma a u (suc (suc zero)) = add_ieee (mul_ieee (at u 2) (speed2 a u)) (mul_ieee (press_of gamma u) (at a 1))
+plane_flux gamma a u (suc (suc (suc _))) = mul_ieee (add_ieee (at u 3) (press_of gamma u)) (speed2 a u)
+
+@@ models/gas2/specs/Lib.antt | plane_wave
+abbrev pub plane_wave : (gamma : Float) (a u : List Float) → Float
+plane_wave gamma a u = add_ieee (abs_ieee (speed2 a u)) (mul_ieee (sound2 gamma u) (length_of a))
+
+@@ models/gas2/src/lib.rt | pub struct GasPlane
+pub struct GasPlane {
+    pub gamma: f64,
+}
+
+@@ models/gas2/src/lib.rt | pub fn pressure
+pub fn pressure<const W: usize, V: Roots<W>>(gamma: f64, r: V, m: V, n: V, e: V) -> V
+    requires {
+        (k : specs.ℕ) → k < W
+          → specs.GammaDomain gamma × specs.PlaneBox (V-Lanes.lane r k) (V-Lanes.lane m k) (V-Lanes.lane n k) (V-Lanes.lane e k)
+    }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → V-Lanes.lane result k ≡ specs.press2 gamma (V-Lanes.lane r k) (V-Lanes.lane m k) (V-Lanes.lane n k) (V-Lanes.lane e k)
+    }
+{
+    let square = m.times(m);
+    let other = n.times(n);
+    let both = square.plus(other);
+    let twice = V::all(2.0).times(r);
+    let part = both.over(twice);
+    let inner = e.minus(part);
+    let factor = V::all(gamma).minus(V::all(1.0));
+    factor.times(inner)
+}
+
+@@ models/gas2/src/lib.rt | impl Model<4, 2> for GasPlane
+impl Model<4, 2> for GasPlane {
+    ghost valid = { λ it. specs.GammaDomain it.gamma };
+    ghost safe = { λ _ u. specs.Gas2 u };
+    ghost cone = { λ _ r x. specs.Gas2Cone r x };
+    ghost flux = { λ it a u h k. specs.flux2 (specs.real it.gamma) a u h k };
+    ghost wave = { λ it a u h. specs.wave2 (specs.real it.gamma) a u h };
+    ghost central = { λ _. specs.half };
+    ghost good = { λ it u. specs.plane_good it.gamma u };
+    ghost flux_ieee = { λ it a u k. specs.plane_flux it.gamma a u k };
+    ghost wave_ieee = { λ it a u. specs.plane_wave it.gamma a u };
+}
+
+@@ models/gas2/src/lib.rt | impl<const W: usize, V: Roots<W>> ModelCode<4, 2, W, V> for GasPlane
+impl<const W: usize, V: Roots<W>> ModelCode<4, 2, W, V> for GasPlane {
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; 4]) -> bool {
+        if 1.0 < self.gamma && self.gamma <= 16.0 && u[0].within(0.0625, 16.0) && u[1].within(-64.0, 64.0) && u[2].within(-64.0, 64.0) && u[3].within(0.0, 1024.0) {
+            let p = pressure::<W, V>(self.gamma, u[0], u[1], u[2], u[3]);
+            p.within(0.0009765625, 65536.0)
+        } else {
+            false
+        }
+    }
+
+    #[inline]
+    #[total]
+    fn cells(&self, a: &[V; 2], u: &[V; 4]) -> Moved<4, V> {
+        let ax = a[0];
+        let ay = a[1];
+        let r = u[0];
+        let m = u[1];
+        let n = u[2];
+        let e = u[3];
+        let mx = m.times(ax);
+        let ny = n.times(ay);
+        let through = mx.plus(ny);
+        let vel = through.over(r);
+        let p = pressure::<W, V>(self.gamma, r, m, n, e);
+        let push_m = m.times(vel);
+        let wall_m = p.times(ax);
+        let mom_m = push_m.plus(wall_m);
+        let push_n = n.times(vel);
+        let wall_n = p.times(ay);
+        let mom_n = push_n.plus(wall_n);
+        let sum = e.plus(p);
+        let en = sum.times(vel);
+        let heat = V::all(self.gamma).times(p);
+        let ratio = heat.over(r);
+        let sound = ratio.root();
+        let xx = ax.times(ax);
+        let yy = ay.times(ay);
+        let square = xx.plus(yy);
+        let diagonal = square.root();
+        let sx = ax.size();
+        let sy = ay.size();
+        let flat = sx.plus(sy);
+        let most = sx.larger(sy);
+        let three = flat.plus(most);
+        let floor = V::all(0.4).times(three);
+        let length = diagonal.larger(floor);
+        let loud = sound.times(length);
+        let size = vel.size();
+        let speed = size.plus(loud);
+        Moved { flux: [through, mom_m, mom_n, en], speed }
+    }
+}
+
+@@ programs/plane_gas/src/main.rt | fn wave<
+fn wave<const W: usize, V: Roots<W>>() -> bool {
+    let scheme = Scheme {
+        flux: Rusanov { model: GasPlane { gamma: 1.4 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.2, end: 0.12 };
+    reaches::<4, 2, W, V, Rusanov<GasPlane>, Constant<Outflow>, Grid<ByFace>, SspRk3, Cfl<CellRates>>(
+        &March { scheme, method: SspRk3 {}, clock }, &mut gas_first(), 31, 0.12, &gas_last(),
+    )
+}
+
+@@ programs/plane_gas/src/main.rt | fn blast<
+fn blast<O: Order + Copy>(nx: usize, ny: usize, ring_x: bool, ring_y: bool, order: O) -> bool {
+    let n = nx.wrapping_mul(ny);
+    if n > 256 {
+        return false;
+    }
+    let mut u = vec![[1.0, 0.0, 0.0, 2.5]; n];
+    for i in 0..n {
+        if i < u.len() && i % 5 == 0 {
+            u[i] = [2.0, 0.5, -0.25, 6.0];
+        }
+    }
+    let scheme = Scheme {
+        flux: Rusanov { model: GasPlane { gamma: 1.4 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Grid { nx, ny, ring_x, ring_y, hx: 0.0625, hy: 0.125, order },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.0625 };
+    let done = go::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Constant<Outflow>, Grid<O>, ForwardEuler, Cfl<CellRates>>(
+        &March { scheme, method: ForwardEuler {}, clock }, 0.0, &mut u, 100,
+    );
+    done.ok
+}
+
+@@ programs/plane_gas/src/main.rt | fn main
+fn main() -> u8 {
+    if !wave::<1, f64>() {
+        return 1;
+    }
+    if !wave::<4, Simd<f64, 4>>() {
+        return 2;
+    }
+    if !blast::<ByFace>(1, 1, true, true, ByFace {}) {
+        return 3;
+    }
+    if !blast::<ByPair>(5, 3, true, false, ByPair {}) {
+        return 4;
+    }
+    if !blast::<ByFace>(1, 7, false, true, ByFace {}) {
+        return 5;
+    }
+    if !blast::<ByPair>(9, 4, false, false, ByPair {}) {
+        return 6;
+    }
+    0
+}
+
+@@bin programs/plane_gas:blocks_plane_gas
+
+@@neg models/gas2:blocks_gas2.bad_order | models/gas2/bad_order/lib.rt | models/gas2/src/lib.rt | flux: [through, mom_m, mom_n, en] | flux: [through, mom_n, mom_m, en] | models/gas2/proofs/Lib.antt | impl-ModelCode-4-2-W-V-for-GasPlane-cells-returns
+@@neg models/gas2:blocks_gas2.bad_low | models/gas2/bad_low/lib.rt | models/gas2/src/lib.rt | p.within(0.0009765625, 65536.0) | p.within(0.0, 65536.0) | models/gas2/proofs/Lib.antt | impl-ModelCode-4-2-W-V-for-GasPlane-tests-returns

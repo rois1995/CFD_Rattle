@@ -1,0 +1,82 @@
+//! Phase 2A: the reference case euler2d-density-wave of CFD_Lean on the one solver. The gas with gamma = 1.4 on a grid of 16 x 16 cells,
+//! periodic in both directions, flux of Rusanov, first order, SSP-RK3, a CFL time step from the rates of the cells.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+
+use blocks1d_lanes::Roots;
+use blocks_boundaries::{Constant, Outflow};
+use blocks_cases2_gas::{gas_first, gas_last};
+use blocks_clocks::Cfl;
+use blocks_gas2::GasPlane;
+use blocks_grid::{ByFace, ByPair, Grid, Order};
+use blocks_march::{March, go, reaches};
+use blocks_methods::{ForwardEuler, SspRk3};
+use blocks_rates::CellRates;
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+
+/// `true` only if 31 steps lead from the first table to the last one at t = 0.12, bit by bit.
+#[total]
+fn wave<const W: usize, V: Roots<W>>() -> bool {
+    let scheme = Scheme {
+        flux: Rusanov { model: GasPlane { gamma: 1.4 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.2, end: 0.12 };
+    reaches::<4, 2, W, V, Rusanov<GasPlane>, Constant<Outflow>, Grid<ByFace>, SspRk3, Cfl<CellRates>>(
+        &March { scheme, method: SspRk3 {}, clock }, &mut gas_first(), 31, 0.12, &gas_last(),
+    )
+}
+
+/// `true` only if a run on nx x ny cells passes all tests: a block of dense gas at a high pressure, in a gas at rest.
+#[total]
+fn blast<O: Order + Copy>(nx: usize, ny: usize, ring_x: bool, ring_y: bool, order: O) -> bool {
+    let n = nx.wrapping_mul(ny);
+    if n > 256 {
+        return false;
+    }
+    let mut u = vec![[1.0, 0.0, 0.0, 2.5]; n];
+    for i in 0..n {
+        if i < u.len() && i % 5 == 0 {
+            u[i] = [2.0, 0.5, -0.25, 6.0];
+        }
+    }
+    let scheme = Scheme {
+        flux: Rusanov { model: GasPlane { gamma: 1.4 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Grid { nx, ny, ring_x, ring_y, hx: 0.0625, hy: 0.125, order },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.0625 };
+    let done = go::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Constant<Outflow>, Grid<O>, ForwardEuler, Cfl<CellRates>>(
+        &March { scheme, method: ForwardEuler {}, clock }, 0.0, &mut u, 100,
+    );
+    done.ok
+}
+
+/// 0: all runs are as promised. 1: the case with 1 lane is not. 2: with 4 lanes. 3 to 6: another grid does not pass its tests.
+#[total]
+fn main() -> u8 {
+    if !wave::<1, f64>() {
+        return 1;
+    }
+    if !wave::<4, Simd<f64, 4>>() {
+        return 2;
+    }
+    if !blast::<ByFace>(1, 1, true, true, ByFace {}) {
+        return 3;
+    }
+    if !blast::<ByPair>(5, 3, true, false, ByPair {}) {
+        return 4;
+    }
+    if !blast::<ByFace>(1, 7, false, true, ByFace {}) {
+        return 5;
+    }
+    if !blast::<ByPair>(9, 4, false, false, ByPair {}) {
+        return 6;
+    }
+    0
+}

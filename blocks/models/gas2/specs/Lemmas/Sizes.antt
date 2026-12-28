@@ -1,0 +1,261 @@
+-- The sizes of all f64 results in one cell. `Pos x n`: x is finite, not negative and at most n.
+-- Up to `pos_of_made` the text is that of blocks1d/gas/specs/Lemmas/Sound.antt, where these lemmas are private.
+from Prim.Native.Nat use ◌^◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Bound, Sized, Within, add_sized, in_range, mul_sized, near_fl, product_within, rounded, sized_of, size_of, sub_sized, wider
+from Rattle.blocks_gas.specs.Lemmas.Line use size_one
+from Rattle.blocks_gas.specs.Lemmas.Pressure use gamma_sized, inverse_high, nonzero, one_sized
+from Rattle.blocks_gas2.specs use
+    AreaOk, EachSize, Float, GammaDomain, List, PlaneBox, Size, abs_ieee, add_ieee, at, div_ieee, kinetic2, diagonal_of, floor_of, larger_ieee, length_of, mul_ieee, one_f, plane_flux, plane_good, plane_wave,
+    press2, press_of, root_ieee, sound2, speed2, sub_ieee, through2, two_f, ℕ
+from RattleFloats.Ieee use binary64
+from RattleFloats.Proofs.FloatOps use abs_val, add_val, div_val, mul_val, root_nonneg, root_squares, root_to_round_near, sqrt_val
+from RattleFloats.Proofs.Real use rat_reflects
+from RattleFloats.Proofs.Rounding use fl_nonneg
+from RattleFloats.Solve.Rat use atom, follows, lin, square, ◌&◌, ◌✕◌
+from RattleFloats.Value use HasVal, IsFinite, fl, root, root_to_round, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.FieldLaws use ≤_of_<
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use inv, nat, ℚ, ◌//◌
+from reals.Rational.RatFacts use inv-pos
+from reals.Rational.RatLaws use stable, ℚ_algebra
+from reals.Solver.Order use abs-≤, abs_nonneg
+from std.Bool use Bool, cond, false, true
+from std.Path use ap, subst, sym, ◌≡◌
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+div_sized : (x y : Float) (a d : ℚ)
+    → Bound (Q.◌*◌ a d) → Sized x a → IsFinite y
+    → Q.◌<◌ Q.𝟘 (val y) → Q.◌≤◌ (inv (val y)) d
+    → Sized (Ieee.div binary64 x y) (Q.◌*◌ (nat 2) (Q.◌*◌ a d))
+div_sized x y a d bound (x_fin, x1, x2) y_fin y_pos i_high =
+    let i_low = inv-pos (val y) y_pos in
+    let quot_in = product_within (val x) (inv (val y)) a d (x1, x2)
+          (lin (i_low & i_high) (reify atom) unfold follows in tt, i_high) in
+    rounded _ _ _ bound quot_in
+      (div_val binary64 x y x_fin y_fin (λ z. lin (z & y_pos) (reify atom) unfold follows in tt)
+        (in_range _ _ bound quot_in))
+
+two_is : HasVal two_f (nat 2)
+unfolding val
+two_is = (tt, (lin tt (reify atom) unfold follows in tt))
+
+twice_low : (r : Float) → IsFinite r → Q.◌≤◌ (1 // 16) (val r) → Q.◌≤◌ (val r) (nat 16)
+    → IsFinite (Ieee.mul binary64 two_f r) × Q.◌≤◌ (1 // 16) (val (Ieee.mul binary64 two_f r))
+twice_low r r_fin r1 r2 =
+    let (two_fin, two_val) = two_is in
+    let x_is : Q.◌*◌ (val two_f) (val r) ≡ Q.◌*◌ (nat 2) (val r) = ap (λ z. Q.◌*◌ z (val r)) two_val in
+    let x1 : Q.◌≤◌ (1 // 8) (Q.◌*◌ (val two_f) (val r)) = lin (x_is & r1) (reify atom) unfold follows in tt in
+    let x2 : Q.◌≤◌ (Q.◌*◌ (val two_f) (val r)) (nat 32) = lin (x_is & r2) (reify atom) unfold follows in tt in
+    let (p_fin, p_val) = mul_val binary64 two_f r two_fin r_fin
+          (lin (x1 & x2) (reify atom) unfold follows in tt, lin (x1 & x2) (reify atom) unfold follows in tt) in
+    let near = near_fl (Q.◌*◌ (val two_f) (val r)) in
+    let size = abs-≤ ℚ_algebra _ (nat 32) x2 (lin x1 (reify atom) unfold follows in tt) in
+    (p_fin, subst (λ z. Q.◌≤◌ (1 // 16) z) (sym p_val)
+      (lin (near.0 & near.1 & size & x1) (reify atom) unfold follows in tt))
+
+abbrev pub Pos : Float → ℚ → Type 0
+Pos x n = IsFinite x × Q.◌≤◌ Q.𝟘 (val x) × Q.◌≤◌ (val x) n
+
+pos_of_made : (r : Float) (x n : ℚ)
+    → Q.◌≤◌ Q.𝟘 x → Q.◌≤◌ x n → Bound n → HasVal r (fl binary64 x) → Pos r (Q.◌*◌ (nat 2) n)
+pos_of_made r x n low high bound made =
+    let sized = rounded r x n bound (lin (low & high) (reify atom) unfold follows in tt, high) made in
+    (sized.0, subst (λ z. Q.◌≤◌ Q.𝟘 z) (sym made.1) (fl_nonneg binary64 x low), sized.2)
+
+-- For a number between 0 and n, 1 ≤ n, the f64 root is at most 4 n
+root_small : (x : Float) (n : ℚ) → Bound n → Bound (Q.◌*◌ (nat 2) n) → Pos x n → Pos (Ieee.sqrt binary64 x) (Q.◌*◌ (nat 2) (Q.◌*◌ (nat 2) n))
+root_small x n ok b (x_fin, low, high) =
+    let r_low = root_nonneg (val x) in
+    let (r_sq, _) = root_squares (val x) low in
+    let near = root_to_round_near (val x) in
+    let one = ok.0 in
+    let r_high : Q.◌≤◌ (root (val x)) n =
+      stable _ _ λ beyond.
+        lin (beyond & beyond ✕ r_low & beyond ✕ one & one ✕ one & r_sq & high & one) (reify atom) unfold follows in tt in
+    let t1 : Q.◌≤◌ Q.𝟘 (root_to_round (val x)) = lin (r_low & near) (reify atom) unfold follows in tt in
+    let t2 : Q.◌≤◌ (root_to_round (val x)) (Q.◌*◌ (nat 2) n) =
+      lin (r_low & r_high & near & one) (reify atom) unfold follows in tt in
+    pos_of_made _ _ _ t1 t2 b
+      (sqrt_val binary64 x x_fin low (in_range _ _ b (lin (t1 & one) (reify atom) unfold follows in tt, t2)))
+
+abs_pos : (x : Float) (n : ℚ) → Sized x n → Pos (abs_ieee x) n
+abs_pos x n (x_fin, low, high) =
+    let (b_fin, b_val) = abs_val x x_fin in
+    ( b_fin, subst (λ z. Q.◌≤◌ Q.𝟘 z) (sym b_val) (abs_nonneg ℚ_algebra (val x)),
+      subst (λ z. Q.◌≤◌ z n) (sym b_val) (abs-≤ ℚ_algebra (val x) n high (lin low (reify atom) unfold follows in tt)) )
+
+-- ---- Products, sums and quotients of numbers that are not negative
+
+sized_pos : (x : Float) (n : ℚ) → Pos x n → Sized x n
+sized_pos x n (x_fin, low, high) = (x_fin, lin (low & high) (reify atom) unfold follows in tt, high)
+
+wider_pos : (x : Float) (a b : ℚ) → Q.◌≤◌ a b → Pos x a → Pos x b
+wider_pos x a b more (x_fin, low, high) = (x_fin, low, lin (high & more) (reify atom) unfold follows in tt)
+
+square_pos : (x : Float) (a : ℚ) → Bound (Q.◌*◌ a a) → Sized x a → Pos (Ieee.mul binary64 x x) (Q.◌*◌ (nat 2) (Q.◌*◌ a a))
+square_pos x a bound x_in =
+    let inside = product_within _ _ _ _ (x_in.1, x_in.2) (x_in.1, x_in.2) in
+    pos_of_made _ _ _ (square (val x)) inside.1 bound (mul_val binary64 x x x_in.0 x_in.0 (in_range _ _ bound inside))
+
+mul_pos : (x y : Float) (a b : ℚ) → Bound (Q.◌*◌ a b) → Pos x a → Pos y b → Pos (Ieee.mul binary64 x y) (Q.◌*◌ (nat 2) (Q.◌*◌ a b))
+mul_pos x y a b bound x_in y_in =
+    let (_, x1, x2) = sized_pos _ _ x_in in
+    let (_, y1, y2) = sized_pos _ _ y_in in
+    let inside = product_within _ _ _ _ (x1, x2) (y1, y2) in
+    pos_of_made _ _ _ (lin (x_in.1 ✕ y_in.1) (reify atom) unfold follows in tt) inside.1 bound
+      (mul_val binary64 x y x_in.0 y_in.0 (in_range _ _ bound inside))
+
+add_pos : (x y : Float) (a b : ℚ) → Bound (Q.◌+◌ a b) → Pos x a → Pos y b → Pos (Ieee.add binary64 x y) (Q.◌*◌ (nat 2) (Q.◌+◌ a b))
+add_pos x y a b bound (x_fin, x1, x2) (y_fin, y1, y2) =
+    let low : Q.◌≤◌ Q.𝟘 (Q.◌+◌ (val x) (val y)) = lin (x1 & y1) (reify atom) unfold follows in tt in
+    let high : Q.◌≤◌ (Q.◌+◌ (val x) (val y)) (Q.◌+◌ a b) = lin (x2 & y2) (reify atom) unfold follows in tt in
+    pos_of_made _ _ _ low high bound
+      (add_val binary64 x y x_fin y_fin (in_range _ _ bound (lin (low & high) (reify atom) unfold follows in tt, high)))
+
+-- The larger of two numbers is one of them
+larger_pos : (x y : Float) (n : ℚ) → Pos x n → Pos y n → Pos (larger_ieee x y) n
+larger_pos x y n x_in y_in = pick (Compare.lt x y)
+  where
+    pick : (t : Bool) → Pos (cond t y x) n
+    pick true = y_in
+    pick false = x_in
+
+part_pos : Pos (Bits.of_bits binary64 4600877379321698714) (nat 1)
+unfolding val
+part_pos = (tt, (lin tt (reify atom) unfold follows in tt), (lin tt (reify atom) unfold follows in tt))
+
+-- Division by a density
+over_sized : (x r : Float) (a : ℚ) → Bound (Q.◌*◌ a (nat 16)) → Sized x a → IsFinite r → Q.◌≤◌ (1 // 16) (val r)
+    → Sized (Ieee.div binary64 x r) (Q.◌*◌ (nat 2) (Q.◌*◌ a (nat 16)))
+over_sized x r a bound x_in r_fin r1 =
+    div_sized x r a (nat 16) bound x_in r_fin (nonzero r r1)
+      (inverse_high _ (nat 16) (nonzero r r1) (lin r1 (reify atom) unfold follows in tt))
+
+over_pos : (x r : Float) (a : ℚ) → Bound (Q.◌*◌ a (nat 16)) → Pos x a → IsFinite r → Q.◌≤◌ (1 // 16) (val r)
+    → Pos (Ieee.div binary64 x r) (Q.◌*◌ (nat 2) (Q.◌*◌ a (nat 16)))
+over_pos x r a bound x_in r_fin r1 =
+    let r_pos = nonzero r r1 in
+    let i_pos = inv-pos (val r) r_pos in
+    let i_high = inverse_high (val r) (nat 16) r_pos (lin r1 (reify atom) unfold follows in tt) in
+    let (_, x1, x2) = sized_pos _ _ x_in in
+    let inside = product_within (val x) (inv (val r)) a (nat 16) (x1, x2) (lin (i_pos & i_high) (reify atom) unfold follows in tt, i_high) in
+    let low : Q.◌≤◌ Q.𝟘 (Q.◌/◌ (val x) (val r)) = lin (x_in.1 ✕ i_pos) (reify atom) unfold follows in tt in
+    pos_of_made _ _ _ low inside.1 bound
+      (div_val binary64 x r x_in.0 r_fin (λ z. lin (z & r_pos) (reify atom) unfold follows in tt) (in_range _ _ bound inside))
+
+-- ---- The pressure
+
+pub record PressSteps (gamma r m n e : Float) : Type 0 where
+  pub mm : IsFinite (mul_ieee m m)
+  pub nn : IsFinite (mul_ieee n n)
+  pub both : IsFinite (add_ieee (mul_ieee m m) (mul_ieee n n))
+  pub twice : IsFinite (mul_ieee two_f r)
+  pub part : IsFinite (kinetic2 r m n)
+  pub inner : IsFinite (sub_ieee e (kinetic2 r m n))
+  pub factor : IsFinite (sub_ieee gamma one_f)
+  pub press : IsFinite (press2 gamma r m n e)
+
+pub press_steps : (gamma r m n e : Float) → GammaDomain gamma → PlaneBox r m n e → PressSteps gamma r m n e
+press_steps gamma r m n e g_in ((r_fin, r1, r2), m_in, n_in, (e_fin, e1, e2)) =
+    let low = rat_reflects _ _ r1 in
+    let high = rat_reflects _ _ r2 in
+    let m_s = sized_of 64 m m_in in
+    let n_s = sized_of 64 n n_in in
+    let e_s : Sized e (nat 1024) =
+          (let e0 = rat_reflects (nat 0) (val e) e1 in (e_fin, lin e0 (reify atom) unfold follows in tt, rat_reflects _ _ e2)) in
+    let mm = mul_sized m m (nat 64) (nat 64) (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) m_s m_s in
+    let nn = mul_sized n n (nat 64) (nat 64) (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) n_s n_s in
+    let both = wider _ _ (nat (2 ^ 15)) (lin tt (reify atom) unfold follows in tt) (add_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) mm nn) in
+    let (t_fin, t_low) = twice_low r r_fin low high in
+    let part = over_sized _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) both t_fin t_low in
+    let inner = sub_sized e _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) e_s part in
+    let factor = sub_sized gamma one_f (nat 16) (nat 1) (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (gamma_sized gamma g_in) one_sized in
+    let press = mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) factor inner in
+    record { mm = mm.0; nn = nn.0; both = both.0; twice = t_fin; part = part.0; inner = inner.0; factor = factor.0; press = press.0; }
+
+-- ---- One cell through one area
+
+pub record CellSteps (gamma : Float) (a u : List Float) : Type 0 where
+  pub mx : IsFinite (mul_ieee (at u 1) (at a 0))
+  pub ny : IsFinite (mul_ieee (at u 2) (at a 1))
+  pub through : Size (2 ^ 42) (through2 a u)
+  pub vel : Size (2 ^ 42) (speed2 a u)
+  pub push_m : IsFinite (mul_ieee (at u 1) (speed2 a u))
+  pub wall_m : IsFinite (mul_ieee (press_of gamma u) (at a 0))
+  pub mom_m : Size (2 ^ 42) (plane_flux gamma a u 1)
+  pub push_n : IsFinite (mul_ieee (at u 2) (speed2 a u))
+  pub wall_n : IsFinite (mul_ieee (press_of gamma u) (at a 1))
+  pub mom_n : Size (2 ^ 42) (plane_flux gamma a u 2)
+  pub sum : IsFinite (add_ieee (at u 3) (press_of gamma u))
+  pub en : Size (2 ^ 42) (plane_flux gamma a u 3)
+  pub heat : IsFinite (mul_ieee gamma (press_of gamma u))
+  pub ratio : IsFinite (div_ieee (mul_ieee gamma (press_of gamma u)) (at u 0))
+  pub sound : IsFinite (sound2 gamma u)
+  pub xx : IsFinite (mul_ieee (at a 0) (at a 0))
+  pub yy : IsFinite (mul_ieee (at a 1) (at a 1))
+  pub square : IsFinite (add_ieee (mul_ieee (at a 0) (at a 0)) (mul_ieee (at a 1) (at a 1)))
+  pub diagonal : IsFinite (diagonal_of a)
+  pub flat : IsFinite (add_ieee (abs_ieee (at a 0)) (abs_ieee (at a 1)))
+  pub three : IsFinite (add_ieee (add_ieee (abs_ieee (at a 0)) (abs_ieee (at a 1))) (larger_ieee (abs_ieee (at a 0)) (abs_ieee (at a 1))))
+  pub floor : IsFinite (floor_of a)
+  pub loud : IsFinite (mul_ieee (sound2 gamma u) (length_of a))
+  pub speed : Size (2 ^ 42) (plane_wave gamma a u)
+
+pub cell_steps : (gamma : Float) (a u : List Float) → AreaOk 2 a → plane_good gamma u → CellSteps gamma a u
+unfolding plane_flux
+cell_steps gamma a u a_in (g_in, (((r_fin, r1, _), m_in, n_in, (e_fin, e1, e2)), (p_fin, p1, p2))) =
+    let low = rat_reflects _ _ r1 in
+    let m_s = sized_of 64 (at u 1) m_in in
+    let n_s = sized_of 64 (at u 2) n_in in
+    let e_s : Sized (at u 3) (nat 1024) =
+          (let e0 = rat_reflects (nat 0) (val (at u 3)) e1 in (e_fin, lin e0 (reify atom) unfold follows in tt, rat_reflects _ _ e2)) in
+    let p_p : Pos (press_of gamma u) (nat (2 ^ 16)) =
+          (let p0 = rat_reflects _ _ p1 in (p_fin, lin p0 (reify atom) unfold follows in tt, rat_reflects _ _ p2)) in
+    let p_s = sized_pos _ _ p_p in
+    let ax = sized_of 1 (at a 0) (a_in 0 omega) in
+    let ay = sized_of 1 (at a 1) (a_in 1 omega) in
+    let mx = mul_sized _ _ (nat 64) (nat 1) (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) m_s ax in
+    let ny = mul_sized _ _ (nat 64) (nat 1) (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) n_s ay in
+    let through = wider _ _ (nat (2 ^ 9)) (lin tt (reify atom) unfold follows in tt) (add_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) mx ny) in
+    let vel = wider _ _ (nat (2 ^ 14)) (lin tt (reify atom) unfold follows in tt) (over_sized _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) through r_fin low) in
+    let push_m = mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) m_s vel in
+    let wall_m = mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) p_s ax in
+    let mom_m = add_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) push_m wall_m in
+    let push_n = mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) n_s vel in
+    let wall_n = mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) p_s ay in
+    let mom_n = add_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) push_n wall_n in
+    let sum = add_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) e_s p_s in
+    let en = mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) sum vel in
+    let g_s = gamma_sized gamma g_in in
+    let g_p : Pos gamma (nat 16) =
+          (let g1 = rat_reflects (nat 1) (val gamma) (≤_of_< _ _ g_in.1) in (g_s.0, lin g1 (reify atom) unfold follows in tt, g_s.2)) in
+    let heat = mul_pos _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) g_p p_p in
+    let ratio = over_pos _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) heat r_fin low in
+    let sound = root_small _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (wider_pos _ _ (nat (2 ^ 26)) (lin tt (reify atom) unfold follows in tt) ratio) in
+    let xx = square_pos _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) ax in
+    let yy = square_pos _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) ay in
+    let square = add_pos _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) xx yy in
+    let diagonal = root_small _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (wider_pos _ _ (nat (2 ^ 4)) (lin tt (reify atom) unfold follows in tt) square) in
+    let sx = abs_pos _ _ ax in
+    let sy = abs_pos _ _ ay in
+    let flat = add_pos _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) sx sy in
+    let three = add_pos _ _ _ (nat 1) (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) flat (larger_pos _ _ _ sx sy) in
+    let floor = mul_pos _ _ (nat 1) _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) part_pos three in
+    let length = larger_pos _ _ (nat (2 ^ 6)) (wider_pos _ _ _ (lin tt (reify atom) unfold follows in tt) diagonal) (wider_pos _ _ _ (lin tt (reify atom) unfold follows in tt) floor) in
+    let loud = mul_pos _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) sound length in
+    let size = abs_pos _ _ vel in
+    let speed = add_pos _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) size loud in
+    let made : (x : Float) (n : ℚ) → Q.◌≤◌ n (nat (2 ^ 42)) → Sized x n → Size (2 ^ 42) x = λ x n more x_in. size_of _ _ (wider _ _ _ more x_in) in
+    record {
+      mx = mx.0; ny = ny.0; through = made _ _ (lin tt (reify atom) unfold follows in tt) through; vel = made _ _ (lin tt (reify atom) unfold follows in tt) vel;
+      push_m = push_m.0; wall_m = wall_m.0; mom_m = made _ _ (lin tt (reify atom) unfold follows in tt) mom_m;
+      push_n = push_n.0; wall_n = wall_n.0; mom_n = made _ _ (lin tt (reify atom) unfold follows in tt) mom_n;
+      sum = sum.0; en = made _ _ (lin tt (reify atom) unfold follows in tt) en;
+      heat = heat.0; ratio = ratio.0; sound = sound.0; xx = xx.0; yy = yy.0; square = square.0; diagonal = diagonal.0; flat = flat.0; three = three.0; floor = floor.0; loud = loud.0;
+      speed = made _ _ (lin tt (reify atom) unfold follows in tt) (sized_pos _ _ speed);
+    }

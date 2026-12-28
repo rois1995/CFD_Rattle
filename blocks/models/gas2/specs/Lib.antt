@@ -1,0 +1,75 @@
+pub mod Exact
+pub mod Lemmas
+from RattleFloats.Ieee use binary64
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Rational.Rat use nat, ◌//◌
+from Prim.Native.Nat use suc, zero, ◌^◌
+pub from Rattle.blocks1d_euler.specs use GammaDomain, one_f, two_f
+pub from Rattle.blocks1d_simd.specs use IsFinite, add_ieee, mul_ieee, sub_ieee
+
+pub from Rattle.blocks1d_lanes.specs use div_ieee, root_ieee
+pub from Rattle.blocks_interfaces.specs use
+    AreaOk, EachSize, Float, LaneHolds, LaneIs, List, ModelContract, Size, State, WaveContract, abs_ieee, at, exact, larger_ieee, real, ℕ, ℝ
+pub from Rattle.blocks_gas2.specs.Exact.Plane use Gas2, Gas2Cone, flux2, wave2
+pub from Rattle.blocks_interfaces.specs.Exact.Contracts use half
+
+-- 1/16 ≤ r ≤ 16, |m| ≤ 64, |n| ≤ 64, 0 ≤ e ≤ 1024
+abbrev pub PlaneBox : (r m n e : Float) → Type 0
+PlaneBox r m n e =
+    (IsFinite r × (Real.◌≤◌ (Real.rat (1 // 16)) (real r)) × (Real.◌≤◌ (real r) (Real.rat (nat 16))))
+      × Size 64 m × Size 64 n
+      × (IsFinite e × (Real.◌≤◌ Real.𝟘 (real e)) × (Real.◌≤◌ (real e) (Real.rat (nat 1024))))
+
+-- The pressure (gamma - 1) (e - (m m + n n) / (2 r)) in f64
+abbrev pub kinetic2 : (r m n : Float) → Float
+kinetic2 r m n = div_ieee (add_ieee (mul_ieee m m) (mul_ieee n n)) (mul_ieee two_f r)
+
+abbrev pub press2 : (gamma r m n e : Float) → Float
+press2 gamma r m n e = mul_ieee (sub_ieee gamma one_f) (sub_ieee e (kinetic2 r m n))
+
+-- A cell that passes the run-time test: the box, and a pressure between 1/1024 and 65536
+abbrev pub PlaneState : (gamma r m n e : Float) → Type 0
+PlaneState gamma r m n e =
+    PlaneBox r m n e
+      × (IsFinite (press2 gamma r m n e) × (Real.◌≤◌ (Real.rat (1 // 1024)) (real (press2 gamma r m n e)))
+        × (Real.◌≤◌ (real (press2 gamma r m n e)) (Real.rat (nat (2 ^ 16)))))
+
+abbrev pub plane_good : (gamma : Float) (u : List Float) → Type 0
+plane_good gamma u = GammaDomain gamma × PlaneState gamma (at u 0) (at u 1) (at u 2) (at u 3)
+
+-- Momentum through the area, and the velocity
+abbrev pub through2 : (a u : List Float) → Float
+through2 a u = add_ieee (mul_ieee (at u 1) (at a 0)) (mul_ieee (at u 2) (at a 1))
+
+abbrev pub speed2 : (a u : List Float) → Float
+speed2 a u = div_ieee (through2 a u) (at u 0)
+
+abbrev pub press_of : (gamma : Float) (u : List Float) → Float
+press_of gamma u = press2 gamma (at u 0) (at u 1) (at u 2) (at u 3)
+
+abbrev pub sound2 : (gamma : Float) (u : List Float) → Float
+sound2 gamma u = root_ieee (div_ieee (mul_ieee gamma (press_of gamma u)) (at u 0))
+
+-- The length of the area. The second number is smaller, but it is not 0 if a squared area is too small for f64.
+abbrev pub diagonal_of : (a : List Float) → Float
+diagonal_of a = root_ieee (add_ieee (mul_ieee (at a 0) (at a 0)) (mul_ieee (at a 1) (at a 1)))
+
+abbrev pub floor_of : (a : List Float) → Float
+floor_of a =
+    mul_ieee (Bits.of_bits binary64 4600877379321698714)
+      (add_ieee (add_ieee (abs_ieee (at a 0)) (abs_ieee (at a 1))) (larger_ieee (abs_ieee (at a 0)) (abs_ieee (at a 1))))
+
+abbrev pub length_of : (a : List Float) → Float
+length_of a = larger_ieee (diagonal_of a) (floor_of a)
+
+unfoldable pub plane_flux : (gamma : Float) (a u : List Float) → ℕ → Float
+plane_flux gamma a u zero = through2 a u
+plane_flux gamma a u (suc zero) = add_ieee (mul_ieee (at u 1) (speed2 a u)) (mul_ieee (press_of gamma u) (at a 0))
+plane_flux gamma a u (suc (suc zero)) = add_ieee (mul_ieee (at u 2) (speed2 a u)) (mul_ieee (press_of gamma u) (at a 1))
+plane_flux gamma a u (suc (suc (suc _))) = mul_ieee (add_ieee (at u 3) (press_of gamma u)) (speed2 a u)
+
+abbrev pub plane_wave : (gamma : Float) (a u : List Float) → Float
+plane_wave gamma a u = add_ieee (abs_ieee (speed2 a u)) (mul_ieee (sound2 gamma u) (length_of a))

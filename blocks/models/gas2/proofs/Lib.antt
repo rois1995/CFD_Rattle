@@ -1,0 +1,291 @@
+-- The code of the gas in two dimensions gives the f64 formulas in every lane.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌, ◌^◌
+from native.List use get_elem?
+from std.Bool use true, true≢false
+from std.List use [], ◌∷◌
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_gas2.crate.needs {𝓁} use
+    pressure-times-square-requires-goal,
+    pressure-times-other-requires-goal,
+    pressure-plus-both-requires-goal,
+    pressure-times-twice-requires-goal,
+    pressure-over-part-requires-goal,
+    pressure-minus-inner-requires-goal,
+    pressure-minus-factor-requires-goal,
+    pressure-times-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-tests-pressure-p-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-tests-returns-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-pressure-p-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-mx-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-ny-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-through-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-over-vel-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-push_m-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-wall_m-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-mom_m-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-push_n-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-wall_n-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-mom_n-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-sum-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-en-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-heat-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-over-ratio-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-root-sound-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-xx-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-yy-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-square-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-root-diagonal-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-flat-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-three-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-floor-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-loud-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-speed-requires-goal,
+    impl-ModelCode-4-2-W-V-for-GasPlane-cells-returns-goal
+from Rattle.blocks_gas2.specs use Float, PlaneBox, PlaneState, IsFinite, Size, abs_ieee, add_ieee, div_ieee, larger_ieee, mul_ieee, plane_flux, press2, root_ieee, sub_ieee
+from Rattle.blocks1d_lanes.specs.Lemmas.Gas use gamma_tested
+from Rattle.blocks_gas2.specs.Lemmas.Plane use plane_tested, press_tested
+from Rattle.blocks_gas2.specs.Lemmas.Sizes use cell_steps, press_steps
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+is_finite : {x y : Float} → x ≡ y → IsFinite y → IsFinite x
+is_finite same y_fin = subst IsFinite (sym same) y_fin
+
+same : (x : Float) → x ≡ x
+same x = refl
+
+press_same : (gamma : Float) {r m n e r' m' n' e' : Float} → r ≡ r' → m ≡ m' → n ≡ n' → e ≡ e' → press2 gamma r m n e ≡ press2 gamma r' m' n' e'
+press_same gamma r_is m_is n_is e_is = cc (r_is, m_is, n_is, e_is)
+
+four : (Q : Float → Float → Float → Float → Type 0) {a b c d x y z w : Float} → a ≡ x → b ≡ y → c ≡ z → d ≡ w → Q x y z w → Q a b c d
+four Q {a = a} {b = b} {c = c} {y = y} {z = z} {w = w} a_is b_is c_is d_is here =
+    subst (λ t. Q a b c t) (sym d_is) (subst (λ t. Q a b t w) (sym c_is) (subst (λ t. Q a t z w) (sym b_is) (subst (λ t. Q t y z w) (sym a_is) here)))
+
+-- ---- The pressure
+
+pub pressure-times-square-requires : pressure-times-square-requires-goal
+pressure-times-square-requires generics known k lt =
+    let (g_in, s_in) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (same (generics.V-Lanes.lane known.args.m k)) (same (generics.V-Lanes.lane known.args.m k))) (press_steps _ _ _ _ _ g_in s_in).mm
+
+pub pressure-times-other-requires : pressure-times-other-requires-goal
+pressure-times-other-requires generics known k lt =
+    let (g_in, s_in) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (same (generics.V-Lanes.lane known.args.n k)) (same (generics.V-Lanes.lane known.args.n k))) (press_steps _ _ _ _ _ g_in s_in).nn
+
+pub pressure-plus-both-requires : pressure-plus-both-requires-goal
+pressure-plus-both-requires generics known k lt =
+    let (g_in, s_in) = known.requires k lt in
+    is_finite (ap₂ add_ieee (known.times-square.ensures.value k lt ∙ ap₂ mul_ieee (same (generics.V-Lanes.lane known.args.m k)) (same (generics.V-Lanes.lane known.args.m k))) (known.times-other.ensures.value k lt ∙ ap₂ mul_ieee (same (generics.V-Lanes.lane known.args.n k)) (same (generics.V-Lanes.lane known.args.n k)))) (press_steps _ _ _ _ _ g_in s_in).both
+
+pub pressure-times-twice-requires : pressure-times-twice-requires-goal
+pressure-times-twice-requires generics known k lt =
+    let (g_in, s_in) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (known.all.ensures.value k lt) (same (generics.V-Lanes.lane known.args.r k))) (press_steps _ _ _ _ _ g_in s_in).twice
+
+pub pressure-over-part-requires : pressure-over-part-requires-goal
+pressure-over-part-requires generics known k lt =
+    let (g_in, s_in) = known.requires k lt in
+    is_finite (ap₂ div_ieee (known.plus-both.ensures.value k lt ∙ ap₂ add_ieee (known.times-square.ensures.value k lt ∙ ap₂ mul_ieee (same (generics.V-Lanes.lane known.args.m k)) (same (generics.V-Lanes.lane known.args.m k))) (known.times-other.ensures.value k lt ∙ ap₂ mul_ieee (same (generics.V-Lanes.lane known.args.n k)) (same (generics.V-Lanes.lane known.args.n k)))) (known.times-twice.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) (same (generics.V-Lanes.lane known.args.r k)))) (press_steps _ _ _ _ _ g_in s_in).part
+
+pub pressure-minus-inner-requires : pressure-minus-inner-requires-goal
+pressure-minus-inner-requires generics known k lt =
+    let (g_in, s_in) = known.requires k lt in
+    is_finite (ap₂ sub_ieee (same (generics.V-Lanes.lane known.args.e k)) (known.over-part.ensures.value k lt ∙ ap₂ div_ieee (known.plus-both.ensures.value k lt ∙ ap₂ add_ieee (known.times-square.ensures.value k lt ∙ ap₂ mul_ieee (same (generics.V-Lanes.lane known.args.m k)) (same (generics.V-Lanes.lane known.args.m k))) (known.times-other.ensures.value k lt ∙ ap₂ mul_ieee (same (generics.V-Lanes.lane known.args.n k)) (same (generics.V-Lanes.lane known.args.n k)))) (known.times-twice.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) (same (generics.V-Lanes.lane known.args.r k))))) (press_steps _ _ _ _ _ g_in s_in).inner
+
+pub pressure-minus-factor-requires : pressure-minus-factor-requires-goal
+pressure-minus-factor-requires generics known k lt =
+    let (g_in, s_in) = known.requires k lt in
+    is_finite (ap₂ sub_ieee (known.all-2.ensures.value k lt) (known.all-3.ensures.value k lt)) (press_steps _ _ _ _ _ g_in s_in).factor
+
+pub pressure-times-requires : pressure-times-requires-goal
+pressure-times-requires generics known k lt =
+    let (g_in, s_in) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (known.minus-factor.ensures.value k lt ∙ ap₂ sub_ieee (known.all-2.ensures.value k lt) (known.all-3.ensures.value k lt)) (known.minus-inner.ensures.value k lt ∙ ap₂ sub_ieee (same (generics.V-Lanes.lane known.args.e k)) (known.over-part.ensures.value k lt ∙ ap₂ div_ieee (known.plus-both.ensures.value k lt ∙ ap₂ add_ieee (known.times-square.ensures.value k lt ∙ ap₂ mul_ieee (same (generics.V-Lanes.lane known.args.m k)) (same (generics.V-Lanes.lane known.args.m k))) (known.times-other.ensures.value k lt ∙ ap₂ mul_ieee (same (generics.V-Lanes.lane known.args.n k)) (same (generics.V-Lanes.lane known.args.n k)))) (known.times-twice.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) (same (generics.V-Lanes.lane known.args.r k)))))) (press_steps _ _ _ _ _ g_in s_in).press
+
+-- ---- The run-time tests
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-tests-pressure-p-requires : impl-ModelCode-4-2-W-V-for-GasPlane-tests-pressure-p-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-tests-pressure-p-requires generics known k lt =
+    ( gamma_tested _ known.if-gamma.is known.if-gamma-le.is,
+      plane_tested _ _ _ _ (known.within.ensures.value known.if-within.is k lt)
+        (known.within-then-within.ensures.value known.if-within-then-within.is k lt)
+        (known.within-then-within-2.ensures.value known.if-within-then-within-2.is k lt)
+        (known.within-then-within-3.ensures.value known.if-within-then-within-3.is k lt) )
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-tests-returns : impl-ModelCode-4-2-W-V-for-GasPlane-tests-returns-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-tests-returns generics known passed k v lt is =
+    let gamma = known.args.self.now.gamma in
+    elim known.after-if-gamma.branch [
+    | inr w ↦ absurd (true≢false (sym passed ∙ w.value-is))
+    | inl w ↦
+        let box_in = plane_tested _ _ _ _ (w.within.ensures.value w.if-within.is k lt)
+              (w.within-then-within.ensures.value w.if-within-then-within.is k lt)
+              (w.within-then-within-2.ensures.value w.if-within-then-within-2.is k lt)
+              (w.within-then-within-3.ensures.value w.if-within-then-within-3.is k lt) in
+        let p_in = press_tested _ _ (w.pressure-p.ensures.value k lt) (w.within-then-within-4.ensures.value (sym w.value-is ∙ passed) k lt) in
+        ( gamma_tested gamma w.if-gamma.is w.if-gamma-le.is,
+          four (PlaneState gamma) (sym (is 0 _ omega w.element-u.is)) (sym (is 1 _ omega w.element-u-2.is)) (sym (is 2 _ omega w.element-u-3.is))
+            (sym (is 3 _ omega w.element-u-4.is)) (box_in, p_in) )
+    ]
+
+-- ---- One cell through one area
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-pressure-p-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-pressure-p-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-pressure-p-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    (good.0, four PlaneBox (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is) good.1.0)
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-mx-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-mx-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-mx-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (s_is 0 _ omega known.element-a.is)) (cell_steps known.args.self.now.gamma s v s_in good).mx
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-ny-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-ny-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-ny-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (s_is 1 _ omega known.element-a-2.is)) (cell_steps known.args.self.now.gamma s v s_in good).ny
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-through-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-through-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-through-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ add_ieee (known.times-mx.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (s_is 0 _ omega known.element-a.is)) (known.times-ny.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (s_is 1 _ omega known.element-a-2.is))) (cell_steps known.args.self.now.gamma s v s_in good).through.0
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-over-vel-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-over-vel-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-over-vel-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ div_ieee (known.plus-through.ensures.value k lt ∙ ap₂ add_ieee (known.times-mx.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (s_is 0 _ omega known.element-a.is)) (known.times-ny.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (s_is 1 _ omega known.element-a-2.is))) (is 0 _ omega known.element-u.is)) (cell_steps known.args.self.now.gamma s v s_in good).vel.0
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-push_m-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-push_m-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-push_m-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (known.over-vel.ensures.value k lt ∙ ap₂ div_ieee (known.plus-through.ensures.value k lt ∙ ap₂ add_ieee (known.times-mx.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (s_is 0 _ omega known.element-a.is)) (known.times-ny.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (s_is 1 _ omega known.element-a-2.is))) (is 0 _ omega known.element-u.is))) (cell_steps known.args.self.now.gamma s v s_in good).push_m
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-wall_m-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-wall_m-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-wall_m-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is)) (s_is 0 _ omega known.element-a.is)) (cell_steps known.args.self.now.gamma s v s_in good).wall_m
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-mom_m-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-mom_m-requires-goal
+unfolding plane_flux
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-mom_m-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ add_ieee (known.times-push_m.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (known.over-vel.ensures.value k lt ∙ ap₂ div_ieee (known.plus-through.ensures.value k lt ∙ ap₂ add_ieee (known.times-mx.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (s_is 0 _ omega known.element-a.is)) (known.times-ny.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (s_is 1 _ omega known.element-a-2.is))) (is 0 _ omega known.element-u.is))) (known.times-wall_m.ensures.value k lt ∙ ap₂ mul_ieee (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is)) (s_is 0 _ omega known.element-a.is))) (cell_steps known.args.self.now.gamma s v s_in good).mom_m.0
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-push_n-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-push_n-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-push_n-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (known.over-vel.ensures.value k lt ∙ ap₂ div_ieee (known.plus-through.ensures.value k lt ∙ ap₂ add_ieee (known.times-mx.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (s_is 0 _ omega known.element-a.is)) (known.times-ny.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (s_is 1 _ omega known.element-a-2.is))) (is 0 _ omega known.element-u.is))) (cell_steps known.args.self.now.gamma s v s_in good).push_n
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-wall_n-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-wall_n-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-wall_n-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is)) (s_is 1 _ omega known.element-a-2.is)) (cell_steps known.args.self.now.gamma s v s_in good).wall_n
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-mom_n-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-mom_n-requires-goal
+unfolding plane_flux
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-mom_n-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ add_ieee (known.times-push_n.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (known.over-vel.ensures.value k lt ∙ ap₂ div_ieee (known.plus-through.ensures.value k lt ∙ ap₂ add_ieee (known.times-mx.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (s_is 0 _ omega known.element-a.is)) (known.times-ny.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (s_is 1 _ omega known.element-a-2.is))) (is 0 _ omega known.element-u.is))) (known.times-wall_n.ensures.value k lt ∙ ap₂ mul_ieee (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is)) (s_is 1 _ omega known.element-a-2.is))) (cell_steps known.args.self.now.gamma s v s_in good).mom_n.0
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-sum-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-sum-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-sum-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ add_ieee (is 3 _ omega known.element-u-4.is) (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is))) (cell_steps known.args.self.now.gamma s v s_in good).sum
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-en-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-en-requires-goal
+unfolding plane_flux
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-en-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (known.plus-sum.ensures.value k lt ∙ ap₂ add_ieee (is 3 _ omega known.element-u-4.is) (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is))) (known.over-vel.ensures.value k lt ∙ ap₂ div_ieee (known.plus-through.ensures.value k lt ∙ ap₂ add_ieee (known.times-mx.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (s_is 0 _ omega known.element-a.is)) (known.times-ny.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (s_is 1 _ omega known.element-a-2.is))) (is 0 _ omega known.element-u.is))) (cell_steps known.args.self.now.gamma s v s_in good).en.0
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-heat-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-heat-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-heat-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (known.all.ensures.value k lt) (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is))) (cell_steps known.args.self.now.gamma s v s_in good).heat
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-over-ratio-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-over-ratio-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-over-ratio-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ div_ieee (known.times-heat.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is))) (is 0 _ omega known.element-u.is)) (cell_steps known.args.self.now.gamma s v s_in good).ratio
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-root-sound-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-root-sound-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-root-sound-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap root_ieee (known.over-ratio.ensures.value k lt ∙ ap₂ div_ieee (known.times-heat.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is))) (is 0 _ omega known.element-u.is))) (cell_steps known.args.self.now.gamma s v s_in good).sound
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-xx-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-xx-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-xx-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (s_is 0 _ omega known.element-a.is)) (cell_steps known.args.self.now.gamma s v s_in good).xx
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-yy-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-yy-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-yy-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (s_is 1 _ omega known.element-a-2.is) (s_is 1 _ omega known.element-a-2.is)) (cell_steps known.args.self.now.gamma s v s_in good).yy
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-square-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-square-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-square-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ add_ieee (known.times-xx.ensures.value k lt ∙ ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (s_is 0 _ omega known.element-a.is)) (known.times-yy.ensures.value k lt ∙ ap₂ mul_ieee (s_is 1 _ omega known.element-a-2.is) (s_is 1 _ omega known.element-a-2.is))) (cell_steps known.args.self.now.gamma s v s_in good).square
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-root-diagonal-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-root-diagonal-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-root-diagonal-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap root_ieee (known.plus-square.ensures.value k lt ∙ ap₂ add_ieee (known.times-xx.ensures.value k lt ∙ ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (s_is 0 _ omega known.element-a.is)) (known.times-yy.ensures.value k lt ∙ ap₂ mul_ieee (s_is 1 _ omega known.element-a-2.is) (s_is 1 _ omega known.element-a-2.is)))) (cell_steps known.args.self.now.gamma s v s_in good).diagonal
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-flat-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-flat-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-flat-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ add_ieee (known.size-sx.ensures.value k lt ∙ ap abs_ieee (s_is 0 _ omega known.element-a.is)) (known.size-sy.ensures.value k lt ∙ ap abs_ieee (s_is 1 _ omega known.element-a-2.is))) (cell_steps known.args.self.now.gamma s v s_in good).flat
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-three-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-three-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-three-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ add_ieee (known.plus-flat.ensures.value k lt ∙ ap₂ add_ieee (known.size-sx.ensures.value k lt ∙ ap abs_ieee (s_is 0 _ omega known.element-a.is)) (known.size-sy.ensures.value k lt ∙ ap abs_ieee (s_is 1 _ omega known.element-a-2.is))) (known.larger-most.ensures.value k lt ∙ ap₂ larger_ieee (known.size-sx.ensures.value k lt ∙ ap abs_ieee (s_is 0 _ omega known.element-a.is)) (known.size-sy.ensures.value k lt ∙ ap abs_ieee (s_is 1 _ omega known.element-a-2.is)))) (cell_steps known.args.self.now.gamma s v s_in good).three
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-floor-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-floor-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-floor-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (known.all-2.ensures.value k lt) (known.plus-three.ensures.value k lt ∙ ap₂ add_ieee (known.plus-flat.ensures.value k lt ∙ ap₂ add_ieee (known.size-sx.ensures.value k lt ∙ ap abs_ieee (s_is 0 _ omega known.element-a.is)) (known.size-sy.ensures.value k lt ∙ ap abs_ieee (s_is 1 _ omega known.element-a-2.is))) (known.larger-most.ensures.value k lt ∙ ap₂ larger_ieee (known.size-sx.ensures.value k lt ∙ ap abs_ieee (s_is 0 _ omega known.element-a.is)) (known.size-sy.ensures.value k lt ∙ ap abs_ieee (s_is 1 _ omega known.element-a-2.is))))) (cell_steps known.args.self.now.gamma s v s_in good).floor
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-loud-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-loud-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-times-loud-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ mul_ieee (known.root-sound.ensures.value k lt ∙ ap root_ieee (known.over-ratio.ensures.value k lt ∙ ap₂ div_ieee (known.times-heat.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is))) (is 0 _ omega known.element-u.is))) (known.larger-length.ensures.value k lt ∙ ap₂ larger_ieee (known.root-diagonal.ensures.value k lt ∙ ap root_ieee (known.plus-square.ensures.value k lt ∙ ap₂ add_ieee (known.times-xx.ensures.value k lt ∙ ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (s_is 0 _ omega known.element-a.is)) (known.times-yy.ensures.value k lt ∙ ap₂ mul_ieee (s_is 1 _ omega known.element-a-2.is) (s_is 1 _ omega known.element-a-2.is)))) (known.times-floor.ensures.value k lt ∙ ap₂ mul_ieee (known.all-2.ensures.value k lt) (known.plus-three.ensures.value k lt ∙ ap₂ add_ieee (known.plus-flat.ensures.value k lt ∙ ap₂ add_ieee (known.size-sx.ensures.value k lt ∙ ap abs_ieee (s_is 0 _ omega known.element-a.is)) (known.size-sy.ensures.value k lt ∙ ap abs_ieee (s_is 1 _ omega known.element-a-2.is))) (known.larger-most.ensures.value k lt ∙ ap₂ larger_ieee (known.size-sx.ensures.value k lt ∙ ap abs_ieee (s_is 0 _ omega known.element-a.is)) (known.size-sy.ensures.value k lt ∙ ap abs_ieee (s_is 1 _ omega known.element-a-2.is))))))) (cell_steps known.args.self.now.gamma s v s_in good).loud
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-speed-requires : impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-speed-requires-goal
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-plus-speed-requires generics known k lt =
+    let (s, v, s_in, s_is, good, is) = known.requires k lt in
+    is_finite (ap₂ add_ieee (known.size-size.ensures.value k lt ∙ ap abs_ieee (known.over-vel.ensures.value k lt ∙ ap₂ div_ieee (known.plus-through.ensures.value k lt ∙ ap₂ add_ieee (known.times-mx.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (s_is 0 _ omega known.element-a.is)) (known.times-ny.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (s_is 1 _ omega known.element-a-2.is))) (is 0 _ omega known.element-u.is))) (known.times-loud.ensures.value k lt ∙ ap₂ mul_ieee (known.root-sound.ensures.value k lt ∙ ap root_ieee (known.over-ratio.ensures.value k lt ∙ ap₂ div_ieee (known.times-heat.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is))) (is 0 _ omega known.element-u.is))) (known.larger-length.ensures.value k lt ∙ ap₂ larger_ieee (known.root-diagonal.ensures.value k lt ∙ ap root_ieee (known.plus-square.ensures.value k lt ∙ ap₂ add_ieee (known.times-xx.ensures.value k lt ∙ ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (s_is 0 _ omega known.element-a.is)) (known.times-yy.ensures.value k lt ∙ ap₂ mul_ieee (s_is 1 _ omega known.element-a-2.is) (s_is 1 _ omega known.element-a-2.is)))) (known.times-floor.ensures.value k lt ∙ ap₂ mul_ieee (known.all-2.ensures.value k lt) (known.plus-three.ensures.value k lt ∙ ap₂ add_ieee (known.plus-flat.ensures.value k lt ∙ ap₂ add_ieee (known.size-sx.ensures.value k lt ∙ ap abs_ieee (s_is 0 _ omega known.element-a.is)) (known.size-sy.ensures.value k lt ∙ ap abs_ieee (s_is 1 _ omega known.element-a-2.is))) (known.larger-most.ensures.value k lt ∙ ap₂ larger_ieee (known.size-sx.ensures.value k lt ∙ ap abs_ieee (s_is 0 _ omega known.element-a.is)) (known.size-sy.ensures.value k lt ∙ ap abs_ieee (s_is 1 _ omega known.element-a-2.is)))))))) (cell_steps known.args.self.now.gamma s v s_in good).speed.0
+
+pub impl-ModelCode-4-2-W-V-for-GasPlane-cells-returns : impl-ModelCode-4-2-W-V-for-GasPlane-cells-returns-goal
+unfolding plane_flux
+impl-ModelCode-4-2-W-V-for-GasPlane-cells-returns generics known k s v lt s_in s_is good is =
+    let gamma = known.args.self.now.gamma in
+    let steps = cell_steps gamma s v s_in good in
+    let speed_is = known.plus-speed.ensures.value k lt ∙ ap₂ add_ieee (known.size-size.ensures.value k lt ∙ ap abs_ieee (known.over-vel.ensures.value k lt ∙ ap₂ div_ieee (known.plus-through.ensures.value k lt ∙ ap₂ add_ieee (known.times-mx.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (s_is 0 _ omega known.element-a.is)) (known.times-ny.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (s_is 1 _ omega known.element-a-2.is))) (is 0 _ omega known.element-u.is))) (known.times-loud.ensures.value k lt ∙ ap₂ mul_ieee (known.root-sound.ensures.value k lt ∙ ap root_ieee (known.over-ratio.ensures.value k lt ∙ ap₂ div_ieee (known.times-heat.ensures.value k lt ∙ ap₂ mul_ieee (known.all.ensures.value k lt) (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is))) (is 0 _ omega known.element-u.is))) (known.larger-length.ensures.value k lt ∙ ap₂ larger_ieee (known.root-diagonal.ensures.value k lt ∙ ap root_ieee (known.plus-square.ensures.value k lt ∙ ap₂ add_ieee (known.times-xx.ensures.value k lt ∙ ap₂ mul_ieee (s_is 0 _ omega known.element-a.is) (s_is 0 _ omega known.element-a.is)) (known.times-yy.ensures.value k lt ∙ ap₂ mul_ieee (s_is 1 _ omega known.element-a-2.is) (s_is 1 _ omega known.element-a-2.is)))) (known.times-floor.ensures.value k lt ∙ ap₂ mul_ieee (known.all-2.ensures.value k lt) (known.plus-three.ensures.value k lt ∙ ap₂ add_ieee (known.plus-flat.ensures.value k lt ∙ ap₂ add_ieee (known.size-sx.ensures.value k lt ∙ ap abs_ieee (s_is 0 _ omega known.element-a.is)) (known.size-sy.ensures.value k lt ∙ ap abs_ieee (s_is 1 _ omega known.element-a-2.is))) (known.larger-most.ensures.value k lt ∙ ap₂ larger_ieee (known.size-sx.ensures.value k lt ∙ ap abs_ieee (s_is 0 _ omega known.element-a.is)) (known.size-sy.ensures.value k lt ∙ ap abs_ieee (s_is 1 _ omega known.element-a-2.is))))))) in
+    ( all _ _ _ _ (part 0 (known.plus-through.ensures.value k lt ∙ ap₂ add_ieee (known.times-mx.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (s_is 0 _ omega known.element-a.is)) (known.times-ny.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (s_is 1 _ omega known.element-a-2.is))) steps.through)
+        (part 1 (known.plus-mom_m.ensures.value k lt ∙ ap₂ add_ieee (known.times-push_m.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (known.over-vel.ensures.value k lt ∙ ap₂ div_ieee (known.plus-through.ensures.value k lt ∙ ap₂ add_ieee (known.times-mx.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (s_is 0 _ omega known.element-a.is)) (known.times-ny.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (s_is 1 _ omega known.element-a-2.is))) (is 0 _ omega known.element-u.is))) (known.times-wall_m.ensures.value k lt ∙ ap₂ mul_ieee (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is)) (s_is 0 _ omega known.element-a.is))) steps.mom_m)
+        (part 2 (known.plus-mom_n.ensures.value k lt ∙ ap₂ add_ieee (known.times-push_n.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (known.over-vel.ensures.value k lt ∙ ap₂ div_ieee (known.plus-through.ensures.value k lt ∙ ap₂ add_ieee (known.times-mx.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (s_is 0 _ omega known.element-a.is)) (known.times-ny.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (s_is 1 _ omega known.element-a-2.is))) (is 0 _ omega known.element-u.is))) (known.times-wall_n.ensures.value k lt ∙ ap₂ mul_ieee (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is)) (s_is 1 _ omega known.element-a-2.is))) steps.mom_n)
+        (part 3 (known.times-en.ensures.value k lt ∙ ap₂ mul_ieee (known.plus-sum.ensures.value k lt ∙ ap₂ add_ieee (is 3 _ omega known.element-u-4.is) (known.pressure-p.ensures.value k lt ∙ press_same known.args.self.now.gamma (is 0 _ omega known.element-u.is) (is 1 _ omega known.element-u-2.is) (is 2 _ omega known.element-u-3.is) (is 3 _ omega known.element-u-4.is))) (known.over-vel.ensures.value k lt ∙ ap₂ div_ieee (known.plus-through.ensures.value k lt ∙ ap₂ add_ieee (known.times-mx.ensures.value k lt ∙ ap₂ mul_ieee (is 1 _ omega known.element-u-2.is) (s_is 0 _ omega known.element-a.is)) (known.times-ny.ensures.value k lt ∙ ap₂ mul_ieee (is 2 _ omega known.element-u-3.is) (s_is 1 _ omega known.element-a-2.is))) (is 0 _ omega known.element-u.is))) steps.en),
+      subst (Size (2 ^ 42)) (sym speed_is) steps.speed,
+      speed_is )
+  where
+    Q : ℕ → generics.V.Value → Type 0
+    Q j z = Size (2 ^ 42) (generics.V-Lanes.lane z k) × (generics.V-Lanes.lane z k ≡ plane_flux known.args.self.now.gamma s v j)
+
+    part : (j : ℕ) {z : generics.V.Value} → generics.V-Lanes.lane z k ≡ plane_flux known.args.self.now.gamma s v j
+        → Size (2 ^ 42) (plane_flux known.args.self.now.gamma s v j) → Q j z
+    part j z_is f_in = (subst (Size (2 ^ 42)) (sym z_is) f_in, z_is)
+
+    all : (x y z t : generics.V.Value) → Q 0 x → Q 1 y → Q 2 z → Q 3 t → (j : ℕ) (w : generics.V.Value) → j <ℕ 4
+        → get_elem? (x ∷ y ∷ z ∷ t ∷ []) j ≡ some w → Q j w
+    all x y z t a b c d zero w _ seen = (let same : x ≡ w = grind seen in subst (Q 0) same a)
+    all x y z t a b c d (suc zero) w _ seen = (let same : y ≡ w = grind seen in subst (Q 1) same b)
+    all x y z t a b c d (suc (suc zero)) w _ seen = (let same : z ≡ w = grind seen in subst (Q 2) same c)
+    all x y z t a b c d (suc (suc (suc zero))) w _ seen = (let same : t ≡ w = grind seen in subst (Q 3) same d)
+    all x y z t a b c d (suc (suc (suc (suc j)))) w j_in _ = absurd (omega j_in)

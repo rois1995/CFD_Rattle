@@ -1,0 +1,125 @@
+-- The contracts of the gas in two dimensions. K: density and pressure are positive. The split of one cell is that of `blocks_gas` (`Half`).
+from Prim.Native.Nat use suc, zero, ℕ
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Analysis.Sqrt use sqrt, sqrt-mul-sqrt_of_nonneg, sqrt_nonneg
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use inv, rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.FieldLaws use mul-inv
+from reals.Rational.Rat use ◌//◌
+from std.Logic use inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Abs use abs-neg, abs_nonneg
+from Rattle.blocks_interfaces.specs.Exact.Contracts use FluxOf, ModelContract, WaveContract, half
+from Rattle.blocks_interfaces.specs.Exact.Safe use Safe, moved
+from Rattle.blocks_interfaces.specs.Exact.Sum use State
+from Rattle.blocks_gas.specs.Exact.Cone use GasCone, Open, gas_add, gas_back, gas_empty, gas_enter, gas_times, inner, open_prop
+from Rattle.blocks_gas.specs.Exact.Half use Side, half_split, normal, pressure, slow_wave
+
+less_or : (x y z : ℝ) → x ≡ y → x ≤ z → y ≤ z
+less_or x y z e h = subst (λ w. w ≤ z) e h
+
+-- ---- Two dimensions: r, m, n, e; the area is (a 0, a 1)
+abbrev pub Gas2 : State → Type 0
+Gas2 u = Open (u 0) (u 1) (u 2) (u 3)
+
+abbrev pub Gas2Cone : ℝ → State → Type 0
+Gas2Cone s x = GasCone s (x 0) (x 1) (x 2) (x 3)
+
+abbrev pub over2 : (u : State) → Gas2 u → ℝ
+over2 u h = inv (u 0) (inr h.0)
+
+unfoldable pub flux2 : (g : ℝ) → FluxOf Gas2
+flux2 g a u h zero = u 1 * a 0 + u 2 * a 1
+flux2 g a u h (suc zero) = u 1 * normal (over2 u h) (u 1) (u 2) (a 0) (a 1) + pressure g (over2 u h) (u 1) (u 2) (u 3) * a 0
+flux2 g a u h (suc (suc zero)) = u 2 * normal (over2 u h) (u 1) (u 2) (a 0) (a 1) + pressure g (over2 u h) (u 1) (u 2) (u 3) * a 1
+flux2 g a u h (suc (suc (suc zero))) = (u 3 + pressure g (over2 u h) (u 1) (u 2) (u 3)) * normal (over2 u h) (u 1) (u 2) (a 0) (a 1)
+flux2 g a u h (suc (suc (suc (suc _)))) = 𝟘
+
+abbrev pub length2 : State → ℝ
+length2 a = sqrt (a 0 * a 0 + a 1 * a 1)
+
+abbrev pub wave2 : (g : ℝ) → (a u : State) → Gas2 u → ℝ
+wave2 g a u h =
+    Real.abs (normal (over2 u h) (u 1) (u 2) (a 0) (a 1)) + sqrt (g * pressure g (over2 u h) (u 1) (u 2) (u 3) * over2 u h) * length2 a
+
+-- The same with 3/4 of the sound speed: enough for the cone
+abbrev pub slow2 : (g : ℝ) → (a u : State) → Gas2 u → ℝ
+slow2 g a u h = slow_wave g (over2 u h) (u 1) (u 2) (u 3) (a 0) (a 1) (length2 a)
+
+pub gas2_safe : Safe Gas2 Gas2Cone
+gas2_safe = record {
+  enter = λ u h. gas_enter _ _ _ _ h;
+  times = λ a r x a0 h. gas_times a r _ _ _ _ a0 h;
+  add = λ r s x y h k. gas_add r _ _ _ _ s _ _ _ _ h k;
+  empty = gas_empty;
+  back = λ r u r_pos h. gas_back r _ _ _ _ r_pos h;
+}
+
+add2 : (g : ℝ) (a b u : State) (h : Gas2 u) (k : ℕ) → flux2 g (λ d. a d + b d) u h k ≡ flux2 g a u h k + flux2 g b u h k
+unfolding flux2
+add2 g a b u h zero = RS.ring (reify RS.atom) unfold RS.alike in tt
+add2 g a b u h (suc zero) = RS.ring (reify RS.atom) unfold RS.alike in tt
+add2 g a b u h (suc (suc zero)) = RS.ring (reify RS.atom) unfold RS.alike in tt
+add2 g a b u h (suc (suc (suc zero))) = RS.ring (reify RS.atom) unfold RS.alike in tt
+add2 g a b u h (suc (suc (suc (suc _)))) = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+pub gas2_model : (g : ℝ) → ModelContract Gas2 Gas2Cone (flux2 g)
+gas2_model g = record {
+  safe = gas2_safe;
+  once = λ u. open_prop _ _ _ _;
+  flux_add = add2 g;
+}
+
+pub sides2 : (g : ℝ) (u : State) (h : Gas2 u) → 𝟘 < g - 𝟙 → Side g (u 0) (over2 u h)
+sides2 g u h g_pos = (g_pos, h.0, mul-inv (u 0) (inr h.0))
+
+pub square2 : (a : State) → 𝟘 ≤ a 0 * a 0 + a 1 * a 1
+square2 a = RS.lin (RS.square (a 0) & RS.square (a 1)) (reify RS.atom) unfold RS.follows in tt
+
+pub moved_cone : (s r m n e r' m' n' e' : ℝ) → r ≡ r' → m ≡ m' → n ≡ n' → e ≡ e' → GasCone s r m n e → GasCone s r' m' n' e'
+moved_cone s r m n e r' m' n' e' p q o w = subst (λ z. z) (λ i. GasCone s (p i) (q i) (o i) (w i))
+
+-- The two mean states of a face
+plus2 : (g : ℝ) → 𝟘 < g - 𝟙 → (a u : State) (h : Gas2 u) (s : ℝ) → slow2 g a u h ≤ s
+    → Gas2Cone (half * s) (λ k. half * (s * u k + flux2 g a u h k))
+unfolding flux2
+plus2 g g_pos a u h s fast =
+    half_split g (u 0) (over2 u h) (u 1) (u 2) (u 3) (a 0) (a 1) (length2 a) s (sides2 g u h g_pos) h.1
+      (sqrt_nonneg _) (sqrt-mul-sqrt_of_nonneg _ (square2 a)) fast
+
+minus2 : (g : ℝ) → 𝟘 < g - 𝟙 → (a u : State) (h : Gas2 u) (s : ℝ) → slow2 g a u h ≤ s
+    → Gas2Cone (half * s) (λ k. half * (s * u k - flux2 g a u h k))
+unfolding flux2
+minus2 g g_pos a u h s fast =
+    let turned : Real.abs (normal (over2 u h) (u 1) (u 2) (a 0) (a 1))
+          ≡ Real.abs (normal (over2 u h) (u 1) (u 2) (𝟘 - a 0) (𝟘 - a 1)) =
+          sym (abs-neg _) ∙ ap Real.abs (RS.ring (reify RS.atom) unfold RS.alike in tt) in
+    let it = half_split g (u 0) (over2 u h) (u 1) (u 2) (u 3) (𝟘 - a 0) (𝟘 - a 1) (length2 a) s (sides2 g u h g_pos) h.1
+          (sqrt_nonneg _)
+          (RS.to_≡ (RS.lin (RS.of_≡ (sqrt-mul-sqrt_of_nonneg _ (square2 a))) (reify RS.atom) unfold RS.follows in tt))
+          (less_or _ _ s (ap (λ z. z + rat (3 // 4) * sqrt (g * pressure g (over2 u h) (u 1) (u 2) (u 3) * over2 u h) * length2 a) turned) fast) in
+    moved_cone _ _ _ _ _ _ _ _ _
+      (RS.ring (reify RS.atom) unfold RS.alike in tt) (RS.ring (reify RS.atom) unfold RS.alike in tt)
+      (RS.ring (reify RS.atom) unfold RS.alike in tt) (RS.ring (reify RS.atom) unfold RS.alike in tt) it
+
+pub bars2 : (g : ℝ) → 𝟘 < g - 𝟙 → (a l r : State) (hl : Gas2 l) (hr : Gas2 r) (s : ℝ) → slow2 g a l hl ≤ s → slow2 g a r hr ≤ s
+    → Gas2Cone (half * s) (λ k. (half - half) * (s * l k + flux2 g a l hl k) + half * (s * r k - flux2 g a r hr k))
+      × Gas2Cone (half * s) (λ k. half * (s * l k + flux2 g a l hl k) + (half - half) * (s * r k - flux2 g a r hr k))
+bars2 g g_pos a l r hl hr s wl wr =
+    ( moved gas2_safe _ _ (λ k. half * (s * r k - flux2 g a r hr k)) (λ k. (half - half) * (s * l k + flux2 g a l hl k) + half * (s * r k - flux2 g a r hr k)) refl (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt) (minus2 g g_pos a r hr s wr),
+      moved gas2_safe _ _ (λ k. half * (s * l k + flux2 g a l hl k)) (λ k. half * (s * l k + flux2 g a l hl k) + (half - half) * (s * r k - flux2 g a r hr k)) refl (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt) (plus2 g g_pos a l hl s wl) )
+
+slow_wave2 : (g : ℝ) (a u : State) (h : Gas2 u) (s : ℝ) → wave2 g a u h ≤ s → slow2 g a u h ≤ s
+slow_wave2 g a u h s fast =
+    RS.lin (fast & sqrt_nonneg (g * pressure g (over2 u h) (u 1) (u 2) (u 3) * over2 u h) ✕ sqrt_nonneg (a 0 * a 0 + a 1 * a 1)) (reify RS.atom) unfold RS.follows in tt
+
+pub gas2_waves : (g : ℝ) → 𝟘 < g - 𝟙 → WaveContract Gas2 Gas2Cone (flux2 g) (wave2 g) half
+gas2_waves g g_pos = record {
+  wave_nonneg = λ a u h. RS.lin (abs_nonneg (normal (over2 u h) (u 1) (u 2) (a 0) (a 1)) & sqrt_nonneg (g * pressure g (over2 u h) (u 1) (u 2) (u 3) * over2 u h) ✕ sqrt_nonneg (a 0 * a 0 + a 1 * a 1)) (reify RS.atom) unfold RS.follows in tt;
+  central_nonneg = RS.lin tt (reify RS.atom) unfold RS.follows in tt;
+  bar_owner = λ a l r hl hr s wl wr. (bars2 g g_pos a l r hl hr s (slow_wave2 g a l hl s wl) (slow_wave2 g a r hr s wr)).0;
+  bar_neighbor = λ a l r hl hr s wl wr. (bars2 g g_pos a l r hl hr s (slow_wave2 g a l hl s wl) (slow_wave2 g a r hr s wr)).1;
+}

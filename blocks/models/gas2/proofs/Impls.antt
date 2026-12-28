@@ -1,0 +1,25 @@
+-- The laws of the gas in two dimensions.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.List use List
+from Rattle.blocks_gas2.specs use EachSize, Float, Gas2, Gas2Cone, GammaDomain, ModelContract, WaveContract, exact, flux2, half, plane_good, real, wave2
+from Rattle.blocks_gas2.specs.Exact.Plane use gas2_model, gas2_waves
+from Rattle.blocks_gas.specs.Lemmas.Line use gamma_above
+from Rattle.blocks_gas2.specs.Lemmas.Plane use plane_safe, plane_small
+from Rattle.blocks_gas2.types use GasPlane
+
+pub impl-Model-4-2-for-GasPlane-model : (it : GasPlane) → GammaDomain it.gamma → ModelContract Gas2 Gas2Cone (flux2 (real it.gamma))
+impl-Model-4-2-for-GasPlane-model it _ = gas2_model (real it.gamma)
+
+pub impl-Model-4-2-for-GasPlane-waves : (it : GasPlane) → GammaDomain it.gamma
+    → WaveContract Gas2 Gas2Cone (flux2 (real it.gamma)) (wave2 (real it.gamma)) half
+impl-Model-4-2-for-GasPlane-waves it g_in = gas2_waves (real it.gamma) (gamma_above it.gamma g_in)
+
+pub impl-Model-4-2-for-GasPlane-small : (it : GasPlane) (u : List Float) → plane_good it.gamma u → EachSize 1024 4 u
+impl-Model-4-2-for-GasPlane-small it u = plane_small it.gamma u
+
+pub impl-Model-4-2-for-GasPlane-good_valid : (it : GasPlane) (u : List Float) → plane_good it.gamma u → GammaDomain it.gamma
+impl-Model-4-2-for-GasPlane-good_valid _ _ good = good.0
+
+pub impl-Model-4-2-for-GasPlane-good_safe : (it : GasPlane) (u : List Float) → plane_good it.gamma u → Gas2 (exact u)
+impl-Model-4-2-for-GasPlane-good_safe it u = plane_safe it.gamma u

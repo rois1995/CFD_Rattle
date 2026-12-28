@@ -34,8 +34,15 @@ The rule of this phase: 2D is a new mesh and a new model, not a new solver. Each
 | state: density, two momenta, energy | the same order | followed |
 | pressure `(gamma - 1) (E - (m1^2 + m2^2) / (2 rho))` | `press2` | followed, bit by bit in the reference case |
 | flux through `(a1, a2)`: momentum through the area, then the velocity, then the four fluxes | `plane_flux` | followed, bit by bit in the reference case |
-| wave speed `abs(v.a) + c * length`, with `length = sqrt(a1^2 + a2^2)` | `plane_wave`; the length is not below `0.4 (abs(a1) + abs(a2) + max)` | changed: for an area below about `2^-512` the squares are zero in `f64`, and the wave speed would be too small. On all areas of the reference case the square root is the larger number, so the bits are the same |
+| wave speed `abs(v.a) + c * length`, with `length = sqrt(a1^2 + a2^2)` | `plane_wave`; the length is not below `0.4 (abs(a1) + abs(a2) + max)` | changed: for numbers below about `2^-511` the squares lose bits in `f64`, and below about `2^-538` they are zero; then the wave speed would be too small. A `Grid` has `hx, hy >= 2^-10` (`GridOk`), so there the square root is the larger number and the bits are the same |
 | `K`: positive density and positive pressure | `Gas2`: positive density and positive internal energy | changed in form only: for `gamma > 1` the two say the same |
+| `euler2D_modelContract`, the operations on states | `Model` works on the numbers of a cell; there is no type of states with its own operations | left out: nothing to prove |
+| `euler2D_modelContract`, `K` is convex (`euler2D_domain_convex`) | `gas2_safe` in `gas2_model.safe`: the laws of `K` and of its cone | changed: the cone form gives the convex sum and also the limits (`R1-1`) |
+| `euler2D_modelContract`, the flux is additive in the area | `gas2_model.flux_add` | followed |
+| no such field | `gas2_model.once`: `K u` has at most one proof | added: Rattle needs it, because the exact flux takes a proof of `K u` |
+| `euler2D_internalEnergy_concave` | not here | left out: the cone of `R1-1` (density times energy minus the squares) gives the same result for the scheme |
+| `euler2DSplitRate`: the speed over 2 | `rusanov_rate half` in `rusanov_contract` | followed |
+| the case of a zero area, a separate part of the proof | the laws of `gas2_waves` hold for every area | changed: no separate case |
 | `euler2D_fluxContract`: Rusanov for this gas, `central = 1/2` | `rusanov_contract` of `R1-1` with the two laws of the model | changed: no new proof for the flux |
 | step size: CFL number over the largest rate of the cells | `Cfl` with `CellRates` | followed |
 | any `f64` state may start a run; a bad state gives a NaN | a run-time test of the box before each stage | changed: the run stops with an error code |

@@ -1,0 +1,71 @@
+-- From the f64 cells to K, and the run-time tests.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from std.List use List
+from reals.Dedekind use ℝ
+from reals.Field.CompleteField use 𝟘, ◌<◌, ◌≤◌
+from reals.Field.FieldLaws use <_of_gap, rat-pos
+from reals.Rational.Rat use ◌//◌
+from Prim.Native.Nat use ◌^◌
+from RattleFloats.Ieee use binary64
+from RattleFloats.Value use HasVal, IsFinite, val
+use RattleIeee.Bits as Bits
+from reals.Rational.Rat use nat
+from std.Path use subst, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use between
+from Rattle.blocks1d_lanes.specs.Blocks use Between
+from Rattle.blocks1d_lanes.specs.Lemmas.Gas use box_tested
+from Rattle.blocks_gas2.specs use EachSize, Float, Gas2, PlaneBox, at, exact, plane_good
+from Rattle.blocks_gas2.specs.Lemmas.Pressure use plane_room
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub plane_small : (gamma : Float) (u : List Float) → plane_good gamma u → EachSize 1024 4 u
+plane_small gamma u (_, (((r_fin, r1, r2), (m_fin, m1, m2), (n_fin, n1, n2), (e_fin, e1, e2)), _)) = all
+  where
+    all : EachSize 1024 4 u
+    all zero _ = (r_fin, RS.lin r1 (reify RS.atom) unfold RS.follows in tt, RS.lin r2 (reify RS.atom) unfold RS.follows in tt)
+    all (suc zero) _ = (m_fin, RS.lin m1 (reify RS.atom) unfold RS.follows in tt, RS.lin m2 (reify RS.atom) unfold RS.follows in tt)
+    all (suc (suc zero)) _ = (n_fin, RS.lin n1 (reify RS.atom) unfold RS.follows in tt, RS.lin n2 (reify RS.atom) unfold RS.follows in tt)
+    all (suc (suc (suc zero))) _ = (e_fin, RS.lin e1 (reify RS.atom) unfold RS.follows in tt, RS.lin e2 (reify RS.atom) unfold RS.follows in tt)
+    all (suc (suc (suc (suc k)))) lt = absurd (omega lt)
+
+tiny : (x : ℝ) → Real.rat (1 // (2 ^ 19)) ≤ x → 𝟘 < x
+tiny x low =
+    <_of_gap 𝟘 x _ (rat-pos ℝ (1 // (2 ^ 19)) (lin tt (reify atom) unfold follows in tt)) (RS.lin low (reify RS.atom) unfold RS.follows in tt)
+
+pub plane_safe : (gamma : Float) (u : List Float) → plane_good gamma u → Gas2 (exact u)
+plane_safe gamma u (g_in, s_in) =
+    let ((_, r_low, _), _, _, _) = s_in.0 in
+    let room = plane_room gamma (at u 0) (at u 1) (at u 2) (at u 3) g_in s_in in
+    ( tiny _ (RS.lin r_low (reify RS.atom) unfold RS.follows in tt), tiny _ (RS.lin (room RS.& r_low) (reify RS.atom) unfold RS.follows in tt) )
+
+-- ---- The run-time tests. The first lemma uses the test of `blocks1d/lanes` two times: one for each momentum.
+
+pub plane_tested : (r m n e : Float)
+    → Between (Bits.of_bits binary64 4589168020290535424) r (Bits.of_bits binary64 4625196817309499392)
+    → Between (Bits.of_bits binary64 13857576053419016192) m (Bits.of_bits binary64 4634204016564240384)
+    → Between (Bits.of_bits binary64 13857576053419016192) n (Bits.of_bits binary64 4634204016564240384)
+    → Between (Bits.of_bits binary64 0) e (Bits.of_bits binary64 4652218415073722368)
+    → PlaneBox r m n e
+plane_tested r m n e r_in m_in n_in e_in =
+    let (r_is, (m_fin, m1, m2), e_is) = box_tested r m e r_in m_in e_in in
+    let (_, (n_fin, n1, n2), _) = box_tested r n e r_in n_in e_in in
+    ( r_is, (m_fin, RS.lin m1 (reify RS.atom) unfold RS.follows in tt, RS.lin m2 (reify RS.atom) unfold RS.follows in tt),
+      (n_fin, RS.lin n1 (reify RS.atom) unfold RS.follows in tt, RS.lin n2 (reify RS.atom) unfold RS.follows in tt), e_is )
+
+low_p_is : HasVal (Bits.of_bits binary64 4562146422526312448) (1 // 1024)
+unfolding val
+low_p_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+high_p_is : HasVal (Bits.of_bits binary64 4679240012837945344) (nat (2 ^ 16))
+unfolding val
+high_p_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+pub press_tested : (p q : Float) → p ≡ q → Between (Bits.of_bits binary64 4562146422526312448) p (Bits.of_bits binary64 4679240012837945344)
+    → IsFinite q × (Real.rat (1 // 1024) ≤ real q) × (real q ≤ Real.rat (nat (2 ^ 16)))
+press_tested p q same (p1, p2) =
+    subst (λ z. IsFinite z × (Real.rat (1 // 1024) ≤ real z) × (real z ≤ Real.rat (nat (2 ^ 16)))) same (between _ p _ _ _ low_p_is high_p_is p1 p2)

@@ -1,0 +1,106 @@
+//! Phase 2A: the ideal gas in two dimensions, for any gamma. K: the density and the pressure are positive.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_lanes::Roots;
+use blocks_interfaces::{Model, ModelCode, Moved};
+
+/// Density, the two momenta and total energy. Through an area (a1, a2): the f64 formulas of `Euler2D` of CFD_Lean, with one more test:
+/// the length of the area is not below 0.4 (|a1| + |a2| + the larger of the two), also if a1 a1 + a2 a2 is too small for f64.
+#[derive(Clone, Copy)]
+pub struct GasPlane {
+    pub gamma: f64,
+}
+
+/// The pressure (gamma - 1) (e - (m m + n n) / (2 r)) in every lane.
+#[inline]
+#[total]
+pub fn pressure<const W: usize, V: Roots<W>>(gamma: f64, r: V, m: V, n: V, e: V) -> V
+    requires {
+        (k : specs.ℕ) → k < W
+          → specs.GammaDomain gamma × specs.PlaneBox (V-Lanes.lane r k) (V-Lanes.lane m k) (V-Lanes.lane n k) (V-Lanes.lane e k)
+    }
+    ensures {
+        (k : specs.ℕ) → k < W
+          → V-Lanes.lane result k ≡ specs.press2 gamma (V-Lanes.lane r k) (V-Lanes.lane m k) (V-Lanes.lane n k) (V-Lanes.lane e k)
+    }
+{
+    let square = m.times(m);
+    let other = n.times(n);
+    let both = square.plus(other);
+    let twice = V::all(2.0).times(r);
+    let part = both.over(twice);
+    let inner = e.minus(part);
+    let factor = V::all(gamma).minus(V::all(1.0));
+    factor.times(inner)
+}
+
+impl Model<4, 2> for GasPlane {
+    ghost valid = { λ it. specs.GammaDomain it.gamma };
+    ghost safe = { λ _ u. specs.Gas2 u };
+    ghost cone = { λ _ r x. specs.Gas2Cone r x };
+    ghost flux = { λ it a u h k. specs.flux2 (specs.real it.gamma) a u h k };
+    ghost wave = { λ it a u h. specs.wave2 (specs.real it.gamma) a u h };
+    ghost central = { λ _. specs.half };
+    ghost good = { λ it u. specs.plane_good it.gamma u };
+    ghost flux_ieee = { λ it a u k. specs.plane_flux it.gamma a u k };
+    ghost wave_ieee = { λ it a u. specs.plane_wave it.gamma a u };
+}
+
+impl<const W: usize, V: Roots<W>> ModelCode<4, 2, W, V> for GasPlane {
+    /// No good cell has a pressure above 65536: the energy is at most 1024, and gamma at most 16.
+    #[inline]
+    #[total]
+    fn tests(&self, u: &[V; 4]) -> bool {
+        if 1.0 < self.gamma && self.gamma <= 16.0 && u[0].within(0.0625, 16.0) && u[1].within(-64.0, 64.0) && u[2].within(-64.0, 64.0) && u[3].within(0.0, 1024.0) {
+            let p = pressure::<W, V>(self.gamma, u[0], u[1], u[2], u[3]);
+            p.within(0.0, 65536.0)
+        } else {
+            false
+        }
+    }
+
+    #[inline]
+    #[total]
+    fn cells(&self, a: &[V; 2], u: &[V; 4]) -> Moved<4, V> {
+        let ax = a[0];
+        let ay = a[1];
+        let r = u[0];
+        let m = u[1];
+        let n = u[2];
+        let e = u[3];
+        let mx = m.times(ax);
+        let ny = n.times(ay);
+        let through = mx.plus(ny);
+        let vel = through.over(r);
+        let p = pressure::<W, V>(self.gamma, r, m, n, e);
+        let push_m = m.times(vel);
+        let wall_m = p.times(ax);
+        let mom_m = push_m.plus(wall_m);
+        let push_n = n.times(vel);
+        let wall_n = p.times(ay);
+        let mom_n = push_n.plus(wall_n);
+        let sum = e.plus(p);
+        let en = sum.times(vel);
+        let heat = V::all(self.gamma).times(p);
+        let ratio = heat.over(r);
+        let sound = ratio.root();
+        let xx = ax.times(ax);
+        let yy = ay.times(ay);
+        let square = xx.plus(yy);
+        // For areas that are not very small, `diagonal` is the larger one. The other number is at most 0.9 of the true length.
+        let diagonal = square.root();
+        let sx = ax.size();
+        let sy = ay.size();
+        let flat = sx.plus(sy);
+        let most = sx.larger(sy);
+        let three = flat.plus(most);
+        let floor = V::all(0.4).times(three);
+        let length = diagonal.larger(floor);
+        let loud = sound.times(length);
+        let size = vel.size();
+        let speed = size.plus(loud);
+        Moved { flux: [through, mom_m, mom_n, en], speed }
+    }
+}
