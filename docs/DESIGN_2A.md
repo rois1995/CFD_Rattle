@@ -127,7 +127,7 @@ The counts are those of the implementation commit of this milestone, without the
 
 ## 6. What `A2-6` Adds: Lanes along the Rows
 
-The number of a face goes along the rows of the grid: face `c` and face `c + 1` are neighbours in a row, in both directions of the areas. The solver of `R1-6` computes the fluxes of 4 faces with numbers one after the other. So on a grid the lanes go along the rows. No text and no proof had to change.
+The number of a face goes along the rows of the grid: face `c` and face `c + 1` are neighbours in a row, in both directions of the areas. There are three limits. The last face of a row is followed by the first face of the next row. A group of 4 can hold faces of both directions (for example on a grid of 1 x 2 cells). The end faces of open rows are one for each row, so they go down the first column. The solver of `R1-6` computes the fluxes of 4 faces with numbers one after the other. So on a grid the lanes go along the rows. No text and no proof had to change.
 
 What does not use lanes: the sum of the fluxes of each cell, the new values, the rates of the cells and the tests of the numbers of a mesh. They are loops cell by cell. The solver also fills the lanes one number at a time from the cells, because the neighbour of a cell comes from the mesh.
 

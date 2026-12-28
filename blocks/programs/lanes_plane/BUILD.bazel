@@ -1,0 +1,50 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "blocks_lanes_plane",
+    fallback = False,
+    o3 = True,
+    deps = [
+        "//blocks/boundaries:blocks_boundaries",
+        "//blocks/fluxes/hll:blocks_hll",
+        "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/lanes:blocks_lanes",
+        "//blocks/meshes/grid:blocks_grid",
+        "//blocks/models/burgers2:blocks_burgers2",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks/reconstructions:blocks_reconstructions",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "blocks_lanes_plane.bad_order",
+    fallback = False,
+    o3 = True,
+    proofs = [
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_order/main.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_order/main.rt"],
+    deps = [
+        "//blocks/boundaries:blocks_boundaries",
+        "//blocks/fluxes/hll:blocks_hll",
+        "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/lanes:blocks_lanes",
+        "//blocks/meshes/grid:blocks_grid",
+        "//blocks/models/burgers2:blocks_burgers2",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks/reconstructions:blocks_reconstructions",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
