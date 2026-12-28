@@ -1,0 +1,101 @@
+-- Whole numbers in f64: differences and products of small whole numbers have no error, and a power of two does not add one.
+use Prim.Native.Nat as N
+from Prim.Native.Nat use ℕ, ◌^◌
+use RattleFloats.Ieee as F
+from RattleFloats.Ieee use Float, binary64, of_int
+from RattleFloats.Proofs.Exact use Multiple, Short, fl_of_Multiple
+from RattleFloats.Proofs.ErrorFree use in_range
+from RattleFloats.Proofs.FloatOps use mul_val, sub_val
+from RattleFloats.Proofs.Rounding use reach
+from RattleFloats.Proofs.Whole use of_int_exact
+from RattleFloats.Solve.Rat use alike, atom, follows, lin, multiple, ring, ◌&◌, ◌✕◌
+from RattleFloats.Value use HasVal, IsFinite, fl, step, val
+from RattleIntegers.Integer use pos
+from reals.Rational.Rat use abs, nat, neg, ℚ, 𝟘, 𝟙, ◌*◌, ◌-◌, ◌//◌, ◌<◌, ◌≤◌
+from reals.Rational.RatLaws use nat-add, nat-mul, nat_mono, ℚ_algebra, ≤_antisymm
+from reals.Solver.Order use abs-≤
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- x is the whole number p - n
+abbrev pub Holds : (p n : ℕ) → Float → Type 0
+Holds p n x = IsFinite x × (val x ≡ nat p - nat n)
+
+one_step : step binary64 1074 ≡ 𝟙
+unfolding reals.Rational.Rat.◌≤◌ reals.Rational.Rat.leb reals.Rational.Rat.◌//◌
+one_step = ≤_antisymm _ _ tt tt
+
+far : reach binary64 1074 ≡ nat (2 ^ 53)
+far = lin (multiple (nat (2 ^ 53)) one_step) (reify atom) unfold follows in tt
+
+pub size : (p n : ℕ) → N.◌≤◌ p (2 ^ 52) → N.◌≤◌ n (2 ^ 52) → abs (nat p - nat n) ≤ nat (2 ^ 52)
+size p n p_in n_in =
+    let high : nat p - nat n ≤ nat (2 ^ 52) = lin (nat_mono p _ p_in & nat_mono 0 n omega) (reify atom) unfold follows in tt in
+    let low : neg (nat p - nat n) ≤ nat (2 ^ 52) = lin (nat_mono n _ n_in & nat_mono 0 p omega) (reify atom) unfold follows in tt in
+    abs-≤ ℚ_algebra _ _ high low
+
+-- A small whole number does not change when it is rounded
+pub kept_whole : (p n : ℕ) → N.◌≤◌ p (2 ^ 52) → N.◌≤◌ n (2 ^ 52) → fl binary64 (nat p - nat n) ≡ nat p - nat n
+kept_whole p n p_in n_in =
+    let whole : Multiple binary64 1074 (nat p - nat n) = (p, n, lin (multiple (nat p - nat n) one_step) (reify atom) unfold follows in tt) in
+    let short : Short binary64 1074 (nat p - nat n) = λ over. lin (size p n p_in n_in & over & far) (reify atom) unfold follows in tt in
+    fl_of_Multiple binary64 1074 _ whole short
+
+-- One operation with the exact result q, when q is a small whole number
+settle : (x : Float) (q : ℚ) (p n : ℕ) → N.◌≤◌ p (2 ^ 52) → N.◌≤◌ n (2 ^ 52) → q ≡ nat p - nat n → HasVal x (fl binary64 q) → Holds p n x
+settle x q p n p_in n_in is (fin, v) = (fin, v ∙ ap (fl binary64) is ∙ kept_whole p n p_in n_in)
+
+ranged : (q : ℚ) (p n : ℕ) → N.◌≤◌ p (2 ^ 52) → N.◌≤◌ n (2 ^ 52) → q ≡ nat p - nat n → abs q ≤ nat (2 ^ 1020)
+ranged q p n p_in n_in is =
+    subst (λ z. abs z ≤ nat (2 ^ 1020)) (sym is) (lin (size p n p_in n_in & nat_mono (2 ^ 52) (2 ^ 1020) omega) (reify atom) unfold follows in tt)
+
+pub cast_holds : (n : ℕ) → N.◌≤◌ n (2 ^ 53) → Holds n 0 (of_int binary64 (pos n))
+cast_holds n small = let (good, is) = of_int_exact (pos n) small in (good.0, is ∙ (ring (reify atom) unfold alike in tt))
+
+pub sub_holds : (x y : Float) (p n q m : ℕ) → Holds p n x → Holds q m y → N.◌≤◌ (N.◌+◌ p m) (2 ^ 52) → N.◌≤◌ (N.◌+◌ n q) (2 ^ 52)
+    → Holds (N.◌+◌ p m) (N.◌+◌ n q) (F.sub binary64 x y)
+sub_holds x y p n q m (x_fin, x_is) (y_fin, y_is) up down =
+    let is : val x - val y ≡ nat (N.◌+◌ p m) - nat (N.◌+◌ n q) =
+          lin (x_is & y_is & nat-add p m & nat-add n q) (reify atom) unfold follows in tt in
+    settle _ _ _ _ up down is (sub_val binary64 x y x_fin y_fin (in_range _ (ranged _ _ _ up down is)))
+
+pub mul_holds : (x y : Float) (p n q m : ℕ) → Holds p n x → Holds q m y
+    → N.◌≤◌ (N.◌+◌ (N.◌*◌ p q) (N.◌*◌ n m)) (2 ^ 52) → N.◌≤◌ (N.◌+◌ (N.◌*◌ p m) (N.◌*◌ n q)) (2 ^ 52)
+    → Holds (N.◌+◌ (N.◌*◌ p q) (N.◌*◌ n m)) (N.◌+◌ (N.◌*◌ p m) (N.◌*◌ n q)) (F.mul binary64 x y)
+mul_holds x y p n q m (x_fin, x_is) (y_fin, y_is) up down =
+    let is : val x * val y ≡ nat (N.◌+◌ (N.◌*◌ p q) (N.◌*◌ n m)) - nat (N.◌+◌ (N.◌*◌ p m) (N.◌*◌ n q)) =
+          lin (multiple (val y) x_is & multiple (nat p - nat n) y_is
+              & nat-add (N.◌*◌ p q) (N.◌*◌ n m) & nat-add (N.◌*◌ p m) (N.◌*◌ n q) & nat-mul p q & nat-mul n m & nat-mul p m & nat-mul n q)
+            (reify atom) unfold follows in tt in
+    settle _ _ _ _ up down is (mul_val binary64 x y x_fin y_fin (in_range _ (ranged _ _ _ up down is)))
+
+-- ---- One unit is 2^-20, one unit of area is 2^-41
+
+pub units_step : step binary64 1054 ≡ 1 // (2 ^ 20)
+unfolding reals.Rational.Rat.◌≤◌ reals.Rational.Rat.leb reals.Rational.Rat.◌//◌
+units_step = ≤_antisymm _ _ tt tt
+
+pub areas_step : step binary64 1033 ≡ 1 // (2 ^ 41)
+unfolding reals.Rational.Rat.◌≤◌ reals.Rational.Rat.leb reals.Rational.Rat.◌//◌
+areas_step = ≤_antisymm _ _ tt tt
+
+-- c is the number 2^-k, which is one step of level j
+pub scaled : (x c : Float) (one : ℚ) (j p n : ℕ) → step binary64 j ≡ one → IsFinite c × (val c ≡ one) → 𝟘 < one → one ≤ 𝟙
+    → Holds p n x → N.◌≤◌ p (2 ^ 52) → N.◌≤◌ n (2 ^ 52)
+    → IsFinite (F.mul binary64 x c) × (val (F.mul binary64 x c) ≡ (nat p - nat n) * one)
+scaled x c one j p n level (c_fin, c_is) positive small (x_fin, x_is) p_in n_in =
+    let is : val x * val c ≡ (nat p - nat n) * one = lin (multiple (val c) x_is & multiple (nat p - nat n) c_is) (reify atom) unfold follows in tt in
+    let q = (nat p - nat n) * one in
+    let high : nat p - nat n ≤ nat (2 ^ 52) = lin (nat_mono p _ p_in & nat_mono 0 n omega) (reify atom) unfold follows in tt in
+    let low : neg (nat p - nat n) ≤ nat (2 ^ 52) = lin (nat_mono n _ n_in & nat_mono 0 p omega) (reify atom) unfold follows in tt in
+    let some : 𝟘 ≤ one = lin positive (reify atom) unfold follows in tt in
+    let sized : abs q ≤ nat (2 ^ 52) * one = abs-≤ ℚ_algebra _ _
+          (lin (high ✕ some) (reify atom) unfold follows in tt) (lin (low ✕ some) (reify atom) unfold follows in tt) in
+    let whole : Multiple binary64 j q = (p, n, lin (multiple (nat p - nat n) level) (reify atom) unfold follows in tt) in
+    let short : Short binary64 j q = λ over.
+          lin (sized & over & multiple (nat (2 ^ 53)) level & positive) (reify atom) unfold follows in tt in
+    let fits : abs (val x * val c) ≤ nat (2 ^ 1020) =
+          subst (λ z. abs z ≤ nat (2 ^ 1020)) (sym is)
+            (lin (sized & small & nat_mono (2 ^ 52) (2 ^ 1020) omega) (reify atom) unfold follows in tt) in
+    let (fin, v) = mul_val binary64 x c x_fin c_fin (in_range _ fits) in
+    (fin, v ∙ ap (fl binary64) is ∙ fl_of_Multiple binary64 j _ whole short)

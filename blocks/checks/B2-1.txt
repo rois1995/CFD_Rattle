@@ -1,0 +1,735 @@
+# B2-1: texts, program and negative tests. Read by scripts/blocks_check.sh.
+
+@@ meshes/triangles/specs/Shape.antt | entry
+abbrev pub entry : List ℕ → ℕ → ℕ
+entry xs i = get_or xs i 0
+
+@@ meshes/triangles/specs/Shape.antt | after
+abbrev pub after : ℕ → ℕ
+after s = cond (same (s % 3) 2) (s - 2) (s + 1)
+
+@@ meshes/triangles/specs/Shape.antt | Close
+abbrev pub Close : (a b : ℕ) → Type 0
+Close a b = (a ≤ b + 2 ^ 20) × (b ≤ a + 2 ^ 20)
+
+@@ meshes/triangles/specs/Shape.antt | unit_f
+abbrev pub unit_f : Float
+unit_f = Bits.of_bits binary64 4517110426252607488
+
+@@ meshes/triangles/specs/Shape.antt | small_f
+abbrev pub small_f : Float
+small_f = Bits.of_bits binary64 4422534834077827072
+
+@@ meshes/triangles/specs/Shape.antt | apart_ieee
+abbrev pub apart_ieee : (a b : ℕ) → Float
+apart_ieee a b = Ieee.sub binary64 (of_int binary64 (pos b)) (of_int binary64 (pos a))
+
+@@ meshes/triangles/specs/Shape.antt | first_of
+abbrev pub first_of : (x corner : List ℕ) → ℕ → ℕ
+first_of x corner s = entry x (entry corner s)
+
+@@ meshes/triangles/specs/Shape.antt | last_of
+abbrev pub last_of : (x corner : List ℕ) → ℕ → ℕ
+last_of x corner s = first_of x corner (after s)
+
+@@ meshes/triangles/specs/Shape.antt | Drawn
+pub record Drawn (x y corner : List ℕ) (s : ℕ) : Type 0 where
+  pub first_in : entry corner s < length x
+  pub last_in : entry corner (after s) < length x
+  pub near_x : (first_of x corner s ≤ 2 ^ 40) × (last_of x corner s ≤ 2 ^ 40) × Close (first_of x corner s) (last_of x corner s)
+  pub near_y : (first_of y corner s ≤ 2 ^ 40) × (last_of y corner s ≤ 2 ^ 40) × Close (first_of y corner s) (last_of y corner s)
+
+@@ meshes/triangles/specs/Shape.antt | cells_in
+abbrev pub cells_in : (corner : List ℕ) → ℕ
+cells_in corner = length corner / 3
+
+@@ meshes/triangles/specs/Shape.antt | length_ieee
+abbrev pub length_ieee : (a b : ℕ) → Float
+length_ieee a b = Ieee.mul binary64 (apart_ieee a b) unit_f
+
+@@ meshes/triangles/specs/Shape.antt | area_side
+abbrev pub area_side : (x y corner : List ℕ) → ℕ → List Float
+area_side x y corner s =
+    length_ieee (first_of y corner s) (last_of y corner s) ∷ length_ieee (last_of x corner s) (first_of x corner s) ∷ []
+
+@@ meshes/triangles/specs/Shape.antt | area_ieee
+abbrev pub area_ieee : (px py qx qy rx ry : ℕ) → Float
+area_ieee px py qx qy rx ry =
+    Ieee.mul binary64
+      (Ieee.sub binary64 (Ieee.mul binary64 (apart_ieee px qx) (apart_ieee py ry)) (Ieee.mul binary64 (apart_ieee px rx) (apart_ieee py qy)))
+      small_f
+
+@@ meshes/triangles/specs/Shape.antt | Corners
+pub record Corners (px py qx qy rx ry : ℕ) : Type 0 where
+  pub p_in : (px ≤ 2 ^ 40) × (py ≤ 2 ^ 40)
+  pub q_in : (qx ≤ 2 ^ 40) × (qy ≤ 2 ^ 40)
+  pub r_in : (rx ≤ 2 ^ 40) × (ry ≤ 2 ^ 40)
+  pub near_q : Close px qx × Close py qy
+  pub near_r : Close px rx × Close py ry
+
+@@ meshes/triangles/specs/Shape.antt | measure_of
+abbrev pub measure_of : (x y corner : List ℕ) → ℕ → Float
+measure_of x y corner c =
+    area_ieee (first_of x corner (3 * c)) (first_of y corner (3 * c)) (first_of x corner (3 * c + 1)) (first_of y corner (3 * c + 1))
+      (first_of x corner (3 * c + 2)) (first_of y corner (3 * c + 2))
+
+@@ meshes/triangles/specs/Shape.antt | beyond
+abbrev pub beyond : (sides : ℕ) → ℕ → Option ℕ
+beyond sides s = cond (ltb s sides) (some (s / 3)) none
+
+@@ meshes/triangles/specs/Shape.antt | triangles
+abbrev pub triangles : (x y corner face owner other : List ℕ) → Shape
+triangles x y corner face owner other = record {
+  cells = cells_in corner;
+  faces = length owner;
+  sides = 3;
+  owner = λ f. entry owner f / 3;
+  neighbor = λ f. beyond (length corner) (entry other f);
+  area = λ f. exact (area_side x y corner (entry owner f));
+  measure = λ c. real (measure_of x y corner c);
+  face_at = λ c j. entry face (3 * c + j);
+  away = λ c j. same (entry owner (entry face (3 * c + j))) (3 * c + j);
+}
+
+@@ meshes/triangles/specs/Shape.antt | Known
+abbrev pub Known : (face owner other : List ℕ) → ℕ → Type 0
+Known face owner other s =
+    (entry face s < length owner) × ((entry owner (entry face s) ≡ s) ⊎ (entry other (entry face s) ≡ s))
+
+@@ meshes/triangles/specs/Shape.antt | Joined
+pub record Joined (corner face owner other : List ℕ) (f : ℕ) : Type 0 where
+  pub owner_in : entry owner f < length corner
+  pub owner_back : entry face (entry owner f) ≡ f
+  pub other_back : entry other f < length corner → entry face (entry other f) ≡ f
+  pub turned : entry other f < length corner
+      → (entry corner (entry other f) ≡ entry corner (after (entry owner f)))
+        × (entry corner (after (entry other f)) ≡ entry corner (entry owner f))
+  pub two : ¬ (entry other f ≡ entry owner f)
+
+@@ meshes/triangles/specs/Shape.antt | SizesOk
+pub record SizesOk (x y corner face owner other : List ℕ) : Type 0 where
+  pub same_points : length y ≡ length x
+  pub threes : length corner % 3 ≡ 0
+  pub same_sides : length face ≡ length corner
+  pub same_faces : length other ≡ length owner
+  pub some_cells : 1 ≤ length corner
+  pub few_sides : length corner < 2 ^ 42
+  pub few_faces : length owner < 2 ^ 42
+
+@@ meshes/triangles/specs/Shape.antt | MeshOk
+pub record MeshOk (x y corner face owner other : List ℕ) : Type 0 where
+  pub sizes : SizesOk x y corner face owner other
+  pub drawn : (s : ℕ) → s < length corner → Drawn x y corner s
+  pub known : (s : ℕ) → s < length corner → Known face owner other s
+  pub joined : (f : ℕ) → f < length owner → Joined corner face owner other f
+  pub wide : (c : ℕ) → c < cells_in corner → WidthOk (measure_of x y corner c)
+
+@@ meshes/triangles/specs/Shape.antt | gap
+abbrev pub gap : (a b : ℕ) → ℕ
+gap a b = (a - b) + (b - a)
+
+@@ meshes/triangles/specs/Shape.antt | span_of
+abbrev pub span_of : (x y corner : List ℕ) → ℕ → Float
+span_of x y corner s =
+    Ieee.mul binary64
+      (of_int binary64 (pos (gap (first_of x corner s) (last_of x corner s) + gap (first_of y corner s) (last_of y corner s)))) unit_f
+
+@@ meshes/triangles/specs/Closed.antt | width
+pub width : (a b : ℕ) → N.◌≤◌ a (2 ^ 40) → N.◌≤◌ b (2 ^ 40)
+    → IsFinite (Ieee.mul binary64 (apart_ieee a b) unit_f)
+      × (val (Ieee.mul binary64 (apart_ieee a b) unit_f) ≡ Q.◌*◌ (Q.◌-◌ (nat b) (nat a)) (1 // (2 ^ 20)))
+
+@@ meshes/triangles/specs/Closed.antt | place
+abbrev pub place : ℕ → ℝ
+place n = rat (Q.◌*◌ (nat n) (1 // (2 ^ 20)))
+
+@@ meshes/triangles/specs/Closed.antt | turned_side
+unfoldable pub turned_side : (ax ay bx by : ℝ) → ℕ → ℝ
+turned_side ax ay bx by zero = Real.◌-◌ by ay
+turned_side ax ay bx by (suc zero) = Real.◌-◌ ax bx
+turned_side ax ay bx by (suc (suc d)) = 𝟘
+
+@@ meshes/triangles/specs/Closed.antt | out
+  abbrev out : ℕ → ℕ → ℝ
+  out s d =
+      turned_side (px x y corner (entry corner s)) (py x y corner (entry corner s)) (px x y corner (entry corner (after s)))
+        (py x y corner (entry corner (after s))) d
+
+@@ meshes/triangles/specs/Closed.antt | seen
+  pub seen : (s d : ℕ) → s <ℕ length corner
+      → orient (same (entry owner (entry face s)) s) (exact (area_side x y corner (entry owner (entry face s))) d) ≡ out s d
+
+@@ meshes/triangles/specs/Closed.antt | closed
+  pub closed : (c d : ℕ) → c <ℕ cells_in corner
+      → total 3 (λ j. orient (same (entry owner (entry face (3 *ℕ c +ℕ j))) (3 *ℕ c +ℕ j))
+          (exact (area_side x y corner (entry owner (entry face (3 *ℕ c +ℕ j)))) d)) ≡ 𝟘
+
+@@ meshes/triangles/specs/Area.antt | area_exact
+  pub area_exact : val (area_ieee px py qx qy rx ry)
+      ≡ Q.◌*◌
+          (Q.◌-◌ (Q.◌*◌ (Q.◌-◌ (nat qx) (nat px)) (Q.◌-◌ (nat ry) (nat py))) (Q.◌*◌ (Q.◌-◌ (nat rx) (nat px)) (Q.◌-◌ (nat qy) (nat py))))
+          (1 // (2 ^ 41))
+
+@@ meshes/triangles/specs/Count.antt | triangles_count
+  pub triangles_count : SidesCount (triangles x y corner face owner other)
+
+@@ meshes/triangles/specs/Laws.antt | side_small
+pub side_small : (x y corner : List ℕ) (s : ℕ) → Drawn x y corner s → AreaOk 2 (area_side x y corner s)
+
+@@ meshes/triangles/specs/Laws.antt | triangles_mesh
+  pub triangles_mesh : MeshContract (triangles x y corner face owner other)
+
+@@ meshes/triangles/specs/Spans.antt | span_covers
+pub span_covers : (x y corner : List ℕ) (s : ℕ) → Drawn x y corner s
+    → Size 1024 (span_of x y corner s) × (Real.◌≤◌ (span 2 (exact (area_side x y corner s))) (real (span_of x y corner s)))
+
+@@ meshes/triangles/src/lib.rt | pub struct Triangles<'a>
+pub struct Triangles<'a> {
+    pub x: &'a [usize],
+    pub y: &'a [usize],
+    pub corner: &'a [usize],
+    pub face: &'a [usize],
+    pub owner: &'a [usize],
+    pub other: &'a [usize],
+}
+
+@@ meshes/triangles/src/lib.rt | pub fn apart
+pub fn apart(a: usize, b: usize) -> f64
+    requires { (a ≤ 2 ^ 40) × (b ≤ 2 ^ 40) }
+    ensures { result ≡ specs.apart_ieee a b }
+{
+    b as i64 as f64 - a as i64 as f64
+}
+
+@@ meshes/triangles/src/lib.rt | pub fn after
+pub fn after(s: usize) -> usize
+    requires { s < 2 ^ 42 }
+    ensures { result ≡ specs.after s }
+{
+    if s % 3 == 2 { s - 2 } else { s + 1 }
+}
+
+@@ meshes/triangles/src/lib.rt | pub fn close
+pub fn close(a: usize, b: usize) -> bool
+    requires { (a ≤ 2 ^ 40) × (b ≤ 2 ^ 40) }
+    ensures { result ≡ true → specs.Close a b }
+{
+    a <= b + 1048576 && b <= a + 1048576
+}
+
+@@ meshes/triangles/src/lib.rt | pub fn gap
+pub fn gap(a: usize, b: usize) -> usize
+    ensures { result ≡ specs.gap a b }
+{
+    if a <= b { b - a } else { a - b }
+}
+
+@@ meshes/triangles/src/lib.rt | impl<'a> Triangles<'a> {
+impl<'a> Triangles<'a> {
+    #[total]
+    pub fn sizes(&self) -> bool
+        ensures { result ≡ true → specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now }
+    {
+        let m = self.corner.len();
+        if self.y.len() != self.x.len() {
+            return false;
+        }
+        if m % 3 != 0 {
+            return false;
+        }
+        if self.face.len() != m {
+            return false;
+        }
+        if self.other.len() != self.owner.len() {
+            return false;
+        }
+        if m < 1 {
+            return false;
+        }
+        if m >= 4398046511104 {
+            return false;
+        }
+        self.owner.len() < 4398046511104
+    }
+
+    #[total]
+    pub fn side_drawn(&self, s: usize) -> bool
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (s < length self.now.corner.now)
+        }
+        ensures { result ≡ true → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s }
+    {
+        let a = self.corner[s];
+        let b = self.corner[after(s)];
+        if a >= self.x.len() {
+            return false;
+        }
+        if b >= self.x.len() {
+            return false;
+        }
+        let xa = self.x[a];
+        let ya = self.y[a];
+        let xb = self.x[b];
+        let yb = self.y[b];
+        if xa > 1099511627776 {
+            return false;
+        }
+        if ya > 1099511627776 {
+            return false;
+        }
+        if xb > 1099511627776 {
+            return false;
+        }
+        if yb > 1099511627776 {
+            return false;
+        }
+        if !close(xa, xb) {
+            return false;
+        }
+        close(ya, yb)
+    }
+
+    #[total]
+    pub fn side_known(&self, s: usize) -> bool
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (s < length self.now.corner.now)
+        }
+        ensures { result ≡ true → specs.Known self.now.face.now self.now.owner.now self.now.other.now s }
+    {
+        let f = self.face[s];
+        if f >= self.owner.len() {
+            return false;
+        }
+        if self.owner[f] == s {
+            return true;
+        }
+        self.other[f] == s
+    }
+
+    #[total]
+    pub fn face_joined(&self, f: usize) -> bool
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (f < length self.now.owner.now)
+        }
+        ensures { result ≡ true → specs.Joined self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now f }
+    {
+        let m = self.corner.len();
+        let s = self.owner[f];
+        let t = self.other[f];
+        if s >= m {
+            return false;
+        }
+        if self.face[s] != f {
+            return false;
+        }
+        if t == s {
+            return false;
+        }
+        if t >= m {
+            return true;
+        }
+        if self.face[t] != f {
+            return false;
+        }
+        if self.corner[t] != self.corner[after(s)] {
+            return false;
+        }
+        self.corner[after(t)] == self.corner[s]
+    }
+
+    #[total]
+    pub fn lists(&self) -> bool
+        requires { specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now }
+        ensures {
+            result ≡ true
+              → ((s : ℕ) → s < length self.now.corner.now → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s)
+                × ((s : ℕ) → s < length self.now.corner.now → specs.Known self.now.face.now self.now.owner.now self.now.other.now s)
+                × ((f : ℕ) → f < length self.now.owner.now
+                    → specs.Joined self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now f)
+        }
+    {
+        for s in 0..self.corner.len() {
+            if !self.side_drawn(s) {
+                return false;
+            }
+            if !self.side_known(s) {
+                return false;
+            }
+        }
+        for f in 0..self.owner.len() {
+            if !self.face_joined(f) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[total]
+    pub fn point(&self, s: usize) -> (usize, usize)
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (s < length self.now.corner.now) × specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s
+        }
+        ensures {
+            (result.0 ≡ specs.first_of self.now.x.now self.now.corner.now s) × (result.1 ≡ specs.first_of self.now.y.now self.now.corner.now s)
+        }
+    {
+        let p = self.corner[s];
+        (self.x[p], self.y[p])
+    }
+
+    #[total]
+    pub fn ends(&self, f: usize) -> ((usize, usize), (usize, usize))
+        requires {
+            specs.MeshOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (f < length self.now.owner.now)
+        }
+        ensures {
+            (result.0.0 ≡ specs.first_of self.now.x.now self.now.corner.now (specs.entry self.now.owner.now f))
+              × (result.0.1 ≡ specs.first_of self.now.y.now self.now.corner.now (specs.entry self.now.owner.now f))
+              × (result.1.0 ≡ specs.last_of self.now.x.now self.now.corner.now (specs.entry self.now.owner.now f))
+              × (result.1.1 ≡ specs.last_of self.now.y.now self.now.corner.now (specs.entry self.now.owner.now f))
+        }
+    {
+        let s = self.owner[f];
+        (self.point(s), self.point(after(s)))
+    }
+
+    #[total]
+    pub fn size(&self, c: usize) -> f64
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × ((s : ℕ) → s < length self.now.corner.now → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s)
+              × (c < specs.cells_in self.now.corner.now)
+        }
+        ensures { result ≡ specs.measure_of self.now.x.now self.now.y.now self.now.corner.now c }
+    {
+        let s = 3 * c;
+        area_of(self.point(s), self.point(s + 1), self.point(s + 2))
+    }
+
+    #[total]
+    pub fn all_wide(&self) -> bool
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × ((s : ℕ) → s < length self.now.corner.now → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s)
+        }
+        ensures {
+            result ≡ true
+              → (c : ℕ) → c < specs.cells_in self.now.corner.now → specs.WidthOk (specs.measure_of self.now.x.now self.now.y.now self.now.corner.now c)
+        }
+    {
+        for c in 0..self.corner.len() / 3 {
+            if !(Equal { width: self.size(c) }.check(1)) {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+@@ meshes/triangles/src/lib.rt | pub fn area_of
+pub fn area_of(p: (usize, usize), q: (usize, usize), r: (usize, usize)) -> f64
+    requires { specs.Corners p.0 p.1 q.0 q.1 r.0 r.1 }
+    ensures { result ≡ specs.area_ieee p.0 p.1 q.0 q.1 r.0 r.1 }
+{
+    (apart(p.0, q.0) * apart(p.1, r.1) - apart(p.0, r.0) * apart(p.1, q.1)) * 4.547473508864641e-13
+}
+
+@@ meshes/triangles/src/lib.rt | impl<'a> Mesh<2> for Triangles<'a>
+impl<'a> Mesh<2> for Triangles<'a> {
+    ghost valid = { λ it. specs.MeshOk it.x.now it.y.now it.corner.now it.face.now it.owner.now it.other.now };
+    ghost shape = { λ it. specs.triangles it.x.now it.y.now it.corner.now it.face.now it.owner.now it.other.now };
+    ghost area_ieee = { λ it f. specs.area_side it.x.now it.y.now it.corner.now (specs.entry it.owner.now f) };
+    ghost new_ieee = { λ it dt c u out. specs.quotient_ieee (specs.measure_of it.x.now it.y.now it.corner.now c) dt u out };
+
+    #[total]
+    fn check(&self) -> bool {
+        if !self.sizes() {
+            return false;
+        }
+        if !self.lists() {
+            return false;
+        }
+        self.all_wide()
+    }
+
+    #[total]
+    fn cells(&self) -> usize {
+        self.corner.len() / 3
+    }
+
+    #[total]
+    fn faces(&self) -> usize {
+        self.owner.len()
+    }
+
+    #[total]
+    fn sides(&self) -> usize {
+        3
+    }
+
+    #[total]
+    fn owner(&self, f: usize) -> usize {
+        self.owner[f] / 3
+    }
+
+    #[total]
+    fn neighbor(&self, f: usize) -> Option<usize> {
+        let t = self.other[f];
+        if t < self.corner.len() { Some(t / 3) } else { None }
+    }
+
+    #[total]
+    fn area(&self, f: usize) -> [f64; 2] {
+        let (p, q) = self.ends(f);
+        [length_of(p.1, q.1), length_of(q.0, p.0)]
+    }
+
+    #[total]
+    fn side(&self, c: usize, j: usize) -> Side {
+        let s = 3 * c + j;
+        let f = self.face[s];
+        Side { face: f, away: self.owner[f] == s }
+    }
+
+    #[total]
+    fn advance(&self, dt: f64, c: usize, u: f64, out: f64) -> f64 {
+        Equal { width: self.size(c) }.advance(1, dt, 0, u, out)
+    }
+}
+
+@@ meshes/triangles/src/lib.rt | impl<'a> NearMesh<2> for Triangles<'a>
+impl<'a> NearMesh<2> for Triangles<'a> {
+    ghost measure_ieee = { λ it c. specs.measure_of it.x.now it.y.now it.corner.now c };
+    ghost span_ieee = { λ it f. specs.span_of it.x.now it.y.now it.corner.now (specs.entry it.owner.now f) };
+
+    #[total]
+    fn measure(&self, c: usize) -> f64 {
+        self.size(c)
+    }
+
+    #[total]
+    fn span(&self, f: usize) -> f64 {
+        let (p, q) = self.ends(f);
+        (gap(p.0, q.0) + gap(p.1, q.1)) as i64 as f64 * 0.00000095367431640625
+    }
+}
+
+@@ meshes/triangles/src/lib.rt | pub fn length_of
+pub fn length_of(a: usize, b: usize) -> f64
+    requires { (a ≤ 2 ^ 40) × (b ≤ 2 ^ 40) }
+    ensures { result ≡ specs.length_ieee a b }
+{
+    apart(a, b) * 0.00000095367431640625
+}
+
+@@ meshes/triangles/proofs/Impls.antt | Ok
+abbrev Ok : Triangles → Type 0
+Ok it = MeshOk it.x.now it.y.now it.corner.now it.face.now it.owner.now it.other.now
+
+@@ meshes/triangles/proofs/Impls.antt | shape_of
+abbrev shape_of : Triangles → Shape
+shape_of it = triangles it.x.now it.y.now it.corner.now it.face.now it.owner.now it.other.now
+
+@@ meshes/triangles/proofs/Impls.antt | impl-Mesh-2-for-Triangles-a-mesh
+pub impl-Mesh-2-for-Triangles-a-mesh : (it : Triangles) → Ok it → MeshContract (shape_of it)
+
+@@ meshes/triangles/proofs/Impls.antt | impl-Mesh-2-for-Triangles-a-count
+pub impl-Mesh-2-for-Triangles-a-count : (it : Triangles) → Ok it → SidesCount (shape_of it)
+
+@@ meshes/triangles/proofs/Impls.antt | impl-Mesh-2-for-Triangles-a-few
+pub impl-Mesh-2-for-Triangles-a-few : (it : Triangles) → Ok it → 3 ≤ 8
+
+@@ meshes/triangles/proofs/Impls.antt | impl-Mesh-2-for-Triangles-a-area_is
+pub impl-Mesh-2-for-Triangles-a-area_is : (it : Triangles) (f : ℕ) → area_of (shape_of it) f ≡ exact (area_side it.x.now it.y.now it.corner.now (entry it.owner.now f))
+
+@@ meshes/triangles/proofs/Impls.antt | impl-Mesh-2-for-Triangles-a-area_ok
+pub impl-Mesh-2-for-Triangles-a-area_ok : (it : Triangles) (f : ℕ) → Ok it → AreaOk 2 (area_side it.x.now it.y.now it.corner.now (entry it.owner.now f))
+
+@@ meshes/triangles/proofs/Impls.antt | impl-NearMesh-2-for-Triangles-a-near
+pub impl-NearMesh-2-for-Triangles-a-near : (it : Triangles) → Ok it
+    → UpdateNear (shape_of it) (λ dt c u out. quotient_ieee (measure_of it.x.now it.y.now it.corner.now c) dt u out)
+
+@@ meshes/triangles/proofs/Impls.antt | impl-NearMesh-2-for-Triangles-a-measure_is
+pub impl-NearMesh-2-for-Triangles-a-measure_is : (it : Triangles) → Ok it → MeasureIs (shape_of it) (λ c. measure_of it.x.now it.y.now it.corner.now c)
+
+@@ meshes/triangles/proofs/Impls.antt | impl-NearMesh-2-for-Triangles-a-span_is
+pub impl-NearMesh-2-for-Triangles-a-span_is : (it : Triangles) → Ok it
+    → SpanIs 2 (shape_of it) (λ f. span_of it.x.now it.y.now it.corner.now (entry it.owner.now f))
+
+@@ programs/triangles_run/src/main.rt | fn runs
+fn runs(mesh: Triangles<'_>) -> bool {
+    if !mesh.check() {
+        return false;
+    }
+    let n = mesh.corner.len() / 3;
+    let mut u = vec![[1.0; 1]; n];
+    for i in 0..n {
+        if i < u.len() && i % 3 == 0 {
+            u[i] = [0.8];
+        }
+    }
+    let scheme = Scheme { flux: Rusanov { model: Burgers2 { low: 0.75, high: 1.25 } }, traces: Constant { edge: Outflow {} }, mesh };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.0625 };
+    let done = go::<1, 2, 4, Simd<f64, 4>, Rusanov<Burgers2>, Constant<Outflow>, Triangles<'_>, SspRk3, Cfl<CellRates>>(
+        &March { scheme, method: SspRk3 {}, clock }, 0.0, &mut u, 200,
+    );
+    done.ok
+}
+
+@@ programs/triangles_run/src/main.rt | fn accepted
+fn accepted(which: usize, i: usize, v: usize) -> bool {
+    let mut x = [0, 1048576, 1048576, 0];
+    let mut y = [0, 0, 524288, 1048576];
+    let mut corner = [2, 0, 1, 0, 2, 3];
+    let mut face = [0, 1, 2, 0, 3, 4];
+    let mut owner = [0, 1, 2, 4, 5];
+    let mut other = [3, 6, 6, 6, 6];
+    if which == 0 && i < 4 {
+        x[i] = v;
+    }
+    if which == 1 && i < 4 {
+        y[i] = v;
+    }
+    if which == 2 && i < 6 {
+        corner[i] = v;
+    }
+    if which == 3 && i < 6 {
+        face[i] = v;
+    }
+    if which == 4 && i < 5 {
+        owner[i] = v;
+    }
+    if which == 5 && i < 5 {
+        other[i] = v;
+    }
+    runs(Triangles { x: &x, y: &y, corner: &corner, face: &face, owner: &owner, other: &other })
+}
+
+@@ programs/triangles_run/src/main.rt | fn join
+fn join(face: &mut [usize], owner: &mut [usize], other: &mut [usize], f: usize, s: usize, t: usize) {
+    if f < owner.len() && f < other.len() {
+        owner[f] = s;
+        other[f] = t;
+    }
+    if s < face.len() {
+        face[s] = f;
+    }
+    if t < face.len() {
+        face[t] = f;
+    }
+}
+
+@@ programs/triangles_run/src/main.rt | fn cut
+fn cut(nx: usize, ny: usize) -> bool {
+    if nx < 1 || ny < 1 || nx > 16 || ny > 16 {
+        return false;
+    }
+    let row = nx + 1;
+    let n = nx.wrapping_mul(ny);
+    let m = n.wrapping_mul(6);
+    let mut x = vec![0; row.wrapping_mul(ny + 1)];
+    let mut y = vec![0; row.wrapping_mul(ny + 1)];
+    for p in 0..x.len() {
+        if p < x.len() && p < y.len() {
+            x[p] = (p % row).wrapping_mul(65536);
+            y[p] = (p / row).wrapping_mul(65536);
+        }
+    }
+    let mut corner = vec![0; m];
+    let mut face = vec![0; m];
+    let count = n.wrapping_mul(3).wrapping_add(nx).wrapping_add(ny);
+    let mut owner = vec![0; count];
+    let mut other = vec![m; count];
+    let mut next = 0usize;
+    for q in 0..n {
+        let i = q % nx;
+        let j = q / nx;
+        let p = j.wrapping_mul(row).wrapping_add(i);
+        let s = q.wrapping_mul(6);
+        let up = p.wrapping_add(row);
+        let points = [p, p.wrapping_add(1), up.wrapping_add(1), p, up.wrapping_add(1), up];
+        for k in 0..6 {
+            let at = s.wrapping_add(k);
+            if at < corner.len() {
+                corner[at] = points[k];
+            }
+        }
+        join(&mut face, &mut owner, &mut other, next, s.wrapping_add(2), s.wrapping_add(3));
+        let right = if i + 1 < nx { s.wrapping_add(11) } else { m };
+        join(&mut face, &mut owner, &mut other, next.wrapping_add(1), s.wrapping_add(1), right);
+        let above = if j + 1 < ny { s.wrapping_add(nx.wrapping_mul(6)) } else { m };
+        join(&mut face, &mut owner, &mut other, next.wrapping_add(2), s.wrapping_add(4), above);
+        next = next.wrapping_add(3);
+        if i == 0 {
+            join(&mut face, &mut owner, &mut other, next, s.wrapping_add(5), m);
+            next = next.wrapping_add(1);
+        }
+        if j == 0 {
+            join(&mut face, &mut owner, &mut other, next, s, m);
+            next = next.wrapping_add(1);
+        }
+    }
+    runs(Triangles { x: &x, y: &y, corner: &corner, face: &face, owner: &owner, other: &other })
+}
+
+@@ programs/triangles_run/src/main.rt | fn main
+fn main() -> u8 {
+    if !accepted(9, 0, 0) {
+        return 1;
+    }
+    if !cut(1, 1) {
+        return 2;
+    }
+    if !cut(5, 3) {
+        return 3;
+    }
+    if !cut(16, 16) {
+        return 4;
+    }
+    if accepted(1, 1, 1048576) {
+        return 11;
+    }
+    if accepted(2, 1, 4) {
+        return 12;
+    }
+    if accepted(2, 4, 1) {
+        return 13;
+    }
+    if accepted(3, 3, 1) {
+        return 14;
+    }
+    if accepted(3, 5, 5) {
+        return 15;
+    }
+    if accepted(4, 4, 4) {
+        return 16;
+    }
+    if accepted(5, 0, 6) {
+        return 17;
+    }
+    if accepted(5, 1, 3) {
+        return 18;
+    }
+    if accepted(5, 2, 2) {
+        return 19;
+    }
+    if accepted(0, 1, 1048577) {
+        return 20;
+    }
+    if accepted(1, 2, 1024) {
+        return 21;
+    }
+    0
+}
+
+@@bin programs/triangles_run:blocks_triangles_run
+
+@@neg meshes/triangles:blocks_triangles.bad_turn | meshes/triangles/bad_turn/lib.rt | meshes/triangles/src/lib.rt | self.corner[after(t)] == self.corner[s] | self.corner[after(t)] <= self.corner[s] | meshes/triangles/proofs/Code.antt | impl-Triangles-a-face_joined-returns
+@@neg meshes/triangles:blocks_triangles.bad_known | meshes/triangles/bad_known/lib.rt | meshes/triangles/src/lib.rt | self.other[f] == s | self.other[f] >= s | meshes/triangles/proofs/Code.antt | impl-Triangles-a-side_known-returns
+@@neg meshes/triangles:blocks_triangles.bad_after | meshes/triangles/bad_after/lib.rt | meshes/triangles/src/lib.rt | if s % 3 == 2 { s - 2 } else { s + 1 } | if s % 3 == 2 { s - 1 } else { s + 1 } | meshes/triangles/proofs/Code.antt | after-returns
+@@neg meshes/triangles:blocks_triangles.bad_wide | meshes/triangles/bad_wide/lib.rt | meshes/triangles/src/lib.rt | if !(Equal { width: self.size(c) }.check(1)) { | if !(self.size(c) > 0.0) { | meshes/triangles/bad_wide/lib.rt | impl<'a> Triangles<'a> {

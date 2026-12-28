@@ -1,0 +1,12 @@
+pub mod Whole
+pub mod Shape
+pub mod Count
+pub mod Closed
+pub mod Area
+pub mod Laws
+pub mod Spans
+pub from native.List use length
+pub from Prim.Native.Nat use ◌%◌, ◌^◌, ◌≤◌, ◌<◌
+pub from Rattle.blocks_triangles.specs.Shape use
+    Close, Corners, Drawn, Joined, Known, MeshOk, SizesOk, after, apart_ieee, area_ieee, area_side, beyond, cells_in, entry, first_of, gap, last_of, length_ieee, measure_of, span_of, triangles
+pub from Rattle.blocks_line.specs use WidthOk, quotient_ieee

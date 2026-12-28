@@ -1,0 +1,112 @@
+-- The lists that pass the validator make a mesh with its laws.
+use Prim.Native.Nat as N
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌/◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+use native.Nat as Nat
+from native.Bool use ltb
+from native.List use length
+from RattleFloats.Proofs.Real use rat-sub
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use alike, atom, follows, lin, ring, ◌&◌, ◌✕◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use IsFinite, val
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ◌//◌
+from reals.Rational.RatLaws use nat-add, nat_mono
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Option use none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of
+from Rattle.blocks_interfaces.specs use AreaOk, Size
+from Rattle.blocks_interfaces.specs.Exact.Mesh use MeshContract, Touches, same
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_refl
+from Rattle.blocks_line.specs.Lemmas use width_pos
+from Rattle.blocks_triangles.specs.Closed use closed, width
+from Rattle.blocks_triangles.specs.Count use below
+from Rattle.blocks_triangles.specs.Shape use Close, Drawn, MeshOk, area_side, beyond, cells_in, entry, length_ieee, triangles
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- A length between close points is between -1 and 1
+pub length_size : (a b : ℕ) → N.◌≤◌ a (2 ^ 40) → N.◌≤◌ b (2 ^ 40) → Close a b → Size 1 (length_ieee a b)
+length_size a b a_in b_in (a_b, b_a) =
+    let (fin, is) = width a b a_in b_in in
+    let up = nat_mono _ _ b_a in
+    let down = nat_mono _ _ a_b in
+    size_of 1 _
+      ( fin, lin (is & down & nat-add b (2 ^ 20)) (reify atom) unfold follows in tt,
+        lin (is & up & nat-add a (2 ^ 20)) (reify atom) unfold follows in tt )
+
+pub side_small : (x y corner : List ℕ) (s : ℕ) → Drawn x y corner s → AreaOk 2 (area_side x y corner s)
+side_small x y corner s it zero _ = length_size _ _ it.near_y.0 it.near_y.1 it.near_y.2
+side_small x y corner s it (suc zero) _ = length_size _ _ it.near_x.1 it.near_x.0 (it.near_x.2.1, it.near_x.2.0)
+side_small x y corner s it (suc (suc k)) lt = absurd (omega lt)
+
+entry_far : (xs : List ℕ) (f : ℕ) → ¬ (f <ℕ length xs) → entry xs f ≡ 0
+entry_far [] f _ = refl
+entry_far (_ ∷ xs) zero far = absurd (far (omega tt))
+entry_far (_ ∷ xs) (suc f) far = entry_far xs f (λ lt. far (omega lt))
+
+mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owner other) where
+  sides : ℕ
+  sides = length corner
+
+  cell_in : (s : ℕ) → s <ℕ length corner → s / 3 <ℕ cells_in corner
+  cell_in s s_in = omega (s_in, ok.sizes.threes)
+
+  beyond_in : (t c : ℕ) → beyond (length corner) t ≡ some c → c <ℕ cells_in corner
+  beyond_in t c = elim (below t (length corner)) [
+    | inl (t_in, is) ↦ λ e. subst (λ z. z <ℕ cells_in corner) (some_is _ _ (sym (ap (λ b. cond b (some (t / 3)) none) is) ∙ e)) (cell_in t t_in)
+    | inr (_, is) ↦ λ e. absurd (none_is c (sym (ap (λ b. cond b (some (t / 3)) none) is) ∙ e))
+    ]
+    where
+      some_is : (a b : ℕ) → some a ≡ some b → a ≡ b
+      some_is a b e = grind e
+
+      none_is : (b : ℕ) → ¬ (none ≡ some b)
+      none_is b e = grind e
+
+  third : (c j : ℕ) → j <ℕ 3 → (3 * c + j) / 3 ≡ c
+  third c j j_in = omega j_in
+
+  pub triangles_mesh : MeshContract (triangles x y corner face owner other)
+  unfolding Touches
+  triangles_mesh = record {
+    positive = λ c c_in. width_pos _ (ok.wide c c_in);
+    closed = closed x y corner face owner other ok;
+    owner_in = λ f f_in. cell_in _ (ok.joined f f_in).owner_in;
+    neighbor_in = λ f c _ e. beyond_in _ c e;
+    hit = hit;
+  }
+    where
+      hit : (c j : ℕ) → c <ℕ cells_in corner → j <ℕ 3
+          → (entry face (3 * c + j) <ℕ length owner)
+            × Touches (triangles x y corner face owner other) (same (entry owner (entry face (3 * c + j))) (3 * c + j)) c (entry face (3 * c + j))
+      hit c j c_in j_in =
+          let s = 3 * c + j in
+          let f = entry face s in
+          let s_in : s <ℕ length corner = omega (c_in, j_in, ok.sizes.threes) in
+          let (f_in, which) = ok.known s s_in in
+          ( f_in,
+            elim which [
+            | inl own ↦
+                subst (λ b. Touches (triangles x y corner face owner other) b c f) (sym (ap (λ z. same z s) own ∙ same_refl s))
+                  (ap (λ z. z / 3) own ∙ third c j j_in)
+            | inr oth ↦
+                subst (λ b. Touches (triangles x y corner face owner other) b c f)
+                  (sym (differ (entry owner f) s (λ e. (ok.joined f f_in).two (oth ∙ sym e))))
+                  (elim (below (entry other f) (length corner)) [
+                  | inl (_, is) ↦ ap (λ b. cond b (some (entry other f / 3)) none) is ∙ ap some (ap (λ z. z / 3) oth ∙ third c j j_in)
+                  | inr (far, _) ↦ absurd (far (subst (λ z. z <ℕ length corner) (sym oth) s_in))
+                  ])
+            ] )
+
+  -- The owner side of any number f is a side: beyond the list, entry gives side 0
+  pub owner_there : (f : ℕ) → entry owner f <ℕ length corner
+  owner_there f = elim (below f (length owner)) [
+    | inl (f_in, _) ↦ (ok.joined f f_in).owner_in
+    | inr (far, _) ↦ subst (λ z. z <ℕ length corner) (sym (entry_far owner f far)) (omega ok.sizes.some_cells)
+    ]

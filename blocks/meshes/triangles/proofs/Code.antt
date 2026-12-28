@@ -1,0 +1,227 @@
+-- The validator and the areas: proofs of the code.
+from RattleGenerated.Prelude use ThisTarget
+mod Code {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌%◌
+from RattleFloats.Ieee use binary64
+from RattleFloats.Value use IsFinite
+use RattleIeee.Arithmetic as Ieee
+from native.Bool use eqb
+from native.List use get_elem?, get_elem?-eq-get_or, length
+from std.Bool use cond, true
+from std.List use List
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use upto
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use not_nan_T
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ
+from Rattle.blocks_triangles.crate.needs {𝓁} use
+    impl-Triangles-a-point-in_bounds-self-x-goal, impl-Triangles-a-point-in_bounds-self-y-goal, impl-Triangles-a-point-returns-goal,
+    impl-Triangles-a-size-area_of-requires-goal, area_of-not_nan_mul-result-goal, area_of-not_nan_mul-result-2-goal,
+    area_of-not_nan_sub-result-goal, area_of-not_nan_mul-result-3-goal, length_of-not_nan_mul-result-goal,
+    after-returns-goal, apart-not_nan_sub-result-goal, impl-Triangles-a-face_joined-in_bounds-self-corner-2-goal,
+    impl-Triangles-a-face_joined-in_bounds-self-corner-3-goal, impl-Triangles-a-face_joined-returns-goal,
+    impl-Triangles-a-face_joined-returns-then-t-m-goal, impl-Triangles-a-side_drawn-in_bounds-self-corner-2-goal,
+    impl-Triangles-a-side_drawn-returns-goal, impl-Triangles-a-side_known-returns-goal, impl-Triangles-a-side_known-returns-then-owner-s-goal
+from Rattle.blocks_triangles.specs use Corners, after, entry
+from Rattle.blocks_triangles.specs.Area use area_holds, corners, first_holds, second_holds, twice_holds
+from Rattle.blocks_triangles.specs.Closed use apart_holds, width, last_after, next_after
+from Rattle.blocks_triangles.specs.Shape use after_in, small_f, unit_f
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub eqb_is : (a b : ℕ) → eqb a b ≡ true → a ≡ b
+eqb_is a b e = grind e
+
+pub got : (xs : List ℕ) (i : ℕ) {x : ℕ} → get_elem? xs i ≡ some x → i < length xs → entry xs i ≡ x
+got xs i is inside = cc (get_elem?-eq-get_or xs 0 inside)
+
+pub apart-not_nan_sub-result : apart-not_nan_sub-result-goal
+apart-not_nan_sub-result known = not_nan_T _ (apart_holds _ _ known.requires.0 known.requires.1).0
+
+pub after-returns : after-returns-goal
+after-returns known = elim known.if-s-eq2.branch [
+  | inl w ↦ w.value-is ∙ sym (last_after _ w.if-s-eq2.is)
+  | inr w ↦ w.value-is ∙ sym (next_after _ w.if-s-eq2.is)
+]
+
+pub impl-Triangles-a-side_drawn-in_bounds-self-corner-2 : impl-Triangles-a-side_drawn-in_bounds-self-corner-2-goal
+impl-Triangles-a-side_drawn-in_bounds-self-corner-2 known =
+    subst (λ z. z < length known.args.self.now.corner.now) (sym known.after.ensures.value) (after_in _ _ known.requires.0.threes known.requires.1)
+
+-- Number i of xs, known as a run-time value
+pub at_value : (xs : List ℕ) (i j : ℕ) {x : ℕ} → get_elem? xs i ≡ some x → i < length xs → j ≡ i → entry xs j ≡ x
+at_value xs i j is inside same_place = ap (entry xs) same_place ∙ got xs i is inside
+
+pub impl-Triangles-a-side_drawn-returns : impl-Triangles-a-side_drawn-returns-goal
+impl-Triangles-a-side_drawn-returns known passed =
+    let sizes = known.requires.0 in
+    let s_in = known.requires.1 in
+    let xs = known.args.self.now.x.now in
+    let ys = known.args.self.now.y.now in
+    let corner = known.args.self.now.corner.now in
+    let t_in : known.after.result < length corner = subst (λ z. z < length corner) (sym known.after.ensures.value) (after_in _ _ sizes.threes s_in) in
+    let a_is = got corner _ known.element-self-corner.is s_in in
+    let b_is = at_value corner _ _ known.element-self-corner-2.is t_in (sym known.after.ensures.value) in
+    let a_in : known.element-self-corner.value < length xs = omega (known.if-a-len.is, known.len.ensures.value) in
+    let b_in : known.element-self-corner-2.value < length xs = omega (known.if-b-len.is, known.len-2.ensures.value) in
+    let xa = at_value xs _ _ known.element-self-x.is a_in a_is in
+    let xb = at_value xs _ _ known.element-self-x-2.is b_in b_is in
+    let ya = at_value ys _ _ known.element-self-y.is (omega (a_in, sizes.same_points)) a_is in
+    let yb = at_value ys _ _ known.element-self-y-2.is (omega (b_in, sizes.same_points)) b_is in
+    let near_x = known.close.ensures.value known.if-not-close.is in
+    let near_y = known.close-2.ensures.value passed in
+    record {
+      first_in = subst (λ z. z < length xs) (sym a_is) a_in;
+      last_in = subst (λ z. z < length xs) (sym b_is) b_in;
+      near_x = (omega (xa, known.if-xa-gt1099511627776.is), omega (xb, known.if-xb-gt1099511627776.is), (omega (xa, xb, near_x.0), omega (xa, xb, near_x.1)));
+      near_y = (omega (ya, known.if-ya-gt1099511627776.is), omega (yb, known.if-yb-gt1099511627776.is), (omega (ya, yb, near_y.0), omega (ya, yb, near_y.1)));
+    }
+
+pub impl-Triangles-a-side_known-returns-then-owner-s : impl-Triangles-a-side_known-returns-then-owner-s-goal
+impl-Triangles-a-side_known-returns-then-owner-s known _ =
+    let owner = known.args.self.now.owner.now in
+    let f_is = got known.args.self.now.face.now known.args.s known.element-self-face.is (omega (known.requires.1, known.requires.0.same_sides)) in
+    let f_in : known.element-self-face.value < length owner = omega (known.if-f-len.is, known.len.ensures.value) in
+    ( subst (λ z. z < length owner) (sym f_is) f_in,
+      inl (at_value owner _ _ known.element-self-owner.is f_in f_is ∙ known.if-owner-s.is) )
+
+pub impl-Triangles-a-side_known-returns : impl-Triangles-a-side_known-returns-goal
+impl-Triangles-a-side_known-returns known passed =
+    let owner = known.args.self.now.owner.now in
+    let f_is = got known.args.self.now.face.now known.args.s known.element-self-face.is (omega (known.requires.1, known.requires.0.same_sides)) in
+    let f_in : known.element-self-face.value < length owner = omega (known.if-f-len.is, known.len.ensures.value) in
+    ( subst (λ z. z < length owner) (sym f_is) f_in,
+      inr (at_value known.args.self.now.other.now _ _ known.element-self-other.is (omega (f_in, known.requires.0.same_faces)) f_is ∙ eqb_is _ _ passed) )
+
+pub impl-Triangles-a-face_joined-in_bounds-self-corner-2 : impl-Triangles-a-face_joined-in_bounds-self-corner-2-goal
+impl-Triangles-a-face_joined-in_bounds-self-corner-2 known =
+    subst (λ z. z < length known.args.self.now.corner.now) (sym known.after.ensures.value)
+      (after_in _ _ known.requires.0.threes (omega (known.if-s-m.is, known.len-m.ensures.value)))
+
+pub impl-Triangles-a-face_joined-in_bounds-self-corner-3 : impl-Triangles-a-face_joined-in_bounds-self-corner-3-goal
+impl-Triangles-a-face_joined-in_bounds-self-corner-3 known =
+    subst (λ z. z < length known.args.self.now.corner.now) (sym known.after-2.ensures.value)
+      (after_in _ _ known.requires.0.threes (omega (known.if-t-m.is, known.len-m.ensures.value)))
+
+pub impl-Triangles-a-face_joined-returns-then-t-m : impl-Triangles-a-face_joined-returns-then-t-m-goal
+impl-Triangles-a-face_joined-returns-then-t-m known _ =
+    let sizes = known.requires.0 in
+    let f_in = known.requires.1 in
+    let m = known.len-m.ensures.value in
+    let s_is = got _ _ known.element-self-owner.is f_in in
+    let t_is = got known.args.self.now.other.now known.args.f known.element-self-other.is (omega (f_in, sizes.same_faces)) in
+    let s_in : known.element-self-owner.value < length known.args.self.now.corner.now = omega (known.if-s-m.is, m) in
+    let far : ¬ (entry known.args.self.now.other.now known.args.f < length known.args.self.now.corner.now) = λ lt. omega (lt, t_is, known.if-t-m.is, m) in
+    record {
+      owner_in = subst (λ z. z < length known.args.self.now.corner.now) (sym s_is) s_in;
+      owner_back = at_value known.args.self.now.face.now _ _ known.element-self-face.is (omega (s_in, sizes.same_sides)) s_is ∙ omega known.if-face-f.is;
+      other_back = λ lt. absurd (far lt);
+      turned = λ lt. absurd (far lt);
+      two = λ e. known.if-t-s.is (sym t_is ∙ e ∙ s_is);
+    }
+
+pub impl-Triangles-a-face_joined-returns : impl-Triangles-a-face_joined-returns-goal
+impl-Triangles-a-face_joined-returns known passed =
+    let sizes = known.requires.0 in
+    let f_in = known.requires.1 in
+    let m = known.len-m.ensures.value in
+    let corner = known.args.self.now.corner.now in
+    let s_is = got _ _ known.element-self-owner.is f_in in
+    let t_is = got known.args.self.now.other.now known.args.f known.element-self-other.is (omega (f_in, sizes.same_faces)) in
+    let s_in : known.element-self-owner.value < length corner = omega (known.if-s-m.is, m) in
+    let t_in : known.element-self-other.value < length corner = omega (known.if-t-m.is, m) in
+    let a_in : known.after.result < length corner = subst (λ z. z < length corner) (sym known.after.ensures.value) (after_in _ _ sizes.threes s_in) in
+    let b_in : known.after-2.result < length corner = subst (λ z. z < length corner) (sym known.after-2.ensures.value) (after_in _ _ sizes.threes t_in) in
+    record {
+      owner_in = subst (λ z. z < length corner) (sym s_is) s_in;
+      owner_back = at_value known.args.self.now.face.now _ _ known.element-self-face.is (omega (s_in, sizes.same_sides)) s_is ∙ omega known.if-face-f.is;
+      other_back = λ _. at_value known.args.self.now.face.now _ _ known.element-self-face-2.is (omega (t_in, sizes.same_sides)) t_is ∙ omega known.if-face-f-2.is;
+      turned = λ _.
+        ( at_value corner _ _ known.element-self-corner.is t_in t_is ∙ omega known.if-corner-corner.is
+          ∙ sym (at_value corner _ _ known.element-self-corner-2.is a_in (ap after s_is ∙ sym known.after.ensures.value)),
+          at_value corner _ _ known.element-self-corner-3.is b_in (ap after t_is ∙ sym known.after-2.ensures.value) ∙ eqb_is _ _ passed
+          ∙ sym (at_value corner _ _ known.element-self-corner-4.is s_in s_is) );
+      two = λ e. known.if-t-s.is (sym t_is ∙ e ∙ s_is);
+    }
+
+pub impl-Triangles-a-point-in_bounds-self-x : impl-Triangles-a-point-in_bounds-self-x-goal
+impl-Triangles-a-point-in_bounds-self-x known =
+    subst (λ z. z < length known.args.self.now.x.now) (got known.args.self.now.corner.now known.args.s known.element-self-corner.is known.requires.1)
+      known.requires.2.first_in
+
+pub impl-Triangles-a-point-in_bounds-self-y : impl-Triangles-a-point-in_bounds-self-y-goal
+impl-Triangles-a-point-in_bounds-self-y known =
+    let p_is = got known.args.self.now.corner.now known.args.s known.element-self-corner.is known.requires.1 in
+    omega (known.requires.2.first_in, p_is, known.requires.0.same_points)
+
+pub impl-Triangles-a-point-returns : impl-Triangles-a-point-returns-goal
+impl-Triangles-a-point-returns known =
+    let p_is = got known.args.self.now.corner.now known.args.s known.element-self-corner.is known.requires.1 in
+    let in_x : known.element-self-corner.value < length known.args.self.now.x.now = omega (known.requires.2.first_in, p_is) in
+    ( sym (at_value known.args.self.now.x.now _ _ known.element-self-x.is in_x p_is),
+      sym (at_value known.args.self.now.y.now _ _ known.element-self-y.is (omega (in_x, known.requires.0.same_points)) p_is) )
+
+pub impl-Triangles-a-size-area_of-requires : impl-Triangles-a-size-area_of-requires-goal
+impl-Triangles-a-size-area_of-requires known =
+    let c = known.args.c in
+    let x = known.args.self.now.x.now in
+    let y = known.args.self.now.y.now in
+    let corner = known.args.self.now.corner.now in
+    let drawn = known.requires.1 in
+    let c_in = known.requires.2 in
+    let all = corners x y corner c (drawn (3 * c) (omega c_in)) (drawn (3 * c + 1) (omega c_in)) (drawn (3 * c + 2) (omega c_in)) in
+    let at_s : (xs : List ℕ) (r j : ℕ) → r ≡ entry xs (entry corner (known.s.result + j)) → entry xs (entry corner (3 * c + j)) ≡ r =
+          λ xs r j e. ap (λ z. entry xs (entry corner (z + j))) (sym known.s.is) ∙ sym e in
+    let p0 : entry x (entry corner (3 * c)) ≡ known.point.result.0 = ap (λ z. entry x (entry corner z)) (sym known.s.is) ∙ sym known.point.ensures.value.0 in
+    let p1 : entry y (entry corner (3 * c)) ≡ known.point.result.1 = ap (λ z. entry y (entry corner z)) (sym known.s.is) ∙ sym known.point.ensures.value.1 in
+    let q0 = at_s x _ 1 known.point-2.ensures.value.0 in
+    let q1 = at_s y _ 1 known.point-2.ensures.value.1 in
+    let r0 = at_s x _ 2 known.point-3.ensures.value.0 in
+    let r1 = at_s y _ 2 known.point-3.ensures.value.1 in
+    record {
+      p_in = (omega (all.p_in.0, p0), omega (all.p_in.1, p1));
+      q_in = (omega (all.q_in.0, q0), omega (all.q_in.1, q1));
+      r_in = (omega (all.r_in.0, r0), omega (all.r_in.1, r1));
+      near_q =
+        ( (omega (all.near_q.0.0, p0, q0), omega (all.near_q.0.1, p0, q0)), (omega (all.near_q.1.0, p1, q1), omega (all.near_q.1.1, p1, q1)) );
+      near_r =
+        ( (omega (all.near_r.0.0, p0, r0), omega (all.near_r.0.1, p0, r0)), (omega (all.near_r.1.0, p1, r1), omega (all.near_r.1.1, p1, r1)) );
+    }
+
+pub area_of-not_nan_mul-result : area_of-not_nan_mul-result-goal
+area_of-not_nan_mul-result known =
+    let it = known.requires in
+    not_nan_T _
+      (subst IsFinite (sym (ap₂ (Ieee.mul binary64) known.apart.ensures.value known.apart-2.ensures.value))
+        (first_holds known.args.p.0 known.args.p.1 known.args.q.0 known.args.q.1 known.args.r.0 known.args.r.1 it.p_in.0 it.p_in.1 it.q_in.0 it.q_in.1 it.r_in.0 it.r_in.1
+        it.near_q.0 it.near_q.1 it.near_r.0 it.near_r.1).0)
+
+pub area_of-not_nan_mul-result-2 : area_of-not_nan_mul-result-2-goal
+area_of-not_nan_mul-result-2 known =
+    let it = known.requires in
+    not_nan_T _
+      (subst IsFinite (sym (ap₂ (Ieee.mul binary64) known.apart-3.ensures.value known.apart-4.ensures.value))
+        (second_holds known.args.p.0 known.args.p.1 known.args.q.0 known.args.q.1 known.args.r.0 known.args.r.1 it.p_in.0 it.p_in.1 it.q_in.0 it.q_in.1 it.r_in.0 it.r_in.1
+        it.near_q.0 it.near_q.1 it.near_r.0 it.near_r.1).0)
+
+pub area_of-not_nan_sub-result : area_of-not_nan_sub-result-goal
+area_of-not_nan_sub-result known =
+    let it = known.requires in
+    not_nan_T _
+      (subst IsFinite (sym (ap₂ (Ieee.sub binary64) (ap₂ (Ieee.mul binary64) known.apart.ensures.value known.apart-2.ensures.value) (ap₂ (Ieee.mul binary64) known.apart-3.ensures.value known.apart-4.ensures.value)))
+        (twice_holds known.args.p.0 known.args.p.1 known.args.q.0 known.args.q.1 known.args.r.0 known.args.r.1 it.p_in.0 it.p_in.1 it.q_in.0 it.q_in.1 it.r_in.0 it.r_in.1
+        it.near_q.0 it.near_q.1 it.near_r.0 it.near_r.1).0)
+
+pub area_of-not_nan_mul-result-3 : area_of-not_nan_mul-result-3-goal
+area_of-not_nan_mul-result-3 known =
+    let it = known.requires in
+    not_nan_T _
+      (subst IsFinite (sym (ap (λ z. Ieee.mul binary64 z small_f) (ap₂ (Ieee.sub binary64) (ap₂ (Ieee.mul binary64) known.apart.ensures.value known.apart-2.ensures.value) (ap₂ (Ieee.mul binary64) known.apart-3.ensures.value known.apart-4.ensures.value))))
+        (area_holds known.args.p.0 known.args.p.1 known.args.q.0 known.args.q.1 known.args.r.0 known.args.r.1 it.p_in.0 it.p_in.1 it.q_in.0 it.q_in.1 it.r_in.0 it.r_in.1
+        it.near_q.0 it.near_q.1 it.near_r.0 it.near_r.1).0)
+
+pub length_of-not_nan_mul-result : length_of-not_nan_mul-result-goal
+length_of-not_nan_mul-result known =
+    not_nan_T _
+      (subst IsFinite (sym (ap (λ z. Ieee.mul binary64 z unit_f) known.apart.ensures.value))
+        (width known.args.a known.args.b known.requires.0 known.requires.1).0)

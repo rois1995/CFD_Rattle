@@ -1,0 +1,20 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "blocks_triangles_run",
+    fallback = False,
+    o3 = True,
+    deps = [
+        "//blocks/boundaries:blocks_boundaries",
+        "//blocks/clocks:blocks_clocks",
+        "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/march:blocks_march",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/methods:blocks_methods",
+        "//blocks/models/burgers2:blocks_burgers2",
+        "//blocks/rates:blocks_rates",
+        "//blocks/solver:blocks_solver",
+        "@rattle//library/std",
+    ],
+)

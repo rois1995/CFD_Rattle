@@ -1,0 +1,165 @@
+-- The areas of the sides of a cell have no error, so they add to zero, and a neighbour sees the opposite area.
+use Prim.Native.Nat as N
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌-◌ as ◌-ℕ◌, ◌+◌ as ◌+ℕ◌, ◌*◌ as ◌*ℕ◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.Real use rat-mul, rat-sub
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use alike, atom, follows, lin, multiple, ring, ◌&◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use HasVal, IsFinite, val
+use RattleIeee.Arithmetic as Ieee
+from native.List use length
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ◌//◌
+from reals.Rational.RatLaws use nat-add
+from std.Bool use cond, false, true
+from std.List use List
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs use exact, zero_f
+from Rattle.blocks_interfaces.specs.Exact.Mesh use orient, same
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_refl
+from Rattle.blocks_interfaces.specs.Exact.Sum use total
+from Rattle.blocks_triangles.specs.Shape use
+    Close, Drawn, Joined, MeshOk, after, apart_ieee, area_side, cells_in, entry, first_of, last_of, small_f, unit_f
+from Rattle.blocks_triangles.specs.Whole use Holds, cast_holds, scaled, sub_holds, units_step
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub unit_is : IsFinite unit_f × (val unit_f ≡ 1 // (2 ^ 20))
+unfolding val
+unit_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+pub small_is : IsFinite small_f × (val small_f ≡ 1 // (2 ^ 41))
+unfolding val
+small_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+-- The number b - a
+pub apart_holds : (a b : ℕ) → N.◌≤◌ a (2 ^ 40) → N.◌≤◌ b (2 ^ 40) → Holds b a (apart_ieee a b)
+apart_holds a b a_in b_in =
+    let (fin, is) = sub_holds _ _ b 0 a 0 (cast_holds b (omega b_in)) (cast_holds a (omega a_in)) (omega b_in) (omega a_in) in
+    (fin, lin (is & nat-add b 0 & nat-add 0 a) (reify atom) unfold follows in tt)
+
+-- The same number in units
+pub width : (a b : ℕ) → N.◌≤◌ a (2 ^ 40) → N.◌≤◌ b (2 ^ 40)
+    → IsFinite (Ieee.mul binary64 (apart_ieee a b) unit_f)
+      × (val (Ieee.mul binary64 (apart_ieee a b) unit_f) ≡ Q.◌*◌ (Q.◌-◌ (nat b) (nat a)) (1 // (2 ^ 20)))
+width a b a_in b_in =
+    scaled _ unit_f _ 1054 b a units_step unit_is (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt)
+      (apart_holds a b a_in b_in) (omega b_in) (omega a_in)
+
+-- A whole number of units, as a real number
+abbrev pub place : ℕ → ℝ
+place n = rat (Q.◌*◌ (nat n) (1 // (2 ^ 20)))
+
+pub width_real : (a b : ℕ) → N.◌≤◌ a (2 ^ 40) → N.◌≤◌ b (2 ^ 40)
+    → real (Ieee.mul binary64 (apart_ieee a b) unit_f) ≡ Real.◌-◌ (place b) (place a)
+width_real a b a_in b_in =
+    ap rat ((width a b a_in b_in).1 ∙ (ring (reify atom) unfold alike in tt)) ∙ rat-sub _ _
+
+-- ---- The area through a side
+
+zero_real : real zero_f ≡ 𝟘
+unfolding val
+zero_real = ap rat zero_val
+  where
+    zero_val : val zero_f ≡ Q.𝟘
+    zero_val = lin tt (reify atom) unfold follows in tt
+
+-- The two parts of an area, as real numbers: the side turned by a right angle
+unfoldable pub turned_side : (ax ay bx by : ℝ) → ℕ → ℝ
+turned_side ax ay bx by zero = Real.◌-◌ by ay
+turned_side ax ay bx by (suc zero) = Real.◌-◌ ax bx
+turned_side ax ay bx by (suc (suc d)) = 𝟘
+
+mod _ (x y corner : List ℕ) where
+  -- Point p of the mesh, in lengths
+  abbrev px : ℕ → ℝ
+  px p = place (entry x p)
+
+  abbrev py : ℕ → ℝ
+  py p = place (entry y p)
+
+  pub side_real : (s d : ℕ) → Drawn x y corner s
+      → exact (area_side x y corner s) d
+        ≡ turned_side (px (entry corner s)) (py (entry corner s)) (px (entry corner (after s))) (py (entry corner (after s))) d
+  unfolding turned_side
+  side_real s zero it = width_real _ _ it.near_y.0 it.near_y.1
+  side_real s (suc zero) it = width_real _ _ it.near_x.1 it.near_x.0
+  side_real s (suc (suc d)) it = zero_real
+
+turn_back : (ax ay bx by : ℝ) (d : ℕ) → Real.◌-◌ 𝟘 (turned_side bx by ax ay d) ≡ turned_side ax ay bx by d
+unfolding turned_side
+turn_back ax ay bx by zero = RS.ring (reify RS.atom) unfold RS.alike in tt
+turn_back ax ay bx by (suc zero) = RS.ring (reify RS.atom) unfold RS.alike in tt
+turn_back ax ay bx by (suc (suc d)) = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+-- Around a triangle the sides add to zero
+around : (ax ay bx by cx cy : ℝ) (d : ℕ)
+    → Real.◌+◌ (Real.◌+◌ (Real.◌+◌ 𝟘 (turned_side ax ay bx by d)) (turned_side bx by cx cy d)) (turned_side cx cy ax ay d) ≡ 𝟘
+unfolding turned_side
+around ax ay bx by cx cy zero = RS.ring (reify RS.atom) unfold RS.alike in tt
+around ax ay bx by cx cy (suc zero) = RS.ring (reify RS.atom) unfold RS.alike in tt
+around ax ay bx by cx cy (suc (suc d)) = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+pub last_after : (s : ℕ) → s % 3 ≡ 2 → after s ≡ s -ℕ 2
+unfolding same
+last_after s is = ap (λ b. cond b (s -ℕ 2) (s +ℕ 1)) (ap (λ r. same r 2) is)
+
+pub next_after : (s : ℕ) → ¬ (s % 3 ≡ 2) → after s ≡ s +ℕ 1
+next_after s apart = ap (λ b. cond b (s -ℕ 2) (s +ℕ 1)) (differ (s % 3) 2 apart)
+
+mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owner other) where
+  -- The area through side s of its cell, out of the cell
+  abbrev out : ℕ → ℕ → ℝ
+  out s d =
+      turned_side (px x y corner (entry corner s)) (py x y corner (entry corner s)) (px x y corner (entry corner (after s)))
+        (py x y corner (entry corner (after s))) d
+
+  -- The area of the face of side s, seen from the cell of s
+  pub seen : (s d : ℕ) → s <ℕ length corner
+      → orient (same (entry owner (entry face s)) s) (exact (area_side x y corner (entry owner (entry face s))) d) ≡ out s d
+  unfolding orient
+  seen s d s_in =
+      let f = entry face s in
+      let o = entry owner f in
+      let (f_in, which) = ok.known s s_in in
+      let j = ok.joined f f_in in
+      let real_is = side_real x y corner o d (ok.drawn o j.owner_in) in
+      elim which [
+      | inl own ↦
+          ap (λ b. orient b (exact (area_side x y corner o) d)) (ap (λ z. same z s) own ∙ same_refl s)
+          ∙ real_is ∙ ap (λ z. out z d) own
+      | inr oth ↦
+          let t_in : entry other f <ℕ length corner = subst (λ z. z <ℕ length corner) (sym oth) s_in in
+          let (first, last) = j.turned t_in in
+          let first' : entry corner (after o) ≡ entry corner s = sym first ∙ ap (entry corner) oth in
+          let last' : entry corner o ≡ entry corner (after s) = sym last ∙ ap (λ z. entry corner (after z)) oth in
+          ap (λ b. orient b (exact (area_side x y corner o) d)) (differ o s (λ e. j.two (oth ∙ sym e)))
+          ∙ ap (λ z. Real.◌-◌ 𝟘 z)
+              (real_is
+              ∙ ap₂ (λ p q. turned_side (px x y corner p) (py x y corner p) (px x y corner q) (py x y corner q) d) last' first')
+          ∙ turn_back _ _ _ _ d
+      ]
+
+  pub closed : (c d : ℕ) → c <ℕ cells_in corner
+      → total 3 (λ j. orient (same (entry owner (entry face (3 *ℕ c +ℕ j))) (3 *ℕ c +ℕ j))
+          (exact (area_side x y corner (entry owner (entry face (3 *ℕ c +ℕ j)))) d)) ≡ 𝟘
+  unfolding total
+  closed c d c_in =
+      let s = λ (j : ℕ). 3 *ℕ c +ℕ j in
+      let inside : (j : ℕ) → j <ℕ 3 → s j <ℕ length corner = λ j j_in. omega (c_in, j_in, ok.sizes.threes) in
+      let end : (j k : ℕ) → after (s j) ≡ s k → out (s j) d
+              ≡ turned_side (px x y corner (entry corner (s j))) (py x y corner (entry corner (s j))) (px x y corner (entry corner (s k)))
+                  (py x y corner (entry corner (s k))) d =
+            λ j k e. ap (λ z. turned_side (px x y corner (entry corner (s j))) (py x y corner (entry corner (s j))) (px x y corner (entry corner z)) (py x y corner (entry corner z)) d) e in
+      ap₂ Real.◌+◌
+        (ap₂ Real.◌+◌
+          (ap₂ Real.◌+◌ refl (seen (s 0) d (inside 0 (omega tt)) ∙ end 0 1 (next_after (s 0) (omega tt) ∙ omega tt)))
+          (seen (s 1) d (inside 1 (omega tt)) ∙ end 1 2 (next_after (s 1) (omega tt) ∙ omega tt)))
+        (seen (s 2) d (inside 2 (omega tt)) ∙ end 2 0 (last_after (s 2) (omega tt) ∙ omega tt))
+      ∙ around _ _ _ _ _ _ d

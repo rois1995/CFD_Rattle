@@ -1,0 +1,155 @@
+-- The shape of a mesh of triangles, from its lists.
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleFloats.Ieee use Float, binary64, of_int
+from RattleFloats.Rounds use real
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+from RattleIntegers.Integer use pos
+from native.Bool use ltb
+from native.List use get_or, length
+from std.Bool use Bool, cond, false, true, true≢false
+from std.Logic use ◌⊎◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_scheme.specs use WidthOk
+from Rattle.blocks_interfaces.specs use exact
+from Rattle.blocks_interfaces.specs.Exact.Mesh use Shape, same
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abbrev pub entry : List ℕ → ℕ → ℕ
+entry xs i = get_or xs i 0
+
+-- The next side of the same cell
+abbrev pub after : ℕ → ℕ
+after s = cond (same (s % 3) 2) (s - 2) (s + 1)
+
+abbrev pub Close : (a b : ℕ) → Type 0
+Close a b = (a ≤ b + 2 ^ 20) × (b ≤ a + 2 ^ 20)
+
+-- One unit, and one unit of area: 2^-20 and 2^-41
+abbrev pub unit_f : Float
+unit_f = Bits.of_bits binary64 4517110426252607488
+
+abbrev pub small_f : Float
+small_f = Bits.of_bits binary64 4422534834077827072
+
+abbrev pub apart_ieee : (a b : ℕ) → Float
+apart_ieee a b = Ieee.sub binary64 (of_int binary64 (pos b)) (of_int binary64 (pos a))
+
+-- The first and the last corner of side s, in one coordinate
+abbrev pub first_of : (x corner : List ℕ) → ℕ → ℕ
+first_of x corner s = entry x (entry corner s)
+
+abbrev pub last_of : (x corner : List ℕ) → ℕ → ℕ
+last_of x corner s = first_of x corner (after s)
+
+-- Both ends of side s are points, not too far away, and close
+pub record Drawn (x y corner : List ℕ) (s : ℕ) : Type 0 where
+  pub first_in : entry corner s < length x
+  pub last_in : entry corner (after s) < length x
+  pub near_x : (first_of x corner s ≤ 2 ^ 40) × (last_of x corner s ≤ 2 ^ 40) × Close (first_of x corner s) (last_of x corner s)
+  pub near_y : (first_of y corner s ≤ 2 ^ 40) × (last_of y corner s ≤ 2 ^ 40) × Close (first_of y corner s) (last_of y corner s)
+
+-- ---- The numbers of the mesh
+
+abbrev pub cells_in : (corner : List ℕ) → ℕ
+cells_in corner = length corner / 3
+
+-- b - a in lengths
+abbrev pub length_ieee : (a b : ℕ) → Float
+length_ieee a b = Ieee.mul binary64 (apart_ieee a b) unit_f
+
+-- The area through side s, out of its cell: the side turned by a right angle
+abbrev pub area_side : (x y corner : List ℕ) → ℕ → List Float
+area_side x y corner s =
+    length_ieee (first_of y corner s) (last_of y corner s) ∷ length_ieee (last_of x corner s) (first_of x corner s) ∷ []
+
+-- The area of the triangle p, q, r
+abbrev pub area_ieee : (px py qx qy rx ry : ℕ) → Float
+area_ieee px py qx qy rx ry =
+    Ieee.mul binary64
+      (Ieee.sub binary64 (Ieee.mul binary64 (apart_ieee px qx) (apart_ieee py ry)) (Ieee.mul binary64 (apart_ieee px rx) (apart_ieee py qy)))
+      small_f
+
+-- Three corners that are not too far away, and p is close to q and r
+pub record Corners (px py qx qy rx ry : ℕ) : Type 0 where
+  pub p_in : (px ≤ 2 ^ 40) × (py ≤ 2 ^ 40)
+  pub q_in : (qx ≤ 2 ^ 40) × (qy ≤ 2 ^ 40)
+  pub r_in : (rx ≤ 2 ^ 40) × (ry ≤ 2 ^ 40)
+  pub near_q : Close px qx × Close py qy
+  pub near_r : Close px rx × Close py ry
+
+abbrev pub measure_of : (x y corner : List ℕ) → ℕ → Float
+measure_of x y corner c =
+    area_ieee (first_of x corner (3 * c)) (first_of y corner (3 * c)) (first_of x corner (3 * c + 1)) (first_of y corner (3 * c + 1))
+      (first_of x corner (3 * c + 2)) (first_of y corner (3 * c + 2))
+
+-- The cell on the other side of a face, if `other` is a side
+abbrev pub beyond : (sides : ℕ) → ℕ → Option ℕ
+beyond sides s = cond (ltb s sides) (some (s / 3)) none
+
+abbrev pub triangles : (x y corner face owner other : List ℕ) → Shape
+triangles x y corner face owner other = record {
+  cells = cells_in corner;
+  faces = length owner;
+  sides = 3;
+  owner = λ f. entry owner f / 3;
+  neighbor = λ f. beyond (length corner) (entry other f);
+  area = λ f. exact (area_side x y corner (entry owner f));
+  measure = λ c. real (measure_of x y corner c);
+  face_at = λ c j. entry face (3 * c + j);
+  away = λ c j. same (entry owner (entry face (3 * c + j))) (3 * c + j);
+}
+
+-- ---- What the validator tests
+
+-- Side s has a face, and this face knows it
+abbrev pub Known : (face owner other : List ℕ) → ℕ → Type 0
+Known face owner other s =
+    (entry face s < length owner) × ((entry owner (entry face s) ≡ s) ⊎ (entry other (entry face s) ≡ s))
+
+-- Face f knows its sides. A neighbour goes along the face the other way round.
+pub record Joined (corner face owner other : List ℕ) (f : ℕ) : Type 0 where
+  pub owner_in : entry owner f < length corner
+  pub owner_back : entry face (entry owner f) ≡ f
+  pub other_back : entry other f < length corner → entry face (entry other f) ≡ f
+  pub turned : entry other f < length corner
+      → (entry corner (entry other f) ≡ entry corner (after (entry owner f)))
+        × (entry corner (after (entry other f)) ≡ entry corner (entry owner f))
+  pub two : ¬ (entry other f ≡ entry owner f)
+
+-- The lengths of the lists: three sides for each cell, and no list is too long
+pub record SizesOk (x y corner face owner other : List ℕ) : Type 0 where
+  pub same_points : length y ≡ length x
+  pub threes : length corner % 3 ≡ 0
+  pub same_sides : length face ≡ length corner
+  pub same_faces : length other ≡ length owner
+  pub some_cells : 1 ≤ length corner
+  pub few_sides : length corner < 2 ^ 42
+  pub few_faces : length owner < 2 ^ 42
+
+pub record MeshOk (x y corner face owner other : List ℕ) : Type 0 where
+  pub sizes : SizesOk x y corner face owner other
+  pub drawn : (s : ℕ) → s < length corner → Drawn x y corner s
+  pub known : (s : ℕ) → s < length corner → Known face owner other s
+  pub joined : (f : ℕ) → f < length owner → Joined corner face owner other f
+  pub wide : (c : ℕ) → c < cells_in corner → WidthOk (measure_of x y corner c)
+
+-- A number that is not below |a1| + |a2| for the area (a1, a2) of face f: the two gaps in units
+abbrev pub gap : (a b : ℕ) → ℕ
+gap a b = (a - b) + (b - a)
+
+abbrev pub span_of : (x y corner : List ℕ) → ℕ → Float
+span_of x y corner s =
+    Ieee.mul binary64
+      (of_int binary64 (pos (gap (first_of x corner s) (last_of x corner s) + gap (first_of y corner s) (last_of y corner s)))) unit_f
+
+-- The next side is in the list too
+pub after_in : (m s : ℕ) → m % 3 ≡ 0 → s < m → after s < m
+unfolding same
+after_in m s threes s_in = go (same (s % 3) 2) refl
+  where
+    go : (b : Bool) → same (s % 3) 2 ≡ b → cond b (s - 2) (s + 1) < m
+    go true _ = omega s_in
+    go false e = omega (threes, s_in, λ (is : s % 3 ≡ 2). true≢false (sym (ap (λ r. same r 2) is) ∙ e))

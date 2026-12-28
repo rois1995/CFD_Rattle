@@ -1,0 +1,138 @@
+-- Each side of a cell is one face, and each face counts once for its owner and once for its neighbour.
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌ as ◌+ℕ◌, ◌/◌, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+from native.Bool use ltb, ltb-eq-true_iff
+from native.List use length
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌+◌, ◌-◌
+from std.Bool use Bool, cond, false, true, true≢false
+from std.List use List
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Mesh use SidesCount, is_cell, only, orient, same, scatter
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, not_true, same_is, same_refl, total_minus, total_none, total_pick
+from Rattle.blocks_interfaces.specs.Exact.Sum use total, total_add, total_same
+from Rattle.blocks_triangles.specs.Shape use Joined, Known, MeshOk, beyond, cells_in, entry, triangles
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- Both cases of a test
+pub below : (a b : ℕ) → (a <ℕ b) × (ltb a b ≡ true) ⊎ ¬ (a <ℕ b) × (ltb a b ≡ false)
+below a b = go (ltb a b) refl
+  where
+    go : (t : Bool) → ltb a b ≡ t → (a <ℕ b) × (ltb a b ≡ true) ⊎ ¬ (a <ℕ b) × (ltb a b ≡ false)
+    go true e = inl ((ltb-eq-true_iff a b).0 e, e)
+    go false e = inr (λ lt. true≢false (sym ((ltb-eq-true_iff a b).1 lt) ∙ e), e)
+
+-- Whether s is the one of two numbers
+at_one : (s t : ℕ) (v : ℝ) → s ≡ t → only (same s t) v ≡ v
+unfolding only
+at_one s t v is = ap (λ b. only b v) (ap (same s) (sym is) ∙ same_refl s)
+
+at_none : (s t : ℕ) (v : ℝ) → ¬ (s ≡ t) → only (same s t) v ≡ 𝟘
+unfolding only
+at_none s t v apart = ap (λ b. only b v) (differ s t apart)
+
+-- Side s is in cell c if it is one of the three sides of c
+pub one_of : (s c : ℕ) (v : ℝ)
+    → only (same (s / 3) c) v ≡ only (same s (3 * c)) v + only (same s (3 * c +ℕ 1)) v + only (same s (3 * c +ℕ 2)) v
+one_of s c v = elim (parts s c) [
+  | inl apart ↦
+      at_none _ _ v apart
+      ∙ sym (ap₂ ◌+◌ (ap₂ ◌+◌ (at_none s _ v (λ e. apart (omega e))) (at_none s _ v (λ e. apart (omega e)))) (at_none s _ v (λ e. apart (omega e)))
+        ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt))
+  | inr (inl e) ↦
+      at_one _ _ v (omega e)
+      ∙ sym (ap₂ ◌+◌ (ap₂ ◌+◌ (at_one s _ v e) (at_none s _ v (λ d. absurd (omega (e, d))))) (at_none s _ v (λ d. absurd (omega (e, d))))
+        ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt))
+  | inr (inr (inl e)) ↦
+      at_one _ _ v (omega e)
+      ∙ sym (ap₂ ◌+◌ (ap₂ ◌+◌ (at_none s _ v (λ d. absurd (omega (e, d)))) (at_one s _ v e)) (at_none s _ v (λ d. absurd (omega (e, d))))
+        ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt))
+  | inr (inr (inr e)) ↦
+      at_one _ _ v (omega e)
+      ∙ sym (ap₂ ◌+◌ (ap₂ ◌+◌ (at_none s _ v (λ d. absurd (omega (e, d)))) (at_none s _ v (λ d. absurd (omega (e, d))))) (at_one s _ v e)
+        ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt))
+  ]
+  where
+    parts : (s c : ℕ) → ¬ (s / 3 ≡ c) ⊎ ((s ≡ 3 * c) ⊎ (s ≡ 3 * c +ℕ 1) ⊎ (s ≡ 3 * c +ℕ 2))
+    parts s c = omega
+
+-- The sum over the faces, for one side s
+abbrev pub met : (m : ℕ) (o : ℕ → ℕ) (x : ℕ → ℝ) (s f : ℕ) → ℝ
+met m o x s f = only (same (o f) s) (x f)
+
+-- The sum over all faces of what counts for cell c is that of its three sides
+pub three : (m : ℕ) (o : ℕ → ℕ) (x : ℕ → ℝ) (c : ℕ)
+    → total m (λ f. only (same (o f / 3) c) (x f))
+      ≡ total m (met m o x (3 * c)) + total m (met m o x (3 * c +ℕ 1)) + total m (met m o x (3 * c +ℕ 2))
+three m o x c =
+    total_same m _ _ (λ f _. one_of (o f) c (x f))
+    ∙ total_add m _ _ ∙ ap₂ ◌+◌ (total_add m _ _) refl
+
+mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owner other) where
+  abbrev sides : ℕ
+  sides = length corner
+
+  abbrev faces : ℕ
+  faces = length owner
+
+  -- A side that is no side of the list does not count
+  other_is : (f c : ℕ) (v : ℝ) → c <ℕ cells_in corner → only (is_cell (beyond sides (entry other f)) c) v ≡ only (same (entry other f / 3) c) v
+  unfolding is_cell only
+  other_is f c v c_in = elim (below (entry other f) sides) [
+    | inl (_, is) ↦ ap (λ b. only (is_cell (cond b (some (entry other f / 3)) none) c) v) is
+    | inr (far, is) ↦
+        ap (λ b. only (is_cell (cond b (some (entry other f / 3)) none) c) v) is
+        ∙ sym (at_none _ _ v (λ e. far (omega (e, c_in, ok.sizes.threes))))
+    ]
+
+  -- What the owners and the neighbours give to one side
+  side_sum : (z : ℕ → ℝ) (s : ℕ) → s <ℕ sides
+      → total faces (met faces (entry owner) z s) - total faces (met faces (entry other) z s)
+        ≡ orient (same (entry owner (entry face s)) s) (z (entry face s))
+  unfolding orient
+  side_sum z s s_in =
+      let (f_in, which) = ok.known s s_in in
+      let f = entry face s in
+      let mine : (g : ℕ) → g <ℕ faces → same (entry owner g) s ≡ true → g ≡ f =
+            λ g g_in t. sym ((ok.joined g g_in).owner_back) ∙ ap (entry face) (same_is _ _ t) in
+      let theirs : (g : ℕ) → g <ℕ faces → same (entry other g) s ≡ true → g ≡ f =
+            λ g g_in t.
+              let is = same_is _ _ t in
+              sym ((ok.joined g g_in).other_back (subst (λ z. z <ℕ sides) (sym is) s_in)) ∙ ap (entry face) is in
+      elim which [
+      | inl own ↦
+          let hit : same (entry owner f) s ≡ true = ap (λ z. same z s) own ∙ same_refl s in
+          let miss : (g : ℕ) → g <ℕ faces → same (entry other g) s ≡ false = λ g g_in. not_true _ λ t.
+                (ok.joined f f_in).two (ap (entry other) (sym (theirs g g_in t)) ∙ same_is _ _ t ∙ sym own) in
+          ap₂ ◌-◌ (total_pick faces f (λ g. same (entry owner g) s) z f_in hit mine) (total_none faces (λ g. same (entry other g) s) z miss)
+          ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+          ∙ ap (λ b. orient b (z f)) (sym hit)
+      | inr oth ↦
+          let hit : same (entry other f) s ≡ true = ap (λ z. same z s) oth ∙ same_refl s in
+          let miss : (g : ℕ) → g <ℕ faces → same (entry owner g) s ≡ false = λ g g_in. not_true _ λ t.
+                (ok.joined f f_in).two (oth ∙ sym (same_is _ _ t) ∙ ap (entry owner) (mine g g_in t)) in
+          ap₂ ◌-◌ (total_none faces (λ g. same (entry owner g) s) z miss) (total_pick faces f (λ g. same (entry other g) s) z f_in hit theirs)
+          ∙ ap (λ b. orient b (z f)) (sym (miss f f_in))
+      ]
+
+  pub triangles_count : SidesCount (triangles x y corner face owner other)
+  unfolding total
+  triangles_count = record { counted = count; }
+    where
+      count : (c : ℕ) (z : ℕ → ℝ) → c <ℕ cells_in corner
+          → total 3 (λ j. orient (same (entry owner (entry face (3 * c +ℕ j))) (3 * c +ℕ j)) (z (entry face (3 * c +ℕ j)))) ≡ scatter (triangles x y corner face owner other) c z
+      count c z c_in =
+          let inside : (j : ℕ) → j <ℕ 3 → 3 * c +ℕ j <ℕ sides = λ j j_in. omega (c_in, j_in, ok.sizes.threes) in
+          let part = λ (j : ℕ) (j_in : j <ℕ 3). sym (side_sum z (3 * c +ℕ j) (inside j j_in)) in
+          let zero_is : 3 * c +ℕ 0 ≡ 3 * c = omega tt in
+          ap₂ ◌+◌ (ap₂ ◌+◌ (ap₂ ◌+◌ refl (part 0 (omega tt))) (part 1 (omega tt))) (part 2 (omega tt))
+          ∙ ap (λ t. 𝟘 + (total faces (met faces (entry owner) z t) - total faces (met faces (entry other) z t))
+                + (total faces (met faces (entry owner) z (3 * c +ℕ 1)) - total faces (met faces (entry other) z (3 * c +ℕ 1)))
+                + (total faces (met faces (entry owner) z (3 * c +ℕ 2)) - total faces (met faces (entry other) z (3 * c +ℕ 2)))) zero_is
+          ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+          ∙ sym (total_minus faces _ _ ∙ ap₂ ◌-◌ (three faces (entry owner) z c)
+              (total_same faces _ _ (λ f _. other_is f c (z f) c_in) ∙ three faces (entry other) z c))

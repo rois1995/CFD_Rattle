@@ -1,0 +1,137 @@
+-- Two times the area of a triangle with whole corners has no error in f64.
+use Prim.Native.Nat as N
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌^◌, ◌≤◌
+use native.Nat as Nat
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use alike, atom, follows, lin, ring, ◌&◌, multiple
+from RattleFloats.Value use IsFinite, val
+use RattleIeee.Arithmetic as Ieee
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ◌//◌
+from reals.Rational.RatLaws use nat-add, nat-mul
+from std.List use List
+from std.Path use ap, ap₂, subst, ◌∙◌, ◌≡◌
+from Rattle.blocks_triangles.specs.Closed use apart_holds, last_after, next_after, small_is
+from Rattle.blocks_triangles.specs.Shape use Close, Corners, Drawn, after, apart_ieee, area_ieee, entry, first_of, last_of, small_f
+from Rattle.blocks_triangles.specs.Whole use Holds, areas_step, mul_holds, scaled, sub_holds
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- The number b - a as a difference of two small numbers
+pub near_holds : (a b : ℕ) → a ≤ 2 ^ 40 → b ≤ 2 ^ 40 → Holds (b - a) (a - b) (apart_ieee a b)
+near_holds a b a_in b_in =
+    let (fin, is) = apart_holds a b a_in b_in in
+    let balance : nat (b + (a - b)) ≡ nat (a + (b - a)) = ap nat (omega tt) in
+    (fin, lin (is & balance & nat-add b (a - b) & nat-add a (b - a)) (reify atom) unfold follows in tt)
+
+small_product : (a b : ℕ) → a ≤ 2 ^ 20 → b ≤ 2 ^ 20 → a * b ≤ 2 ^ 40
+small_product a b a_in b_in = omega (Nat.mul-le-mul a_in b_in)
+
+-- Two differences that are never negative make the signed one
+signed : (a b : ℕ) → Q.◌-◌ (nat (b - a)) (nat (a - b)) ≡ Q.◌-◌ (nat b) (nat a)
+signed a b =
+    let balance : nat (b + (a - b)) ≡ nat (a + (b - a)) = ap nat (omega tt) in
+    lin (balance & nat-add b (a - b) & nat-add a (b - a)) (reify atom) unfold follows in tt
+
+spread : (a a' b b' c c' d d' : ℕ)
+    → Q.◌-◌ (nat ((a * b + a' * b') + (c * d' + c' * d))) (nat ((a * b' + a' * b) + (c * d + c' * d')))
+      ≡ Q.◌-◌ (Q.◌*◌ (Q.◌-◌ (nat a) (nat a')) (Q.◌-◌ (nat b) (nat b'))) (Q.◌*◌ (Q.◌-◌ (nat c) (nat c')) (Q.◌-◌ (nat d) (nat d')))
+spread a a' b b' c c' d d' =
+    lin
+      (nat-add (a * b + a' * b') (c * d' + c' * d) & nat-add (a * b) (a' * b') & nat-add (c * d') (c' * d)
+      & nat-add (a * b' + a' * b) (c * d + c' * d') & nat-add (a * b') (a' * b) & nat-add (c * d) (c' * d')
+      & nat-mul a b & nat-mul a' b' & nat-mul c d' & nat-mul c' d & nat-mul a b' & nat-mul a' b & nat-mul c d & nat-mul c' d')
+      (reify atom) unfold follows in tt
+
+mod _ (px py qx qy rx ry : ℕ) (px_in : px ≤ 2 ^ 40) (py_in : py ≤ 2 ^ 40) (qx_in : qx ≤ 2 ^ 40) (qy_in : qy ≤ 2 ^ 40) (rx_in : rx ≤ 2 ^ 40)
+    (ry_in : ry ≤ 2 ^ 40) (pq_x : Close px qx) (pq_y : Close py qy) (pr_x : Close px rx) (pr_y : Close py ry) where
+  abbrev first : Float
+  first = Ieee.mul binary64 (apart_ieee px qx) (apart_ieee py ry)
+
+  abbrev second : Float
+  second = Ieee.mul binary64 (apart_ieee px rx) (apart_ieee py qy)
+
+  abbrev up1 : ℕ
+  up1 = (qx - px) * (ry - py) + (px - qx) * (py - ry)
+
+  abbrev down1 : ℕ
+  down1 = (qx - px) * (py - ry) + (px - qx) * (ry - py)
+
+  abbrev up2 : ℕ
+  up2 = (rx - px) * (qy - py) + (px - rx) * (py - qy)
+
+  abbrev down2 : ℕ
+  down2 = (rx - px) * (py - qy) + (px - rx) * (qy - py)
+
+  few : (a b c d : ℕ) → a ≤ 2 ^ 20 → b ≤ 2 ^ 20 → c ≤ 2 ^ 20 → d ≤ 2 ^ 20 → a * b + c * d ≤ 2 ^ 41
+  few a b c d a_in b_in c_in d_in = omega (small_product a b a_in b_in, small_product c d c_in d_in)
+
+  up1_in : up1 ≤ 2 ^ 41
+  up1_in = few (qx - px) (ry - py) (px - qx) (py - ry) (omega pq_x) (omega pr_y) (omega pq_x) (omega pr_y)
+
+  down1_in : down1 ≤ 2 ^ 41
+  down1_in = few (qx - px) (py - ry) (px - qx) (ry - py) (omega pq_x) (omega pr_y) (omega pq_x) (omega pr_y)
+
+  up2_in : up2 ≤ 2 ^ 41
+  up2_in = few (rx - px) (qy - py) (px - rx) (py - qy) (omega pr_x) (omega pq_y) (omega pr_x) (omega pq_y)
+
+  down2_in : down2 ≤ 2 ^ 41
+  down2_in = few (rx - px) (py - qy) (px - rx) (qy - py) (omega pr_x) (omega pq_y) (omega pr_x) (omega pq_y)
+
+  pub first_holds : Holds up1 down1 first
+  first_holds =
+      mul_holds _ _ _ _ _ _ (near_holds px qx px_in qx_in) (near_holds py ry py_in ry_in)
+        (omega up1_in) (omega down1_in)
+
+  pub second_holds : Holds up2 down2 second
+  second_holds =
+      mul_holds _ _ _ _ _ _ (near_holds px rx px_in rx_in) (near_holds py qy py_in qy_in)
+        (omega up2_in) (omega down2_in)
+
+  up_in : up1 + down2 ≤ 2 ^ 52
+  up_in = omega (up1_in, down2_in)
+
+  down_in : down1 + up2 ≤ 2 ^ 52
+  down_in = omega (down1_in, up2_in)
+
+  pub twice_holds : Holds (up1 + down2) (down1 + up2) (Ieee.sub binary64 first second)
+  twice_holds = sub_holds first second up1 down1 up2 down2 first_holds second_holds up_in down_in
+
+  pub area_holds : IsFinite (Ieee.mul binary64 (Ieee.sub binary64 first second) small_f)
+      × (val (Ieee.mul binary64 (Ieee.sub binary64 first second) small_f) ≡ Q.◌*◌ (Q.◌-◌ (nat (up1 + down2)) (nat (down1 + up2))) (1 // (2 ^ 41)))
+  area_holds =
+      scaled _ small_f _ 1033 _ _ areas_step small_is (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt)
+        twice_holds up_in down_in
+
+  -- The f64 area is the exact one: half the cross product of the two sides at p, in lengths
+  pub area_exact : val (area_ieee px py qx qy rx ry)
+      ≡ Q.◌*◌
+          (Q.◌-◌ (Q.◌*◌ (Q.◌-◌ (nat qx) (nat px)) (Q.◌-◌ (nat ry) (nat py))) (Q.◌*◌ (Q.◌-◌ (nat rx) (nat px)) (Q.◌-◌ (nat qy) (nat py))))
+          (1 // (2 ^ 41))
+  area_exact =
+      area_holds.1
+      ∙ ap (λ z. Q.◌*◌ z (1 // (2 ^ 41)))
+          (spread (qx - px) (px - qx) (ry - py) (py - ry) (rx - px) (px - rx) (qy - py) (py - qy)
+          ∙ ap₂ Q.◌-◌ (ap₂ Q.◌*◌ (signed px qx) (signed py ry)) (ap₂ Q.◌*◌ (signed px rx) (signed py qy)))
+
+-- The two names of the last corner of a side
+ends : (xs corner : List ℕ) (s t : ℕ) → after s ≡ t → last_of xs corner s ≡ first_of xs corner t
+ends xs corner s t e = ap (λ z. entry xs (entry corner z)) e
+
+-- The sides of cell c bring its corners together
+pub corners : (x y corner : List ℕ) (c : ℕ) → Drawn x y corner (3 * c) → Drawn x y corner (3 * c + 1) → Drawn x y corner (3 * c + 2)
+    → Corners (first_of x corner (3 * c)) (first_of y corner (3 * c)) (first_of x corner (3 * c + 1)) (first_of y corner (3 * c + 1))
+        (first_of x corner (3 * c + 2)) (first_of y corner (3 * c + 2))
+corners x y corner c a b r =
+    let on : after (3 * c) ≡ 3 * c + 1 = next_after (3 * c) (omega tt) in
+    let back : after (3 * c + 2) ≡ 3 * c = last_after (3 * c + 2) (omega tt) ∙ omega tt in
+    record {
+      p_in = (a.near_x.0, a.near_y.0);
+      q_in = (b.near_x.0, b.near_y.0);
+      r_in = (r.near_x.0, r.near_y.0);
+      near_q = (subst (Close _) (ends x corner _ _ on) a.near_x.2, subst (Close _) (ends y corner _ _ on) a.near_y.2);
+      near_r =
+        ( swap (subst (Close _) (ends x corner _ _ back) r.near_x.2), swap (subst (Close _) (ends y corner _ _ back) r.near_y.2) );
+    }
+  where
+    swap : {a b : ℕ} → Close a b → Close b a
+    swap (one, two) = (two, one)
