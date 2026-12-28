@@ -1,0 +1,26 @@
+# Design of Phase 2B: Triangles on the Solver of Phase 1R
+
+The rule of this phase: a mesh of triangles is a new mesh, not a new solver. Each section says what a milestone adds, what it follows in `CFD_Lean` at the pin `ae314335`, and what it leaves out.
+
+## 1. What `B2-1` Adds: the Mesh and its Validator
+
+**The lists.** A mesh of triangles has points, sides and faces. Side `s = 3 c + j` is side `j` of cell `c`. It goes from the point `corner[s]` to the next corner of the cell, against the clock. `face[s]` is the face of this side. `owner[f]` is the side of the owner of face `f`. `other[f]` is the side of the neighbour, or a number that is not a side: then the face is on the boundary.
+
+**Why whole numbers.** The law `MeshContract` asks for areas that add to zero exactly, and for the exact opposite area on the two sides of a face. With any `f64` corners this is false: `x1 - x0` is rounded. So a corner is a pair of whole numbers, and one unit is `2^-20`. The differences, the products and the scale then have no rounding error. This is proved, not assumed (`Holds`, `width`, `area_exact`). The mesh does not store areas or volumes. They come from the corners, so they cannot disagree with them.
+
+**The validator** `check` is a loop over the sides, one over the faces and one over the cells. If it returns `true`, `MeshOk` holds, and all laws of `Mesh<2>` and `NearMesh<2>` follow. If it returns `false`, nothing is said: the validator can refuse a mesh that has the laws, for example one with a very small cell.
+
+| `CFD_Lean` | Rattle | Status |
+|---|---|---|
+| `Exec/FixedMesh.lean`, `decode?`: each index is in range, owner and neighbour are different cells, each volume passes a test | `sizes`, `side_drawn`, `side_known`, `face_joined`, `all_wide` | changed: it tests more. It also ties sides to faces, and the direction of the neighbour |
+| `CaseFile/Indexed.lean`: the volumes and the areas are data. The guide says: closure, and agreement of polygon, volume and area, are the case author's responsibility | volumes and areas are computed from the corners; closure is a theorem | changed: here the validator is responsible |
+| owner and neighbour are different cells | the two sides of a face are different sides | changed: the laws need only different sides. Two sides of one cell cannot pass, because the neighbour side must go the other way round and the cell must have a positive area; this remark is not a theorem here |
+| cells with three or more vertices | three | left out: other polygons |
+| any finite coordinate and area | corners on multiples of `2^-20`, from `0` to `2^20`; each side at most `1` in `x` and in `y`; cell area from `1/1024` to `1024` | changed: the limits of the interface (`AreaOk`, `WidthOk`) and of the exact numbers. A mesh can be moved and scaled by a power of two to fit |
+| faces first, then boundary faces | one list of faces | changed: the caller chooses the order. The sum of a cell goes over its three sides in the order `j = 0, 1, 2` |
+| `Contracts/IndexedBalance.lean`: the balance of a step on indexed records | `SidesCount` for `triangles`; the balance is the theorem of `R1-3` for every mesh | followed |
+| `benchmarks/ReviewCases/OrientedTriangles.lean`, `triangle_closes`: the area vectors of a triangle add to zero, in rational numbers | `closed`, for the `f64` areas that the code uses | followed, and tied to the code |
+
+**What the validator does not say.** It does not test that two cells do not overlap. It does not test that a boundary face has no other boundary face on the same place, so a crack in the mesh passes as two boundaries. The conservation laws hold also for such meshes; the picture is wrong.
+
+**Lines that changed in the interfaces and in the solver for this milestone: 0.**
