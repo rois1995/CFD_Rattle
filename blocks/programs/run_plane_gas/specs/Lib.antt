@@ -1,0 +1,27 @@
+-- What exit code 0 of the two runs of the gas in two dimensions means. Numbers: 0.0625, gamma = 1.4, 0.2 and 0.12.
+from std.Bool use true
+pub from Rattle.blocks_cases2_gas.specs use gas_first, gas_last
+pub from Rattle.blocks_cases2_second.specs use density_last
+from Rattle.blocks_interfaces.specs use Float
+from Rattle.blocks_plane_rules.specs use
+    Cells, Reaches, Rules, flat2_left, flat2_right, gas2_rules, minmod_left, minmod_right, num, paced, ssp2, ssp3
+
+abbrev pub width : Float
+width = num 4589168020290535424
+
+abbrev pub first_rules : Rules
+first_rules =
+    gas2_rules 16 width (num 4608983858650965606) (flat2_left 16 width) (flat2_right 16 width) ssp3
+      (paced 16 width (num 4596373779694328218) (num 4593311331947716280))
+
+abbrev pub second_rules : Rules
+second_rules =
+    gas2_rules 16 width (num 4608983858650965606) (minmod_left 16 width 4) (minmod_right 16 width 4) ssp2
+      (paced 16 width (num 4596373779694328218) (num 4593311331947716280))
+
+-- Steps from the cells `start` at t = 0 to the cells `end` at t = 0.12. Every state is in K: positive density and internal energy.
+abbrev pub FirstRun : (start end : Cells) → Type 0
+FirstRun start end = Reaches first_rules 31 (num 4593311331947716280) start end
+
+abbrev pub SecondRun : (start end : Cells) → Type 0
+SecondRun start end = Reaches second_rules 32 (num 4593311331947716280) start end

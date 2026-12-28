@@ -1,0 +1,26 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_plane_rules",
+    deps = [
+        "//blocks/cases:blocks_cases",
+        "//blocks/clocks:blocks_clocks",
+        "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/march:blocks_march",
+        "//blocks/meshes/grid:blocks_grid",
+        "//blocks/meshes/line:blocks_line",
+        "//blocks/meshes/paired:blocks_paired",
+        "//blocks/methods:blocks_methods",
+        "//blocks/models/burgers2:blocks_burgers2",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks/rates:blocks_rates",
+        "//blocks/reconstructions:blocks_reconstructions",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/unlimited:blocks1d_unlimited",
+        "@rattle//library/std",
+    ],
+)

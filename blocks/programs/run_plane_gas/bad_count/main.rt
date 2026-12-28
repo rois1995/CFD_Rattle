@@ -1,0 +1,69 @@
+//! Whole programs in two dimensions: the case euler2d-density-wave of CFD_Lean (first order, SSP-RK3), and the same case with slopes
+//! (minmod in each direction, SSP-RK2). 16 x 16 cells, flux of Rusanov, 4 lanes. The contract is on the exit code.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+
+use blocks_boundaries::{Constant, Outflow};
+use blocks_cases2_gas::{gas_first, gas_last};
+use blocks_cases2_second::density_last;
+use blocks_clocks::Cfl;
+use blocks_gas2::GasPlane;
+use blocks_grid::{ByFace, Grid};
+use blocks_march::{March, reaches};
+use blocks_methods::{SspRk2, SspRk3};
+use blocks_paired::Paired;
+use blocks_rates::CellRates;
+use blocks_reconstructions::{Minmod, Sloped};
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+
+/// The run with first order and SSP-RK3 from the cells u. `true` only if it takes 31 steps to t = 0.12 and ends at the table `end`.
+#[total]
+pub fn first_ok(u: &mut [[f64; 4]; 256], end: &[[f64; 4]; 256]) -> bool
+    ensures { result ≡ true → specs.FirstRun u.old end.now }
+{
+    let scheme = Scheme {
+        flux: Rusanov { model: GasPlane { gamma: 1.4 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.2, end: 0.12 };
+    reaches::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Constant<Outflow>, Grid<ByFace>, SspRk3, Cfl<CellRates>>(
+        &March { scheme, method: SspRk3 {}, clock }, u, 30, 0.12, end,
+    )
+}
+
+/// The same with slopes and SSP-RK2: 32 steps.
+#[total]
+pub fn second_ok(u: &mut [[f64; 4]; 256], end: &[[f64; 4]; 256]) -> bool
+    ensures { result ≡ true → specs.SecondRun u.old end.now }
+{
+    let scheme = Scheme {
+        flux: Rusanov { model: GasPlane { gamma: 1.4 } },
+        traces: Paired { inner: Sloped { slope: Minmod {}, edge: Outflow {} } },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.2, end: 0.12 };
+    reaches::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Paired<Sloped<Minmod, Outflow>>, Grid<ByFace>, SspRk2, Cfl<CellRates>>(
+        &March { scheme, method: SspRk2 {}, clock }, u, 32, 0.12, end,
+    )
+}
+
+/// 0: both runs are those of the specs, and every state is in K. 1: the first one is not. 2: the second one is not.
+#[total]
+fn main() -> u8
+    ensures {
+        result ≡ 0 → specs.FirstRun specs.gas_first specs.gas_last × specs.SecondRun specs.gas_first specs.density_last
+    }
+{
+    if !first_ok(&mut gas_first(), &gas_last()) {
+        return 1;
+    }
+    if !second_ok(&mut gas_first(), &density_last()) {
+        return 2;
+    }
+    0
+}

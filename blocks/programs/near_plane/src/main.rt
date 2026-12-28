@@ -1,6 +1,6 @@
 //! The f64 step with its test on grids in two dimensions, first order and forward Euler: Burgers and the gas, with 1 lane and with 4.
 //! The function `safe_step` and its theorem are those of phase 1R. After the last step every cell is in the goal set of the flux
-//! (for the gas: density and pressure are positive). A step that is too large does not pass the test.
+//! (for the gas: density and internal energy are positive). A step that is too large does not pass the test.
 
 #![targets("x86_64-linux")]
 

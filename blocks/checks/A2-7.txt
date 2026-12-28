@@ -1,0 +1,194 @@
+# A2-7: texts, programs and negative tests. Read by scripts/blocks_check.sh.
+
+@@ plane_rules/specs/Lib.antt | square
+  abbrev pub square : Shape
+  square = grid n n true true w w (λ c. cond (ltb c n) false true)
+
+@@ plane_rules/specs/Lib.antt | areas
+  abbrev pub areas : ℕ → List Float
+  areas = grid_area n n true w w
+
+@@ plane_rules/specs/Lib.antt | paced
+  abbrev pub paced : (number stop : Float) → Timing
+  paced number stop =
+      let fast = λ (s : List Float). top (rate_ieee square (λ _. mul_ieee w w) s) (n * n) in
+      record {
+        before = λ t. less_ieee t stop;
+        dt = λ s t. adaptive_dt (num 4607182418800017408) number stop t (fast s);
+        time = λ s t. adaptive_time (num 4607182418800017408) number stop t (fast s);
+      }
+
+@@ plane_rules/specs/Lib.antt | flat2_left
+  abbrev pub flat2_left : Side
+  flat2_left = flat_left square
+
+@@ plane_rules/specs/Lib.antt | flat2_right
+  abbrev pub flat2_right : Side
+  flat2_right = flat_right square
+
+@@ plane_rules/specs/Lib.antt | minmod_left
+  abbrev pub minmod_left : (c : ℕ) → Side
+  minmod_left c = grid_left c half_slope (λ _ u. u) n n true true w w
+
+@@ plane_rules/specs/Lib.antt | minmod_right
+  abbrev pub minmod_right : (c : ℕ) → Side
+  minmod_right c = grid_right c half_slope (λ _ u. u) n n true true w w
+
+@@ plane_rules/specs/Lib.antt | burgers2_rules
+  abbrev pub burgers2_rules : (low high : Float) (left right : Side) (m : Weights) (t : Timing) → Rules
+  burgers2_rules low high left right m t =
+      rules_of 1 square (λ u. InBox low high u) (λ u. Between (real low) (real high) u)
+        (λ a l r k. rusanov_ieee (larger_ieee (burgers_wave2 a l) (burgers_wave2 a r)) (burgers_flux2 a l) (burgers_flux2 a r) (at l k) (at r k))
+        (λ a l r. larger_ieee (burgers_wave2 a l) (burgers_wave2 a r))
+        areas left right (λ h _ u out. quotient_ieee (mul_ieee w w) h u out) m.more m.old m.new t.before t.dt t.time
+
+@@ plane_rules/specs/Lib.antt | gas2_rules
+  abbrev pub gas2_rules : (gamma : Float) (left right : Side) (m : Weights) (t : Timing) → Rules
+  gas2_rules gamma left right m t =
+      rules_of 4 square (λ u. plane_good gamma u) (λ u. Gas2 u)
+        (λ a l r k. rusanov_ieee (larger_ieee (gas_wave2 gamma a l) (gas_wave2 gamma a r)) (gas_flux2 gamma a l k) (gas_flux2 gamma a r k) (at l k) (at r k))
+        (λ a l r. larger_ieee (gas_wave2 gamma a l) (gas_wave2 gamma a r))
+        areas left right (λ h _ u out. quotient_ieee (mul_ieee w w) h u out) m.more m.old m.new t.before t.dt t.time
+
+@@ programs/run_plane_burgers/specs/Lib.antt | width
+abbrev pub width : Float
+width = num 4589168020290535424
+
+@@ programs/run_plane_burgers/specs/Lib.antt | first_rules
+abbrev pub first_rules : Rules
+first_rules =
+    burgers2_rules 16 width (num 4604930618986332160) (num 4608308318706860032) (flat2_left 16 width) (flat2_right 16 width) ssp3
+      (paced 16 width (num 4598175219545276416) (num 4593671619917905920))
+
+@@ programs/run_plane_burgers/specs/Lib.antt | second_rules
+abbrev pub second_rules : Rules
+second_rules =
+    burgers2_rules 16 width (num 4604930618986332160) (num 4608308318706860032) (minmod_left 16 width 1) (minmod_right 16 width 1) ssp2
+      (paced 16 width (num 4598175219545276416) (num 4593671619917905920))
+
+@@ programs/run_plane_burgers/specs/Lib.antt | FirstRun
+abbrev pub FirstRun : (start end : List Float) → Type 0
+FirstRun start end = Reaches first_rules 20 (num 4593671619917905920) (cells start) (cells end)
+
+@@ programs/run_plane_burgers/specs/Lib.antt | SecondRun
+abbrev pub SecondRun : (start end : List Float) → Type 0
+SecondRun start end = Reaches second_rules 20 (num 4593671619917905920) (cells start) (cells end)
+
+@@ programs/run_plane_burgers/src/main.rt | pub fn first_ok
+pub fn first_ok(start: &[f64; 256], end: &[f64; 256]) -> bool
+    ensures { result ≡ true → specs.FirstRun start.now end.now }
+{
+    let scheme = Scheme {
+        flux: Rusanov { model: Burgers2 { low: 0.75, high: 1.25 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.125 };
+    reaches::<1, 2, 4, Simd<f64, 4>, Rusanov<Burgers2>, Constant<Outflow>, Grid<ByFace>, SspRk3, Cfl<CellRates>>(
+        &March { scheme, method: SspRk3 {}, clock }, &mut cells(start), 20, 0.125, &cells(end),
+    )
+}
+
+@@ programs/run_plane_burgers/src/main.rt | pub fn second_ok
+pub fn second_ok(start: &[f64; 256], end: &[f64; 256]) -> bool
+    ensures { result ≡ true → specs.SecondRun start.now end.now }
+{
+    let scheme = Scheme {
+        flux: Rusanov { model: Burgers2 { low: 0.75, high: 1.25 } },
+        traces: Paired { inner: Sloped { slope: Minmod {}, edge: Outflow {} } },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.125 };
+    reaches::<1, 2, 4, Simd<f64, 4>, Rusanov<Burgers2>, Paired<Sloped<Minmod, Outflow>>, Grid<ByFace>, SspRk2, Cfl<CellRates>>(
+        &March { scheme, method: SspRk2 {}, clock }, &mut cells(start), 20, 0.125, &cells(end),
+    )
+}
+
+@@ programs/run_plane_burgers/src/main.rt | fn main
+fn main() -> u8
+    ensures {
+        result ≡ 0 → specs.FirstRun specs.waves_first specs.waves_last × specs.SecondRun specs.waves_first specs.sine_last
+    }
+{
+    if !first_ok(&waves_first(), &waves_last()) {
+        return 1;
+    }
+    if !second_ok(&waves_first(), &sine_last()) {
+        return 2;
+    }
+    0
+}
+
+@@ programs/run_plane_gas/specs/Lib.antt | width
+abbrev pub width : Float
+width = num 4589168020290535424
+
+@@ programs/run_plane_gas/specs/Lib.antt | first_rules
+abbrev pub first_rules : Rules
+first_rules =
+    gas2_rules 16 width (num 4608983858650965606) (flat2_left 16 width) (flat2_right 16 width) ssp3
+      (paced 16 width (num 4596373779694328218) (num 4593311331947716280))
+
+@@ programs/run_plane_gas/specs/Lib.antt | second_rules
+abbrev pub second_rules : Rules
+second_rules =
+    gas2_rules 16 width (num 4608983858650965606) (minmod_left 16 width 4) (minmod_right 16 width 4) ssp2
+      (paced 16 width (num 4596373779694328218) (num 4593311331947716280))
+
+@@ programs/run_plane_gas/specs/Lib.antt | FirstRun
+abbrev pub FirstRun : (start end : Cells) → Type 0
+FirstRun start end = Reaches first_rules 31 (num 4593311331947716280) start end
+
+@@ programs/run_plane_gas/specs/Lib.antt | SecondRun
+abbrev pub SecondRun : (start end : Cells) → Type 0
+SecondRun start end = Reaches second_rules 32 (num 4593311331947716280) start end
+
+@@ programs/run_plane_gas/src/main.rt | pub fn first_ok
+pub fn first_ok(u: &mut [[f64; 4]; 256], end: &[[f64; 4]; 256]) -> bool
+    ensures { result ≡ true → specs.FirstRun u.old end.now }
+{
+    let scheme = Scheme {
+        flux: Rusanov { model: GasPlane { gamma: 1.4 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.2, end: 0.12 };
+    reaches::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Constant<Outflow>, Grid<ByFace>, SspRk3, Cfl<CellRates>>(
+        &March { scheme, method: SspRk3 {}, clock }, u, 31, 0.12, end,
+    )
+}
+
+@@ programs/run_plane_gas/src/main.rt | pub fn second_ok
+pub fn second_ok(u: &mut [[f64; 4]; 256], end: &[[f64; 4]; 256]) -> bool
+    ensures { result ≡ true → specs.SecondRun u.old end.now }
+{
+    let scheme = Scheme {
+        flux: Rusanov { model: GasPlane { gamma: 1.4 } },
+        traces: Paired { inner: Sloped { slope: Minmod {}, edge: Outflow {} } },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.2, end: 0.12 };
+    reaches::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Paired<Sloped<Minmod, Outflow>>, Grid<ByFace>, SspRk2, Cfl<CellRates>>(
+        &March { scheme, method: SspRk2 {}, clock }, u, 32, 0.12, end,
+    )
+}
+
+@@ programs/run_plane_gas/src/main.rt | fn main
+fn main() -> u8
+    ensures {
+        result ≡ 0 → specs.FirstRun specs.gas_first specs.gas_last × specs.SecondRun specs.gas_first specs.density_last
+    }
+{
+    if !first_ok(&mut gas_first(), &gas_last()) {
+        return 1;
+    }
+    if !second_ok(&mut gas_first(), &density_last()) {
+        return 2;
+    }
+    0
+}
+
+@@bin programs/run_plane_burgers:blocks_run_plane_burgers
+@@bin programs/run_plane_gas:blocks_run_plane_gas
+
+@@neg programs/run_plane_gas:blocks_run_plane_gas.bad_count | programs/run_plane_gas/bad_count/main.rt | programs/run_plane_gas/src/main.rt | clock }, u, 31, 0.12, end, | clock }, u, 30, 0.12, end, | programs/run_plane_gas/proofs/Lib.antt | first_ok-returns

@@ -1,0 +1,28 @@
+-- What exit code 0 of the two runs of Burgers in two dimensions means. Numbers: 0.0625, 0.75, 1.25, 0.25 and 0.125.
+from std.Bool use true
+from Rattle.blocks1d_unlimited.specs use cells
+pub from Rattle.blocks_cases2.specs use waves_first, waves_last
+pub from Rattle.blocks_cases2_second.specs use sine_last
+from Rattle.blocks_interfaces.specs use Float, List
+from Rattle.blocks_plane_rules.specs use
+    Reaches, Rules, burgers2_rules, flat2_left, flat2_right, minmod_left, minmod_right, num, paced, ssp2, ssp3
+
+abbrev pub width : Float
+width = num 4589168020290535424
+
+abbrev pub first_rules : Rules
+first_rules =
+    burgers2_rules 16 width (num 4604930618986332160) (num 4608308318706860032) (flat2_left 16 width) (flat2_right 16 width) ssp3
+      (paced 16 width (num 4598175219545276416) (num 4593671619917905920))
+
+abbrev pub second_rules : Rules
+second_rules =
+    burgers2_rules 16 width (num 4604930618986332160) (num 4608308318706860032) (minmod_left 16 width 1) (minmod_right 16 width 1) ssp2
+      (paced 16 width (num 4598175219545276416) (num 4593671619917905920))
+
+-- 20 steps from the cells `start` at t = 0 to the cells `end` at t = 0.125. Every state is in K, from 0.75 to 1.25.
+abbrev pub FirstRun : (start end : List Float) → Type 0
+FirstRun start end = Reaches first_rules 20 (num 4593671619917905920) (cells start) (cells end)
+
+abbrev pub SecondRun : (start end : List Float) → Type 0
+SecondRun start end = Reaches second_rules 20 (num 4593671619917905920) (cells start) (cells end)

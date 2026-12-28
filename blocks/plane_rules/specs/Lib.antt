@@ -1,0 +1,65 @@
+-- A whole scheme on a square grid: n x n cells of width w, a ring in both directions, the order of the sides of CFD_Lean, the flux of
+-- Rusanov, a CFL time step from the rates of the cells.
+from Prim.Native.Nat use ◌*◌, ◌+◌
+from native.Bool use ltb
+from std.Bool use Bool, cond, false, true
+from Rattle.blocks1d_core.specs use less_ieee
+from Rattle.blocks1d_scheme.specs use half_slope
+from Rattle.blocks1d_unlimited.specs use adaptive_dt, adaptive_time
+from Rattle.blocks_burgers2.specs use Between, InBox, plane_flux as burgers_flux2, plane_wave as burgers_wave2
+pub from Rattle.blocks_cases.specs.Rules use Reaches, Side, Timing, Weights, num, ssp2, ssp3
+from Rattle.blocks_cases.specs.Rules use flat_left, flat_right
+from Rattle.blocks_gas2.specs use Gas2, plane_flux as gas_flux2, plane_good, plane_wave as gas_wave2
+from Rattle.blocks_grid.specs use grid, grid_area
+from Rattle.blocks_interfaces.specs use Float, List, Shape, at, larger_ieee, mul_ieee, real, rusanov_ieee, ℕ
+from Rattle.blocks_line.specs use quotient_ieee
+pub from Rattle.blocks_march.specs use Cells, Rules
+from Rattle.blocks_march.specs use rules_of
+from Rattle.blocks_paired.specs use grid_left, grid_right
+from Rattle.blocks_rates.specs use rate_ieee, top
+
+mod _ (n : ℕ) (w : Float) where
+  abbrev pub square : Shape
+  square = grid n n true true w w (λ c. cond (ltb c n) false true)
+
+  abbrev pub areas : ℕ → List Float
+  areas = grid_area n n true w w
+
+  -- dt = number / (the largest rate of the cells), but not past the time `stop`
+  abbrev pub paced : (number stop : Float) → Timing
+  paced number stop =
+      let fast = λ (s : List Float). top (rate_ieee square (λ _. mul_ieee w w) s) (n * n) in
+      record {
+        before = λ t. less_ieee t stop;
+        dt = λ s t. adaptive_dt (num 4607182418800017408) number stop t (fast s);
+        time = λ s t. adaptive_time (num 4607182418800017408) number stop t (fast s);
+      }
+
+  -- The states at the faces: the cells next to the face, or the cells and their slopes with minmod in each direction
+  abbrev pub flat2_left : Side
+  flat2_left = flat_left square
+
+  abbrev pub flat2_right : Side
+  flat2_right = flat_right square
+
+  abbrev pub minmod_left : (c : ℕ) → Side
+  minmod_left c = grid_left c half_slope (λ _ u. u) n n true true w w
+
+  abbrev pub minmod_right : (c : ℕ) → Side
+  minmod_right c = grid_right c half_slope (λ _ u. u) n n true true w w
+
+  -- Burgers; K is the interval from low to high
+  abbrev pub burgers2_rules : (low high : Float) (left right : Side) (m : Weights) (t : Timing) → Rules
+  burgers2_rules low high left right m t =
+      rules_of 1 square (λ u. InBox low high u) (λ u. Between (real low) (real high) u)
+        (λ a l r k. rusanov_ieee (larger_ieee (burgers_wave2 a l) (burgers_wave2 a r)) (burgers_flux2 a l) (burgers_flux2 a r) (at l k) (at r k))
+        (λ a l r. larger_ieee (burgers_wave2 a l) (burgers_wave2 a r))
+        areas left right (λ h _ u out. quotient_ieee (mul_ieee w w) h u out) m.more m.old m.new t.before t.dt t.time
+
+  -- The gas; K is positive density and positive internal energy (`Gas2`)
+  abbrev pub gas2_rules : (gamma : Float) (left right : Side) (m : Weights) (t : Timing) → Rules
+  gas2_rules gamma left right m t =
+      rules_of 4 square (λ u. plane_good gamma u) (λ u. Gas2 u)
+        (λ a l r k. rusanov_ieee (larger_ieee (gas_wave2 gamma a l) (gas_wave2 gamma a r)) (gas_flux2 gamma a l k) (gas_flux2 gamma a r k) (at l k) (at r k))
+        (λ a l r. larger_ieee (gas_wave2 gamma a l) (gas_wave2 gamma a r))
+        areas left right (λ h _ u out. quotient_ieee (mul_ieee w w) h u out) m.more m.old m.new t.before t.dt t.time

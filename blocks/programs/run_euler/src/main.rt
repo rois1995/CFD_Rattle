@@ -40,7 +40,7 @@ pub fn gas_ok(u: &mut [[f64; 3]; 80]) -> bool
     same_f64(done.t, 0.125)
 }
 
-/// 0: 95 steps lead from the initial table to the reference table at t = 0.125, and every state has positive density and pressure.
+/// 0: 95 steps lead from the initial table to the reference table at t = 0.125, and every state has positive density and positive internal energy.
 /// 1: a state or a step size left the domain, or the steps or the end time differ. 2: the end is not the reference table.
 #[total]
 fn main() -> u8
