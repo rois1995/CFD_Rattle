@@ -93,6 +93,7 @@
 | `B2-3` | `6cf927c` | `ACCEPT` (impl r1 + cold final replay) | `∅` | `1019s` cold (`0` USB resets) | `9.73 GiB` (`bazel`+`rattle` RSS) | `58.5 GiB` (4TB) / `54.6 GiB` (SSD) |
 | `B2-5` | `fd9ce9c` | `ACCEPT` (impl r1 + cold final replay) | `∅` | `1033s` cold (`0` USB resets) | `9.44 GiB` (`bazel`+`rattle` RSS) | `57.8 GiB` (4TB) / `54.6 GiB` (SSD) |
 | `D1-1` | `3e58ec0` | `ACCEPT` (impl r1 + cold final replay) | `∅` | `1045s` cold (`0` USB resets) | `13.86 GiB` (`bazel`+`rattle` RSS) | `51.1 GiB` (4TB) / `54.0 GiB` (SSD) |
+| `D1-2` | `8f1e25e` | `ACCEPT` (impl r1 + cold final replay) | `∅` | `1158s` cold (`0` USB resets) | `13.77 GiB` (`bazel`+`rattle` RSS) | `50.8 GiB` (4TB) / `53.7 GiB` (SSD) |
 
 ## Phase 1A Milestone Plan (Scalar Compressible Euler 1D, Architecture B)
 
@@ -500,7 +501,7 @@ Ho verificato il codice e i dati di riferimento, senza modificare il repository 
 
 **What was joined:** the record `D1-1` holds `D1-1` and `D1-2` of this plan. The record `D1-2` holds `D1-3` and the times of `D1-4`.
 
-**Progress:** `D1-1` (the loops of a step in parts, one thread for each part, for every flux, mesh, kind of states and number of lanes; the numbers are those of the step on one core, bit by bit, if both steps pass their tests; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1045s`, `13.86 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. Next: `D1-2`.
+**Progress:** `D1-1` (the loops of a step in parts, one thread for each part, for every flux, mesh, kind of states and number of lanes; the numbers are those of the step on one core, bit by bit, if both steps pass their tests; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1045s`, `13.86 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `D1-2` (the time loop on threads, with the promises of the closed one; five closed runs again with 1, 2 and 4 threads and a contract on code `0`; times with 1 and 2 threads, `-O3`, `∅` axioms, cold final replay `1158s`, `13.77 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. Next: the old checks and `docs/PHASE1D_REPORT.md`.
 
 ## Phase 1R and Phase 2A Milestone Plan (Reorder, then the Gas in 2D)
 
