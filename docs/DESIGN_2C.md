@@ -10,7 +10,7 @@ The rule of this phase: second order on triangles is a new kind of states at the
 
 **The states on triangles.** Each cell has one gradient and one factor for each component. The state at a side is `u + factor * (gradient . (middle of the side - centre of gravity))`. The mean of the three states is `u`, for every gradient and every factor (`tilt_mean`).
 
-**What the gradient must do.** If it is the slope of the plane through the values at three centres that do not lie on one line (turned against the clock), and the values are those of a linear field, then it is the slope of the field, and with the factor `1` the state at each side is the value of the field there (`linear_kept`). This is the exact statement behind "second order". It is not a theorem about the order of accuracy of a run.
+**What the gradient must do.** If it is the slope of the plane through the values at three centres that do not lie on one line (turned against the clock), and the values are those of a linear field, then it is the slope of the field. If the value of the cell is also that of the field at its centre, then with the factor `1` the state at each side is the value of the field there (`linear_kept`). This is the exact statement behind "second order". It is not a theorem about the order of accuracy of a run.
 
 **What the factor must do.** `BarthLaw` says it: the factor is not above a number that keeps the state of the side between the limits. `BarthFactor` defines the factor of Barth and Jespersen: the smallest of three numbers, one for each side. Each number is `min 1 (quotient)` for the smallest or the largest value of the cell and of what is behind its sides (`Candidate`). `candidate_fits` proves that such a number is not below `0` and fits, and `barth_law` that the factor has `BarthLaw`.
 
@@ -28,5 +28,36 @@ The rule of this phase: second order on triangles is a new kind of states at the
 | `Exec/FV/Reconstruction2D.lean`, `barthJespersen`: one factor for each scalar, from four faces of a periodic grid of parallelograms | `BarthFactor`: one factor for each component, from three sides of any triangle; behind an open side there is the state of the boundary | changed: the mesh |
 
 **The price.** The condition on the step is `dt * (rate of the face + rates of the inner faces of this part) <= V / 3`. For equal triangles with one wave speed it is about `2.2` times smaller than in first order (section 4.3 of `DESIGN_2B.md`).
+
+**Lines that changed in the interfaces, in the solver and in the closed libraries for this milestone: 0.**
+
+## 2. What `C2-2` Adds: the Code
+
+**One more kind of states.** `Tilted { edge }` is an instance of `Traces`, as `Constant` and `Sloped` are. The solver, the time loop, the fluxes and the models take it with no change.
+
+**All lengths without error.** The corners are whole numbers of units (`B2-1`). The code never needs the centre of gravity itself. It uses two differences that are whole numbers, so `f64` has no rounding error in them:
+
+- the **arm** of a side with the ends `A`, `B` and the third corner `P`: `(A - P) - (P - B)`. It is six times the way from the centre of gravity to the middle of the side (`arm_exact`);
+- the **reach** of a side: `Q - P`, where `Q` is the third corner of the cell behind. It is three times the way between the two centres of gravity (`reach_exact`).
+
+**The gradient.** It is that of the plane through the values behind the three sides, at the three centres behind the sides. The value of the cell itself is not used for the gradient. With this choice the three points go around the cell. If the cross product `det` is below `1` (in units squared), the gradient is `0`: this cell is then of first order. So there is no division by zero, on any mesh.
+
+**The factor 3 and the factor 6.** The gradient comes out for lengths times `3`. The arm is times `6`. So the change at a side is `(gradient . arm) * 0.5` (`rise_is`).
+
+**Boundary sides.** What is behind is the state of the boundary block. Its place is the centre mirrored at the middle of the side: `2 (middle - centre)`, which is times three the same number as the arm. At the boundary face itself the outer state gets no gradient.
+
+**The limiter.** For each side the factor is `up / d` if `up < d`, `down / d` if `d < down`, else `1`. `up` is the largest of `0` and the three differences from the cell, `down` the smallest. The factor of the cell is the smallest of the three. `fit_is` proves in exact numbers that these three branches fit in the sense of `C2-1`.
+
+| `CFD_Lean` | Rattle | Status |
+|---|---|---|
+| `Exec/PeriodicMUSCL.lean`, `solve`: the gradient from two differences by Cramer's rule | `plane` | followed in the formula, with other signs of the terms; changed: a test of `det` before the division |
+| `Exec/FV/Reconstruction2D.lean`, `rawGradient`: the differences are from the cell to two neighbours | `plane` with the differences between the three cells behind the sides | changed: on triangles all three neighbours have the same rank, and no choice of two is needed |
+| `Exec/PeriodicMUSCL.lean`, `minScalar`, `minFour`, `maxFour` | `smaller`, `larger`, a chain from `0` | changed: three neighbours; differences from the cell and not the values |
+| the same file, `candidate`: `min 1 ((hi - u) / d)` for `0 < d`, `min 1 ((lo - u) / d)` for `d < 0` | `fit` | changed: the test `up < d` comes before the division, so the quotient is made only if it is below `1`, and it cannot overflow |
+| the same file, `dotPair`, `scalePair` | `rise`; the factor times the change | changed: the factor multiplies the change, not the gradient |
+| `Exec/FV/Reconstruction2D.lean`, `reconstructWith` with `musclBJ` | `tilt` | changed: the mesh |
+| the same file, modes `first` and `musclNone`; `directional`; `supplied`; `stencilCells`; the `SeamData` of a periodic grid | none | left out: `Constant` is first order; no unlimited mode on triangles; the others belong to periodic grids |
+
+`CFD_Lean` has no case of second order on triangles at the pin, so no numbers are compared with it.
 
 **Lines that changed in the interfaces, in the solver and in the closed libraries for this milestone: 0.**
