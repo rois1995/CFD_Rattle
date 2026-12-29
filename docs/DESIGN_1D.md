@@ -22,3 +22,20 @@ The rule of this phase: threads are a new way to run the loops of the solver, no
 **What is not said.** No theorem says that the threads are faster. A thread that Linux refuses stops the program (`docs/TCB.md`: resource limits). The number of parts is a power of two.
 
 **Lines that changed in the interfaces and in the solver for this milestone: 0.**
+
+## 2. What `D1-2` Adds: Whole Runs on Threads
+
+**The time loop (`blocks/march_teams`).** The functions `stages`, `whole_step`, `run`, `go` and `reaches` have the promises of the same functions of `blocks/march`. One difference: they end only if there is room for the locks. The word "thread" is not in a promise: a run is a run, the number of parts only says how it is computed. Each loop over faces or cells runs on `2^depth` threads. The mean values of the stages (`mix`), the copy of the cells and the size of the step stay on one thread. The size of the step is the largest speed of all faces; to cut it into parts, threads would have to join numbers. That is safe for a largest number, but it is not done here.
+
+**A second text of the time loop.** `blocks/march` calls the loops of the solver by name. Closed code does not change in this phase, so the time loop exists twice. The formulas exist once: both texts promise `Runs` and `InK` of `blocks/march`.
+
+**The whole program (`run_teams`).** It runs five runs of `A2-7` and `B2-5` again, each one with 1, 2 and 4 threads: the gas on a grid of `16 x 16` cells (first order with SSP-RK3; slopes with SSP-RK2), and the gas on triangles (three runs). Exit code `0` means the same as in those programs: the written steps lead from the first table to the last one, bit by bit, and every state on the way is in `K`.
+
+| `CFD_Lean` | Rattle | Status |
+|---|---|---|
+| no file starts a thread | the time loop on threads | new here |
+| the numbers of `euler2d-density-wave` and of `fv2d` | the tables of `A2-2`, `A2-5` and `B2-2` | followed, bit by bit |
+
+**Times (`blocks/turns_teams`, `scripts/blocks_time3.sh`).** The gas on grids of `64 x 64`, `256 x 256` and `512 x 512` cells, Rusanov, first order, SSP-RK3, 4 lanes, 32 steps, with 1 and with 2 threads, next to the loop without threads. The script prints the time that passes, not the processor time. There is no limit (owner decision 2026-12-27). The gain cannot reach a factor of two: the mean values, the copy and the size of the step stay on one thread, and each cut starts a new thread; there is no pool. The program `same_bits` runs 32 steps on `64 x 64` cells without threads and with 1, 2 and 4 threads, and compares a number made from all bits of the end.
+
+**Lines that changed in the interfaces and in the solver for this milestone: 0.**
