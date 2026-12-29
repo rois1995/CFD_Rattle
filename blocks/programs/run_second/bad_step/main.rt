@@ -1,0 +1,89 @@
+//! Whole program of phase 2C: the gas on 32 uneven triangles with the flux of Rusanov, second order (MUSCL with the factor of Barth and
+//! Jespersen), free outflow, SSP-RK2 and a fixed step, 4 lanes, with 1, 2 and 4 threads. The contract is on the exit code. No other
+//! program has numbers for this case, so the contract does not name the last cells.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+
+use blocks1d_unlimited::same_f64;
+use blocks_boundaries::Outflow;
+use blocks_cases2_triangles::{uneven_corner, uneven_face, uneven_first, uneven_other, uneven_owner, uneven_x, uneven_y};
+use blocks_clocks::Fixed;
+use blocks_gas2::GasPlane;
+use blocks_interfaces::Mesh;
+use blocks_march::{March, same_rows};
+use blocks_march_teams::go;
+use blocks_methods::SspRk2;
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+use blocks_tilts::Tilted;
+use blocks_triangles::Triangles;
+
+/// `true` only if the validator accepts the mesh, and exactly `steps` steps lead from the cells u to the time `stop`. The cells of the end
+/// are then in u.
+pub fn run_ok(mesh: Triangles<'_>, gamma: f64, dt: f64, stop: f64, steps: u32, u: &mut [[f64; 4]], depth: u32) -> bool
+    ensures { result ≡ true → specs.SecondRun mesh gamma dt stop steps u.old u.new }
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    if !mesh.check() {
+        return false;
+    }
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma } }, traces: Tilted { edge: Outflow {} }, mesh };
+    let done = go::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Tilted<Outflow>, Triangles<'_>, SspRk2, Fixed>(
+        &March { scheme, method: SspRk2 {}, clock: Fixed { dt, end: stop } }, 0.0, u, steps, depth,
+    );
+    if !done.ok {
+        return false;
+    }
+    if done.steps != steps {
+        return false;
+    }
+    if !same_f64(done.t, stop) {
+        return false;
+    }
+    true
+}
+
+/// The run on the 32 uneven triangles with 2^depth threads. The cells of the end are in u.
+pub fn uneven_ok(u: &mut [[f64; 4]; 32], depth: u32) -> bool
+    ensures { result ≡ true → u.old ≡ specs.uneven_first → specs.UnevenSecond }
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let mesh = Triangles {
+        x: &uneven_x(),
+        y: &uneven_y(),
+        corner: &uneven_corner(),
+        face: &uneven_face(),
+        owner: &uneven_owner(),
+        other: &uneven_other(),
+    };
+    run_ok(mesh, 1.4, 0.0078125, 0.125, 32, u, depth)
+}
+
+/// 0: the run is the one of the specs, every state is in K, and 1, 2 and 4 threads give the same last cells, bit by bit.
+/// 1, 2, 3: the run with 1, 2 or 4 threads does not pass. 4: the last cells differ.
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.UnevenSecond }
+{
+    let mut a = uneven_first();
+    if !uneven_ok(&mut a, 0) {
+        return 1;
+    }
+    let mut b = uneven_first();
+    if !uneven_ok(&mut b, 1) {
+        return 2;
+    }
+    let mut c = uneven_first();
+    if !uneven_ok(&mut c, 2) {
+        return 3;
+    }
+    if !same_rows::<4>(&a, &b) || !same_rows::<4>(&a, &c) {
+        return 4;
+    }
+    0
+}

@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "blocks_bump_run",
+    fallback = False,
+    o3 = True,
+    deps = [
+        "//blocks/bump:blocks_bump",
+        "@rattle//library/std",
+    ],
+)

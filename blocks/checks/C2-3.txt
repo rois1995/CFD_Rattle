@@ -1,0 +1,317 @@
+# C2-3: texts, programs and negative tests. Read by scripts/blocks_check.sh.
+
+@@ programs/run_second/specs/Lib.antt | second_rules
+abbrev pub second_rules : (mesh : Triangles) (gamma dt stop : Float) → Rules
+second_rules mesh gamma dt stop =
+    let t = fixed dt stop in
+    rules_of 4 (triangles mesh.x.now mesh.y.now mesh.corner.now mesh.face.now mesh.owner.now mesh.other.now) (λ u. plane_good gamma u) (λ u. Gas2 u)
+      (λ a l r k. rusanov_ieee (larger_ieee (plane_wave gamma a l) (plane_wave gamma a r)) (plane_flux gamma a l k) (plane_flux gamma a r k) (at l k) (at r k))
+      (λ a l r. larger_ieee (plane_wave gamma a l) (plane_wave gamma a r))
+      (area_of mesh) (λ u f. tilt_ieee 4 (λ _ v. v) mesh u (entry mesh.owner.now f)) (right_ieee 4 (λ _ v. v) mesh)
+      (λ h c u out. quotient_ieee (measure_of mesh.x.now mesh.y.now mesh.corner.now c) h u out) ssp2.more ssp2.old ssp2.new t.before t.dt t.time
+
+@@ programs/run_second/specs/Lib.antt | SecondRun
+abbrev pub SecondRun : (mesh : Triangles) (gamma dt stop : Float) (steps : ℕ) (start end : Cells) → Type 0
+SecondRun mesh gamma dt stop steps start end = Good mesh × Reaches (second_rules mesh gamma dt stop) steps stop start end
+
+@@ programs/run_second/specs/Lib.antt | uneven
+abbrev pub uneven : Triangles
+uneven = record {
+  x = record { now = uneven_x; };
+  y = record { now = uneven_y; };
+  corner = record { now = uneven_corner; };
+  face = record { now = uneven_face; };
+  owner = record { now = uneven_owner; };
+  other = record { now = uneven_other; };
+}
+
+@@ programs/run_second/specs/Lib.antt | UnevenSecond
+abbrev pub UnevenSecond : Type 0
+UnevenSecond =
+    (end : Cells) × SecondRun uneven (num 4608983858650965606) (num 4571153621781053440) (num 4593671619917905920) 32 uneven_first end
+
+@@ programs/run_second/src/main.rt | pub fn run_ok
+pub fn run_ok(mesh: Triangles<'_>, gamma: f64, dt: f64, stop: f64, steps: u32, u: &mut [[f64; 4]], depth: u32) -> bool
+    ensures { result ≡ true → specs.SecondRun mesh gamma dt stop steps u.old u.new }
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    if !mesh.check() {
+        return false;
+    }
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma } }, traces: Tilted { edge: Outflow {} }, mesh };
+    let done = go::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Tilted<Outflow>, Triangles<'_>, SspRk2, Fixed>(
+        &March { scheme, method: SspRk2 {}, clock: Fixed { dt, end: stop } }, 0.0, u, steps, depth,
+    );
+    if !done.ok {
+        return false;
+    }
+    if done.steps != steps {
+        return false;
+    }
+    if !same_f64(done.t, stop) {
+        return false;
+    }
+    true
+}
+
+@@ programs/run_second/src/main.rt | pub fn uneven_ok
+pub fn uneven_ok(u: &mut [[f64; 4]; 32], depth: u32) -> bool
+    ensures { result ≡ true → u.old ≡ specs.uneven_first → specs.UnevenSecond }
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let mesh = Triangles {
+        x: &uneven_x(),
+        y: &uneven_y(),
+        corner: &uneven_corner(),
+        face: &uneven_face(),
+        owner: &uneven_owner(),
+        other: &uneven_other(),
+    };
+    run_ok(mesh, 1.4, 0.00390625, 0.125, 32, u, depth)
+}
+
+@@ programs/run_second/src/main.rt | fn main
+fn main() -> u8
+    ensures { result ≡ 0 → specs.UnevenSecond }
+{
+    let mut a = uneven_first();
+    if !uneven_ok(&mut a, 0) {
+        return 1;
+    }
+    let mut b = uneven_first();
+    if !uneven_ok(&mut b, 1) {
+        return 2;
+    }
+    let mut c = uneven_first();
+    if !uneven_ok(&mut c, 2) {
+        return 3;
+    }
+    if !same_rows::<4>(&a, &b) || !same_rows::<4>(&a, &c) {
+        return 4;
+    }
+    0
+}
+
+@@ bump/src/lib.rt | pub fn fine
+pub fn fine(x: f64) -> bool
+    ensures { result ≡ true → specs.Size 1024 x }
+{
+    if !(-1024.0 <= x) {
+        return false;
+    }
+    if !(x <= 1024.0) {
+        return false;
+    }
+    true
+}
+
+@@ bump/src/lib.rt | pub fn add
+pub fn add(a: f64, b: f64) -> f64 {
+    if !fine(a) || !fine(b) {
+        return 1024.0;
+    }
+    a + b
+}
+
+@@ bump/src/lib.rt | pub fn sub
+pub fn sub(a: f64, b: f64) -> f64 {
+    if !fine(a) || !fine(b) {
+        return 1024.0;
+    }
+    a - b
+}
+
+@@ bump/src/lib.rt | pub fn mul
+pub fn mul(a: f64, b: f64) -> f64 {
+    if !fine(a) || !fine(b) {
+        return 1024.0;
+    }
+    a * b
+}
+
+@@ bump/src/lib.rt | pub fn whole
+pub fn whole(n: usize) -> f64 {
+    if n < 1048576 { n as i64 as f64 } else { 0.0 }
+}
+
+@@ bump/src/lib.rt | pub fn over
+pub fn over(a: f64, b: f64) -> f64 {
+    if !fine(a) || !fine(b) {
+        return 0.0;
+    }
+    if 1.0 <= b { a / b } else { 0.0 }
+}
+
+@@ bump/src/lib.rt | pub fn apart
+pub fn apart(a: usize, b: usize) -> usize {
+    if a < b { b.wrapping_sub(a) } else { a.wrapping_sub(b) }
+}
+
+@@ bump/src/lib.rt | pub fn density
+pub fn density(n: usize, c: usize, px: usize, py: usize) -> f64 {
+    let (x, y) = centre(n, c);
+    let radius = whole(n.wrapping_mul(3) / 4);
+    let dx = over(whole(apart(x, px)), radius);
+    let dy = over(whole(apart(y, py)), radius);
+    let w = sub(1.0, add(mul(dx, dx), mul(dy, dy)));
+    if !(0.0 < w) {
+        return 1.0;
+    }
+    let w2 = mul(w, w);
+    add(1.0, mul(0.5, mul(w2, w2)))
+}
+
+@@ bump/src/lib.rt | fn start
+fn start(n: usize, cells: usize) -> Vec<[f64; 4]> {
+    let far = n.wrapping_mul(3) / 16;
+    let mut u = vec![[1.0, 0.0, 0.0, 2.5]; cells];
+    for c in 0..u.len() {
+        let r = density(n, c, far.wrapping_mul(6), far.wrapping_mul(9));
+        if c < u.len() {
+            u[c] = [r, r, mul(r, -0.5), add(2.5, mul(r, 0.625))];
+        }
+    }
+    u
+}
+
+@@ bump/src/lib.rt | fn distance
+fn distance(n: usize, u: &[[f64; 4]], weight: f64) -> f64 {
+    let far = n.wrapping_mul(3) / 16;
+    let mut sum = 0.0;
+    for c in 0..u.len() {
+        let d = sub(u[c][0], density(n, c, far.wrapping_mul(10), far.wrapping_mul(7)));
+        sum = add(sum, if d < 0.0 { sub(0.0, d) } else { d });
+    }
+    mul(sum, weight)
+}
+
+@@ bump/src/lib.rt | fn clock
+fn clock(n: usize) -> Cfl<CellRates> {
+    Cfl { pace: CellRates {}, length: 1.0, cfl: 0.5, end: mul(whole(n), 0.015625) }
+}
+
+@@ bump/src/lib.rt | pub fn first
+pub fn first(n: usize, weight: f64) -> f64 {
+    let lists = cut(n, n);
+    let mut u = start(n, lists.corner.len() / 3);
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma: 1.4 } }, traces: Constant { edge: Outflow {} }, mesh: lists.mesh() };
+    let done = go::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Constant<Outflow>, Triangles<'_>, SspRk2, Cfl<CellRates>>(
+        &March { scheme, method: SspRk2 {}, clock: clock(n) }, 0.0, &mut u, 4000,
+    );
+    if done.ok { distance(n, &u, weight) } else { 1024.0 }
+}
+
+@@ bump/src/lib.rt | pub fn second
+pub fn second(n: usize, weight: f64) -> f64 {
+    let lists = cut(n, n);
+    let mut u = start(n, lists.corner.len() / 3);
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma: 1.4 } }, traces: Tilted { edge: Outflow {} }, mesh: lists.mesh() };
+    let done = go::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Tilted<Outflow>, Triangles<'_>, SspRk2, Cfl<CellRates>>(
+        &March { scheme, method: SspRk2 {}, clock: clock(n) }, 0.0, &mut u, 4000,
+    );
+    if done.ok { distance(n, &u, weight) } else { 1024.0 }
+}
+
+@@ programs/bump_run/src/main.rt | fn within
+fn within(e: f64, low: f64, high: f64) -> bool {
+    low <= e && e < high
+}
+
+@@ programs/bump_run/src/main.rt | fn main
+fn main() -> u8 {
+    let f16 = first(16, 0.001953125);
+    if !within(f16, 0.020263, 0.022098) {
+        return 1;
+    }
+    let f32 = first(32, 0.00048828125);
+    if !within(f32, 0.014328, 0.015625) {
+        return 2;
+    }
+    let f64 = first(64, 0.0001220703125);
+    if !within(f64, 0.009290, 0.010132) {
+        return 3;
+    }
+    let s16 = second(16, 0.001953125);
+    if !within(s16, 0.004259, 0.004646) {
+        return 4;
+    }
+    let s32 = second(32, 0.00048828125);
+    if !within(s32, 0.000753, 0.000822) {
+        return 5;
+    }
+    let s64 = second(64, 0.0001220703125);
+    if !within(s64, 0.000133, 0.000146) {
+        return 6;
+    }
+    0
+}
+
+@@ turns_tilts/src/lib.rt | fn start
+fn start(cells: usize) -> Vec<[f64; 4]> {
+    let mut u = vec![[1.0, 0.25, -0.125, 2.5]; cells];
+    for i in 0..u.len() {
+        if i < u.len() && i % 32 < 16 {
+            u[i] = [1.5, 0.5, 0.25, 4.0];
+        }
+    }
+    u
+}
+
+@@ turns_tilts/src/lib.rt | pub fn first
+pub fn first(n: usize, depth: u32) -> u64
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let lists = cut(black_box(n), n);
+    let mut u = start(lists.corner.len() / 3);
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma: 1.4 } }, traces: Constant { edge: Outflow {} }, mesh: lists.mesh() };
+    let it = March { scheme, method: SspRk2 {}, clock: Fixed { dt: 0.001953125, end: 0.0625 } };
+    let done = go::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Constant<Outflow>, Triangles<'_>, SspRk2, Fixed>(&it, 0.0, &mut u, 32, depth);
+    if done.ok && done.steps == 32 { bits_of::<4>(&u) } else { 0 }
+}
+
+@@ turns_tilts/src/lib.rt | pub fn second
+pub fn second(n: usize, depth: u32) -> u64
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let lists = cut(black_box(n), n);
+    let mut u = start(lists.corner.len() / 3);
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma: 1.4 } }, traces: Tilted { edge: Outflow {} }, mesh: lists.mesh() };
+    let it = March { scheme, method: SspRk2 {}, clock: Fixed { dt: 0.001953125, end: 0.0625 } };
+    let done = go::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Tilted<Outflow>, Triangles<'_>, SspRk2, Fixed>(&it, 0.0, &mut u, 32, depth);
+    if done.ok && done.steps == 32 { bits_of::<4>(&u) } else { 0 }
+}
+
+@@ turns_tilts/tri_first_t1/main.rt | fn main
+fn main() -> u8 {
+    if first(128, 0) == 0 { 1 } else { 0 }
+}
+
+@@ turns_tilts/tri_first_t2/main.rt | fn main
+fn main() -> u8 {
+    if first(128, 1) == 0 { 1 } else { 0 }
+}
+
+@@ turns_tilts/tri_second_t1/main.rt | fn main
+fn main() -> u8 {
+    if second(128, 0) == 0 { 1 } else { 0 }
+}
+
+@@ turns_tilts/tri_second_t2/main.rt | fn main
+fn main() -> u8 {
+    if second(128, 1) == 0 { 1 } else { 0 }
+}
+
+@@bin programs/run_second:blocks_run_second
+@@bin programs/bump_run:blocks_bump_run
+@@bin turns_tilts:tri_first_t1
+@@bin turns_tilts:tri_first_t2
+@@bin turns_tilts:tri_second_t1
+@@bin turns_tilts:tri_second_t2
+
+@@neg programs/run_second:blocks_run_second.bad_check | programs/run_second/bad_check/main.rt | programs/run_second/src/main.rt | if !mesh.check() { | if mesh.check() { | programs/run_second/proofs/Lib.antt | run_ok-returns
+@@neg programs/run_second:blocks_run_second.bad_count | programs/run_second/bad_count/main.rt | programs/run_second/src/main.rt | if done.steps != steps { | if done.steps == steps { | programs/run_second/proofs/Lib.antt | run_ok-returns
+@@neg programs/run_second:blocks_run_second.bad_step | programs/run_second/bad_step/main.rt | programs/run_second/src/main.rt | 0.00390625, 0.125, 32, u | 0.0078125, 0.125, 32, u | programs/run_second/proofs/Lib.antt | uneven_ok-returns

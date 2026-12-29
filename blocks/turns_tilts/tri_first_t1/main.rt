@@ -1,0 +1,11 @@
+//! For the time only: first order on 2 x 128 x 128 triangles with 1 thread.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_turns_tilts::first;
+
+#[total]
+fn main() -> u8 {
+    if first(128, 0) == 0 { 1 } else { 0 }
+}

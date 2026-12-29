@@ -1,0 +1,36 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Prim.Native.Nat use ◌^◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Solve.Rat use atom, follows, lin
+from reals.Field.RatField use ℚ_field
+from std.Bool use true
+from std.Path use ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box, not_nan_T, size_of, sized_of, wider
+from Rattle.blocks_interfaces.specs use Size
+from Rattle.blocks_tilts.specs.Lemmas use change_sized, gap_sized, slope_sized, state_sized
+from Rattle.blocks_bump.crate.needs {𝓁} use
+    add-not_nan_add-result-goal, fine-returns-goal, mul-not_nan_mul-result-goal, over-not_nan_div-result-goal, sub-not_nan_sub-result-goal
+
+pub fine-returns : fine-returns-goal
+fine-returns known _ = in_box known.args.x known.if-not-x.is known.if-not-x-le.is
+
+pub add-not_nan_add-result : add-not_nan_add-result-goal
+add-not_nan_add-result known =
+    not_nan_T _ (state_sized _ _ (known.fine.ensures.value grind_qf) (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (sized_of 1024 _ (known.fine-else-not-fine.ensures.value grind_qf)))).0
+
+pub sub-not_nan_sub-result : sub-not_nan_sub-result-goal
+sub-not_nan_sub-result known = not_nan_T _ (gap_sized _ _ (known.fine.ensures.value grind_qf) (known.fine-else-not-fine.ensures.value grind_qf)).0
+
+pub mul-not_nan_mul-result : mul-not_nan_mul-result-goal
+mul-not_nan_mul-result known =
+    not_nan_T _
+      (change_sized _ _ (size_of (2 ^ 14) _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (sized_of 1024 _ (known.fine.ensures.value grind_qf))))
+        (size_of (2 ^ 112) _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (sized_of 1024 _ (known.fine-else-not-fine.ensures.value grind_qf))))).0
+
+pub over-not_nan_div-result : over-not_nan_div-result-goal
+over-not_nan_div-result known =
+    not_nan_T _
+      (slope_sized _ _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (sized_of 1024 _ (known.fine.ensures.value grind_qf)))
+        (known.fine-else-not-fine.ensures.value grind_qf).0 known.if-b.is).0

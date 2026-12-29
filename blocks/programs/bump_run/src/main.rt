@@ -1,0 +1,43 @@
+//! Phase 2C: first and second order on triangles for a smooth bump of the density that moves with the gas. The mean distance from the exact
+//! density is measured on three meshes with 16, 32 and 64 squares in each direction. These are tests at run time, not theorems.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_bump::{first, second};
+
+/// low <= e < high.
+#[total]
+fn within(e: f64, low: f64, high: f64) -> bool {
+    low <= e && e < high
+}
+
+/// 0: all distances are in the written intervals. 1, 2, 3: first order on 16, 32, 64 squares is not in its interval. 4, 5, 6: second order.
+#[total]
+fn main() -> u8 {
+    let f16 = first(16, 0.001953125);
+    if !within(f16, 0.020263, 0.022098) {
+        return 1;
+    }
+    let f32 = first(32, 0.00048828125);
+    if !within(f32, 0.014328, 0.015625) {
+        return 2;
+    }
+    let f64 = first(64, 0.0001220703125);
+    if !within(f64, 0.009290, 0.010132) {
+        return 3;
+    }
+    let s16 = second(16, 0.001953125);
+    if !within(s16, 0.004259, 0.004646) {
+        return 4;
+    }
+    let s32 = second(32, 0.00048828125);
+    if !within(s32, 0.000753, 0.000822) {
+        return 5;
+    }
+    let s64 = second(64, 0.0001220703125);
+    if !within(s64, 0.000133, 0.000146) {
+        return 6;
+    }
+    0
+}

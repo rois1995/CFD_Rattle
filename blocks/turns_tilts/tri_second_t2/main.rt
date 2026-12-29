@@ -1,0 +1,11 @@
+//! For the time only: second order on 2 x 128 x 128 triangles with 2 threads.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_turns_tilts::second;
+
+#[total]
+fn main() -> u8 {
+    if second(128, 1) == 0 { 1 } else { 0 }
+}

@@ -1,0 +1,59 @@
+//! Work for the time of second order on triangles, next to first order: the gas, flux of Rusanov, SSP-RK2, 4 lanes, with 2^depth threads,
+//! on n x n squares cut into triangles. For the time only.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::hint::black_box;
+use std::simd::Simd;
+
+use blocks1d_lanes_muscl_turns::bits_of;
+use blocks_boundaries::{Constant, Outflow};
+use blocks_clocks::Fixed;
+use blocks_gas2::GasPlane;
+use blocks_march::March;
+use blocks_march_teams::go;
+use blocks_methods::SspRk2;
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+use blocks_squares::cut;
+use blocks_tilts::Tilted;
+use blocks_triangles::Triangles;
+
+/// The cells of the start.
+#[total]
+fn start(cells: usize) -> Vec<[f64; 4]> {
+    let mut u = vec![[1.0, 0.25, -0.125, 2.5]; cells];
+    for i in 0..u.len() {
+        if i < u.len() && i % 32 < 16 {
+            u[i] = [1.5, 0.5, 0.25, 4.0];
+        }
+    }
+    u
+}
+
+/// First order, 32 steps on n x n squares. A number made from the bits of the end; 0 if the run is not ok.
+pub fn first(n: usize, depth: u32) -> u64
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let lists = cut(black_box(n), n);
+    let mut u = start(lists.corner.len() / 3);
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma: 1.4 } }, traces: Constant { edge: Outflow {} }, mesh: lists.mesh() };
+    let it = March { scheme, method: SspRk2 {}, clock: Fixed { dt: 0.001953125, end: 0.0625 } };
+    let done = go::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Constant<Outflow>, Triangles<'_>, SspRk2, Fixed>(&it, 0.0, &mut u, 32, depth);
+    if done.ok && done.steps == 32 { bits_of::<4>(&u) } else { 0 }
+}
+
+/// Second order, 32 steps on n x n squares. A number made from the bits of the end; 0 if the run is not ok.
+pub fn second(n: usize, depth: u32) -> u64
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let lists = cut(black_box(n), n);
+    let mut u = start(lists.corner.len() / 3);
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma: 1.4 } }, traces: Tilted { edge: Outflow {} }, mesh: lists.mesh() };
+    let it = March { scheme, method: SspRk2 {}, clock: Fixed { dt: 0.001953125, end: 0.0625 } };
+    let done = go::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Tilted<Outflow>, Triangles<'_>, SspRk2, Fixed>(&it, 0.0, &mut u, 32, depth);
+    if done.ok && done.steps == 32 { bits_of::<4>(&u) } else { 0 }
+}
