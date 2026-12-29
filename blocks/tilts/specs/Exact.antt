@@ -1,0 +1,171 @@
+-- What the formulas of the code are in exact numbers: the places have no rounding error, and gradient, change and factor are those of
+-- blocks/splits.
+use Prim.Native.Nat as N
+from Prim.Native.Nat use ℕ, ◌^◌, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.Real use rat-mul, rat-sub
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+use RattleFloats.Solve.Real as RS
+use RattleIeee.Arithmetic as Ieee
+from native.Bool use ltb
+from native.List use length
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ◌//◌
+from reals.Rational.RatLaws use nat-add
+from std.Bool use cond
+from std.List use List
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, ap₂, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Contracts use half
+from Rattle.blocks_interfaces.specs.Exact.Mesh use same
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_refl
+from Rattle.blocks_splits.specs.Exact.Slope use Fits, PlaneOf
+from Rattle.blocks_splits.specs.Exact.Tilt use centre, middle, point, third
+from Rattle.blocks_tilts.specs use MeshOk, after, apart_ieee, arm_ieee, entry, partner, reach_ieee, tip_of
+from Rattle.blocks_triangles.specs.Closed use apart_holds, place
+from Rattle.blocks_triangles.specs.Count use below
+from Rattle.blocks_triangles.specs.Shape use after_in
+from Rattle.blocks_triangles.specs.Whole use Holds, sub_holds
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- One unit, in lengths
+abbrev pub unit : ℝ
+unit = rat (1 // (2 ^ 20))
+
+-- b - a, in exact numbers
+abbrev Low : ℕ → Type 0
+Low a = a ≤ℕ 2 ^ 40
+
+pub apart_real : (a b : ℕ) → Low a → Low b → real (apart_ieee a b) * unit ≡ place b - place a
+apart_real a b a_in b_in =
+    sym (rat-mul _ _) ∙ ap rat (lin (RattleFloats.Solve.Rat.multiple (1 // (2 ^ 20)) (apart_holds a b a_in b_in).1) (reify atom) unfold follows in tt)
+    ∙ rat-sub _ _
+
+pub arm_real : (a b p : ℕ) → Low a → Low b → Low p
+    → real (Ieee.sub binary64 (apart_ieee p a) (apart_ieee b p)) * unit ≡ (place a - place p) - (place p - place b)
+arm_real a b p a_in b_in p_in =
+    let (_, is) = sub_holds _ _ a p p b (apart_holds p a p_in a_in) (apart_holds b p b_in p_in) (omega (a_in, b_in)) (omega p_in) in
+    sym (rat-mul _ _)
+    ∙ ap rat (lin (RattleFloats.Solve.Rat.multiple (1 // (2 ^ 20)) is & RattleFloats.Solve.Rat.multiple (1 // (2 ^ 20)) (nat-add a b)
+        & RattleFloats.Solve.Rat.multiple (1 // (2 ^ 20)) (nat-add p p)) (reify atom) unfold follows in tt)
+    ∙ rat-sub _ _ ∙ ap₂ ◌-◌ (rat-sub _ _) (rat-sub _ _)
+
+near_is : {A : Type 0} (t m : ℕ) (a b : A) → t <ℕ m → cond (ltb t m) a b ≡ a
+near_is t m a b lt = elim (below t m) [ | inl (_, is) ↦ ap (λ z. cond z a b) is | inr (far, _) ↦ absurd (far lt) ]
+
+mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owner other) where
+  abbrev m : ℕ
+  m = length corner
+
+  abbrev beside : ℕ → ℕ
+  beside s = partner face owner other s
+
+  low_x : (s : ℕ) → s <ℕ m → Low (entry x (entry corner s))
+  low_x s s_in = (ok.drawn s s_in).near_x.0
+
+  low_y : (s : ℕ) → s <ℕ m → Low (entry y (entry corner s))
+  low_y s s_in = (ok.drawn s s_in).near_y.0
+
+  on : (s : ℕ) → s <ℕ m → after s <ℕ m
+  on s s_in = after_in _ s ok.sizes.threes s_in
+
+  -- An arm is six times the way from the centre of gravity to the middle of the side, with no error
+  pub arm_exact : (s : ℕ) → s <ℕ m
+      → (real (arm_ieee x corner s) * unit * third * half ≡ middle x y corner s 0 - centre x y corner s 0)
+        × (real (arm_ieee y corner s) * unit * third * half ≡ middle x y corner s 1 - centre x y corner s 1)
+  unfolding point
+  arm_exact s s_in =
+      ( RS.to_≡ (RS.lin (RS.multiple (third * half) (RS.of_≡ (arm_real _ _ _ (low_x s s_in) (low_x _ (on s s_in)) (low_x _ (on _ (on s s_in))))))
+          (reify RS.atom) unfold RS.follows in tt),
+        RS.to_≡ (RS.lin (RS.multiple (third * half) (RS.of_≡ (arm_real _ _ _ (low_y s s_in) (low_y _ (on s s_in)) (low_y _ (on _ (on s s_in))))))
+          (reify RS.atom) unfold RS.follows in tt) )
+
+  -- The partner of a side has the same two corners, the other way round
+  joined : (s : ℕ) → s <ℕ m → beside s <ℕ m → (entry corner (beside s) ≡ entry corner (after s)) × (entry corner (after (beside s)) ≡ entry corner s)
+  joined s s_in =
+      let f = entry face s in
+      let (f_in, which) = ok.known s s_in in
+      let way = ok.joined f f_in in
+      elim which [
+      | inl own ↦
+          let is : beside s ≡ entry other f = ap (λ b. cond b (entry other f) (entry owner f)) (ap (λ z. same z s) own ∙ same_refl s) in
+          λ t_in.
+            let (a, b) = way.turned (subst (λ z. z <ℕ m) is t_in) in
+            (ap (entry corner) is ∙ a ∙ ap (λ z. entry corner (after z)) own, ap (λ z. entry corner (after z)) is ∙ b ∙ ap (entry corner) own)
+      | inr oth ↦
+          let is : beside s ≡ entry owner f = ap (λ b. cond b (entry other f) (entry owner f)) (differ (entry owner f) s (λ e. way.two (oth ∙ sym e))) in
+          λ t_in.
+            let (a, b) = way.turned (subst (λ z. z <ℕ m) (sym oth) s_in) in
+            (ap (entry corner) is ∙ sym b ∙ ap (λ z. entry corner (after z)) oth, ap (λ z. entry corner (after z)) is ∙ sym a ∙ ap (entry corner) oth)
+      ]
+
+  -- A reach is three times the way from the centre of gravity of the cell to that of the cell behind the side, with no error
+  pub reach_exact : (s : ℕ) → s <ℕ m → beside s <ℕ m
+      → (real (reach_ieee x corner (beside s) s) * unit * third ≡ centre x y corner (beside s) 0 - centre x y corner s 0)
+        × (real (reach_ieee y corner (beside s) s) * unit * third ≡ centre x y corner (beside s) 1 - centre x y corner s 1)
+  unfolding point
+  reach_exact s s_in t_in =
+      let t = beside s in
+      let (a, b) = joined s s_in t_in in
+      let near = λ (xs : List ℕ). near_is t m (apart_ieee (tip_of xs corner s) (tip_of xs corner t)) (arm_ieee xs corner s) t_in in
+      let q_in = on _ (on t t_in) in
+      let p_in = on _ (on s s_in) in
+      let e0 = λ (xs : List ℕ). ap (λ z. place (entry xs z)) a in
+      let e1 = λ (xs : List ℕ). ap (λ z. place (entry xs z)) b in
+      ( RS.to_≡ (RS.lin
+          (RS.multiple third (RS.of_≡ (ap (λ z. real z * unit) (near x) ∙ apart_real _ _ (low_x _ p_in) (low_x _ q_in)))
+            & RS.multiple third (RS.of_≡ (e0 x)) & RS.multiple third (RS.of_≡ (e1 x))) (reify RS.atom) unfold RS.follows in tt),
+        RS.to_≡ (RS.lin
+          (RS.multiple third (RS.of_≡ (ap (λ z. real z * unit) (near y) ∙ apart_real _ _ (low_y _ p_in) (low_y _ q_in)))
+            & RS.multiple third (RS.of_≡ (e0 y)) & RS.multiple third (RS.of_≡ (e1 y))) (reify RS.atom) unfold RS.follows in tt) )
+
+-- The formula of `plane` in exact numbers. r0, r1 and r2 are the ways to three points, scaled by l; det is not 0.
+-- Then l times the gradient of the plane through the points is (gx, gy).
+pub plane_is : (gx gy l x0 y0 x1 y1 x2 y2 v0 v1 v2 r0x r0y r1x r1y r2x r2y det i cx cy : ℝ)
+    → det ≡ (r1x - r0x) * (r2y - r0y) - (r1y - r0y) * (r2x - r0x) → det * i ≡ 𝟙
+    → gx ≡ ((v1 - v0) * (r2y - r0y) - (v2 - v0) * (r1y - r0y)) * i → gy ≡ ((v2 - v0) * (r1x - r0x) - (v1 - v0) * (r2x - r0x)) * i
+    → (r0x * l ≡ x0 - cx) × (r0y * l ≡ y0 - cy) → (r1x * l ≡ x1 - cx) × (r1y * l ≡ y1 - cy) → (r2x * l ≡ x2 - cx) × (r2y * l ≡ y2 - cy)
+    → (k : ℝ) → k * l ≡ 𝟙 → PlaneOf (gx * k) (gy * k) x0 y0 v0 x1 y1 v1 x2 y2 v2
+plane_is gx gy l x0 y0 x1 y1 x2 y2 v0 v1 v2 r0x r0y r1x r1y r2x r2y det i cx cy d one gx_is gy_is (a0, b0) (a1, b1) (a2, b2) k kl = record {
+  first = go (x1 - x0) (y1 - y0) (r1x - r0x) (r1y - r0y) (v1 - v0) (diff a1 a0) (diff b1 b0)
+      (RS.to_≡ (RS.lin (RS.multiple (r1x - r0x) (RS.of_≡ gx_is) & RS.multiple (r1y - r0y) (RS.of_≡ gy_is) & RS.multiple (v1 - v0) (RS.of_≡ one)
+          & RS.multiple ((v1 - v0) * i) (RS.of_≡ d)) (reify RS.atom) unfold RS.follows in tt));
+  second = go (x2 - x0) (y2 - y0) (r2x - r0x) (r2y - r0y) (v2 - v0) (diff a2 a0) (diff b2 b0)
+      (RS.to_≡ (RS.lin (RS.multiple (r2x - r0x) (RS.of_≡ gx_is) & RS.multiple (r2y - r0y) (RS.of_≡ gy_is) & RS.multiple (v2 - v0) (RS.of_≡ one)
+          & RS.multiple ((v2 - v0) * i) (RS.of_≡ d)) (reify RS.atom) unfold RS.follows in tt));
+}
+  where
+    diff : {p q a b c : ℝ} → p * l ≡ a - c → q * l ≡ b - c → (p - q) * l ≡ a - b
+    diff e f = RS.to_≡ (RS.lin (RS.of_≡ e & RS.of_≡ f) (reify RS.atom) unfold RS.follows in tt)
+
+    go : (dx dy p q v : ℝ) → p * l ≡ dx → q * l ≡ dy → gx * p + gy * q ≡ v → gx * k * dx + gy * k * dy ≡ v
+    go dx dy p q v e f g =
+        RS.to_≡ (RS.lin
+          (RS.multiple (𝟘 - gx * k) (RS.of_≡ e) & RS.multiple (𝟘 - gy * k) (RS.of_≡ f) & RS.multiple (gx * p + gy * q) (RS.of_≡ kl) & RS.of_≡ g)
+          (reify RS.atom) unfold RS.follows in tt)
+
+-- The formula of `rise` in exact numbers is the change of blocks/splits, for the gradient (gx, gy) * k with k * l = 1
+pub rise_is : (gx gy k l ex ey wx wy : ℝ) → k * l ≡ 𝟙 → ex * l * half ≡ wx → ey * l * half ≡ wy → (gx * ex + gy * ey) * half ≡ gx * k * wx + gy * k * wy
+rise_is gx gy k l ex ey wx wy kl e f =
+    RS.to_≡ (RS.lin
+      (RS.multiple (gx * k) (RS.of_≡ e) & RS.multiple (gy * k) (RS.of_≡ f) & RS.multiple ((𝟘 - (gx * ex + gy * ey)) * half) (RS.of_≡ kl))
+      (reify RS.atom) unfold RS.follows in tt)
+
+-- The three branches of `fit` in exact numbers: `down` and `up` are lo - u and hi - u, and m is the result
+abbrev pub FitIs : (d down up m : ℝ) → Type 1
+FitIs d down up m = ((up < d) × (m * d ≡ up)) ⊎ ((d < down) × (m * d ≡ down)) ⊎ ((d ≤ up) × (down ≤ d) × (m ≡ 𝟙))
+
+pub fit_is : (lo u hi d m : ℝ) → (lo ≤ u) × (u ≤ hi) → FitIs d (lo - u) (hi - u) m → Fits lo u hi d m
+fit_is lo u hi d m (lo_u, u_hi) (inl (_, is)) =
+    (RS.lin (lo_u & u_hi & RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt, RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt)
+fit_is lo u hi d m (lo_u, u_hi) (inr (inl (_, is))) =
+    (RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt, RS.lin (lo_u & u_hi & RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt)
+fit_is lo u hi d m (lo_u, u_hi) (inr (inr (high, low, one))) =
+    ( RS.lin (low & RS.multiple d (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (high & RS.multiple d (RS.of_≡ one)) (reify RS.atom) unfold RS.follows in tt )

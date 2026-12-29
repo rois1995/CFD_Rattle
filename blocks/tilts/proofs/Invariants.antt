@@ -1,0 +1,13 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌<◌, ◌≤◌
+use Rattle.blocks_tilts.crate.given {𝓁} as given
+from Rattle.blocks_tilts.specs use at, one_side
+from std.Path use ◌≡◌
+
+abbrev pub tilt : (generics : _) → given.tilt-given generics
+tilt generics = record {
+  loop-k = λ now.
+      (now.k ≤ generics.C)
+        × ((k : _) → k < now.k → at now.out k ≡ one_side (generics.E-Boundary.outside_ieee now.edge.now) now.mesh.now now.u.now now.s k);
+}

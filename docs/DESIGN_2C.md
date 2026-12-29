@@ -40,7 +40,7 @@ The rule of this phase: second order on triangles is a new kind of states at the
 - the **arm** of a side with the ends `A`, `B` and the third corner `P`: `(A - P) - (P - B)`. It is six times the way from the centre of gravity to the middle of the side (`arm_exact`);
 - the **reach** of a side: `Q - P`, where `Q` is the third corner of the cell behind. It is three times the way between the two centres of gravity (`reach_exact`).
 
-**The gradient.** It is that of the plane through the values behind the three sides, at the three centres behind the sides. The value of the cell itself is not used for the gradient. With this choice the three points go around the cell. If the cross product `det` is below `1` (in units squared), the gradient is `0`: this cell is then of first order. So there is no division by zero, on any mesh.
+**The gradient.** It is that of the plane through the values behind the three sides, at the three centres behind the sides. The value of the cell itself is not used for the gradient. On most meshes the three points go around the cell against the clock. On a valid mesh they can also lie on one line or go with the clock. If the cross product `det` is below `1` (in units squared), the gradient is `0`: this cell is then of first order. That is safe, because the theorem of section 1 holds for every gradient. So there is no division by zero, on any mesh.
 
 **The factor 3 and the factor 6.** The gradient comes out for lengths times `3`. The arm is times `6`. So the change at a side is `(gradient . arm) * 0.5` (`rise_is`).
 
@@ -50,13 +50,13 @@ The rule of this phase: second order on triangles is a new kind of states at the
 
 | `CFD_Lean` | Rattle | Status |
 |---|---|---|
-| `Exec/PeriodicMUSCL.lean`, `solve`: the gradient from two differences by Cramer's rule | `plane` | followed in the formula, with other signs of the terms; changed: a test of `det` before the division |
+| `Exec/PeriodicMUSCL.lean`, `solve`: the gradient from two differences by Cramer's rule | `plane` | followed in the formula, with another order of the factors; changed: a test of `det` before the division |
 | `Exec/FV/Reconstruction2D.lean`, `rawGradient`: the differences are from the cell to two neighbours | `plane` with the differences between the three cells behind the sides | changed: on triangles all three neighbours have the same rank, and no choice of two is needed |
 | `Exec/PeriodicMUSCL.lean`, `minScalar`, `minFour`, `maxFour` | `smaller`, `larger`, a chain from `0` | changed: three neighbours; differences from the cell and not the values |
 | the same file, `candidate`: `min 1 ((hi - u) / d)` for `0 < d`, `min 1 ((lo - u) / d)` for `d < 0` | `fit` | changed: the test `up < d` comes before the division, so the quotient is made only if it is below `1`, and it cannot overflow |
 | the same file, `dotPair`, `scalePair` | `rise`; the factor times the change | changed: the factor multiplies the change, not the gradient |
 | `Exec/FV/Reconstruction2D.lean`, `reconstructWith` with `musclBJ` | `tilt` | changed: the mesh |
-| the same file, modes `first` and `musclNone`; `directional`; `supplied`; `stencilCells`; the `SeamData` of a periodic grid | none | left out: `Constant` is first order; no unlimited mode on triangles; the others belong to periodic grids |
+| the same file, modes `first` and `musclNone`; `directional`; `supplied`; `stencilCells`; the `SeamData` of a periodic grid, `incidences`, `offset`, `Mode`, `Grid`, `reconstruct`; the theorems `reconstruct_interior`, `supplied_zero` | none | left out: `Constant` is first order; no unlimited mode on triangles; the others belong to periodic grids |
 
 `CFD_Lean` has no case of second order on triangles at the pin, so no numbers are compared with it.
 

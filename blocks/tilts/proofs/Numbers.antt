@@ -1,0 +1,288 @@
+-- One component: every result is finite, and equal to the formula.
+from RattleGenerated.Prelude use ThisTarget
+mod Numbers {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.Bounds use T_of_true
+from RattleFloats.Proofs.Compare use lt_iff
+from RattleFloats.Proofs.Real use rat_mono
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.FieldLaws use ≤_of_<
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat
+from std.Bool use Bool, cond, false, true
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, not_nan_T, size_of, sized_of, wider
+from Rattle.blocks_tilts.crate.needs {𝓁} use
+    fit-returns-goal, larger-returns-goal, smaller-returns-goal, rise-not_nan_add-result-goal, rise-not_nan_mul-result-3-goal, rise-returns-goal,
+    lean-fit-2-requires-goal, lean-fit-3-requires-goal, lean-fit-requires-goal, lean-larger-2-requires-goal, lean-larger-requires-goal,
+    lean-larger-up-requires-goal, lean-not_nan_add-result-goal, lean-plane-g-requires-goal, lean-smaller-2-requires-goal,
+    lean-smaller-down-requires-goal, lean-smaller-requires-goal, lean-returns-goal,
+    plane-not_nan_div-result-goal, plane-not_nan_div-result-then-det-goal, plane-not_nan_mul-det-2-goal, plane-not_nan_mul-det-goal,
+    plane-not_nan_mul-result-goal, plane-not_nan_mul-result-then-det-2-goal, plane-not_nan_mul-result-then-det-3-goal,
+    plane-not_nan_mul-result-then-det-goal, plane-not_nan_sub-det-goal, plane-not_nan_sub-result-goal, plane-not_nan_sub-result-then-det-goal,
+    plane-returns-goal
+from Rattle.blocks_tilts.specs use
+    Far, NotAbove, NotBelow, Six, Size, Two, det_ieee, down_ieee, factor_ieee, fit_ieee, larger_ieee, one_f, pick3, rise_ieee, slope_x, slope_y, smaller_ieee, up_ieee, zero_f
+from Rattle.blocks_tilts.specs.Lemmas use
+    change_sized, cross_sized, det_sized, down_sized, gap_sized, one_small, part_sized, rise_sized, slope_sized, state_sized, term_sized,
+    terms_sized, top_sized, up_sized, way_sized, zero_small
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+less_real : (a b : Float) → Compare.lt a b ≡ true → Size (2 ^ 14) a → Size (2 ^ 14) b → Real.◌≤◌ (real a) (real b)
+less_real a b is a_in b_in = rat_mono _ _ (lin ((lt_iff a b a_in.0 b_in.0).0 (T_of_true _ is)) (reify atom) unfold follows in tt)
+
+pub larger-returns : larger-returns-goal
+larger-returns known =
+    let (a_in, b_in, low) = known.requires in
+    let a = known.args.a in
+    let b = known.args.b in
+    elim known.if-a-b.branch [
+    | inl w ↦
+        let is = sym w.value-is in
+        ( subst (Size (2 ^ 14)) is b_in,
+          subst NotBelow is (RS.lin (low & less_real a b w.if-a-b.is a_in b_in) (reify RS.atom) unfold RS.follows in tt),
+          w.value-is ∙ ap (λ t. cond t b a) (sym w.if-a-b.is) )
+    | inr w ↦
+        let is = sym w.value-is in
+        (subst (Size (2 ^ 14)) is a_in, subst NotBelow is low, w.value-is ∙ ap (λ t. cond t b a) (sym w.if-a-b.is))
+    ]
+
+pub smaller-returns : smaller-returns-goal
+smaller-returns known =
+    let (a_in, b_in) = known.requires in
+    let a = known.args.a in
+    let b = known.args.b in
+    elim known.if-b-a.branch [
+    | inl w ↦
+        let is = sym w.value-is in
+        ( subst (Size (2 ^ 14)) is b_in,
+          λ high. subst NotAbove is (RS.lin (high & less_real b a w.if-b-a.is b_in a_in) (reify RS.atom) unfold RS.follows in tt),
+          w.value-is ∙ ap (λ t. cond t b a) (sym w.if-b-a.is) )
+    | inr w ↦
+        let is = sym w.value-is in
+        (subst (Size (2 ^ 14)) is a_in, λ high. subst NotAbove is high, w.value-is ∙ ap (λ t. cond t b a) (sym w.if-b-a.is))
+    ]
+
+-- ---- The gradient. The four ways px, py, qx, qy are known by their formulas.
+
+way : {z x y : Float} → z ≡ Ieee.sub binary64 x y → Size (2 ^ 44) x → Size (2 ^ 44) y → Sized z (nat (2 ^ 46))
+way is x_in y_in = subst (λ z. Sized z (nat (2 ^ 46))) (sym is) (way_sized _ _ x_in y_in)
+
+pub plane-not_nan_mul-det : plane-not_nan_mul-det-goal
+plane-not_nan_mul-det known =
+    let ((r0, r1, r2), _, _) = known.requires in
+    not_nan_T _ (cross_sized _ _ (way known.px.is r1.0 r0.0) (way known.qy.is r2.1 r0.1)).0
+
+pub plane-not_nan_mul-det-2 : plane-not_nan_mul-det-2-goal
+plane-not_nan_mul-det-2 known =
+    let ((r0, r1, r2), _, _) = known.requires in
+    not_nan_T _ (cross_sized _ _ (way known.py.is r1.1 r0.1) (way known.qx.is r2.0 r0.0)).0
+
+det_in : {px py qx qy : Float} (r : Six) → Far r → px ≡ Ieee.sub binary64 r.1.0 r.0.0 → py ≡ Ieee.sub binary64 r.1.1 r.0.1
+    → qx ≡ Ieee.sub binary64 r.2.0 r.0.0 → qy ≡ Ieee.sub binary64 r.2.1 r.0.1
+    → Sized (Ieee.sub binary64 (Ieee.mul binary64 px qy) (Ieee.mul binary64 py qx)) (nat (2 ^ 95))
+det_in r (r0, r1, r2) px py qx qy =
+    det_sized _ _ (cross_sized _ _ (way px r1.0 r0.0) (way qy r2.1 r0.1)) (cross_sized _ _ (way py r1.1 r0.1) (way qx r2.0 r0.0))
+
+pub plane-not_nan_sub-det : plane-not_nan_sub-det-goal
+plane-not_nan_sub-det known = not_nan_T _ (det_in known.args.r known.requires.0 known.px.is known.py.is known.qx.is known.qy.is).0
+
+pub plane-not_nan_mul-result : plane-not_nan_mul-result-goal
+plane-not_nan_mul-result known =
+    let ((r0, r1, r2), a, b) = known.requires in not_nan_T _ (part_sized _ _ a (way known.qy.is r2.1 r0.1)).0
+
+pub plane-not_nan_mul-result-then-det : plane-not_nan_mul-result-then-det-goal
+plane-not_nan_mul-result-then-det known =
+    let ((r0, r1, r2), a, b) = known.requires in not_nan_T _ (part_sized _ _ b (way known.py.is r1.1 r0.1)).0
+
+pub plane-not_nan_mul-result-then-det-2 : plane-not_nan_mul-result-then-det-2-goal
+plane-not_nan_mul-result-then-det-2 known =
+    let ((r0, r1, r2), a, b) = known.requires in not_nan_T _ (part_sized _ _ b (way known.px.is r1.0 r0.0)).0
+
+pub plane-not_nan_mul-result-then-det-3 : plane-not_nan_mul-result-then-det-3-goal
+plane-not_nan_mul-result-then-det-3 known =
+    let ((r0, r1, r2), a, b) = known.requires in not_nan_T _ (part_sized _ _ a (way known.qx.is r2.0 r0.0)).0
+
+pub plane-not_nan_sub-result : plane-not_nan_sub-result-goal
+plane-not_nan_sub-result known =
+    let ((r0, r1, r2), a, b) = known.requires in
+    not_nan_T _ (top_sized _ _ (part_sized _ _ a (way known.qy.is r2.1 r0.1)) (part_sized _ _ b (way known.py.is r1.1 r0.1))).0
+
+pub plane-not_nan_sub-result-then-det : plane-not_nan_sub-result-then-det-goal
+plane-not_nan_sub-result-then-det known =
+    let ((r0, r1, r2), a, b) = known.requires in
+    not_nan_T _ (top_sized _ _ (part_sized _ _ b (way known.px.is r1.0 r0.0)) (part_sized _ _ a (way known.qx.is r2.0 r0.0))).0
+
+quot_x : {px py qx qy det : Float} (r : Six) (a b : Float) → Far r → Size (2 ^ 12) a → Size (2 ^ 12) b → px ≡ Ieee.sub binary64 r.1.0 r.0.0
+    → py ≡ Ieee.sub binary64 r.1.1 r.0.1 → qx ≡ Ieee.sub binary64 r.2.0 r.0.0 → qy ≡ Ieee.sub binary64 r.2.1 r.0.1
+    → det ≡ Ieee.sub binary64 (Ieee.mul binary64 px qy) (Ieee.mul binary64 py qx) → Compare.le one_f det ≡ true
+    → Sized (Ieee.div binary64 (Ieee.sub binary64 (Ieee.mul binary64 a qy) (Ieee.mul binary64 b py)) det) (nat (2 ^ 62))
+      × Sized (Ieee.div binary64 (Ieee.sub binary64 (Ieee.mul binary64 b px) (Ieee.mul binary64 a qx)) det) (nat (2 ^ 62))
+quot_x r a b far a_in b_in px py qx qy det le_is =
+    let (r0, r1, r2) = far in
+    let d_fin = (subst (λ z. Sized z (nat (2 ^ 95))) (sym det) (det_in r far px py qx qy)).0 in
+    ( slope_sized _ _ (top_sized _ _ (part_sized _ _ a_in (way qy r2.1 r0.1)) (part_sized _ _ b_in (way py r1.1 r0.1))) d_fin le_is,
+      slope_sized _ _ (top_sized _ _ (part_sized _ _ b_in (way px r1.0 r0.0)) (part_sized _ _ a_in (way qx r2.0 r0.0))) d_fin le_is )
+
+pub plane-not_nan_div-result : plane-not_nan_div-result-goal
+plane-not_nan_div-result known =
+    let (far, a, b) = known.requires in
+    not_nan_T _ (quot_x known.args.r _ _ far a b known.px.is known.py.is known.qx.is known.qy.is known.det.is known.if-det.is).0.0
+
+pub plane-not_nan_div-result-then-det : plane-not_nan_div-result-then-det-goal
+plane-not_nan_div-result-then-det known =
+    let (far, a, b) = known.requires in
+    not_nan_T _ (quot_x known.args.r _ _ far a b known.px.is known.py.is known.qx.is known.qy.is known.det.is known.if-det.is).1.0
+
+pub plane-returns : plane-returns-goal
+plane-returns known =
+    let (far, a_in, b_in) = known.requires in
+    let r = known.args.r in
+    let a = known.args.a in
+    let b = known.args.b in
+    let det_is = known.det.is ∙ ap₂ (Ieee.sub binary64) (ap₂ (Ieee.mul binary64) known.px.is known.qy.is) (ap₂ (Ieee.mul binary64) known.py.is known.qx.is) in
+    elim known.if-det.branch [
+    | inl w ↦
+        let (x_in, y_in) = quot_x r a b far a_in b_in known.px.is known.py.is known.qx.is known.qy.is known.det.is w.if-det.is in
+        let x_is = ap (λ z. z.0) w.value-is in
+        let y_is = ap (λ z. z.1) w.value-is in
+        let yes : Compare.le one_f (det_ieee r) ≡ true = ap (Compare.le one_f) (sym det_is) ∙ w.if-det.is in
+        ( subst (Size (2 ^ 62)) (sym x_is) (size_of _ _ x_in), subst (Size (2 ^ 62)) (sym y_is) (size_of _ _ y_in),
+          x_is
+          ∙ ap₂ (Ieee.div binary64) (ap₂ (Ieee.sub binary64) (ap (Ieee.mul binary64 a) known.qy.is) (ap (Ieee.mul binary64 b) known.py.is)) det_is
+          ∙ ap (λ t. cond t (Ieee.div binary64 (Ieee.sub binary64 (Ieee.mul binary64 a (Ieee.sub binary64 r.2.1 r.0.1)) (Ieee.mul binary64 b (Ieee.sub binary64 r.1.1 r.0.1))) (det_ieee r)) zero_f) (sym yes),
+          y_is
+          ∙ ap₂ (Ieee.div binary64) (ap₂ (Ieee.sub binary64) (ap (Ieee.mul binary64 b) known.px.is) (ap (Ieee.mul binary64 a) known.qx.is)) det_is
+          ∙ ap (λ t. cond t (Ieee.div binary64 (Ieee.sub binary64 (Ieee.mul binary64 b (Ieee.sub binary64 r.1.0 r.0.0)) (Ieee.mul binary64 a (Ieee.sub binary64 r.2.0 r.0.0))) (det_ieee r)) zero_f) (sym yes) )
+    | inr w ↦
+        let x_is = ap (λ z. z.0) w.value-is in
+        let y_is = ap (λ z. z.1) w.value-is in
+        let no : Compare.le one_f (det_ieee r) ≡ false = ap (Compare.le one_f) (sym det_is) ∙ w.if-det.is in
+        let zero_in : Size (2 ^ 62) zero_f = size_of (2 ^ 62) _ (zero_small _ (lin tt (reify atom) unfold follows in tt)) in
+        ( subst (Size (2 ^ 62)) (sym x_is) zero_in, subst (Size (2 ^ 62)) (sym y_is) zero_in,
+          x_is ∙ ap (λ t. cond t (Ieee.div binary64 (Ieee.sub binary64 (Ieee.mul binary64 a (Ieee.sub binary64 r.2.1 r.0.1)) (Ieee.mul binary64 b (Ieee.sub binary64 r.1.1 r.0.1))) (det_ieee r)) zero_f) (sym no),
+          y_is ∙ ap (λ t. cond t (Ieee.div binary64 (Ieee.sub binary64 (Ieee.mul binary64 b (Ieee.sub binary64 r.1.0 r.0.0)) (Ieee.mul binary64 a (Ieee.sub binary64 r.2.0 r.0.0))) (det_ieee r)) zero_f) (sym no) )
+    ]
+
+-- ---- The change at a side
+
+pub rise-not_nan_add-result : rise-not_nan_add-result-goal
+rise-not_nan_add-result known =
+    let (gx, gy, ex, ey) = known.requires in not_nan_T _ (terms_sized _ _ (term_sized _ _ gx ex) (term_sized _ _ gy ey)).0
+
+rise_in : (g e : Two) → Size (2 ^ 62) g.0 → Size (2 ^ 62) g.1 → Size (2 ^ 44) e.0 → Size (2 ^ 44) e.1 → Sized (rise_ieee g e) (nat (2 ^ 112))
+rise_in g e gx gy ex ey = rise_sized _ (terms_sized _ _ (term_sized _ _ gx ex) (term_sized _ _ gy ey))
+
+pub rise-not_nan_mul-result-3 : rise-not_nan_mul-result-3-goal
+rise-not_nan_mul-result-3 known = let (gx, gy, ex, ey) = known.requires in not_nan_T _ (rise_in known.args.g known.args.e gx gy ex ey).0
+
+pub rise-returns : rise-returns-goal
+rise-returns known = let (gx, gy, ex, ey) = known.requires in (size_of (2 ^ 112) _ (rise_in known.args.g known.args.e gx gy ex ey), refl)
+
+-- ---- The factor
+
+pub fit-returns : fit-returns-goal
+fit-returns known =
+    let (d_in, down_in, down_high, up_in, up_low) = known.requires in
+    let d = known.args.d in
+    let up = known.args.up in
+    let down = known.args.down in
+    elim known.if-up-d.branch [
+    | inl w ↦
+        ( subst (Size (2 ^ 14)) (sym w.value-is) (size_of _ _ (up_sized up d up_in.0 d_in.0 up_low w.if-up-d.is)),
+          w.value-is ∙ ap (λ t. cond t (Ieee.div binary64 up d) (cond (Compare.lt d down) (Ieee.div binary64 down d) one_f)) (sym w.if-up-d.is) )
+    | inr w ↦
+        let rest = ap (λ t. cond t (Ieee.div binary64 up d) (cond (Compare.lt d down) (Ieee.div binary64 down d) one_f)) (sym w.if-up-d.is) in
+        elim w.if-d-down.branch [
+        | inl z ↦
+            ( subst (Size (2 ^ 14)) (sym (w.value-is ∙ z.value-is)) (size_of _ _ (down_sized down d down_in.0 d_in.0 down_high z.if-d-down.is)),
+              w.value-is ∙ z.value-is ∙ ap (λ t. cond t (Ieee.div binary64 down d) one_f) (sym z.if-d-down.is) ∙ rest )
+        | inr z ↦
+            ( subst (Size (2 ^ 14)) (sym (w.value-is ∙ z.value-is)) (size_of _ _ one_small),
+              w.value-is ∙ z.value-is ∙ ap (λ t. cond t (Ieee.div binary64 down d) one_f) (sym z.if-d-down.is) ∙ rest )
+        ]
+    ]
+
+-- ---- One component of the state
+
+gap : (x y : Float) → Size 1024 x → Size 1024 y → Size (2 ^ 14) (Ieee.sub binary64 x y)
+gap x y x_in y_in = size_of (2 ^ 14) _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (gap_sized x y x_in y_in))
+
+zero_in : Size (2 ^ 14) zero_f
+zero_in = size_of (2 ^ 14) _ (zero_small _ (lin tt (reify atom) unfold follows in tt))
+
+zero_is : real zero_f ≡ Real.𝟘
+unfolding RattleFloats.Value.val
+zero_is = RS.to_≡ (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+
+zero_low : NotBelow zero_f
+zero_low = RS.lin (RS.of_≡ zero_is) (reify RS.atom) unfold RS.follows in tt
+
+zero_high : NotAbove zero_f
+zero_high = RS.lin (RS.of_≡ zero_is) (reify RS.atom) unfold RS.follows in tt
+
+pub lean-plane-g-requires : lean-plane-g-requires-goal
+lean-plane-g-requires known =
+    let (far, _, _, a, b, c) = known.requires in (far, size_of (2 ^ 12) _ (gap_sized _ _ b a), size_of (2 ^ 12) _ (gap_sized _ _ c a))
+
+pub lean-larger-requires : lean-larger-requires-goal
+lean-larger-requires known = let (_, _, v, a, b, c) = known.requires in (zero_in, gap _ _ a v, zero_low)
+
+pub lean-larger-2-requires : lean-larger-2-requires-goal
+lean-larger-2-requires known =
+    let (_, _, v, a, b, c) = known.requires in let m = known.larger.ensures.value in (m.0, gap _ _ b v, m.1)
+
+pub lean-larger-up-requires : lean-larger-up-requires-goal
+lean-larger-up-requires known =
+    let (_, _, v, a, b, c) = known.requires in let m = known.larger-2.ensures.value in (m.0, gap _ _ c v, m.1)
+
+pub lean-smaller-requires : lean-smaller-requires-goal
+lean-smaller-requires known = let (_, _, v, a, b, c) = known.requires in (zero_in, gap _ _ a v)
+
+pub lean-smaller-2-requires : lean-smaller-2-requires-goal
+lean-smaller-2-requires known = let (_, _, v, a, b, c) = known.requires in (known.smaller.ensures.value.0, gap _ _ b v)
+
+pub lean-smaller-down-requires : lean-smaller-down-requires-goal
+lean-smaller-down-requires known = let (_, _, v, a, b, c) = known.requires in (known.smaller-2.ensures.value.0, gap _ _ c v)
+
+pub lean-fit-requires : lean-fit-requires-goal
+lean-fit-requires known =
+    let up = known.larger-up.ensures.value in
+    let down = known.smaller-down.ensures.value in
+    (known.rise-d0.ensures.value.0, down.0, down.1 (known.smaller-2.ensures.value.1 (known.smaller.ensures.value.1 zero_high)), up.0, up.1)
+
+pub lean-fit-2-requires : lean-fit-2-requires-goal
+lean-fit-2-requires known =
+    let up = known.larger-up.ensures.value in
+    let down = known.smaller-down.ensures.value in
+    (known.rise-d1.ensures.value.0, down.0, down.1 (known.smaller-2.ensures.value.1 (known.smaller.ensures.value.1 zero_high)), up.0, up.1)
+
+pub lean-fit-3-requires : lean-fit-3-requires-goal
+lean-fit-3-requires known =
+    let up = known.larger-up.ensures.value in
+    let down = known.smaller-down.ensures.value in
+    (known.rise-d2.ensures.value.0, down.0, down.1 (known.smaller-2.ensures.value.1 (known.smaller.ensures.value.1 zero_high)), up.0, up.1)
+
+pub lean-not_nan_add-result : lean-not_nan_add-result-goal
+lean-not_nan_add-result known =
+    let (_, _, v, _, _, _) = known.requires in
+    let m_in = known.smaller-factor.ensures.value.0 in
+    let d_in : Size (2 ^ 112) known.if-j-eq0.d = elim known.if-j-eq0.branch [
+          | inl w ↦ subst (Size (2 ^ 112)) (sym w.d-is) known.rise-d0.ensures.value.0
+          | inr w ↦ elim w.if-j-eq1.branch [
+            | inl z ↦ subst (Size (2 ^ 112)) (sym (w.d-is ∙ z.d-is)) known.rise-d1.ensures.value.0
+            | inr z ↦ subst (Size (2 ^ 112)) (sym (w.d-is ∙ z.d-is)) known.rise-d2.ensures.value.0
+            ]
+          ] in
+    not_nan_T _ (state_sized _ _ v (change_sized _ _ m_in d_in)).0

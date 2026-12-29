@@ -1,0 +1,168 @@
+-- The states at the sides and at the faces.
+from RattleGenerated.Prelude use ThisTarget
+mod States {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleFloats.Ieee use Float, binary64
+use RattleIeee.Arithmetic as Ieee
+from RattleLanguage.Target use address_space
+from native.Bool use ltb
+from native.List use get_elem?, length
+from std.Bool use cond
+from std.List use List
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, write
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use at_seen, row_seen
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use tab_ext
+from Rattle.blocks_reconstructions.specs.Lemmas.Next use inside_seen
+from Rattle.blocks_tilts.crate.needs {𝓁} use
+    behind-area-requires-goal, behind-returns-goal, impl-Traces-C-2-Triangles-a-for-Tilted-E-pair-in_bounds-u-goal,
+    impl-Traces-C-2-Triangles-a-for-Tilted-E-pair-returns-goal, impl-Traces-C-2-Triangles-a-for-Tilted-E-pair-tilt-left-requires-goal,
+    tilt-lean-out-requires-goal, tilt-loop-k-preserved-goal, tilt-returns-goal
+from Rattle.blocks_tilts.crate.proofs.Places {𝓁} use face_in, far_is, near_is
+from Rattle.blocks_tilts.specs use EachSize, Good, Six, Size, Two, area_of, arms, at, behind_of, cells_in, entry, lean_ieee, one_side, partner_of, reaches, row, tilt_ieee
+from Rattle.blocks_tilts.specs.Places use got
+from Rattle.blocks_triangles.types use Triangles
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub behind-area-requires : behind-area-requires-goal
+behind-area-requires generics known =
+    let (ok, _, s_in, _) = known.requires in
+    let mesh = known.args.mesh.now in
+    (ok, face_in mesh known.args.s ok s_in (got mesh.face.now _ known.element-mesh-face.is (omega (s_in, ok.sizes.same_sides))))
+
+pub behind-returns : behind-returns-goal
+behind-returns generics known =
+    let (ok, long, s_in, all) = known.requires in
+    let mesh = known.args.mesh.now in
+    let u = known.args.u.now in
+    let s = known.args.s in
+    let m = length mesh.corner.now in
+    let t = partner_of mesh s in
+    let t_is = known.partner-t.ensures.value in
+    let m_is = known.len.ensures.value in
+    let out = generics.E-Boundary.outside_ieee known.args.edge.now in
+    elim known.if-t-len.branch [
+    | inl w ↦
+        let lt : t < m = omega (w.if-t-len.is, t_is, m_is) in
+        let is = w.value-is ∙ sym (row_seen u _ w.element-u.is) in
+        ( subst (EachSize 1024 generics.C) (sym is) (all (known.partner-t.result / 3) (inside_seen u _ w.element-u.is)),
+          is ∙ ap (λ z. row u (z / 3)) t_is ∙ sym (near_is t m _ _ lt) )
+    | inr w ↦
+        let le : m ≤ t = omega (w.if-t-len.is, t_is, m_is) in
+        let f_is = got mesh.face.now _ w.element-mesh-face.is (omega (s_in, ok.sizes.same_sides)) in
+        let is = w.value-is ∙ w.outside.ensures.value
+              ∙ ap₂ out (w.area.ensures.value ∙ ap (area_of mesh) (sym f_is)) (sym (row_seen u _ w.element-u.is)) in
+        ( subst (EachSize 1024 generics.C) (sym is)
+            (generics.E-SmallEdge.small known.args.edge.now _ _ (all (s / 3) (inside_seen u _ w.element-u.is))),
+          is ∙ sym (far_is t m _ _ le) )
+    ]
+
+-- ---- The loop
+
+got_size : (n c k : ℕ) (xs ys : List Float) {x : Float} → xs ≡ ys → get_elem? xs k ≡ some x → k < c → EachSize n c ys → Size n x
+got_size n c k xs ys same is k_in all = subst (Size n) (sym (ap (λ z. at z k) same) ∙ at_seen xs k is) (all k k_in)
+
+pub tilt-lean-out-requires : tilt-lean-out-requires-goal
+tilt-lean-out-requires generics known =
+    let (_, _, _, all) = known.requires in
+    let u = known.args.u.now in
+    let k_in = known.loop-k-test.is in
+    let r0 = known.reach.ensures.value in
+    let r1 = known.reach-2.ensures.value in
+    let r2 = known.reach-3.ensures.value in
+    let e0 = known.arm.ensures.value in
+    let e1 = known.arm-2.ensures.value in
+    let e2 = known.arm-3.ensures.value in
+    ( ((r0.0, r0.1), (r1.0, r1.1), (r2.0, r2.1)), ((e0.0, e0.1), (e1.0, e1.1), (e2.0, e2.1)),
+      got_size 1024 generics.C _ _ _ (sym (row_seen u _ known.element-u.is)) known.element-v.is k_in (all _ (inside_seen u _ known.element-u.is)),
+      got_size 1024 generics.C _ _ _ refl known.element-v0.is k_in known.behind-v0.ensures.value.0,
+      got_size 1024 generics.C _ _ _ refl known.element-v1.is k_in known.behind-v1.ensures.value.0,
+      got_size 1024 generics.C _ _ _ refl known.element-v2.is k_in known.behind-v2.ensures.value.0 )
+
+pair_is : (x : Two) {a b : Float} → x.0 ≡ a → x.1 ≡ b → x ≡ (a, b)
+pair_is x p q = ap₂ (λ a b. (a, b)) p q
+
+same_lean : (j : ℕ) {r0 r1 r2 e0 e1 e2 r0' r1' r2' e0' e1' e2' : Two} {v v0 v1 v2 v' v0' v1' v2' : Float}
+    → r0 ≡ r0' → r1 ≡ r1' → r2 ≡ r2' → e0 ≡ e0' → e1 ≡ e1' → e2 ≡ e2' → v ≡ v' → v0 ≡ v0' → v1 ≡ v1' → v2 ≡ v2'
+    → lean_ieee (r0, r1, r2) (e0, e1, e2) v v0 v1 v2 j ≡ lean_ieee (r0', r1', r2') (e0', e1', e2') v' v0' v1' v2' j
+same_lean j p0 p1 p2 q0 q1 q2 a b c d = cc (p0, p1, p2, q0, q1, q2, a, b, c, d)
+
+pub tilt-loop-k-preserved : tilt-loop-k-preserved-goal
+tilt-loop-k-preserved generics known =
+    let k = known.loop-k.k in
+    let k_in = known.loop-k-test.is in
+    let next_k = count_up k generics.C (address_space known.target) k_in known.ranges.generics-C in
+    let mesh = known.args.mesh.now in
+    let u = known.args.u.now in
+    let s = known.args.s in
+    let out = generics.E-Boundary.outside_ieee known.args.edge.now in
+    let a_is : known.a.result ≡ 3 * (s / 3) = omega (known.a.is, known.c.is) in
+    let b_is : known.a.result + 1 ≡ 3 * (s / 3) + 1 = omega a_is in
+    let c_is : known.a.result + 2 ≡ 3 * (s / 3) + 2 = omega a_is in
+    let r = known.reach.ensures.value in
+    let r' = known.reach-2.ensures.value in
+    let r'' = known.reach-3.ensures.value in
+    let e = known.arm.ensures.value in
+    let e' = known.arm-2.ensures.value in
+    let e'' = known.arm-3.ensures.value in
+    let value_is : known.lean-out.result ≡ one_side out mesh u s k =
+          known.lean-out.ensures.value
+          ∙ same_lean (s % 3) (pair_is known.reach.result r.2 r.3 ∙ ap (reaches mesh) a_is) (pair_is known.reach-2.result r'.2 r'.3 ∙ ap (reaches mesh) b_is)
+              (pair_is known.reach-3.result r''.2 r''.3 ∙ ap (reaches mesh) c_is) (pair_is known.arm.result e.2 e.3 ∙ ap (arms mesh) a_is)
+              (pair_is known.arm-2.result e'.2 e'.3 ∙ ap (arms mesh) b_is) (pair_is known.arm-3.result e''.2 e''.3 ∙ ap (arms mesh) c_is)
+              (sym (at_seen _ k known.element-v.is) ∙ ap (λ z. at z k) (sym (row_seen u _ known.element-u.is) ∙ ap (row u) known.c.is))
+              (sym (at_seen _ k known.element-v0.is) ∙ ap (λ z. at z k) (known.behind-v0.ensures.value.1 ∙ ap (behind_of out mesh u) a_is))
+              (sym (at_seen _ k known.element-v1.is) ∙ ap (λ z. at z k) (known.behind-v1.ensures.value.1 ∙ ap (behind_of out mesh u) b_is))
+              (sym (at_seen _ k known.element-v2.is) ∙ ap (λ z. at z k) (known.behind-v2.ensures.value.1 ∙ ap (behind_of out mesh u) c_is)) in
+    ( omega (next_k, k_in),
+      λ m lt.
+        write (λ m y. y ≡ one_side out mesh u s m) known.loop-k.out k _ (inside_seen _ k known.element-out.is) value_is known.loop-k.invariant.1 m
+          (omega (lt, next_k)) )
+
+pub tilt-returns : tilt-returns-goal
+tilt-returns generics known =
+    let (top, made) = known.loop-k.invariant in
+    tab_ext generics.C _ _ known.ranges-loop-k.out-length (λ k lt. made k (omega (lt, top, known.loop-k-test.is)))
+
+-- ---- The two states at a face
+
+owner_is : (mesh : Triangles) (f : ℕ) {s : ℕ} → Good mesh → f < length mesh.owner.now → get_elem? mesh.owner.now f ≡ some s → entry mesh.owner.now f ≡ s
+owner_is mesh f ok f_in is = got mesh.owner.now f is f_in
+
+pub impl-Traces-C-2-Triangles-a-for-Tilted-E-pair-tilt-left-requires : impl-Traces-C-2-Triangles-a-for-Tilted-E-pair-tilt-left-requires-goal
+impl-Traces-C-2-Triangles-a-for-Tilted-E-pair-tilt-left-requires generics known =
+    let (ok, long, f_in, all) = known.requires in
+    let mesh = known.args.mesh.now in
+    let s_is = owner_is mesh known.args.f ok f_in known.element-mesh-owner.is in
+    (ok, long, subst (λ z. z < length mesh.corner.now) s_is (ok.joined _ f_in).owner_in, all)
+
+pub impl-Traces-C-2-Triangles-a-for-Tilted-E-pair-in_bounds-u : impl-Traces-C-2-Triangles-a-for-Tilted-E-pair-in_bounds-u-goal
+impl-Traces-C-2-Triangles-a-for-Tilted-E-pair-in_bounds-u generics known =
+    let (ok, long, f_in, all) = known.requires in
+    let mesh = known.args.mesh.now in
+    let s_is = owner_is mesh known.args.f ok f_in known.element-mesh-owner.is in
+    omega (subst (λ z. z < length mesh.corner.now) s_is (ok.joined _ f_in).owner_in, long, ok.sizes.threes)
+
+pub impl-Traces-C-2-Triangles-a-for-Tilted-E-pair-returns : impl-Traces-C-2-Triangles-a-for-Tilted-E-pair-returns-goal
+impl-Traces-C-2-Triangles-a-for-Tilted-E-pair-returns generics known =
+    let (ok, long, f_in, all) = known.requires in
+    let mesh = known.args.mesh.now in
+    let u = known.args.u.now in
+    let f = known.args.f in
+    let m = length mesh.corner.now in
+    let out = generics.E-Boundary.outside_ieee known.args.self.now.edge in
+    let s_is = owner_is mesh f ok f_in known.element-mesh-owner.is in
+    let t_is = got mesh.other.now f known.element-mesh-other.is (omega (f_in, ok.sizes.same_faces)) in
+    let m_is = known.len.ensures.value in
+    ( known.tilt-left.ensures.value ∙ ap (tilt_ieee generics.C out mesh u) (sym s_is),
+      elim known.if-t-len.branch [
+      | inl w ↦
+          w.right-is ∙ w.tilt-right.ensures.value ∙ ap (tilt_ieee generics.C out mesh u) (sym t_is)
+          ∙ sym (near_is (entry mesh.other.now f) m _ _ (omega (w.if-t-len.is, t_is, m_is)))
+      | inr w ↦
+          w.right-is ∙ w.outside-right.ensures.value
+          ∙ ap₂ out w.area.ensures.value (sym (row_seen u _ w.element-u.is) ∙ ap (λ z. row u (z / 3)) (sym s_is))
+          ∙ sym (far_is (entry mesh.other.now f) m _ _ (omega (w.if-t-len.is, t_is, m_is)))
+      ] )

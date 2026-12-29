@@ -1,0 +1,155 @@
+pub mod Lemmas
+pub mod Places
+pub mod Exact
+from Prim.Native.Nat use ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌^◌, ◌≤◌, ◌<◌
+from RattleFloats.Ieee use binary64
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+use reals.Field.CompleteField as Real
+from reals.Dedekind.Real use ℝ_field
+from RattleFloats.Rounds use real
+from native.Bool use eqb, ltb
+pub from native.List use length
+from std.Bool use cond
+pub from std.Path use ◌≡◌
+pub from Rattle.blocks1d_scheme.specs use half_f, tab, zero_f
+pub from Rattle.blocks_interfaces.specs use AllGood, EachSize, Float, List, Size, at, row, ℕ
+from Rattle.blocks_interfaces.specs.Exact.Mesh use same
+pub from Rattle.blocks_triangles.specs use after, apart_ieee, area_side, cells_in, entry, first_of, last_of, MeshOk
+from Rattle.blocks_triangles.types use Triangles
+
+abbrev pub one_f : Float
+one_f = Bits.of_bits binary64 4607182418800017408
+
+abbrev pub Two : Type 0
+Two = Float × Float
+
+abbrev pub Six : Type 0
+Six = Two × Two × Two
+
+abbrev pub NotBelow : Float → Type 0
+NotBelow x = Real.◌≤◌ Real.𝟘 (real x)
+
+abbrev pub NotAbove : Float → Type 0
+NotAbove x = Real.◌≤◌ (real x) Real.𝟘
+
+abbrev pub Far : Six → Type 0
+Far r =
+    (Size (2 ^ 44) r.0.0 × Size (2 ^ 44) r.0.1) × (Size (2 ^ 44) r.1.0 × Size (2 ^ 44) r.1.1) × (Size (2 ^ 44) r.2.0 × Size (2 ^ 44) r.2.1)
+
+abbrev pub larger_ieee : (a b : Float) → Float
+larger_ieee a b = cond (Compare.lt a b) b a
+
+abbrev pub smaller_ieee : (a b : Float) → Float
+smaller_ieee a b = cond (Compare.lt b a) b a
+
+-- The two ways from the point r.0 to the points r.1 and r.2, and their cross product
+abbrev pub det_ieee : Six → Float
+det_ieee r =
+    Ieee.sub binary64 (Ieee.mul binary64 (Ieee.sub binary64 r.1.0 r.0.0) (Ieee.sub binary64 r.2.1 r.0.1))
+      (Ieee.mul binary64 (Ieee.sub binary64 r.1.1 r.0.1) (Ieee.sub binary64 r.2.0 r.0.0))
+
+abbrev pub slope_x : (r : Six) (a b : Float) → Float
+slope_x r a b =
+    cond (Compare.le one_f (det_ieee r))
+      (Ieee.div binary64
+        (Ieee.sub binary64 (Ieee.mul binary64 a (Ieee.sub binary64 r.2.1 r.0.1)) (Ieee.mul binary64 b (Ieee.sub binary64 r.1.1 r.0.1))) (det_ieee r))
+      zero_f
+
+abbrev pub slope_y : (r : Six) (a b : Float) → Float
+slope_y r a b =
+    cond (Compare.le one_f (det_ieee r))
+      (Ieee.div binary64
+        (Ieee.sub binary64 (Ieee.mul binary64 b (Ieee.sub binary64 r.1.0 r.0.0)) (Ieee.mul binary64 a (Ieee.sub binary64 r.2.0 r.0.0))) (det_ieee r))
+      zero_f
+
+abbrev pub rise_ieee : (g e : Two) → Float
+rise_ieee g e = Ieee.mul binary64 (Ieee.add binary64 (Ieee.mul binary64 g.0 e.0) (Ieee.mul binary64 g.1 e.1)) half_f
+
+abbrev pub fit_ieee : (d down up : Float) → Float
+fit_ieee d down up =
+    cond (Compare.lt up d) (Ieee.div binary64 up d) (cond (Compare.lt d down) (Ieee.div binary64 down d) one_f)
+
+-- The largest and the smallest change from v to v0, v1 and v2, or 0
+abbrev pub up_ieee : (v v0 v1 v2 : Float) → Float
+up_ieee v v0 v1 v2 =
+    larger_ieee (larger_ieee (larger_ieee zero_f (Ieee.sub binary64 v0 v)) (Ieee.sub binary64 v1 v)) (Ieee.sub binary64 v2 v)
+
+abbrev pub down_ieee : (v v0 v1 v2 : Float) → Float
+down_ieee v v0 v1 v2 =
+    smaller_ieee (smaller_ieee (smaller_ieee zero_f (Ieee.sub binary64 v0 v)) (Ieee.sub binary64 v1 v)) (Ieee.sub binary64 v2 v)
+
+abbrev pub gradient : (r : Six) (v0 v1 v2 : Float) → Two
+gradient r v0 v1 v2 =
+    (slope_x r (Ieee.sub binary64 v1 v0) (Ieee.sub binary64 v2 v0), slope_y r (Ieee.sub binary64 v1 v0) (Ieee.sub binary64 v2 v0))
+
+abbrev pub factor_ieee : (d0 d1 d2 down up : Float) → Float
+factor_ieee d0 d1 d2 down up = smaller_ieee (smaller_ieee (fit_ieee d0 down up) (fit_ieee d1 down up)) (fit_ieee d2 down up)
+
+abbrev pub pick3 : {A : Type 0} (j : ℕ) → (a b c : A) → A
+pick3 j a b c = cond (eqb j 0) a (cond (eqb j 1) b c)
+
+abbrev pub lean_ieee : (r e : Six) (v v0 v1 v2 : Float) (j : ℕ) → Float
+lean_ieee r e v v0 v1 v2 j =
+    let g = gradient r v0 v1 v2 in
+    Ieee.add binary64 v
+      (Ieee.mul binary64 (factor_ieee (rise_ieee g e.0) (rise_ieee g e.1) (rise_ieee g e.2) (down_ieee v v0 v1 v2) (up_ieee v v0 v1 v2))
+        (pick3 j (rise_ieee g e.0) (rise_ieee g e.1) (rise_ieee g e.2)))
+
+-- ---- The places
+
+abbrev pub Good : Triangles → Type 0
+Good it = MeshOk it.x.now it.y.now it.corner.now it.face.now it.owner.now it.other.now
+
+-- The side behind side s, or a number that is not a side
+abbrev pub partner : (face owner other : List ℕ) → ℕ → ℕ
+partner face owner other s = cond (same (entry owner (entry face s)) s) (entry other (entry face s)) (entry owner (entry face s))
+
+-- The third corner of the cell of side s, in one coordinate
+abbrev pub tip_of : (xs corner : List ℕ) → ℕ → ℕ
+tip_of xs corner s = first_of xs corner (after (after s))
+
+-- (a - p) - (p - b), where a and b are the ends of side s and p is the third corner
+abbrev pub arm_ieee : (xs corner : List ℕ) → ℕ → Float
+arm_ieee xs corner s =
+    Ieee.sub binary64 (apart_ieee (tip_of xs corner s) (first_of xs corner s)) (apart_ieee (last_of xs corner s) (tip_of xs corner s))
+
+abbrev pub reach_ieee : (xs corner : List ℕ) (t s : ℕ) → Float
+reach_ieee xs corner t s = cond (ltb t (length corner)) (apart_ieee (tip_of xs corner s) (tip_of xs corner t)) (arm_ieee xs corner s)
+
+abbrev pub behind_ieee : (outside : (a u : List Float) → List Float) (area : ℕ → List Float) (u : List (List Float)) (m t f c : ℕ) → List Float
+behind_ieee outside area u m t f c = cond (ltb t m) (row u (t / 3)) (outside (area f) (row u c))
+
+mod _ (mesh : Triangles) where
+  abbrev pub area_of : ℕ → List Float
+  area_of f = area_side mesh.x.now mesh.y.now mesh.corner.now (entry mesh.owner.now f)
+
+  abbrev pub arms : (s : ℕ) → Two
+  arms s = (arm_ieee mesh.x.now mesh.corner.now s, arm_ieee mesh.y.now mesh.corner.now s)
+
+  abbrev pub partner_of : (s : ℕ) → ℕ
+  partner_of s = partner mesh.face.now mesh.owner.now mesh.other.now s
+
+  abbrev pub reaches : (s : ℕ) → Two
+  reaches s = (reach_ieee mesh.x.now mesh.corner.now (partner_of s) s, reach_ieee mesh.y.now mesh.corner.now (partner_of s) s)
+
+-- What is behind side t of its cell
+abbrev pub behind_of : (outside : (a u : List Float) → List Float) (mesh : Triangles) (u : List (List Float)) → ℕ → List Float
+behind_of outside mesh u t = behind_ieee outside (area_of mesh) u (length mesh.corner.now) (partner_of mesh t) (entry mesh.face.now t) (t / 3)
+
+-- Component k of the state of the cell of side s at this side. The sides of the cell are a, a + 1 and a + 2.
+abbrev pub one_side : (outside : (a u : List Float) → List Float) (mesh : Triangles) (u : List (List Float)) (s k : ℕ) → Float
+one_side outside mesh u s k =
+    let a = 3 * (s / 3) in
+    lean_ieee (reaches mesh a, reaches mesh (a + 1), reaches mesh (a + 2)) (arms mesh a, arms mesh (a + 1), arms mesh (a + 2))
+      (at (row u (s / 3)) k) (at (behind_of outside mesh u a) k) (at (behind_of outside mesh u (a + 1)) k)
+      (at (behind_of outside mesh u (a + 2)) k) (s % 3)
+
+abbrev pub tilt_ieee : (C : ℕ) (outside : (a u : List Float) → List Float) (mesh : Triangles) (u : List (List Float)) → ℕ → List Float
+tilt_ieee C outside mesh u s = tab C (one_side outside mesh u s)
+
+abbrev pub right_ieee : (C : ℕ) (outside : (a u : List Float) → List Float) (mesh : Triangles) (u : List (List Float)) → ℕ → List Float
+right_ieee C outside mesh u f =
+    cond (ltb (entry mesh.other.now f) (length mesh.corner.now)) (tilt_ieee C outside mesh u (entry mesh.other.now f))
+      (outside (area_of mesh f) (row u (entry mesh.owner.now f / 3)))

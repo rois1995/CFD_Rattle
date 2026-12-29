@@ -1,0 +1,211 @@
+//! Phase 2C: second order (MUSCL) on triangles. Each cell gets the gradient of the plane through what is behind its three sides, and the
+//! factor of Barth and Jespersen for each component. The state at a side is the value at the middle of the side.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_interfaces::{Boundary, Mesh, Pair, SmallEdge, Traces};
+use blocks_triangles::{Triangles, after, apart};
+
+/// The states at the faces of triangles. Outside of a boundary side there is one more cell without a gradient.
+#[derive(Clone, Copy)]
+pub struct Tilted<E> {
+    pub edge: E,
+}
+
+/// The larger number.
+#[total]
+pub fn larger(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 14) a × specs.Size (2 ^ 14) b × specs.NotBelow a }
+    ensures { specs.Size (2 ^ 14) result × specs.NotBelow result × (result ≡ specs.larger_ieee a b) }
+{
+    if a < b { b } else { a }
+}
+
+/// The smaller number.
+#[total]
+pub fn smaller(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 14) a × specs.Size (2 ^ 14) b }
+    ensures { specs.Size (2 ^ 14) result × (specs.NotAbove a → specs.NotAbove result) × (result ≡ specs.smaller_ieee a b) }
+{
+    if b < a { b } else { a }
+}
+
+/// The gradient of the plane that is 0, a and b at the points r.0, r.1 and r.2. It is 0 if the points do not go well against the clock.
+#[total]
+pub fn plane(r: ((f64, f64), (f64, f64), (f64, f64)), a: f64, b: f64) -> (f64, f64)
+    requires { specs.Far r × specs.Size (2 ^ 12) a × specs.Size (2 ^ 12) b }
+    ensures {
+        specs.Size (2 ^ 62) result.0 × specs.Size (2 ^ 62) result.1 × (result.0 ≡ specs.slope_x r a b) × (result.1 ≡ specs.slope_y r a b)
+    }
+{
+    let px = r.1.0 - r.0.0;
+    let py = r.1.1 - r.0.1;
+    let qx = r.2.0 - r.0.0;
+    let qy = r.2.1 - r.0.1;
+    let det = px * qy - py * qx;
+    if 1.0 <= det { ((a * qy - b * py) / det, (b * px - a * qx) / det) } else { (0.0, 0.0) }
+}
+
+/// The change at a side: the gradient times half of the arm.
+#[total]
+pub fn rise(g: (f64, f64), e: (f64, f64)) -> f64
+    requires { specs.Size (2 ^ 62) g.0 × specs.Size (2 ^ 62) g.1 × specs.Size (2 ^ 44) e.0 × specs.Size (2 ^ 44) e.1 }
+    ensures { specs.Size (2 ^ 112) result × (result ≡ specs.rise_ieee g e) }
+{
+    (g.0 * e.0 + g.1 * e.1) * 0.5
+}
+
+/// The factor for one side: with it the change d is not above `up` and not below `down`.
+#[total]
+pub fn fit(d: f64, down: f64, up: f64) -> f64
+    requires {
+        specs.Size (2 ^ 112) d × specs.Size (2 ^ 14) down × specs.NotAbove down × specs.Size (2 ^ 14) up × specs.NotBelow up
+    }
+    ensures { specs.Size (2 ^ 14) result × (result ≡ specs.fit_ieee d down up) }
+{
+    if up < d {
+        up / d
+    } else if d < down {
+        down / d
+    } else {
+        1.0
+    }
+}
+
+/// One component of the state at side j of a cell with the value v. Behind the three sides there are v0, v1 and v2.
+#[total]
+pub fn lean(
+    r: ((f64, f64), (f64, f64), (f64, f64)), e: ((f64, f64), (f64, f64), (f64, f64)), v: f64, v0: f64, v1: f64, v2: f64, j: usize,
+) -> f64
+    requires { specs.Far r × specs.Far e × specs.Size 1024 v × specs.Size 1024 v0 × specs.Size 1024 v1 × specs.Size 1024 v2 }
+    ensures { result ≡ specs.lean_ieee r e v v0 v1 v2 j }
+{
+    let g = plane(r, v1 - v0, v2 - v0);
+    let up = larger(larger(larger(0.0, v0 - v), v1 - v), v2 - v);
+    let down = smaller(smaller(smaller(0.0, v0 - v), v1 - v), v2 - v);
+    let d0 = rise(g, e.0);
+    let d1 = rise(g, e.1);
+    let d2 = rise(g, e.2);
+    let factor = smaller(smaller(fit(d0, down, up), fit(d1, down, up)), fit(d2, down, up));
+    let d = if j == 0 { d0 } else if j == 1 { d1 } else { d2 };
+    v + factor * d
+}
+
+/// The side behind side s, or a number that is not a side.
+#[total]
+pub fn partner(mesh: &Triangles<'_>, s: usize) -> usize
+    requires { specs.Good mesh.now × (s < length mesh.now.corner.now) }
+    ensures { result ≡ specs.partner mesh.now.face.now mesh.now.owner.now mesh.now.other.now s }
+{
+    let f = mesh.face[s];
+    if mesh.owner[f] == s { mesh.other[f] } else { mesh.owner[f] }
+}
+
+/// The corner of the cell of side s that is not on side s.
+#[total]
+pub fn tip(mesh: &Triangles<'_>, s: usize) -> (usize, usize)
+    requires { specs.Good mesh.now × (s < length mesh.now.corner.now) }
+    ensures {
+        (result.0 ≤ 2 ^ 40) × (result.1 ≤ 2 ^ 40) × (result.0 ≡ specs.tip_of mesh.now.x.now mesh.now.corner.now s)
+          × (result.1 ≡ specs.tip_of mesh.now.y.now mesh.now.corner.now s)
+    }
+{
+    mesh.point(after(after(s)))
+}
+
+/// Six times the way from the centre of gravity of the cell to the middle of side s, in units and with no error.
+#[total]
+pub fn arm(mesh: &Triangles<'_>, s: usize) -> (f64, f64)
+    requires { specs.Good mesh.now × (s < length mesh.now.corner.now) }
+    ensures {
+        specs.Size (2 ^ 44) result.0 × specs.Size (2 ^ 44) result.1 × (result.0 ≡ specs.arm_ieee mesh.now.x.now mesh.now.corner.now s)
+          × (result.1 ≡ specs.arm_ieee mesh.now.y.now mesh.now.corner.now s)
+    }
+{
+    let a = mesh.point(s);
+    let b = mesh.point(after(s));
+    let p = tip(mesh, s);
+    (apart(p.0, a.0) - apart(b.0, p.0), apart(p.1, a.1) - apart(b.1, p.1))
+}
+
+/// Three times the way from the centre of gravity of the cell to that of the cell behind side s. Behind a boundary side the cell is
+/// mirrored at the middle of the side.
+#[total]
+pub fn reach(mesh: &Triangles<'_>, s: usize) -> (f64, f64)
+    requires { specs.Good mesh.now × (s < length mesh.now.corner.now) }
+    ensures {
+        specs.Size (2 ^ 44) result.0 × specs.Size (2 ^ 44) result.1
+          × (result.0 ≡ specs.reach_ieee mesh.now.x.now mesh.now.corner.now (specs.partner mesh.now.face.now mesh.now.owner.now mesh.now.other.now s) s)
+          × (result.1 ≡ specs.reach_ieee mesh.now.y.now mesh.now.corner.now (specs.partner mesh.now.face.now mesh.now.owner.now mesh.now.other.now s) s)
+    }
+{
+    let t = partner(mesh, s);
+    if t < mesh.corner.len() {
+        let p = tip(mesh, s);
+        let q = tip(mesh, t);
+        (apart(p.0, q.0), apart(p.1, q.1))
+    } else {
+        arm(mesh, s)
+    }
+}
+
+/// The cell behind side s, or the state outside.
+#[total]
+pub fn behind<const C: usize, E: SmallEdge<C, 2>>(edge: &E, mesh: &Triangles<'_>, u: &[[f64; C]], s: usize) -> [f64; C]
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now) × (s < length mesh.now.corner.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures {
+        specs.EachSize 1024 C result
+          × (result
+              ≡ specs.behind_ieee (E-Boundary.outside_ieee edge.now) (specs.area_of mesh.now) u.now (length mesh.now.corner.now)
+                  (specs.partner mesh.now.face.now mesh.now.owner.now mesh.now.other.now s) (specs.entry mesh.now.face.now s) (s / 3))
+    }
+{
+    let t = partner(mesh, s);
+    if t < mesh.corner.len() { u[t / 3] } else { edge.outside(&mesh.area(mesh.face[s]), &u[s / 3]) }
+}
+
+/// The state of the cell of side s at this side.
+#[total]
+pub fn tilt<const C: usize, E: SmallEdge<C, 2>>(edge: &E, mesh: &Triangles<'_>, u: &[[f64; C]], s: usize) -> [f64; C]
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now) × (s < length mesh.now.corner.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures { result ≡ specs.tilt_ieee C (E-Boundary.outside_ieee edge.now) mesh.now u.now s }
+{
+    let c = s / 3;
+    let a = 3 * c;
+    let r = (reach(mesh, a), reach(mesh, a + 1), reach(mesh, a + 2));
+    let e = (arm(mesh, a), arm(mesh, a + 1), arm(mesh, a + 2));
+    let v0 = behind::<C, E>(edge, mesh, u, a);
+    let v1 = behind::<C, E>(edge, mesh, u, a + 1);
+    let v2 = behind::<C, E>(edge, mesh, u, a + 2);
+    let v = u[c];
+    let mut out = [0.0; C];
+    for k in 0..C {
+        out[k] = lean(r, e, v[k], v0[k], v1[k], v2[k], s % 3);
+    }
+    out
+}
+
+impl<'a, const C: usize, E: SmallEdge<C, 2>> Traces<C, 2, Triangles<'a>> for Tilted<E> {
+    ghost left_ieee = {
+        λ it mesh u f. specs.tilt_ieee C (E-Boundary.outside_ieee it.edge) mesh u (specs.entry mesh.owner.now f)
+    };
+    ghost right_ieee = {
+        λ it mesh u f. specs.right_ieee C (E-Boundary.outside_ieee it.edge) mesh u f
+    };
+
+    #[total]
+    fn pair(&self, mesh: &Triangles<'a>, u: &[[f64; C]], f: usize) -> Pair<C> {
+        let s = mesh.owner[f];
+        let t = mesh.other[f];
+        let left = tilt::<C, E>(&self.edge, mesh, u, s);
+        let right = if t < mesh.corner.len() { tilt::<C, E>(&self.edge, mesh, u, t) } else { self.edge.outside(&mesh.area(f), &u[s / 3]) };
+        Pair { left, right }
+    }
+}

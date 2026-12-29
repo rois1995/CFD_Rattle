@@ -1,0 +1,13 @@
+-- Phase 2C: proofs for blocks/programs/triangles_second.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from std.List use List
+from RattleFloats.Ieee use Float
+from Rattle.blocks_triangles_second.crate.needs {𝓁} use back-pair-p-requires-goal
+
+-- The test of the flux bounds all cells, so the states at the faces can be made
+pub back-pair-p-requires : back-pair-p-requires-goal
+back-pair-p-requires generics known =
+    let good = known.all_ok.ensures.value (grind_qf) in
+    (known.check.ensures.value grind_qf, grind_qf, grind_qf, λ i i_in. generics.F-Flux.small known.args.flux.now _ (good i i_in))

@@ -1,0 +1,107 @@
+//! Phase 2C: the lists of a mesh of nx x ny squares with sides of length 1/16, each cut into two triangles. No theorem here: the validator
+//! `check` of the mesh tests the lists.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_triangles::Triangles;
+
+/// The six lists of a mesh of triangles.
+#[derive(Drop)]
+pub struct Lists {
+    pub x: Vec<usize>,
+    pub y: Vec<usize>,
+    pub corner: Vec<usize>,
+    pub face: Vec<usize>,
+    pub owner: Vec<usize>,
+    pub other: Vec<usize>,
+}
+
+impl Lists {
+    /// The mesh with these lists.
+    #[total]
+    pub fn mesh(&self) -> Triangles<'_> {
+        Triangles { x: &self.x, y: &self.y, corner: &self.corner, face: &self.face, owner: &self.owner, other: &self.other }
+    }
+}
+
+/// Face `f` has the side `s` of its owner and the side `t` of its neighbour.
+#[total]
+fn join(face: &mut [usize], owner: &mut [usize], other: &mut [usize], f: usize, s: usize, t: usize) {
+    if f < owner.len() && f < other.len() {
+        owner[f] = s;
+        other[f] = t;
+    }
+    if s < face.len() {
+        face[s] = f;
+    }
+    if t < face.len() {
+        face[t] = f;
+    }
+}
+
+/// The lists of nx x ny squares. For numbers below 1 or above 128 the lists are empty.
+#[total]
+pub fn cut(nx: usize, ny: usize) -> Lists {
+    if nx < 1 || ny < 1 || nx > 128 || ny > 128 {
+        return Lists { x: vec![0; 0], y: vec![0; 0], corner: vec![0; 0], face: vec![0; 0], owner: vec![0; 0], other: vec![0; 0] };
+    }
+    let row = nx + 1;
+    let n = nx.wrapping_mul(ny);
+    let m = n.wrapping_mul(6);
+    let mut x = vec![0; row.wrapping_mul(ny + 1)];
+    let mut y = vec![0; row.wrapping_mul(ny + 1)];
+    for p in 0..x.len() {
+        if p < x.len() && p < y.len() {
+            x[p] = (p % row).wrapping_mul(65536);
+            y[p] = (p / row).wrapping_mul(65536);
+        }
+    }
+    let mut corner = vec![0; m];
+    let mut face = vec![0; m];
+    let count = n.wrapping_mul(3).wrapping_add(nx).wrapping_add(ny);
+    let mut owner = vec![0; count];
+    let mut other = vec![m; count];
+    let mut next = 0usize;
+    for q in 0..n {
+        let i = q % nx;
+        let j = q / nx;
+        let p = j.wrapping_mul(row).wrapping_add(i);
+        let s = q.wrapping_mul(6);
+        let up = p.wrapping_add(row);
+        let points = [p, p.wrapping_add(1), up.wrapping_add(1), p, up.wrapping_add(1), up];
+        for k in 0..6 {
+            let at = s.wrapping_add(k);
+            if at < corner.len() {
+                corner[at] = points[k];
+            }
+        }
+        join(&mut face, &mut owner, &mut other, next, s.wrapping_add(2), s.wrapping_add(3));
+        let right = if i + 1 < nx { s.wrapping_add(11) } else { m };
+        join(&mut face, &mut owner, &mut other, next.wrapping_add(1), s.wrapping_add(1), right);
+        let above = if j + 1 < ny { s.wrapping_add(nx.wrapping_mul(6)) } else { m };
+        join(&mut face, &mut owner, &mut other, next.wrapping_add(2), s.wrapping_add(4), above);
+        next = next.wrapping_add(3);
+        if i == 0 {
+            join(&mut face, &mut owner, &mut other, next, s.wrapping_add(5), m);
+            next = next.wrapping_add(1);
+        }
+        if j == 0 {
+            join(&mut face, &mut owner, &mut other, next, s, m);
+            next = next.wrapping_add(1);
+        }
+    }
+    Lists { x, y, corner, face, owner, other }
+}
+
+/// The place of the centre of gravity of cell c, in thirds of a square: x and y.
+#[total]
+pub fn centre(nx: usize, c: usize) -> (usize, usize) {
+    if nx < 1 {
+        return (0, 0);
+    }
+    let q = c / 2;
+    let i = (q % nx).wrapping_mul(3);
+    let j = (q / nx).wrapping_mul(3);
+    if c % 2 == 0 { (i.wrapping_add(2), j.wrapping_add(1)) } else { (i.wrapping_add(1), j.wrapping_add(2)) }
+}

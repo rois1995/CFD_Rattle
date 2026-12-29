@@ -1,0 +1,9 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_squares",
+    deps = [
+        "//blocks/meshes/triangles:blocks_triangles",
+        "@rattle//library/std",
+    ],
+)

@@ -1,0 +1,192 @@
+-- The places: sides, corners, arms and reaches.
+from RattleGenerated.Prelude use ThisTarget
+mod Places {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌, ◌^◌, ◌≤◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+use RattleIeee.Arithmetic as Ieee
+from native.Bool use ltb
+from native.List use length
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from reals.Rational.RatLaws use nat_mono
+from std.Bool use cond, false, true
+from std.List use List
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized, not_nan_T, size_of, sub_sized, wider
+from Rattle.blocks_interfaces.specs.Exact.Mesh use same
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_refl
+from Rattle.blocks_tilts.crate.needs {𝓁} use
+    arm-not_nan_sub-result-2-goal, arm-not_nan_sub-result-goal, arm-point-b-requires-goal, arm-returns-goal, partner-in_bounds-mesh-other-goal,
+    partner-in_bounds-mesh-owner-goal, partner-returns-goal, reach-returns-goal, tip-point-requires-goal, tip-returns-goal
+from Rattle.blocks_tilts.specs use Good, MeshOk, Size, after, apart_ieee, arm_ieee, entry, first_of, partner, tip_of
+from Rattle.blocks_tilts.specs.Places use at_value, got
+from Rattle.blocks_triangles.specs.Area use near_holds
+from Rattle.blocks_triangles.specs.Count use below
+from Rattle.blocks_triangles.specs.Shape use after_in
+from Rattle.blocks_triangles.types use Triangles
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub face_in : (mesh : Triangles) (s : ℕ) {f : ℕ} → Good mesh → s < length mesh.corner.now → entry mesh.face.now s ≡ f → f < length mesh.owner.now
+face_in mesh s ok s_in is = subst (λ z. z < length mesh.owner.now) is (ok.known s s_in).0
+
+pub partner-in_bounds-mesh-owner : partner-in_bounds-mesh-owner-goal
+partner-in_bounds-mesh-owner known =
+    let (ok, s_in) = known.requires in
+    let mesh = known.args.mesh.now in
+    face_in mesh known.args.s ok s_in (got mesh.face.now _ known.element-mesh-face.is (omega (s_in, ok.sizes.same_sides)))
+
+pub partner-in_bounds-mesh-other : partner-in_bounds-mesh-other-goal
+partner-in_bounds-mesh-other known =
+    let (ok, s_in) = known.requires in
+    let mesh = known.args.mesh.now in
+    omega (face_in mesh known.args.s ok s_in (got mesh.face.now _ known.element-mesh-face.is (omega (s_in, ok.sizes.same_sides))), ok.sizes.same_faces)
+
+pub partner-returns : partner-returns-goal
+partner-returns known =
+    let (ok, s_in) = known.requires in
+    let mesh = known.args.mesh.now in
+    let s = known.args.s in
+    let f = known.element-mesh-face.value in
+    let f_is = got mesh.face.now s known.element-mesh-face.is (omega (s_in, ok.sizes.same_sides)) in
+    let f_in = face_in mesh s ok s_in f_is in
+    let o_is = got mesh.owner.now f known.element-mesh-owner.is f_in in
+    let turn = ap (λ z. cond (same (entry mesh.owner.now z) s) (entry mesh.other.now z) (entry mesh.owner.now z)) (sym f_is) in
+    elim known.if-owner-s.branch [
+    | inl w ↦
+        let q_is = got mesh.other.now f w.element-mesh-other.is (omega (f_in, ok.sizes.same_faces)) in
+        w.value-is ∙ sym q_is
+        ∙ ap (λ t. cond t (entry mesh.other.now f) (entry mesh.owner.now f)) (sym (ap (λ z. same z s) (o_is ∙ w.if-owner-s.is) ∙ same_refl s)) ∙ turn
+    | inr w ↦
+        w.value-is ∙ sym o_is
+        ∙ ap (λ t. cond t (entry mesh.other.now f) (entry mesh.owner.now f)) (sym (differ (entry mesh.owner.now f) s (λ e. w.if-owner-s.is (sym o_is ∙ e)))) ∙ turn
+    ]
+
+-- The next side and the one after it, as run-time values
+next_in : (mesh : Triangles) (s : ℕ) {t : ℕ} → Good mesh → s < length mesh.corner.now → t ≡ after s → t < length mesh.corner.now
+next_in mesh s ok s_in is = subst (λ z. z < length mesh.corner.now) (sym is) (after_in _ s ok.sizes.threes s_in)
+
+pub tip-point-requires : tip-point-requires-goal
+tip-point-requires known =
+    let (ok, s_in) = known.requires in
+    let mesh = known.args.mesh.now in
+    let t_in = next_in mesh _ ok (next_in mesh _ ok s_in known.after.ensures.value) known.after-2.ensures.value in
+    (ok.sizes, t_in, ok.drawn _ t_in)
+
+pub tip-returns : tip-returns-goal
+tip-returns known =
+    let (ok, s_in) = known.requires in
+    let mesh = known.args.mesh.now in
+    let t_in = next_in mesh _ ok (next_in mesh _ ok s_in known.after.ensures.value) known.after-2.ensures.value in
+    let t_is = known.after-2.ensures.value ∙ ap after known.after.ensures.value in
+    let drawn = ok.drawn _ t_in in
+    let (x_is, y_is) = known.point.ensures.value in
+    ( subst (λ z. z ≤ 2 ^ 40) (sym x_is) drawn.near_x.0, subst (λ z. z ≤ 2 ^ 40) (sym y_is) drawn.near_y.0,
+      x_is ∙ ap (first_of mesh.x.now mesh.corner.now) t_is, y_is ∙ ap (first_of mesh.y.now mesh.corner.now) t_is )
+
+pub arm-point-b-requires : arm-point-b-requires-goal
+arm-point-b-requires known =
+    let (ok, s_in) = known.requires in
+    let t_in = next_in known.args.mesh.now _ ok s_in known.after.ensures.value in
+    (ok.sizes, t_in, ok.drawn _ t_in)
+
+-- A difference of two places
+pub apart_sized : (a b : ℕ) → a ≤ 2 ^ 40 → b ≤ 2 ^ 40 → Sized (apart_ieee a b) (nat (2 ^ 40))
+apart_sized a b a_in b_in =
+    let (fin, is) = near_holds a b a_in b_in in
+    ( fin, lin (is & nat_mono (Prim.Native.Nat.◌-◌ a b) (2 ^ 40) (omega a_in) & nat_mono 0 (Prim.Native.Nat.◌-◌ b a) omega) (reify atom) unfold follows in tt,
+      lin (is & nat_mono (Prim.Native.Nat.◌-◌ b a) (2 ^ 40) (omega b_in) & nat_mono 0 (Prim.Native.Nat.◌-◌ a b) omega) (reify atom) unfold follows in tt )
+
+pub two_sized : (x y : Float) → Sized x (nat (2 ^ 40)) → Sized y (nat (2 ^ 40)) → Sized (Ieee.sub binary64 x y) (nat (2 ^ 44))
+two_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) x_in y_in)
+
+arm_in : (a b p : ℕ) → a ≤ 2 ^ 40 → b ≤ 2 ^ 40 → p ≤ 2 ^ 40 → Sized (Ieee.sub binary64 (apart_ieee p a) (apart_ieee b p)) (nat (2 ^ 44))
+arm_in a b p a_in b_in p_in = two_sized _ _ (apart_sized p a p_in a_in) (apart_sized b p b_in p_in)
+
+mod _ (mesh : Triangles) (s : ℕ) (ok : Good mesh) (s_in : s < length mesh.corner.now) where
+  t_in : after s < length mesh.corner.now
+  t_in = after_in _ s ok.sizes.threes s_in
+
+  q_in : after (after s) < length mesh.corner.now
+  q_in = after_in _ _ ok.sizes.threes t_in
+
+  arm_x : Sized (arm_ieee mesh.x.now mesh.corner.now s) (nat (2 ^ 44))
+  arm_x = arm_in _ _ _ (ok.drawn _ s_in).near_x.0 (ok.drawn _ t_in).near_x.0 (ok.drawn _ q_in).near_x.0
+
+  arm_y : Sized (arm_ieee mesh.y.now mesh.corner.now s) (nat (2 ^ 44))
+  arm_y = arm_in _ _ _ (ok.drawn _ s_in).near_y.0 (ok.drawn _ t_in).near_y.0 (ok.drawn _ q_in).near_y.0
+
+pub arm-returns : arm-returns-goal
+arm-returns known =
+    let (ok, s_in) = known.requires in
+    let mesh = known.args.mesh.now in
+    let s = known.args.s in
+    let t_is = known.after.ensures.value in
+    let a = known.point-a.ensures.value in
+    let b = known.point-b.ensures.value in
+    let (_, _, px, py) = known.tip-p.ensures.value in
+    let x_is = ap₂ (Ieee.sub binary64) (known.apart.ensures.value ∙ ap₂ apart_ieee px a.0)
+          (known.apart-2.ensures.value ∙ ap₂ apart_ieee (b.0 ∙ ap (first_of mesh.x.now mesh.corner.now) t_is) px) in
+    let y_is = ap₂ (Ieee.sub binary64) (known.apart-3.ensures.value ∙ ap₂ apart_ieee py a.1)
+          (known.apart-4.ensures.value ∙ ap₂ apart_ieee (b.1 ∙ ap (first_of mesh.y.now mesh.corner.now) t_is) py) in
+    ( size_of _ _ (subst (λ z. Sized z (nat (2 ^ 44))) (sym x_is) (arm_x mesh s ok s_in)),
+      size_of _ _ (subst (λ z. Sized z (nat (2 ^ 44))) (sym y_is) (arm_y mesh s ok s_in)), x_is, y_is )
+
+pub arm-not_nan_sub-result : arm-not_nan_sub-result-goal
+arm-not_nan_sub-result known =
+    let (ok, s_in) = known.requires in
+    let mesh = known.args.mesh.now in
+    let (_, _, px, py) = known.tip-p.ensures.value in
+    let x_is = ap₂ (Ieee.sub binary64) (known.apart.ensures.value ∙ ap₂ apart_ieee px known.point-a.ensures.value.0)
+          (known.apart-2.ensures.value ∙ ap₂ apart_ieee (known.point-b.ensures.value.0 ∙ ap (first_of mesh.x.now mesh.corner.now) known.after.ensures.value) px) in
+    not_nan_T _ (subst (λ z. Sized z (nat (2 ^ 44))) (sym x_is) (arm_x mesh known.args.s ok s_in)).0
+
+pub arm-not_nan_sub-result-2 : arm-not_nan_sub-result-2-goal
+arm-not_nan_sub-result-2 known =
+    let (ok, s_in) = known.requires in
+    let mesh = known.args.mesh.now in
+    let (_, _, px, py) = known.tip-p.ensures.value in
+    let y_is = ap₂ (Ieee.sub binary64) (known.apart-3.ensures.value ∙ ap₂ apart_ieee py known.point-a.ensures.value.1)
+          (known.apart-4.ensures.value ∙ ap₂ apart_ieee (known.point-b.ensures.value.1 ∙ ap (first_of mesh.y.now mesh.corner.now) known.after.ensures.value) py) in
+    not_nan_T _ (subst (λ z. Sized z (nat (2 ^ 44))) (sym y_is) (arm_y mesh known.args.s ok s_in)).0
+
+-- The choice of the code between two numbers, by t < m
+pub near_is : {A : Type 0} (t m : ℕ) (a b : A) → t < m → cond (ltb t m) a b ≡ a
+near_is t m a b lt = elim (below t m) [ | inl (_, is) ↦ ap (λ z. cond z a b) is | inr (far, _) ↦ absurd (far lt) ]
+
+pub far_is : {A : Type 0} (t m : ℕ) (a b : A) → m ≤ t → cond (ltb t m) a b ≡ b
+far_is t m a b le = elim (below t m) [ | inl (lt, _) ↦ absurd (omega (le, lt)) | inr (_, is) ↦ ap (λ z. cond z a b) is ]
+
+pub reach-returns : reach-returns-goal
+reach-returns known =
+    let (ok, s_in) = known.requires in
+    let mesh = known.args.mesh.now in
+    let s = known.args.s in
+    let m = length mesh.corner.now in
+    let t = partner mesh.face.now mesh.owner.now mesh.other.now s in
+    let t_is = known.partner-t.ensures.value in
+    let m_is = known.len.ensures.value in
+    elim known.if-t-len.branch [
+    | inl w ↦
+        let lt : t < m = omega (w.if-t-len.is, t_is, m_is) in
+        let (px_in, py_in, px, py) = w.tip-p.ensures.value in
+        let (qx_in, qy_in, qx, qy) = w.tip-q.ensures.value in
+        let x_is = ap (λ z. z.0) w.value-is ∙ w.apart.ensures.value in
+        let y_is = ap (λ z. z.1) w.value-is ∙ w.apart-then-t-len.ensures.value in
+        let grow = λ (a b : ℕ) (a_in : a ≤ 2 ^ 40) (b_in : b ≤ 2 ^ 40).
+              wider _ _ (nat (2 ^ 44)) (lin tt (reify atom) unfold follows in tt) (apart_sized a b a_in b_in) in
+        ( size_of _ _ (subst (λ z. Sized z (nat (2 ^ 44))) (sym x_is) (grow _ _ px_in qx_in)),
+          size_of _ _ (subst (λ z. Sized z (nat (2 ^ 44))) (sym y_is) (grow _ _ py_in qy_in)),
+          x_is ∙ ap₂ apart_ieee px (qx ∙ ap (tip_of mesh.x.now mesh.corner.now) t_is) ∙ sym (near_is t m _ _ lt),
+          y_is ∙ ap₂ apart_ieee py (qy ∙ ap (tip_of mesh.y.now mesh.corner.now) t_is) ∙ sym (near_is t m _ _ lt) )
+    | inr w ↦
+        let le : m ≤ t = omega (w.if-t-len.is, t_is, m_is) in
+        let (x_in, y_in, x_is, y_is) = w.arm.ensures.value in
+        let a = ap (λ z. z.0) w.value-is in
+        let b = ap (λ z. z.1) w.value-is in
+        ( subst (Size (2 ^ 44)) (sym a) x_in, subst (Size (2 ^ 44)) (sym b) y_in,
+          a ∙ x_is ∙ sym (far_is t m _ _ le), b ∙ y_is ∙ sym (far_is t m _ _ le) )
+    ]

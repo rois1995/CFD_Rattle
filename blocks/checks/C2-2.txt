@@ -1,0 +1,640 @@
+# C2-2: texts, program and negative tests. Read by scripts/blocks_check.sh.
+
+@@ tilts/specs/Lib.antt | one_f
+abbrev pub one_f : Float
+one_f = Bits.of_bits binary64 4607182418800017408
+
+@@ tilts/specs/Lib.antt | Two
+abbrev pub Two : Type 0
+Two = Float × Float
+
+@@ tilts/specs/Lib.antt | Six
+abbrev pub Six : Type 0
+Six = Two × Two × Two
+
+@@ tilts/specs/Lib.antt | NotBelow
+abbrev pub NotBelow : Float → Type 0
+NotBelow x = Real.◌≤◌ Real.𝟘 (real x)
+
+@@ tilts/specs/Lib.antt | NotAbove
+abbrev pub NotAbove : Float → Type 0
+NotAbove x = Real.◌≤◌ (real x) Real.𝟘
+
+@@ tilts/specs/Lib.antt | Far
+abbrev pub Far : Six → Type 0
+Far r =
+    (Size (2 ^ 44) r.0.0 × Size (2 ^ 44) r.0.1) × (Size (2 ^ 44) r.1.0 × Size (2 ^ 44) r.1.1) × (Size (2 ^ 44) r.2.0 × Size (2 ^ 44) r.2.1)
+
+@@ tilts/specs/Lib.antt | larger_ieee
+abbrev pub larger_ieee : (a b : Float) → Float
+larger_ieee a b = cond (Compare.lt a b) b a
+
+@@ tilts/specs/Lib.antt | smaller_ieee
+abbrev pub smaller_ieee : (a b : Float) → Float
+smaller_ieee a b = cond (Compare.lt b a) b a
+
+@@ tilts/specs/Lib.antt | det_ieee
+abbrev pub det_ieee : Six → Float
+det_ieee r =
+    Ieee.sub binary64 (Ieee.mul binary64 (Ieee.sub binary64 r.1.0 r.0.0) (Ieee.sub binary64 r.2.1 r.0.1))
+      (Ieee.mul binary64 (Ieee.sub binary64 r.1.1 r.0.1) (Ieee.sub binary64 r.2.0 r.0.0))
+
+@@ tilts/specs/Lib.antt | slope_x
+abbrev pub slope_x : (r : Six) (a b : Float) → Float
+slope_x r a b =
+    cond (Compare.le one_f (det_ieee r))
+      (Ieee.div binary64
+        (Ieee.sub binary64 (Ieee.mul binary64 a (Ieee.sub binary64 r.2.1 r.0.1)) (Ieee.mul binary64 b (Ieee.sub binary64 r.1.1 r.0.1))) (det_ieee r))
+      zero_f
+
+@@ tilts/specs/Lib.antt | slope_y
+abbrev pub slope_y : (r : Six) (a b : Float) → Float
+slope_y r a b =
+    cond (Compare.le one_f (det_ieee r))
+      (Ieee.div binary64
+        (Ieee.sub binary64 (Ieee.mul binary64 b (Ieee.sub binary64 r.1.0 r.0.0)) (Ieee.mul binary64 a (Ieee.sub binary64 r.2.0 r.0.0))) (det_ieee r))
+      zero_f
+
+@@ tilts/specs/Lib.antt | rise_ieee
+abbrev pub rise_ieee : (g e : Two) → Float
+rise_ieee g e = Ieee.mul binary64 (Ieee.add binary64 (Ieee.mul binary64 g.0 e.0) (Ieee.mul binary64 g.1 e.1)) half_f
+
+@@ tilts/specs/Lib.antt | fit_ieee
+abbrev pub fit_ieee : (d down up : Float) → Float
+fit_ieee d down up =
+    cond (Compare.lt up d) (Ieee.div binary64 up d) (cond (Compare.lt d down) (Ieee.div binary64 down d) one_f)
+
+@@ tilts/specs/Lib.antt | up_ieee
+abbrev pub up_ieee : (v v0 v1 v2 : Float) → Float
+up_ieee v v0 v1 v2 =
+    larger_ieee (larger_ieee (larger_ieee zero_f (Ieee.sub binary64 v0 v)) (Ieee.sub binary64 v1 v)) (Ieee.sub binary64 v2 v)
+
+@@ tilts/specs/Lib.antt | down_ieee
+abbrev pub down_ieee : (v v0 v1 v2 : Float) → Float
+down_ieee v v0 v1 v2 =
+    smaller_ieee (smaller_ieee (smaller_ieee zero_f (Ieee.sub binary64 v0 v)) (Ieee.sub binary64 v1 v)) (Ieee.sub binary64 v2 v)
+
+@@ tilts/specs/Lib.antt | gradient
+abbrev pub gradient : (r : Six) (v0 v1 v2 : Float) → Two
+gradient r v0 v1 v2 =
+    (slope_x r (Ieee.sub binary64 v1 v0) (Ieee.sub binary64 v2 v0), slope_y r (Ieee.sub binary64 v1 v0) (Ieee.sub binary64 v2 v0))
+
+@@ tilts/specs/Lib.antt | factor_ieee
+abbrev pub factor_ieee : (d0 d1 d2 down up : Float) → Float
+factor_ieee d0 d1 d2 down up = smaller_ieee (smaller_ieee (fit_ieee d0 down up) (fit_ieee d1 down up)) (fit_ieee d2 down up)
+
+@@ tilts/specs/Lib.antt | pick3
+abbrev pub pick3 : {A : Type 0} (j : ℕ) → (a b c : A) → A
+pick3 j a b c = cond (eqb j 0) a (cond (eqb j 1) b c)
+
+@@ tilts/specs/Lib.antt | lean_ieee
+abbrev pub lean_ieee : (r e : Six) (v v0 v1 v2 : Float) (j : ℕ) → Float
+lean_ieee r e v v0 v1 v2 j =
+    let g = gradient r v0 v1 v2 in
+    Ieee.add binary64 v
+      (Ieee.mul binary64 (factor_ieee (rise_ieee g e.0) (rise_ieee g e.1) (rise_ieee g e.2) (down_ieee v v0 v1 v2) (up_ieee v v0 v1 v2))
+        (pick3 j (rise_ieee g e.0) (rise_ieee g e.1) (rise_ieee g e.2)))
+
+@@ tilts/specs/Lib.antt | Good
+abbrev pub Good : Triangles → Type 0
+Good it = MeshOk it.x.now it.y.now it.corner.now it.face.now it.owner.now it.other.now
+
+@@ tilts/specs/Lib.antt | partner
+abbrev pub partner : (face owner other : List ℕ) → ℕ → ℕ
+partner face owner other s = cond (same (entry owner (entry face s)) s) (entry other (entry face s)) (entry owner (entry face s))
+
+@@ tilts/specs/Lib.antt | tip_of
+abbrev pub tip_of : (xs corner : List ℕ) → ℕ → ℕ
+tip_of xs corner s = first_of xs corner (after (after s))
+
+@@ tilts/specs/Lib.antt | arm_ieee
+abbrev pub arm_ieee : (xs corner : List ℕ) → ℕ → Float
+arm_ieee xs corner s =
+    Ieee.sub binary64 (apart_ieee (tip_of xs corner s) (first_of xs corner s)) (apart_ieee (last_of xs corner s) (tip_of xs corner s))
+
+@@ tilts/specs/Lib.antt | reach_ieee
+abbrev pub reach_ieee : (xs corner : List ℕ) (t s : ℕ) → Float
+reach_ieee xs corner t s = cond (ltb t (length corner)) (apart_ieee (tip_of xs corner s) (tip_of xs corner t)) (arm_ieee xs corner s)
+
+@@ tilts/specs/Lib.antt | behind_ieee
+abbrev pub behind_ieee : (outside : (a u : List Float) → List Float) (area : ℕ → List Float) (u : List (List Float)) (m t f c : ℕ) → List Float
+behind_ieee outside area u m t f c = cond (ltb t m) (row u (t / 3)) (outside (area f) (row u c))
+
+@@ tilts/specs/Lib.antt | area_of
+  abbrev pub area_of : ℕ → List Float
+  area_of f = area_side mesh.x.now mesh.y.now mesh.corner.now (entry mesh.owner.now f)
+
+@@ tilts/specs/Lib.antt | arms
+  abbrev pub arms : (s : ℕ) → Two
+  arms s = (arm_ieee mesh.x.now mesh.corner.now s, arm_ieee mesh.y.now mesh.corner.now s)
+
+@@ tilts/specs/Lib.antt | partner_of
+  abbrev pub partner_of : (s : ℕ) → ℕ
+  partner_of s = partner mesh.face.now mesh.owner.now mesh.other.now s
+
+@@ tilts/specs/Lib.antt | reaches
+  abbrev pub reaches : (s : ℕ) → Two
+  reaches s = (reach_ieee mesh.x.now mesh.corner.now (partner_of s) s, reach_ieee mesh.y.now mesh.corner.now (partner_of s) s)
+
+@@ tilts/specs/Lib.antt | behind_of
+abbrev pub behind_of : (outside : (a u : List Float) → List Float) (mesh : Triangles) (u : List (List Float)) → ℕ → List Float
+behind_of outside mesh u t = behind_ieee outside (area_of mesh) u (length mesh.corner.now) (partner_of mesh t) (entry mesh.face.now t) (t / 3)
+
+@@ tilts/specs/Lib.antt | one_side
+abbrev pub one_side : (outside : (a u : List Float) → List Float) (mesh : Triangles) (u : List (List Float)) (s k : ℕ) → Float
+one_side outside mesh u s k =
+    let a = 3 * (s / 3) in
+    lean_ieee (reaches mesh a, reaches mesh (a + 1), reaches mesh (a + 2)) (arms mesh a, arms mesh (a + 1), arms mesh (a + 2))
+      (at (row u (s / 3)) k) (at (behind_of outside mesh u a) k) (at (behind_of outside mesh u (a + 1)) k)
+      (at (behind_of outside mesh u (a + 2)) k) (s % 3)
+
+@@ tilts/specs/Lib.antt | tilt_ieee
+abbrev pub tilt_ieee : (C : ℕ) (outside : (a u : List Float) → List Float) (mesh : Triangles) (u : List (List Float)) → ℕ → List Float
+tilt_ieee C outside mesh u s = tab C (one_side outside mesh u s)
+
+@@ tilts/specs/Lib.antt | right_ieee
+abbrev pub right_ieee : (C : ℕ) (outside : (a u : List Float) → List Float) (mesh : Triangles) (u : List (List Float)) → ℕ → List Float
+right_ieee C outside mesh u f =
+    cond (ltb (entry mesh.other.now f) (length mesh.corner.now)) (tilt_ieee C outside mesh u (entry mesh.other.now f))
+      (outside (area_of mesh f) (row u (entry mesh.owner.now f / 3)))
+
+@@ tilts/specs/Exact.antt | unit
+abbrev pub unit : ℝ
+unit = rat (1 // (2 ^ 20))
+
+@@ tilts/specs/Exact.antt | Low
+abbrev Low : ℕ → Type 0
+Low a = a ≤ℕ 2 ^ 40
+
+@@ tilts/specs/Exact.antt | apart_real
+pub apart_real : (a b : ℕ) → Low a → Low b → real (apart_ieee a b) * unit ≡ place b - place a
+
+@@ tilts/specs/Exact.antt | arm_real
+pub arm_real : (a b p : ℕ) → Low a → Low b → Low p
+    → real (Ieee.sub binary64 (apart_ieee p a) (apart_ieee b p)) * unit ≡ (place a - place p) - (place p - place b)
+
+@@ tilts/specs/Exact.antt | beside
+  abbrev beside : ℕ → ℕ
+  beside s = partner face owner other s
+
+@@ tilts/specs/Exact.antt | arm_exact
+  pub arm_exact : (s : ℕ) → s <ℕ m
+      → (real (arm_ieee x corner s) * unit * third * half ≡ middle x y corner s 0 - centre x y corner s 0)
+        × (real (arm_ieee y corner s) * unit * third * half ≡ middle x y corner s 1 - centre x y corner s 1)
+
+@@ tilts/specs/Exact.antt | reach_exact
+  pub reach_exact : (s : ℕ) → s <ℕ m → beside s <ℕ m
+      → (real (reach_ieee x corner (beside s) s) * unit * third ≡ centre x y corner (beside s) 0 - centre x y corner s 0)
+        × (real (reach_ieee y corner (beside s) s) * unit * third ≡ centre x y corner (beside s) 1 - centre x y corner s 1)
+
+@@ tilts/specs/Exact.antt | plane_is
+pub plane_is : (gx gy l x0 y0 x1 y1 x2 y2 v0 v1 v2 r0x r0y r1x r1y r2x r2y det i cx cy : ℝ)
+    → det ≡ (r1x - r0x) * (r2y - r0y) - (r1y - r0y) * (r2x - r0x) → det * i ≡ 𝟙
+    → gx ≡ ((v1 - v0) * (r2y - r0y) - (v2 - v0) * (r1y - r0y)) * i → gy ≡ ((v2 - v0) * (r1x - r0x) - (v1 - v0) * (r2x - r0x)) * i
+    → (r0x * l ≡ x0 - cx) × (r0y * l ≡ y0 - cy) → (r1x * l ≡ x1 - cx) × (r1y * l ≡ y1 - cy) → (r2x * l ≡ x2 - cx) × (r2y * l ≡ y2 - cy)
+    → (k : ℝ) → k * l ≡ 𝟙 → PlaneOf (gx * k) (gy * k) x0 y0 v0 x1 y1 v1 x2 y2 v2
+
+@@ tilts/specs/Exact.antt | rise_is
+pub rise_is : (gx gy k l ex ey wx wy : ℝ) → k * l ≡ 𝟙 → ex * l * half ≡ wx → ey * l * half ≡ wy → (gx * ex + gy * ey) * half ≡ gx * k * wx + gy * k * wy
+
+@@ tilts/specs/Exact.antt | FitIs
+abbrev pub FitIs : (d down up m : ℝ) → Type 1
+FitIs d down up m = ((up < d) × (m * d ≡ up)) ⊎ ((d < down) × (m * d ≡ down)) ⊎ ((d ≤ up) × (down ≤ d) × (m ≡ 𝟙))
+
+@@ tilts/specs/Exact.antt | fit_is
+pub fit_is : (lo u hi d m : ℝ) → (lo ≤ u) × (u ≤ hi) → FitIs d (lo - u) (hi - u) m → Fits lo u hi d m
+
+@@ tilts/src/lib.rt | pub struct Tilted<E>
+pub struct Tilted<E> {
+    pub edge: E,
+}
+
+@@ tilts/src/lib.rt | pub fn larger
+pub fn larger(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 14) a × specs.Size (2 ^ 14) b × specs.NotBelow a }
+    ensures { specs.Size (2 ^ 14) result × specs.NotBelow result × (result ≡ specs.larger_ieee a b) }
+{
+    if a < b { b } else { a }
+}
+
+@@ tilts/src/lib.rt | pub fn smaller
+pub fn smaller(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 14) a × specs.Size (2 ^ 14) b }
+    ensures { specs.Size (2 ^ 14) result × (specs.NotAbove a → specs.NotAbove result) × (result ≡ specs.smaller_ieee a b) }
+{
+    if b < a { b } else { a }
+}
+
+@@ tilts/src/lib.rt | pub fn plane
+pub fn plane(r: ((f64, f64), (f64, f64), (f64, f64)), a: f64, b: f64) -> (f64, f64)
+    requires { specs.Far r × specs.Size (2 ^ 12) a × specs.Size (2 ^ 12) b }
+    ensures {
+        specs.Size (2 ^ 62) result.0 × specs.Size (2 ^ 62) result.1 × (result.0 ≡ specs.slope_x r a b) × (result.1 ≡ specs.slope_y r a b)
+    }
+{
+    let px = r.1.0 - r.0.0;
+    let py = r.1.1 - r.0.1;
+    let qx = r.2.0 - r.0.0;
+    let qy = r.2.1 - r.0.1;
+    let det = px * qy - py * qx;
+    if 1.0 <= det { ((a * qy - b * py) / det, (b * px - a * qx) / det) } else { (0.0, 0.0) }
+}
+
+@@ tilts/src/lib.rt | pub fn rise
+pub fn rise(g: (f64, f64), e: (f64, f64)) -> f64
+    requires { specs.Size (2 ^ 62) g.0 × specs.Size (2 ^ 62) g.1 × specs.Size (2 ^ 44) e.0 × specs.Size (2 ^ 44) e.1 }
+    ensures { specs.Size (2 ^ 112) result × (result ≡ specs.rise_ieee g e) }
+{
+    (g.0 * e.0 + g.1 * e.1) * 0.5
+}
+
+@@ tilts/src/lib.rt | pub fn fit
+pub fn fit(d: f64, down: f64, up: f64) -> f64
+    requires {
+        specs.Size (2 ^ 112) d × specs.Size (2 ^ 14) down × specs.NotAbove down × specs.Size (2 ^ 14) up × specs.NotBelow up
+    }
+    ensures { specs.Size (2 ^ 14) result × (result ≡ specs.fit_ieee d down up) }
+{
+    if up < d {
+        up / d
+    } else if d < down {
+        down / d
+    } else {
+        1.0
+    }
+}
+
+@@ tilts/src/lib.rt | pub fn lean
+pub fn lean(
+    r: ((f64, f64), (f64, f64), (f64, f64)), e: ((f64, f64), (f64, f64), (f64, f64)), v: f64, v0: f64, v1: f64, v2: f64, j: usize,
+) -> f64
+    requires { specs.Far r × specs.Far e × specs.Size 1024 v × specs.Size 1024 v0 × specs.Size 1024 v1 × specs.Size 1024 v2 }
+    ensures { result ≡ specs.lean_ieee r e v v0 v1 v2 j }
+{
+    let g = plane(r, v1 - v0, v2 - v0);
+    let up = larger(larger(larger(0.0, v0 - v), v1 - v), v2 - v);
+    let down = smaller(smaller(smaller(0.0, v0 - v), v1 - v), v2 - v);
+    let d0 = rise(g, e.0);
+    let d1 = rise(g, e.1);
+    let d2 = rise(g, e.2);
+    let factor = smaller(smaller(fit(d0, down, up), fit(d1, down, up)), fit(d2, down, up));
+    let d = if j == 0 { d0 } else if j == 1 { d1 } else { d2 };
+    v + factor * d
+}
+
+@@ tilts/src/lib.rt | pub fn partner
+pub fn partner(mesh: &Triangles<'_>, s: usize) -> usize
+    requires { specs.Good mesh.now × (s < length mesh.now.corner.now) }
+    ensures { result ≡ specs.partner mesh.now.face.now mesh.now.owner.now mesh.now.other.now s }
+{
+    let f = mesh.face[s];
+    if mesh.owner[f] == s { mesh.other[f] } else { mesh.owner[f] }
+}
+
+@@ tilts/src/lib.rt | pub fn tip
+pub fn tip(mesh: &Triangles<'_>, s: usize) -> (usize, usize)
+    requires { specs.Good mesh.now × (s < length mesh.now.corner.now) }
+    ensures {
+        (result.0 ≤ 2 ^ 40) × (result.1 ≤ 2 ^ 40) × (result.0 ≡ specs.tip_of mesh.now.x.now mesh.now.corner.now s)
+          × (result.1 ≡ specs.tip_of mesh.now.y.now mesh.now.corner.now s)
+    }
+{
+    mesh.point(after(after(s)))
+}
+
+@@ tilts/src/lib.rt | pub fn arm
+pub fn arm(mesh: &Triangles<'_>, s: usize) -> (f64, f64)
+    requires { specs.Good mesh.now × (s < length mesh.now.corner.now) }
+    ensures {
+        specs.Size (2 ^ 44) result.0 × specs.Size (2 ^ 44) result.1 × (result.0 ≡ specs.arm_ieee mesh.now.x.now mesh.now.corner.now s)
+          × (result.1 ≡ specs.arm_ieee mesh.now.y.now mesh.now.corner.now s)
+    }
+{
+    let a = mesh.point(s);
+    let b = mesh.point(after(s));
+    let p = tip(mesh, s);
+    (apart(p.0, a.0) - apart(b.0, p.0), apart(p.1, a.1) - apart(b.1, p.1))
+}
+
+@@ tilts/src/lib.rt | pub fn reach
+pub fn reach(mesh: &Triangles<'_>, s: usize) -> (f64, f64)
+    requires { specs.Good mesh.now × (s < length mesh.now.corner.now) }
+    ensures {
+        specs.Size (2 ^ 44) result.0 × specs.Size (2 ^ 44) result.1
+          × (result.0 ≡ specs.reach_ieee mesh.now.x.now mesh.now.corner.now (specs.partner mesh.now.face.now mesh.now.owner.now mesh.now.other.now s) s)
+          × (result.1 ≡ specs.reach_ieee mesh.now.y.now mesh.now.corner.now (specs.partner mesh.now.face.now mesh.now.owner.now mesh.now.other.now s) s)
+    }
+{
+    let t = partner(mesh, s);
+    if t < mesh.corner.len() {
+        let p = tip(mesh, s);
+        let q = tip(mesh, t);
+        (apart(p.0, q.0), apart(p.1, q.1))
+    } else {
+        arm(mesh, s)
+    }
+}
+
+@@ tilts/src/lib.rt | pub fn behind
+pub fn behind<const C: usize, E: SmallEdge<C, 2>>(edge: &E, mesh: &Triangles<'_>, u: &[[f64; C]], s: usize) -> [f64; C]
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now) × (s < length mesh.now.corner.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures {
+        specs.EachSize 1024 C result
+          × (result
+              ≡ specs.behind_ieee (E-Boundary.outside_ieee edge.now) (specs.area_of mesh.now) u.now (length mesh.now.corner.now)
+                  (specs.partner mesh.now.face.now mesh.now.owner.now mesh.now.other.now s) (specs.entry mesh.now.face.now s) (s / 3))
+    }
+{
+    let t = partner(mesh, s);
+    if t < mesh.corner.len() { u[t / 3] } else { edge.outside(&mesh.area(mesh.face[s]), &u[s / 3]) }
+}
+
+@@ tilts/src/lib.rt | pub fn tilt
+pub fn tilt<const C: usize, E: SmallEdge<C, 2>>(edge: &E, mesh: &Triangles<'_>, u: &[[f64; C]], s: usize) -> [f64; C]
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now) × (s < length mesh.now.corner.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures { result ≡ specs.tilt_ieee C (E-Boundary.outside_ieee edge.now) mesh.now u.now s }
+{
+    let c = s / 3;
+    let a = 3 * c;
+    let r = (reach(mesh, a), reach(mesh, a + 1), reach(mesh, a + 2));
+    let e = (arm(mesh, a), arm(mesh, a + 1), arm(mesh, a + 2));
+    let v0 = behind::<C, E>(edge, mesh, u, a);
+    let v1 = behind::<C, E>(edge, mesh, u, a + 1);
+    let v2 = behind::<C, E>(edge, mesh, u, a + 2);
+    let v = u[c];
+    let mut out = [0.0; C];
+    for k in 0..C {
+        out[k] = lean(r, e, v[k], v0[k], v1[k], v2[k], s % 3);
+    }
+    out
+}
+
+@@ tilts/src/lib.rt | impl<'a, const C: usize
+impl<'a, const C: usize, E: SmallEdge<C, 2>> Traces<C, 2, Triangles<'a>> for Tilted<E> {
+    ghost left_ieee = {
+        λ it mesh u f. specs.tilt_ieee C (E-Boundary.outside_ieee it.edge) mesh u (specs.entry mesh.owner.now f)
+    };
+    ghost right_ieee = {
+        λ it mesh u f. specs.right_ieee C (E-Boundary.outside_ieee it.edge) mesh u f
+    };
+
+    #[total]
+    fn pair(&self, mesh: &Triangles<'a>, u: &[[f64; C]], f: usize) -> Pair<C> {
+        let s = mesh.owner[f];
+        let t = mesh.other[f];
+        let left = tilt::<C, E>(&self.edge, mesh, u, s);
+        let right = if t < mesh.corner.len() { tilt::<C, E>(&self.edge, mesh, u, t) } else { self.edge.outside(&mesh.area(f), &u[s / 3]) };
+        Pair { left, right }
+    }
+}
+
+@@ squares/src/lib.rt | pub struct Lists
+pub struct Lists {
+    pub x: Vec<usize>,
+    pub y: Vec<usize>,
+    pub corner: Vec<usize>,
+    pub face: Vec<usize>,
+    pub owner: Vec<usize>,
+    pub other: Vec<usize>,
+}
+
+@@ squares/src/lib.rt | impl Lists
+impl Lists {
+    #[total]
+    pub fn mesh(&self) -> Triangles<'_> {
+        Triangles { x: &self.x, y: &self.y, corner: &self.corner, face: &self.face, owner: &self.owner, other: &self.other }
+    }
+}
+
+@@ squares/src/lib.rt | fn join
+fn join(face: &mut [usize], owner: &mut [usize], other: &mut [usize], f: usize, s: usize, t: usize) {
+    if f < owner.len() && f < other.len() {
+        owner[f] = s;
+        other[f] = t;
+    }
+    if s < face.len() {
+        face[s] = f;
+    }
+    if t < face.len() {
+        face[t] = f;
+    }
+}
+
+@@ squares/src/lib.rt | pub fn cut
+pub fn cut(nx: usize, ny: usize) -> Lists {
+    if nx < 1 || ny < 1 || nx > 128 || ny > 128 {
+        return Lists { x: vec![0; 0], y: vec![0; 0], corner: vec![0; 0], face: vec![0; 0], owner: vec![0; 0], other: vec![0; 0] };
+    }
+    let row = nx + 1;
+    let n = nx.wrapping_mul(ny);
+    let m = n.wrapping_mul(6);
+    let mut x = vec![0; row.wrapping_mul(ny + 1)];
+    let mut y = vec![0; row.wrapping_mul(ny + 1)];
+    for p in 0..x.len() {
+        if p < x.len() && p < y.len() {
+            x[p] = (p % row).wrapping_mul(65536);
+            y[p] = (p / row).wrapping_mul(65536);
+        }
+    }
+    let mut corner = vec![0; m];
+    let mut face = vec![0; m];
+    let count = n.wrapping_mul(3).wrapping_add(nx).wrapping_add(ny);
+    let mut owner = vec![0; count];
+    let mut other = vec![m; count];
+    let mut next = 0usize;
+    for q in 0..n {
+        let i = q % nx;
+        let j = q / nx;
+        let p = j.wrapping_mul(row).wrapping_add(i);
+        let s = q.wrapping_mul(6);
+        let up = p.wrapping_add(row);
+        let points = [p, p.wrapping_add(1), up.wrapping_add(1), p, up.wrapping_add(1), up];
+        for k in 0..6 {
+            let at = s.wrapping_add(k);
+            if at < corner.len() {
+                corner[at] = points[k];
+            }
+        }
+        join(&mut face, &mut owner, &mut other, next, s.wrapping_add(2), s.wrapping_add(3));
+        let right = if i + 1 < nx { s.wrapping_add(11) } else { m };
+        join(&mut face, &mut owner, &mut other, next.wrapping_add(1), s.wrapping_add(1), right);
+        let above = if j + 1 < ny { s.wrapping_add(nx.wrapping_mul(6)) } else { m };
+        join(&mut face, &mut owner, &mut other, next.wrapping_add(2), s.wrapping_add(4), above);
+        next = next.wrapping_add(3);
+        if i == 0 {
+            join(&mut face, &mut owner, &mut other, next, s.wrapping_add(5), m);
+            next = next.wrapping_add(1);
+        }
+        if j == 0 {
+            join(&mut face, &mut owner, &mut other, next, s, m);
+            next = next.wrapping_add(1);
+        }
+    }
+    Lists { x, y, corner, face, owner, other }
+}
+
+@@ squares/src/lib.rt | pub fn centre
+pub fn centre(nx: usize, c: usize) -> (usize, usize) {
+    if nx < 1 {
+        return (0, 0);
+    }
+    let q = c / 2;
+    let i = (q % nx).wrapping_mul(3);
+    let j = (q / nx).wrapping_mul(3);
+    if c % 2 == 0 { (i.wrapping_add(2), j.wrapping_add(1)) } else { (i.wrapping_add(1), j.wrapping_add(2)) }
+}
+
+@@ programs/triangles_second/src/main.rt | fn whole
+fn whole(n: usize) -> f64 {
+    if n < 1000 { n as i64 as f64 } else { 0.0 }
+}
+
+@@ programs/triangles_second/src/main.rt | fn value
+fn value(x: usize, y: usize) -> f64 {
+    whole(500usize.wrapping_add(x.wrapping_mul(2)).wrapping_sub(y.wrapping_mul(2)))
+}
+
+@@ programs/triangles_second/src/main.rt | fn deep
+fn deep(mesh: &Triangles<'_>, s: usize) -> bool {
+    let a = (s / 3).wrapping_mul(3);
+    for j in 0..3 {
+        let t = a.wrapping_add(j);
+        if t >= mesh.face.len() {
+            return false;
+        }
+        let f = mesh.face[t];
+        if f >= mesh.other.len() || mesh.other[f] >= mesh.corner.len() {
+            return false;
+        }
+    }
+    true
+}
+
+@@ programs/triangles_second/src/main.rt | fn back
+fn back<F: FluxCode<1, 2, 1, f64>>(flux: &F, mesh: Triangles<'_>, u: &[[f64; 1]], count: usize) -> bool {
+    if !mesh.check() || u.len() != mesh.cells() || !all_ok::<1, 2, 1, f64, F>(flux, u) {
+        return false;
+    }
+    let mut seen = 0usize;
+    for f in 0..mesh.faces() {
+        if f < mesh.owner.len() && f < mesh.other.len() && deep(&mesh, mesh.owner[f]) && deep(&mesh, mesh.other[f]) {
+            let p = Tilted { edge: Outflow {} }.pair(&mesh, u, f);
+            let ((ax, ay), (bx, by)) = mesh.ends(f);
+            let x = (ax.wrapping_add(bx) / 65536).wrapping_mul(3);
+            let y = (ay.wrapping_add(by) / 65536).wrapping_mul(3);
+            let v = whole(500usize.wrapping_add(x).wrapping_sub(y));
+            if p.left[0] != v || p.right[0] != v {
+                return false;
+            }
+            seen = seen.wrapping_add(1);
+        }
+    }
+    seen == count
+}
+
+@@ programs/triangles_second/src/main.rt | fn linear
+fn linear(nx: usize, ny: usize, count: usize) -> bool {
+    let lists = cut(nx, ny);
+    let mut u = vec![[0.0; 1]; lists.corner.len() / 3];
+    for c in 0..u.len() {
+        let (x, y) = centre(nx, c);
+        if c < u.len() {
+            u[c] = [value(x, y)];
+        }
+    }
+    back::<Rusanov<Burgers2>>(&Rusanov { model: Burgers2 { low: 0.0, high: 1000.0 } }, lists.mesh(), &u, count)
+}
+
+@@ programs/triangles_second/src/main.rt | fn runs
+fn runs<const C: usize, const W: usize, V: Wide<W>, F: FluxCode<C, 2, W, V> + Copy>(flux: F, mesh: Triangles<'_>, u: &mut [[f64; C]], end: f64) -> bool {
+    if !mesh.check() {
+        return false;
+    }
+    let scheme = Scheme { flux, traces: Tilted { edge: Outflow {} }, mesh };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end };
+    let done = go::<C, 2, W, V, F, Tilted<Outflow>, Triangles<'_>, SspRk2, Cfl<CellRates>>(&March { scheme, method: SspRk2 {}, clock }, 0.0, u, 400);
+    done.ok
+}
+
+@@ programs/triangles_second/src/main.rt | fn burgers
+fn burgers<const W: usize, V: Choose<W>>(nx: usize, ny: usize, fan: bool) -> bool {
+    let lists = cut(nx, ny);
+    let mut u = vec![[-0.5; 1]; lists.corner.len() / 3];
+    for c in 0..u.len() {
+        let (x, y) = centre(nx, c);
+        if c < u.len() && x.wrapping_add(y) < 18 {
+            u[c] = [1.0];
+        }
+    }
+    let model = Burgers2 { low: -0.75, high: 1.25 };
+    if fan {
+        runs::<1, W, V, Hll<Burgers2>>(Hll { model }, lists.mesh(), &mut u, 0.25)
+    } else {
+        runs::<1, W, V, Rusanov<Burgers2>>(Rusanov { model }, lists.mesh(), &mut u, 0.25)
+    }
+}
+
+@@ programs/triangles_second/src/main.rt | fn uneven
+fn uneven<const W: usize, V: Roots<W> + Choose<W>>(fan: bool) -> bool {
+    let mesh = Triangles {
+        x: &uneven_x(),
+        y: &uneven_y(),
+        corner: &uneven_corner(),
+        face: &uneven_face(),
+        owner: &uneven_owner(),
+        other: &uneven_other(),
+    };
+    let model = GasPlane { gamma: 1.4 };
+    if fan {
+        runs::<4, W, V, Hll<GasPlane>>(Hll { model }, mesh, &mut uneven_first(), 0.125)
+    } else {
+        runs::<4, W, V, Rusanov<GasPlane>>(Rusanov { model }, mesh, &mut uneven_first(), 0.125)
+    }
+}
+
+@@ programs/triangles_second/src/main.rt | fn main
+fn main() -> u8 {
+    if !linear(5, 4, 23) {
+        return 1;
+    }
+    if !linear(16, 16, 616) {
+        return 2;
+    }
+    if !burgers::<1, f64>(9, 7, false) {
+        return 3;
+    }
+    if !burgers::<4, Simd<f64, 4>>(9, 7, false) {
+        return 4;
+    }
+    if !burgers::<1, f64>(16, 5, true) {
+        return 5;
+    }
+    if !burgers::<4, Simd<f64, 4>>(16, 5, true) {
+        return 6;
+    }
+    if !uneven::<1, f64>(false) {
+        return 7;
+    }
+    if !uneven::<4, Simd<f64, 4>>(false) {
+        return 8;
+    }
+    if !uneven::<1, f64>(true) {
+        return 9;
+    }
+    if !uneven::<4, Simd<f64, 4>>(true) {
+        return 10;
+    }
+    0
+}
+
+@@bin programs/triangles_second:blocks_triangles_second
+
+@@neg tilts:blocks_tilts.bad_partner | tilts/bad_partner/lib.rt | tilts/src/lib.rt | if mesh.owner[f] == s { | if mesh.owner[f] != s { | tilts/proofs/Places.antt | partner-returns
+@@neg tilts:blocks_tilts.bad_arms | tilts/bad_arms/lib.rt | tilts/src/lib.rt | arm(mesh, a + 1), arm(mesh, a + 2) | arm(mesh, a + 1), arm(mesh, a + 1) | tilts/proofs/States.antt | tilt-loop-k-preserved
+@@neg tilts:blocks_tilts.bad_side | tilts/bad_side/lib.rt | tilts/src/lib.rt | v2[k], s % 3) | v2[k], c % 3) | tilts/proofs/States.antt | tilt-loop-k-preserved

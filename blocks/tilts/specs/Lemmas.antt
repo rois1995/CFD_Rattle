@@ -1,0 +1,143 @@
+-- The sizes of all f64 results of one component. `Sized x n`: x is finite and between -n and n.
+from Prim.Native.Nat use ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.Bounds use T_of_true
+from RattleFloats.Proofs.Compare use le_iff, lt_iff
+from RattleFloats.Proofs.FloatOps use div_val
+from RattleFloats.Proofs.Real use rat_reflects
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin, multiple, ◌&◌, ◌✕◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use IsFinite, val
+use RattleIeee.Arithmetic as Ieee
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use inv, nat
+from reals.Rational.RatFacts use inv-pos, mul-inv_of_pos
+from reals.Rational.RatLaws use mul-inv, stable
+from std.Bool use true
+from std.Path use ap, subst, ◌≡◌
+from Rattle.blocks1d_core.specs.Blocks use Size, half_f
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use
+    Bound, Sized, Within, add_sized, half_sized, in_range, mul_sized, product_within, rounded, size_of, sized_of, sub_sized, wider
+from Rattle.blocks_gas.specs.Lemmas.Pressure use inverse_high, one_sized
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abbrev one_f : Float
+one_f = Bits.of_bits binary64 4607182418800017408
+
+pub gap_sized : (x y : Float) → Size 1024 x → Size 1024 y → Sized (Ieee.sub binary64 x y) (nat (2 ^ 12))
+gap_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of 1024 x x_in) (sized_of 1024 y y_in))
+
+pub way_sized : (x y : Float) → Size (2 ^ 44) x → Size (2 ^ 44) y → Sized (Ieee.sub binary64 x y) (nat (2 ^ 46))
+way_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of (2 ^ 44) x x_in) (sized_of (2 ^ 44) y y_in))
+
+-- The cross product
+pub cross_sized : (x y : Float) → Sized x (nat (2 ^ 46)) → Sized y (nat (2 ^ 46)) → Sized (Ieee.mul binary64 x y) (nat (2 ^ 93))
+cross_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) x_in y_in)
+
+pub det_sized : (x y : Float) → Sized x (nat (2 ^ 93)) → Sized y (nat (2 ^ 93)) → Sized (Ieee.sub binary64 x y) (nat (2 ^ 95))
+det_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) x_in y_in)
+
+pub part_sized : (x y : Float) → Size (2 ^ 12) x → Sized y (nat (2 ^ 46)) → Sized (Ieee.mul binary64 x y) (nat (2 ^ 59))
+part_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (sized_of (2 ^ 12) x x_in) y_in)
+
+pub top_sized : (x y : Float) → Sized x (nat (2 ^ 59)) → Sized y (nat (2 ^ 59)) → Sized (Ieee.sub binary64 x y) (nat (2 ^ 61))
+top_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) x_in y_in)
+
+-- A quotient by a number that is not below 1
+pub slope_sized : (x y : Float) → Sized x (nat (2 ^ 61)) → IsFinite y → Compare.le one_f y ≡ true → Sized (Ieee.div binary64 x y) (nat (2 ^ 62))
+unfolding val
+slope_sized x y (x_fin, x1, x2) y_fin le_is =
+    let one_le = (le_iff one_f y one_sized.0 y_fin).0 (T_of_true _ le_is) in
+    let y1 : Q.◌≤◌ (nat 1) (val y) = lin one_le (reify atom) unfold follows in tt in
+    let y_pos : Q.◌<◌ Q.𝟘 (val y) = lin y1 (reify atom) unfold follows in tt in
+    let i_low = inv-pos (val y) y_pos in
+    let i_high = inverse_high (val y) (nat 1) y_pos (lin y1 (reify atom) unfold follows in tt) in
+    let bound : Bound (Q.◌*◌ (nat (2 ^ 61)) (nat 1)) = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    let quot = product_within (val x) (inv (val y)) (nat (2 ^ 61)) (nat 1) (x1, x2) (lin (i_low & i_high) (reify atom) unfold follows in tt, i_high) in
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (rounded _ _ _ bound quot (div_val binary64 x y x_fin y_fin (λ z. lin (z & y_pos) (reify atom) unfold follows in tt) (in_range _ _ bound quot)))
+
+pub term_sized : (g e : Float) → Size (2 ^ 62) g → Size (2 ^ 44) e → Sized (Ieee.mul binary64 g e) (nat (2 ^ 107))
+term_sized g e g_in e_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized g e _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of (2 ^ 62) g g_in) (sized_of (2 ^ 44) e e_in))
+
+pub terms_sized : (x y : Float) → Sized x (nat (2 ^ 107)) → Sized y (nat (2 ^ 107)) → Sized (Ieee.add binary64 x y) (nat (2 ^ 109))
+terms_sized x y x_in y_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (add_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) x_in y_in)
+
+pub rise_sized : (x : Float) → Sized x (nat (2 ^ 109)) → Sized (Ieee.mul binary64 x half_f) (nat (2 ^ 112))
+rise_sized x x_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized x half_f _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) x_in half_sized)
+
+-- A quotient of two numbers with the same sign, the smaller one by the larger one
+share_sized : (x y : Float) → IsFinite x → IsFinite y → (val y ≡ Q.𝟘 → ⊥) → Within (Q.◌*◌ (val x) (inv (val y))) (nat 1)
+    → Sized (Ieee.div binary64 x y) (nat (2 ^ 14))
+share_sized x y x_fin y_fin y_ne quot =
+    let bound : Bound (nat 1) = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (rounded _ _ _ bound quot (div_val binary64 x y x_fin y_fin y_ne (in_range _ _ bound quot)))
+
+pub up_sized : (up d : Float) → IsFinite up → IsFinite d → Real.◌≤◌ Real.𝟘 (real up) → Compare.lt up d ≡ true
+    → Sized (Ieee.div binary64 up d) (nat (2 ^ 14))
+up_sized up d up_fin d_fin low less =
+    let u0 : Q.◌≤◌ (nat 0) (val up) = rat_reflects (nat 0) (val up) (RS.lin low (reify RS.atom) unfold RS.follows in tt) in
+    let more = (lt_iff up d up_fin d_fin).0 (T_of_true _ less) in
+    let d_pos : Q.◌<◌ Q.𝟘 (val d) = lin (u0 & more) (reify atom) unfold follows in tt in
+    let i0 : Q.◌≤◌ Q.𝟘 (inv (val d)) = lin (inv-pos (val d) d_pos) (reify atom) unfold follows in tt in
+    let one = mul-inv_of_pos (val d) d_pos in
+    share_sized up d up_fin d_fin (λ z. lin (z & d_pos) (reify atom) unfold follows in tt)
+      (lin (u0 ✕ i0) (reify atom) unfold follows in tt, lin (more ✕ i0 & one) (reify atom) unfold follows in tt)
+
+pub down_sized : (down d : Float) → IsFinite down → IsFinite d → Real.◌≤◌ (real down) Real.𝟘 → Compare.lt d down ≡ true
+    → Sized (Ieee.div binary64 down d) (nat (2 ^ 14))
+down_sized down d down_fin d_fin high less =
+    let u0 : Q.◌≤◌ (val down) (nat 0) = rat_reflects (val down) (nat 0) (RS.lin high (reify RS.atom) unfold RS.follows in tt) in
+    let more = (lt_iff d down d_fin down_fin).0 (T_of_true _ less) in
+    let d_neg : Q.◌<◌ (val d) Q.𝟘 = lin (u0 & more) (reify atom) unfold follows in tt in
+    let y_ne : val d ≡ Q.𝟘 → ⊥ = λ z. lin (z & d_neg) (reify atom) unfold follows in tt in
+    let one = mul-inv (val d) y_ne in
+    let i0 : Q.◌≤◌ (inv (val d)) Q.𝟘 = stable _ _ λ above. lin (one & above ✕ d_neg) (reify atom) unfold follows in tt in
+    share_sized down d down_fin d_fin y_ne
+      (lin (u0 ✕ i0) (reify atom) unfold follows in tt, lin (more ✕ i0 & one) (reify atom) unfold follows in tt)
+
+pub one_small : Sized one_f (nat (2 ^ 14))
+one_small = wider _ _ _ (lin tt (reify atom) unfold follows in tt) one_sized
+
+pub zero_small : (n : Q.ℚ) → Q.◌≤◌ (nat 0) n → Sized (Bits.of_bits binary64 0) n
+unfolding val
+zero_small n n0 = (tt, lin n0 (reify atom) unfold follows in tt, lin n0 (reify atom) unfold follows in tt)
+
+pub change_sized : (m d : Float) → Size (2 ^ 14) m → Size (2 ^ 112) d → Sized (Ieee.mul binary64 m d) (nat (2 ^ 127))
+change_sized m d m_in d_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized m d _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (sized_of (2 ^ 14) m m_in) (sized_of (2 ^ 112) d d_in))
+
+pub state_sized : (v x : Float) → Size 1024 v → Sized x (nat (2 ^ 127)) → Sized (Ieee.add binary64 v x) (nat (2 ^ 129))
+state_sized v x v_in x_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (add_sized v x _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (sized_of 1024 v v_in) x_in)
