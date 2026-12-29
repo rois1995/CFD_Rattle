@@ -1,0 +1,45 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (57 files)
+CONTRACTS_AND_SPECS_OK=PASS (32 blocks)
+NEGATIVE_DIFF_OK=PASS (6 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/teams_plane:blocks_teams_plane (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/teams_plane:blocks_teams_plane (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/teams_plane:blocks_teams_plane (2 packages loaded, 227 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/teams_plane:blocks_teams_plane up-to-date:
+  bazel-bin/blocks/programs/teams_plane/blocks_teams_plane
+INFO: Elapsed time: 1.025s, Critical Path: 0.11s
+INFO: 1 process: 219 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/teams_plane:blocks_teams_plane]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=1179836
+NEGATIVE_TEST[crew:blocks_crew.bad_one]=PASS (rc=1, proof split-returns, crew/proofs/Lib.antt:17-37)
+error: record `Rattle.blocks_crew.crate.needs.split-known-10` has no field `after-if-one`
+  --> blocks/crew/proofs/Lib.antt:30:21
+found 1 error
+NEGATIVE_TEST[teams:blocks_teams.bad_cell]=PASS (rc=1, proof cells_part-loop-k-preserved, teams/proofs/Cells.antt:27-45)
+error: as printed, the two types differ only where one has `known.c.result` (expected), right after `… ) (leaves_of (generics.G-Mesh.shape known.args.mesh.now) known.args.g.now`
+  --> blocks/teams/proofs/Cells.antt:42:13
+found 1 error
+NEGATIVE_TEST[teams:blocks_teams.bad_lane]=PASS (rc=1, proof faces_part-loop-k-2-preserved, teams/proofs/Faces.antt:95-148)
+error: computed as far as they go, the two types differ only where one has `known.loop-k-2.k` (expected) and the other has `0` (found)
+   --> blocks/teams/proofs/Faces.antt:136:97
+found 1 error
+NEGATIVE_TEST[teams:blocks_teams.bad_tests]=PASS (rc=1, proof impl-Work-for-Tests-a-C-D-W-V-F-part-returns, teams/proofs/Works.antt:61-75)
+error: as printed, the two types differ only where one has `drop known.args.from (take (known.args.from + known.len.result) known.args.self.now.u.now)` (expected), right after `known.index.result.now ≡`
+  --> blocks/teams/proofs/Works.antt:69:56
+found 1 error
+NEGATIVE_TEST[teams_same:blocks_teams_same.bad_order]=PASS (rc=1, proof step_twice-returns, teams_same/proofs/Lib.antt:15-28)
+error: record `Rattle.blocks_teams_same.crate.needs.step_twice-known-8` has no field `if-not-step-2` (did you mean `if-not-step`?) (an operator that touches a label is read as a part of it)
+  --> blocks/teams_same/proofs/Lib.antt:18:52
+found 1 error
+NEGATIVE_TEST[programs/teams_plane:blocks_teams_plane.bad_check]=PASS (rc=1, proof ready-returns, programs/teams_plane/proofs/Lib.antt:39-47)
+error: `omega`: the goal does not follow from what it read. All of that holds, and the goal fails, at `length known.args.g2.now` = 1, `address_space known.target` = 18446744073709551616, `2 ^ usize_bits` = 18446744073709551616, `known.len-5.result` = 1, and 0 for every other atom. It read 81 hypothe
+  --> blocks/programs/teams_plane/proofs/Lib.antt:45:7
+found 1 error
+S1_DISK: free_4tb_start=54844715008 free_4tb_end=54844690432 free_ssd_start=53454049280 free_ssd_end=53453737984
+S1_STATUS[D1-1]=PASS
