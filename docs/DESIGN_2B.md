@@ -43,3 +43,40 @@ Only a program and its tables. The gas, the flux, the boundary, the time method 
 | `cases/fixed-scalar-triangles.json` (advection), `cases/hll-burgers-indexed-triangles.json` | not here | left out: both have a `prescribed` boundary, with one number for each face. There is no such boundary block here |
 
 **Lines that changed in the interfaces and in the solver for this milestone: 0.**
+
+## 3. What `B2-3` Adds: Positivity, Conservation and Rounding on Triangles
+
+**What came for nothing.** `safe_step` of `R1-4` speaks about every mesh with the laws `NearMesh`. `B2-1` proved these laws for triangles. So for the gas with Rusanov on triangles, the theorem needs no new proof: `gas_step` calls `all_ok` and `safe_step`, and its contract writes down what they give for this scheme. The new proofs are about the program only: its loop, and the values of `gamma`.
+
+**Two different questions, two runs.** The owner asked to keep them apart.
+
+| Question | Run | Answer |
+|---|---|---|
+| Are the numbers those of `CFD_Lean`? | `B2-2`: `fixed-euler-triangles`, one step with the time step of the case | yes, bit by bit |
+| Is each new cell in `K` by a theorem? | `B2-3`: the same mesh and the same first cells, a quarter of the time step, 8 steps; and `euler2d-triangles`, 16 steps | yes, if the tests of `safe_step` pass; in these runs they pass |
+
+The runs of `B2-3` also end with the bits of `fv2d`. So for them both answers hold for the same numbers.
+
+**Why the time step of the case is too large.** The test of `safe_step` asks that `dt` times the sum of the speeds of the sides of a cell is at most `0.9999999` times its measure. For Rusanov the exact theorem allows `2` times the measure (the rate is one half of the speed). The test keeps the other half as room for the rounding.
+
+| Case | `dt` times the sum of the speeds, over the measure, in the largest cell | Test |
+|---|---|---|
+| `fixed-euler-triangles`, its time step | about `2.21` | refused; the exact theorem does not cover it either |
+| half of this time step | about `1.11` at the start | refused; the exact theorem covers it |
+| a quarter of this time step | about `0.55` to `0.57` | passes |
+| `euler2d-triangles` | from about `0.39` to `0.66` | passes |
+
+These numbers are computed by hand (a script outside the repository). The program tests only that the runs in the lines 3 and 4 pass, and that the run in line 1 does not.
+
+**Conservation.** Two statements, both from Phase 1R:
+
+1. In exact numbers: the total of each component changes only by what leaves through the boundary faces (`balance` of `ExactScheme`, `R1-3`). It holds for `Parts` with the mesh `Triangles`, because `Triangles` is a `Mesh<2>`. The program asks for this trait with two time methods, forward Euler and SSP-RK3.
+2. In `f64` (`TotalsNear`, `R1-4`): after one step the total differs from the old total minus `dt` times the `f64` fluxes of the boundary faces by at most `(size + ratio) 2^-44` for each unit of area. Interior faces do not appear: what leaves one cell enters the other.
+
+| | `size` | `gas_ratio` | Bound of the total for each unit of area |
+|---|---|---|---|
+| density | `16` | `17 + 16 = 33` | `49 * 2^-44` |
+| each momentum | `64` | `720 + 64 = 784` | `848 * 2^-44` |
+| energy | `1024` | `17409 + 1024 = 18433` | `19457 * 2^-44` |
+
+**Lines that changed in the interfaces and in the solver for this milestone: 0.**
