@@ -1,0 +1,33 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (65 files)
+CONTRACTS_AND_SPECS_OK=PASS (72 blocks)
+NEGATIVE_DIFF_OK=PASS (3 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/triangles_second:blocks_triangles_second (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/triangles_second:blocks_triangles_second (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/triangles_second:blocks_triangles_second (2 packages loaded, 233 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/triangles_second:blocks_triangles_second up-to-date:
+  bazel-bin/blocks/programs/triangles_second/blocks_triangles_second
+INFO: Elapsed time: 0.686s, Critical Path: 0.08s
+INFO: 1 process: 237 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/triangles_second:blocks_triangles_second]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=1253572
+NEGATIVE_TEST[tilts:blocks_tilts.bad_partner]=PASS (rc=1, proof partner-returns, tilts/proofs/Places.antt:46-65)
+error: expected type `known.element-mesh-owner.value ≡ ?16 this_target known w`, but this has type `Unequal Natural known.element-mesh-owner.value known.args.s`
+  --> blocks/tilts/proofs/Places.antt:60:111
+found 1 error
+NEGATIVE_TEST[tilts:blocks_tilts.bad_arms]=PASS (rc=1, proof tilt-loop-k-preserved, tilts/proofs/States.antt:92-123)
+error: expected type `◌≡◌ {A = Two} (arm_ieee known.args.mesh.now.x.now known.args.mesh.now.corner.now (known.a.result + 1), arm_ieee known.args.mesh.now.y.now known.args.mesh.now.corner.now (known.a.result + 1)) (?4 this_target generics known)`
+   --> blocks/tilts/proofs/States.antt:114:118
+found 1 error
+NEGATIVE_TEST[tilts:blocks_tilts.bad_side]=PASS (rc=1, proof tilt-loop-k-preserved, tilts/proofs/States.antt:92-123)
+error: as printed, the two types first differ where one has `known.c.result` (expected), right after `… known.element-v0.value known.element-v1.value known.element-v2.value (`
+   --> blocks/tilts/proofs/States.antt:112:13
+found 1 error
+S1_DISK: free_4tb_start=47706079232 free_4tb_end=47706079232 free_ssd_start=54964920320 free_ssd_end=54964645888
+S1_STATUS[C2-2]=PASS
