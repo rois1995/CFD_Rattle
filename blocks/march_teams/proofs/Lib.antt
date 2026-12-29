@@ -1,0 +1,131 @@
+-- Phase 1D: proofs for blocks/march_teams. They follow blocks/march.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+pub mod Calm
+pub from Calm use *
+from Prim.Native.Nat use suc, zero, ◌^◌, ◌+◌, ◌%◌, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌
+from native.List use elements, length, lengths
+from RattleLanguage.Target use address_space
+from std.Bool use false, true, true≢false
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read, read_row, upto
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use in_box
+from Rattle.blocks_march_teams.crate.needs {𝓁} use
+    go-run-requires-goal, reaches-returns-goal,
+    run-loop-i-init-goal, run-loop-i-preserved-goal, run-whole_step-p-requires-goal, stages-loop-m-init-goal,
+    stages-loop-m-preserved-goal, stages-step-requires-goal, whole_step-returns-goal
+from Rattle.blocks1d_scheme.specs.Blocks use mix_ieee
+from Rattle.blocks_march.specs use AllGood, Cells, at, EachSize, InK, Rules, Runs, Size, Stages, StepIs, StepOf, cells_of, exact, faces_of, row, rules_of, ℕ
+from Rattle.blocks_march.specs.Lemmas use cells_ext, in_k, list_ext
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub stages-loop-m-init : stages-loop-m-init-goal
+unfolding Stages
+stages-loop-m-init generics known = (omega tt, refl)
+
+pub stages-step-requires : stages-step-requires-goal
+stages-step-requires generics known =
+    let (valid, cells, w_long, g_long, s_long, e_long, dt_in, _) = known.requires in
+    let all = known.tests.ensures.value known.if-not-tests.is in
+    ( valid, omega (cells, w_long, known.loop-m.w-keeps_length), omega (g_long, known.loop-m.g-keeps_length),
+      omega (s_long, known.loop-m.s-keeps_length), omega (e_long, w_long, known.loop-m.e-keeps_length, known.loop-m.w-keeps_length), dt_in,
+      λ i i_in. generics.F-Flux.small known.args.it.now.scheme.flux _ (all i i_in) )
+
+pub stages-loop-m-preserved : stages-loop-m-preserved-goal
+unfolding Stages
+stages-loop-m-preserved generics known =
+    let it = known.args.it.now in
+    let m = known.loop-m.m in
+    let (valid, cells, w_long, g_long, s_long, e_long, dt_in, _) = known.requires in
+    let r = rules_of generics.C (generics.G-Mesh.shape it.scheme.mesh) (generics.F-Flux.good it.scheme.flux) (generics.F-Flux.safe it.scheme.flux) (generics.F-Flux.face_ieee it.scheme.flux) (generics.F-Flux.speed_ieee it.scheme.flux)
+        (generics.G-Mesh.area_ieee it.scheme.mesh) (generics.T-Traces.left_ieee it.scheme.traces it.scheme.mesh) (generics.T-Traces.right_ieee it.scheme.traces it.scheme.mesh) (generics.G-Mesh.new_ieee it.scheme.mesh)
+        (generics.M-Method.more it.method) (generics.M-Method.old_ieee it.method) (generics.M-Method.new_ieee it.method)
+        (generics.K-Clock.before_end it.clock) (generics.K-Clock.dt_ieee it.clock it.scheme.mesh) (generics.K-Clock.time_ieee it.clock it.scheme.mesh) in
+    let next_m : (m + 1) % (address_space known.target) ≡ suc m =
+          count_up m known.stages.result (address_space known.target) known.loop-m-test.is known.stages.range in
+    let all = known.tests.ensures.value known.if-not-tests.is in
+    let long : (generics.G-Mesh.shape it.scheme.mesh).cells ≡ length known.loop-m.w = omega (cells, w_long, known.loop-m.w-keeps_length) in
+    let safe : InK r known.loop-m.w = in_k (generics.F-Flux.good it.scheme.flux) (generics.F-Flux.safe it.scheme.flux) (generics.F-Flux.good_safe it.scheme.flux) _ _ _ long all in
+    let (faces, cells_is) = known.step.ensures.value known.if-not-step.is in
+    ( omega (next_m, known.loop-m-test.is, known.stages.ensures.value),
+      subst (λ z. Stages r known.args.dt z known.args.u.now known.args.w.old known.borrow-mix.new) (sym next_m)
+        ( known.loop-m.w, known.borrow-step.new, known.loop-m.invariant.1, safe, (known.borrow-step-2.new, known.borrow-step-3.new, faces, cells_is),
+          λ i i_in j j_in.
+            known.mix.ensures.value i (omega (i_in, cells)) j j_in
+            ∙ ap₂ (λ x y. mix_ieee x y (at (row known.args.u.now i) j) (at (row known.borrow-step.new i) j))
+                known.weights-a.ensures.value.0 known.weights-a.ensures.value.1 ) )
+
+pub whole_step-returns : whole_step-returns-goal
+whole_step-returns generics known _ =
+    let it = known.args.it.now in
+    let u = known.args.u.now in
+    let r = rules_of generics.C (generics.G-Mesh.shape it.scheme.mesh) (generics.F-Flux.good it.scheme.flux) (generics.F-Flux.safe it.scheme.flux) (generics.F-Flux.face_ieee it.scheme.flux) (generics.F-Flux.speed_ieee it.scheme.flux)
+        (generics.G-Mesh.area_ieee it.scheme.mesh) (generics.T-Traces.left_ieee it.scheme.traces it.scheme.mesh) (generics.T-Traces.right_ieee it.scheme.traces it.scheme.mesh) (generics.G-Mesh.new_ieee it.scheme.mesh)
+        (generics.M-Method.more it.method) (generics.M-Method.old_ieee it.method) (generics.M-Method.new_ieee it.method)
+        (generics.K-Clock.before_end it.clock) (generics.K-Clock.dt_ieee it.clock it.scheme.mesh) (generics.K-Clock.time_ieee it.clock it.scheme.mesh) in
+    let (valid, cells, w_long, _, _, _, _, _) = known.requires in
+    let faces = known.fluxes.ensures.value known.if-not-fluxes.is in
+    let (time_in, _, dt_is, time_is) = known.plan-p.ensures.value known.if-not-ok.is in
+    let moved = known.advance.ensures.value known.if-not-advance.is in
+    let after = known.stages.ensures.value known.if-not-stages.is in
+    let s = known.borrow-fluxes.new in
+    let t = known.args.t in
+    let w0 = known.borrow-advance.new in
+    let w1 = known.borrow-stages-2.new in
+    let long : (generics.G-Mesh.shape it.scheme.mesh).cells ≡ length w1 =
+          omega (cells, w_long, known.borrow-advance.length, known.borrow-stages-2.length) in
+    let safe : InK r w1 =
+          in_k (generics.F-Flux.good it.scheme.flux) (generics.F-Flux.safe it.scheme.flux) (generics.F-Flux.good_safe it.scheme.flux) _ _ w1 long
+            (known.tests.ensures.value known.if-not-tests.is) in
+    ( time_in,
+      subst (StepOf r t u known.plan-p.result.t) (sym known.end-w)
+        ( known.borrow-fluxes-2.new, s, w0, faces,
+          subst (λ z. StepIs generics.C r.shape (r.new_cell z) u known.borrow-fluxes-2.new w0) dt_is moved, time_is,
+          subst (λ z. Stages r z r.more u w0 w1) dt_is after ),
+      subst (InK r) (sym known.end-w) safe )
+
+pub run-loop-i-init : run-loop-i-init-goal
+unfolding Runs
+run-loop-i-init generics known =
+    let (valid, cells, w_long, g_long, s_long, e_long, t_in) = known.requires in
+    let it = known.args.it.now in
+    ( t_in, (refl, refl), in_k (generics.F-Flux.good it.scheme.flux) (generics.F-Flux.safe it.scheme.flux) (generics.F-Flux.good_safe it.scheme.flux) _ _ known.args.u.old (sym cells) (known.tests.ensures.value known.if-not-tests.is) )
+
+pub run-whole_step-p-requires : run-whole_step-p-requires-goal
+run-whole_step-p-requires generics known =
+    let (valid, cells, w_long, g_long, s_long, e_long, t_in) = known.requires in
+    let (time_in, _, safe) = known.loop-i.invariant in
+    ( valid, omega (cells, known.loop-i.u-keeps_length), omega (w_long, known.loop-i.w-keeps_length, known.loop-i.u-keeps_length),
+      omega (g_long, known.loop-i.g-keeps_length), omega (s_long, known.loop-i.s-keeps_length),
+      omega (e_long, known.loop-i.e-keeps_length, known.loop-i.u-keeps_length), time_in,
+      λ i i_in. generics.F-Flux.small known.args.it.now.scheme.flux _ (safe i (omega (i_in, cells, known.loop-i.u-keeps_length))).0 )
+
+pub run-loop-i-preserved : run-loop-i-preserved-goal
+unfolding Runs
+run-loop-i-preserved generics known =
+    let it = known.args.it.now in
+    let r = rules_of generics.C (generics.G-Mesh.shape it.scheme.mesh) (generics.F-Flux.good it.scheme.flux) (generics.F-Flux.safe it.scheme.flux) (generics.F-Flux.face_ieee it.scheme.flux) (generics.F-Flux.speed_ieee it.scheme.flux)
+        (generics.G-Mesh.area_ieee it.scheme.mesh) (generics.T-Traces.left_ieee it.scheme.traces it.scheme.mesh) (generics.T-Traces.right_ieee it.scheme.traces it.scheme.mesh) (generics.G-Mesh.new_ieee it.scheme.mesh)
+        (generics.M-Method.more it.method) (generics.M-Method.old_ieee it.method) (generics.M-Method.new_ieee it.method)
+        (generics.K-Clock.before_end it.clock) (generics.K-Clock.dt_ieee it.clock it.scheme.mesh) (generics.K-Clock.time_ieee it.clock it.scheme.mesh) in
+    let i = known.loop-i.i in
+    let next_i : (i + 1) % (2 ^ 32) ≡ suc i = count_up i known.args.most (2 ^ 32) known.loop-i-test.is known.ranges.most in
+    let (_, path, safe) = known.loop-i.invariant in
+    let (time_in, stepped, new_safe) = known.whole_step-p.ensures.value known.if-not-ok.is in
+    let copied = known.copy_from_slice.ensures.value in
+    ( time_in,
+      subst (λ z. Runs r z known.args.t0 known.args.u.old known.whole_step-p.result.t known.borrow-copy_from_slice.new) (sym next_i)
+        ( known.loop-i.t, known.loop-i.u, path, safe, sym known.running.ensures.value ∙ known.if-not-running.is,
+          subst (StepOf r known.loop-i.t known.loop-i.u known.whole_step-p.result.t) (sym copied) stepped ),
+      subst (InK r) (sym copied) new_safe )
+
+pub go-run-requires : go-run-requires-goal
+go-run-requires generics known =
+    let valid = known.check.ensures.value known.if-not-check.is in
+    let n_is = known.cells-n.ensures.value in
+    let faces_is = known.faces-faces.ensures.value.0 in
+    ( valid, omega (known, n_is), grind (known, default_tactic), grind (known, faces_is, default_tactic), grind (known, faces_is, default_tactic),
+      grind (known, default_tactic), in_box known.args.t0 known.if-not-t0.is known.if-not-t0-le.is )
+
+pub reaches-returns : reaches-returns-goal
+reaches-returns generics known same = grind (default_tactic)

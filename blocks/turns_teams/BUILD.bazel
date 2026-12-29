@@ -1,0 +1,120 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library")
+
+rattle_library(
+    name = "blocks_turns_teams",
+    deps = [
+        "//blocks/boundaries:blocks_boundaries",
+        "//blocks/clocks:blocks_clocks",
+        "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/march:blocks_march",
+        "//blocks/march_teams:blocks_march_teams",
+        "//blocks/meshes/grid:blocks_grid",
+        "//blocks/methods:blocks_methods",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/lanes_muscl_turns:blocks1d_lanes_muscl_turns",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "grid_64_t1",
+    fallback = False,
+    o3 = True,
+    proofs = ["proofs/Lib.antt"],
+    root = "grid_64_t1/main.rt",
+    specs = [],
+    srcs = ["grid_64_t1/main.rt"],
+    deps = [
+        ":blocks_turns_teams",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "grid_64_t2",
+    fallback = False,
+    o3 = True,
+    proofs = ["proofs/Lib.antt"],
+    root = "grid_64_t2/main.rt",
+    specs = [],
+    srcs = ["grid_64_t2/main.rt"],
+    deps = [
+        ":blocks_turns_teams",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "grid_256_t1",
+    fallback = False,
+    o3 = True,
+    proofs = ["proofs/Lib.antt"],
+    root = "grid_256_t1/main.rt",
+    specs = [],
+    srcs = ["grid_256_t1/main.rt"],
+    deps = [
+        ":blocks_turns_teams",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "grid_256_t2",
+    fallback = False,
+    o3 = True,
+    proofs = ["proofs/Lib.antt"],
+    root = "grid_256_t2/main.rt",
+    specs = [],
+    srcs = ["grid_256_t2/main.rt"],
+    deps = [
+        ":blocks_turns_teams",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "grid_512_t1",
+    fallback = False,
+    o3 = True,
+    proofs = ["proofs/Lib.antt"],
+    root = "grid_512_t1/main.rt",
+    specs = [],
+    srcs = ["grid_512_t1/main.rt"],
+    deps = [
+        ":blocks_turns_teams",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "grid_512_t2",
+    fallback = False,
+    o3 = True,
+    proofs = ["proofs/Lib.antt"],
+    root = "grid_512_t2/main.rt",
+    specs = [],
+    srcs = ["grid_512_t2/main.rt"],
+    deps = [
+        ":blocks_turns_teams",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_binary(
+    name = "same_bits",
+    fallback = False,
+    o3 = True,
+    proofs = ["proofs/Lib.antt"],
+    root = "same_bits/main.rt",
+    specs = [],
+    srcs = ["same_bits/main.rt"],
+    deps = [
+        ":blocks_turns_teams",
+        "//blocks/turns2:blocks_turns2",
+        "@rattle//library/std",
+    ],
+)

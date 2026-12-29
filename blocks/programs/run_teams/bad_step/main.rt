@@ -1,0 +1,143 @@
+//! Whole program of phase 1D: runs of phases 2A and 2B again, each one with 1, 2 and 4 threads and 4 lanes. The same tables, bit by bit:
+//! two runs of the gas on a grid of 16 x 16 cells, three runs on triangles. The contract is on the exit code.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+
+use blocks_boundaries::{Constant, Outflow};
+use blocks_cases2_gas::{gas_first, gas_last};
+use blocks_cases2_second::density_last;
+use blocks_cases2_triangles::{
+    pair_first, pair_last, quarter_last, uneven_corner, uneven_face, uneven_first, uneven_last, uneven_other, uneven_owner, uneven_x, uneven_y,
+};
+use blocks_clocks::{Cfl, Fixed};
+use blocks_gas2::GasPlane;
+use blocks_grid::{ByFace, Grid};
+use blocks_interfaces::Mesh;
+use blocks_march::March;
+use blocks_march_teams::reaches;
+use blocks_methods::{ForwardEuler, SspRk2, SspRk3};
+use blocks_paired::Paired;
+use blocks_rates::CellRates;
+use blocks_reconstructions::{Minmod, Sloped};
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+use blocks_triangles::Triangles;
+
+/// The run with first order and SSP-RK3 from the cells u. `true` only if it takes 31 steps to t = 0.12 and ends at the table `end`.
+pub fn first_ok(u: &mut [[f64; 4]; 256], end: &[[f64; 4]; 256], depth: u32) -> bool
+    ensures { result ≡ true → specs.FirstRun u.old end.now }
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let scheme = Scheme {
+        flux: Rusanov { model: GasPlane { gamma: 1.4 } },
+        traces: Constant { edge: Outflow {} },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.2, end: 0.12 };
+    reaches::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Constant<Outflow>, Grid<ByFace>, SspRk3, Cfl<CellRates>>(
+        &March { scheme, method: SspRk3 {}, clock }, u, 31, 0.12, end, depth,
+    )
+}
+
+/// The same with slopes and SSP-RK2: 32 steps.
+pub fn second_ok(u: &mut [[f64; 4]; 256], end: &[[f64; 4]; 256], depth: u32) -> bool
+    ensures { result ≡ true → specs.SecondRun u.old end.now }
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let scheme = Scheme {
+        flux: Rusanov { model: GasPlane { gamma: 1.4 } },
+        traces: Paired { inner: Sloped { slope: Minmod {}, edge: Outflow {} } },
+        mesh: Grid { nx: 16, ny: 16, ring_x: true, ring_y: true, hx: 0.0625, hy: 0.0625, order: ByFace {} },
+    };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.2, end: 0.12 };
+    reaches::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Paired<Sloped<Minmod, Outflow>>, Grid<ByFace>, SspRk2, Cfl<CellRates>>(
+        &March { scheme, method: SspRk2 {}, clock }, u, 32, 0.12, end, depth,
+    )
+}
+
+/// `true` only if the validator accepts the mesh, and `steps` steps lead from the cells u to the cells `end`, bit by bit, at time `stop`.
+pub fn run_ok(mesh: Triangles<'_>, gamma: f64, dt: f64, stop: f64, steps: u32, u: &mut [[f64; 4]], end: &[[f64; 4]], depth: u32) -> bool
+    ensures {
+        result ≡ true
+          → specs.GasRun mesh.x.now mesh.y.now mesh.corner.now mesh.face.now mesh.owner.now mesh.other.now gamma dt stop steps u.old end.now
+    }
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    if !mesh.check() {
+        return false;
+    }
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma } }, traces: Constant { edge: Outflow {} }, mesh };
+    reaches::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Constant<Outflow>, Triangles<'_>, ForwardEuler, Fixed>(
+        &March { scheme, method: ForwardEuler {}, clock: Fixed { dt, end: stop } }, u, steps, stop, end, depth,
+    )
+}
+
+/// The two triangles of fixed-euler-triangles, with all lengths times 1/2.
+pub fn pair_ok(dt: f64, stop: f64, steps: u32, u: &mut [[f64; 4]], end: &[[f64; 4]], depth: u32) -> bool
+    ensures { result ≡ true → specs.PairRun dt stop steps u.old end.now }
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let mesh = Triangles {
+        x: &[0, 1048576, 1048576, 0],
+        y: &[0, 0, 524288, 1048576],
+        corner: &[2, 0, 1, 0, 2, 3],
+        face: &[0, 1, 2, 0, 3, 4],
+        owner: &[0, 1, 2, 4, 5],
+        other: &[3, 6, 6, 6, 6],
+    };
+    run_ok(mesh, 2.0, dt, stop, steps, u, end, depth)
+}
+
+/// The square of 32 uneven triangles.
+pub fn uneven_ok(depth: u32) -> bool
+    ensures { result ≡ true → specs.UnevenRun }
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let mesh = Triangles {
+        x: &uneven_x(),
+        y: &uneven_y(),
+        corner: &uneven_corner(),
+        face: &uneven_face(),
+        owner: &uneven_owner(),
+        other: &uneven_other(),
+    };
+    run_ok(mesh, 1.4, 0.0078125, 0.125, 15, &mut uneven_first(), &uneven_last(), depth)
+}
+
+/// All five runs with 2^depth threads.
+pub fn all_ok(depth: u32) -> bool
+    ensures { result ≡ true → specs.AllRuns }
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    first_ok(&mut gas_first(), &gas_last(), depth)
+        && second_ok(&mut gas_first(), &density_last(), depth)
+        && pair_ok(0.0625, 0.0625, 1, &mut pair_first(), &pair_last(), depth)
+        && pair_ok(0.015625, 0.125, 8, &mut pair_first(), &quarter_last(), depth)
+        && uneven_ok(depth)
+}
+
+/// 0: the five runs are those of the specs, and every state is in K. 1, 2, 3: the runs with 1, 2 or 4 threads are not.
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.AllRuns }
+{
+    if !all_ok(0) {
+        return 1;
+    }
+    if !all_ok(1) {
+        return 2;
+    }
+    if !all_ok(2) {
+        return 3;
+    }
+    0
+}

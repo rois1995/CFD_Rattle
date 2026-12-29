@@ -1,0 +1,25 @@
+//! 32 steps on 64 x 64 cells: the time loop of `blocks_march` on one core, and the one on 1, 2 and 4 threads. Code 0 if all runs are ok and end
+//! with the same number made from their bits (`bits_of`); 1, 2, 3: the first number of threads that does not; 4: the run on one core is not ok.
+#![targets("x86_64-linux")]
+#![total]
+use std::simd::Simd;
+
+use blocks_turns2::turns as one_core;
+use blocks_turns_teams::turns;
+
+fn main() -> u8 {
+    let bits = one_core::<4, Simd<f64, 4>>(64, 1);
+    if bits == 0 {
+        return 4;
+    }
+    if turns(64, 1, 0) != bits {
+        return 1;
+    }
+    if turns(64, 1, 1) != bits {
+        return 2;
+    }
+    if turns(64, 1, 2) != bits {
+        return 3;
+    }
+    0
+}

@@ -1,0 +1,8 @@
+//! 16 turn(s) on 64 x 64 cells, with 4 lanes and 1 thread. Code 0 if all runs are ok and equal.
+#![targets("x86_64-linux")]
+#![total]
+use blocks_turns_teams::turns;
+
+fn main() -> u8 {
+    if turns(64, 16, 0) == 0 { 1 } else { 0 }
+}

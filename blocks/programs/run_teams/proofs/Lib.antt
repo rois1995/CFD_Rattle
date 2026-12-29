@@ -1,0 +1,17 @@
+-- Phase 1D: proofs for blocks/programs/run_teams. The contract of `reaches` with the blocks of this program is the text of the specs.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Rattle.blocks_run_teams.crate.needs {𝓁} use first_ok-returns-goal, run_ok-returns-goal, second_ok-returns-goal, uneven_ok-returns-goal
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub first_ok-returns : first_ok-returns-goal
+first_ok-returns known = known.reaches.ensures.value
+
+pub second_ok-returns : second_ok-returns-goal
+second_ok-returns known = known.reaches.ensures.value
+
+pub run_ok-returns : run_ok-returns-goal
+run_ok-returns known passed = (known.check.ensures.value known.if-not-check.is, known.reaches.ensures.value passed)
+
+pub uneven_ok-returns : uneven_ok-returns-goal
+uneven_ok-returns known = grind_qf

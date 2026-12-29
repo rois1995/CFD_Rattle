@@ -1,0 +1,85 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_march_teams",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/march:blocks_march",
+        "//blocks/solver:blocks_solver",
+        "//blocks/teams:blocks_teams",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/unlimited:blocks1d_unlimited",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_march_teams.bad_mix",
+    proofs = [
+        "proofs/Calm.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_mix/lib.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_mix/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/march:blocks_march",
+        "//blocks/solver:blocks_solver",
+        "//blocks/teams:blocks_teams",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/unlimited:blocks1d_unlimited",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_march_teams.bad_steps",
+    proofs = [
+        "proofs/Calm.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_steps/lib.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_steps/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/march:blocks_march",
+        "//blocks/solver:blocks_solver",
+        "//blocks/teams:blocks_teams",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/unlimited:blocks1d_unlimited",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_march_teams.bad_last",
+    proofs = [
+        "proofs/Calm.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_last/lib.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_last/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/march:blocks_march",
+        "//blocks/solver:blocks_solver",
+        "//blocks/teams:blocks_teams",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "//blocks1d/unlimited:blocks1d_unlimited",
+        "@rattle//library/std",
+    ],
+)

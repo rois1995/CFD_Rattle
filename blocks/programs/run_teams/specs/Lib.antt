@@ -1,0 +1,8 @@
+-- What exit code 0 means. The number of threads is not in it: the runs are those of phases 2A and 2B.
+pub mod Grid
+pub mod Triangles
+pub from Grid use FirstRun, SecondRun, density_last, gas_first, gas_last
+pub from Triangles use FullStep, GasRun, PairRun, QuarterStep, UnevenRun
+
+abbrev pub AllRuns : Type 0
+AllRuns = FirstRun gas_first gas_last × SecondRun gas_first density_last × FullStep × QuarterStep × UnevenRun

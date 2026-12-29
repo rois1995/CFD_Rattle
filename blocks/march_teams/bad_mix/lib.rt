@@ -1,0 +1,236 @@
+//! Phase 1D: the time loop of `blocks_march` with the loops of `blocks_teams`: 2^depth threads in each loop over faces or cells.
+//! The promises are those of `blocks_march`; a run ends if there is room for the locks (`2 + depth < lock_limit`). The mean values of the stages and the size of the step stay on one thread.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_lanes::Wide;
+use blocks1d_scheme::mix;
+use blocks1d_unlimited::same_f64;
+use blocks_interfaces::{Clock, FluxCode, Mesh, Method, Plan, Traces};
+use blocks_march::{End, March, same_rows};
+use blocks_teams::{advance, fluxes, step, tests};
+
+/// The stages after the first Euler step. `w` is the result of the first step, then of each stage.
+pub fn stages<const C: usize, const D: usize, const W: usize, V: Wide<W> + Sync, F: FluxCode<C, D, W, V> + Sync, T: Traces<C, D, G> + Sync, G: Mesh<D> + Sync, M: Method, K: Clock<D, G>>(
+    it: &March<F, T, G, M, K>, dt: f64, u: &[[f64; C]], w: &mut [[f64; C]], g: &mut [[f64; C]], s: &mut [f64], e: &mut [[f64; C]], depth: u32,
+) -> bool
+    requires {
+        G-Mesh.valid it.now.scheme.mesh × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.scheme.mesh)) × (length w.old ≡ length u.now)
+          × (length g.old ≡ specs.faces_of (G-Mesh.shape it.now.scheme.mesh))
+          × (length s.old ≡ specs.faces_of (G-Mesh.shape it.now.scheme.mesh)) × (length e.old ≡ length u.now) × specs.Size 1024 dt × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures {
+        result ≡ true
+          → specs.Stages
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              dt (M-Method.more it.now.method) u.now w.old w.new
+    }
+    spec {
+        λ run. total_if (λ call _ _ _ _ _ _ _ depth. (2 + depth < call.lock_limit) × bounds-end call × ((c : _) → bounds-end c)) (λ _ _ _ _ _ _ _ _ _. panics_only_if ((c : _) × bounds-panic c))
+            requires run ensures
+    }
+{
+    for m in 0..it.method.stages() {
+        if !tests::<C, D, W, V, F>(&it.scheme.flux, w, depth) {
+            return false;
+        }
+        if !step::<C, D, W, V, F, G, T>(&it.scheme, dt, w, g, s, e, depth) {
+            return false;
+        }
+        let (a, b) = it.method.weights(m);
+        mix::<C>(b, a, u, e, w);
+    }
+    true
+}
+
+/// One whole step, from the cells u at time t to the cells w. The rule gives its size.
+pub fn whole_step<const C: usize, const D: usize, const W: usize, V: Wide<W> + Sync, F: FluxCode<C, D, W, V> + Sync, T: Traces<C, D, G> + Sync, G: Mesh<D> + Sync, M: Method, K: Clock<D, G>>(
+    it: &March<F, T, G, M, K>, t: f64, u: &[[f64; C]], w: &mut [[f64; C]], g: &mut [[f64; C]], s: &mut [f64], e: &mut [[f64; C]], depth: u32,
+) -> Plan
+    requires {
+        G-Mesh.valid it.now.scheme.mesh × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.scheme.mesh)) × (length w.old ≡ length u.now)
+          × (length g.old ≡ specs.faces_of (G-Mesh.shape it.now.scheme.mesh))
+          × (length s.old ≡ specs.faces_of (G-Mesh.shape it.now.scheme.mesh)) × (length e.old ≡ length u.now) × specs.Size 1024 t × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures {
+        result.ok ≡ true
+          → specs.Size 1024 result.t
+            × specs.StepOf
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              t u.now result.t w.new
+            × specs.InK
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              w.new
+    }
+    spec {
+        λ run. total_if (λ call _ _ _ _ _ _ _ depth. (2 + depth < call.lock_limit) × bounds-end call × ((c : _) → bounds-end c)) (λ _ _ _ _ _ _ _ _ _. panics_only_if ((c : _) × bounds-panic c))
+            requires run ensures
+    }
+{
+    let bad = Plan { ok: false, dt: 0.0, t };
+    if !fluxes::<C, D, W, V, F, G, T>(&it.scheme, u, g, s, depth) {
+        return bad;
+    }
+    let p = it.clock.plan(&it.scheme.mesh, s, t);
+    if !p.ok {
+        return bad;
+    }
+    if !advance::<C, D, G>(&it.scheme.mesh, p.dt, u, g, w, depth) {
+        return bad;
+    }
+    if !stages::<C, D, W, V, F, T, G, M, K>(it, p.dt, u, w, g, s, e, depth) {
+        return bad;
+    }
+    if !tests::<C, D, W, V, F>(&it.scheme.flux, w, depth) {
+        return bad;
+    }
+    p
+}
+
+/// Steps from the cells u at time t0 until the rule says that the run ends, at most `most` steps.
+pub fn run<const C: usize, const D: usize, const W: usize, V: Wide<W> + Sync, F: FluxCode<C, D, W, V> + Sync, T: Traces<C, D, G> + Sync, G: Mesh<D> + Sync, M: Method, K: Clock<D, G>>(
+    it: &March<F, T, G, M, K>, t0: f64, u: &mut [[f64; C]], w: &mut [[f64; C]], g: &mut [[f64; C]], s: &mut [f64], e: &mut [[f64; C]],
+    most: u32, depth: u32,
+) -> End
+    requires {
+        G-Mesh.valid it.now.scheme.mesh × (length u.old ≡ specs.cells_of (G-Mesh.shape it.now.scheme.mesh)) × (length w.old ≡ length u.old)
+          × (length g.old ≡ specs.faces_of (G-Mesh.shape it.now.scheme.mesh))
+          × (length s.old ≡ specs.faces_of (G-Mesh.shape it.now.scheme.mesh)) × (length e.old ≡ length u.old) × specs.Size 1024 t0
+    }
+    ensures {
+        result.ok ≡ true
+          → specs.Runs
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              result.steps t0 u.old result.t u.new
+            × specs.InK
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              u.new
+            × (K-Clock.before_end it.now.clock result.t ≡ false)
+    }
+    spec {
+        λ run. total_if (λ call _ _ _ _ _ _ _ _ depth. (2 + depth < call.lock_limit) × bounds-end call × ((c : _) → bounds-end c)) (λ _ _ _ _ _ _ _ _ _ _. panics_only_if ((c : _) × bounds-panic c))
+            requires run ensures
+    }
+{
+    let mut t = t0;
+    if !tests::<C, D, W, V, F>(&it.scheme.flux, u, depth) {
+        return End { ok: false, steps: 0, t };
+    }
+    for i in 0..most {
+        if !it.clock.running(t) {
+            return End { ok: true, steps: i, t };
+        }
+        let p = whole_step::<C, D, W, V, F, T, G, M, K>(it, t, u, w, g, s, e, depth);
+        if !p.ok {
+            return End { ok: false, steps: i, t };
+        }
+        u.copy_from_slice(w);
+        t = p.t;
+    }
+    End { ok: !it.clock.running(t), steps: most, t }
+}
+
+/// The same, with a check of the mesh and with its own arrays.
+pub fn go<const C: usize, const D: usize, const W: usize, V: Wide<W> + Sync, F: FluxCode<C, D, W, V> + Sync, T: Traces<C, D, G> + Sync, G: Mesh<D> + Sync, M: Method, K: Clock<D, G>>(
+    it: &March<F, T, G, M, K>, t0: f64, u: &mut [[f64; C]], most: u32, depth: u32,
+) -> End
+    ensures {
+        result.ok ≡ true
+          → specs.Runs
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              result.steps t0 u.old result.t u.new
+            × specs.InK
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              u.new
+            × (K-Clock.before_end it.now.clock result.t ≡ false)
+    }
+    spec {
+        λ run. total_if (λ call _ _ _ _ depth. (2 + depth < call.lock_limit) × bounds-end call × ((c : _) → bounds-end c)) (λ _ _ _ _ _ _. panics_only_if ((c : _) × bounds-panic c))
+            requires run ensures
+    }
+{
+    let bad = End { ok: false, steps: 0, t: t0 };
+    if !it.scheme.mesh.check() {
+        return bad;
+    }
+    if !(-1024.0 <= t0) {
+        return bad;
+    }
+    if !(t0 <= 1024.0) {
+        return bad;
+    }
+    let n = it.scheme.mesh.cells();
+    let faces = it.scheme.mesh.faces();
+    if u.len() != n {
+        return bad;
+    }
+    if n > 1048576 {
+        return bad;
+    }
+    if faces > 4194304 {
+        return bad;
+    }
+    run::<C, D, W, V, F, T, G, M, K>(
+        it, t0, u, &mut vec![[0.0; C]; n], &mut vec![[0.0; C]; faces], &mut vec![0.0; faces], &mut vec![[0.0; C]; n], most, depth,
+    )
+}
+
+/// `true` only if the run from u at t = 0 takes `steps` steps and ends at the time `time` with the cells `end`, bit by bit.
+pub fn reaches<const C: usize, const D: usize, const W: usize, V: Wide<W> + Sync, F: FluxCode<C, D, W, V> + Sync, T: Traces<C, D, G> + Sync, G: Mesh<D> + Sync, M: Method, K: Clock<D, G>>(
+    it: &March<F, T, G, M, K>, u: &mut [[f64; C]], steps: u32, time: f64, end: &[[f64; C]], depth: u32,
+) -> bool
+    ensures {
+        result ≡ true
+          → specs.Runs
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              steps specs.zero_f u.old time end.now
+            × specs.InK
+              (specs.rules_of C (G-Mesh.shape it.now.scheme.mesh) (F-Flux.good it.now.scheme.flux) (F-Flux.safe it.now.scheme.flux) (F-Flux.face_ieee it.now.scheme.flux) (F-Flux.speed_ieee it.now.scheme.flux)
+                (G-Mesh.area_ieee it.now.scheme.mesh) (T-Traces.left_ieee it.now.scheme.traces it.now.scheme.mesh) (T-Traces.right_ieee it.now.scheme.traces it.now.scheme.mesh) (G-Mesh.new_ieee it.now.scheme.mesh)
+                (M-Method.more it.now.method) (M-Method.old_ieee it.now.method) (M-Method.new_ieee it.now.method)
+                (K-Clock.before_end it.now.clock) (K-Clock.dt_ieee it.now.clock it.now.scheme.mesh) (K-Clock.time_ieee it.now.clock it.now.scheme.mesh))
+              end.now
+            × (K-Clock.before_end it.now.clock time ≡ false)
+    }
+    spec {
+        λ run. total_if (λ call _ _ _ _ _ depth. (2 + depth < call.lock_limit) × bounds-end call × ((c : _) → bounds-end c)) (λ _ _ _ _ _ _ _. panics_only_if ((c : _) × bounds-panic c))
+            requires run ensures
+    }
+{
+    let done = go::<C, D, W, V, F, T, G, M, K>(it, 0.0, u, steps, depth);
+    if !done.ok {
+        return false;
+    }
+    if done.steps != steps {
+        return false;
+    }
+    if !same_f64(done.t, time) {
+        return false;
+    }
+    same_rows::<C>(u, end)
+}

@@ -1,0 +1,32 @@
+-- A method of a block panics only if a method of a block panics.
+from RattleGenerated.Prelude use ThisTarget
+mod Calm {𝓁} ⦃this_target : ThisTarget⦄ where
+from Rattle.blocks_march_teams.crate.needs {𝓁} use
+    stages-stages-allowed-goal, stages-weights-a-allowed-goal, whole_step-plan-p-allowed-goal, run-running-allowed-goal,
+    run-running-2-allowed-goal, go-check-allowed-goal, go-cells-n-allowed-goal, go-faces-faces-allowed-goal
+from std.Logic use inl, inr
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub stages-stages-allowed : stages-stages-allowed-goal
+stages-stages-allowed generics known h = (known.this-call, inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl (inl (_, h))))))))))))))))
+
+pub stages-weights-a-allowed : stages-weights-a-allowed-goal
+stages-weights-a-allowed generics known h = (known.this-call, inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl (inr (inl (_, (_, h))))))))))))))))))
+
+pub whole_step-plan-p-allowed : whole_step-plan-p-allowed-goal
+whole_step-plan-p-allowed generics known h = (known.this-call, inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl (inr (inl (_, (_, (_, (_, h))))))))))))))))))))))
+
+pub run-running-allowed : run-running-allowed-goal
+run-running-allowed generics known h = (known.this-call, inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl (inl (_, (_, h)))))))))))))))))))
+
+pub run-running-2-allowed : run-running-2-allowed-goal
+run-running-2-allowed generics known h = (known.this-call, inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl (inl (_, (_, h)))))))))))))))))))
+
+pub go-check-allowed : go-check-allowed-goal
+go-check-allowed generics known h = (known.this-call, inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl (inl (_, h)))))))))))))
+
+pub go-cells-n-allowed : go-cells-n-allowed-goal
+go-cells-n-allowed generics known h = (known.this-call, inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl (inr (inl (_, h))))))))))))))
+
+pub go-faces-faces-allowed : go-faces-faces-allowed-goal
+go-faces-faces-allowed generics known h = (known.this-call, inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl (inr (inr (inl (_, h)))))))))))))))
