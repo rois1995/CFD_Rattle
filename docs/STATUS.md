@@ -97,6 +97,7 @@
 | `D1-2` | `8f1e25e` | `ACCEPT` (impl r1 + cold final replay) | `∅` | `1158s` cold (`0` USB resets) | `13.77 GiB` (`bazel`+`rattle` RSS) | `50.8 GiB` (4TB) / `53.7 GiB` (SSD) |
 | `C2-1` | `5ac8393` | `ACCEPT` (impl r1 + cold final replay) | `∅` | `1019s` cold (`0` USB resets) | `9.78 GiB` (`bazel`+`rattle` RSS) | `44.8 GiB` (4TB) / `53.9 GiB` (SSD) |
 | `C2-2` | `0c200de` | `ACCEPT` (impl r1 + cold final replay) | `∅` | `1057s` cold (`0` USB resets) | `14.17 GiB` (`bazel`+`rattle` RSS) | `44.4 GiB` (4TB) / `53.3 GiB` (SSD) |
+| `C2-3` | `0d33364` | `ACCEPT` (impl r1 + cold final replay) | `∅` | `1155s` cold (`0` USB resets) | `10.29 GiB` (`bazel`+`rattle` RSS) | `44.0 GiB` (4TB) / `52.8 GiB` (SSD) |
 
 ## Phase 1A Milestone Plan (Scalar Compressible Euler 1D, Architecture B)
 
@@ -518,7 +519,7 @@ Ho verificato il codice e i dati di riferimento, senza modificare il repository 
 | `C2-2` | **The code:** gradient, factor of Barth and Jespersen and states at the sides in `f64`, as one more `Traces`; Burgers and the gas on triangles, with the test of the states at run time |
 | `C2-3` | **Whole programs** with a contract on code `0`, threads, a smooth case to compare first and second order, times; the older checks again; `docs/PHASE2C_REPORT.md`, then stop |
 
-**Progress:** `C2-1` (the exact theorem for second order on cells with any number of sides, and on triangles; equal shares work on every mesh, so the interfaces needed no new law; the factor of Barth and Jespersen in exact numbers; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1019s`, `9.78 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `C2-2` (the gradient, the factor of Barth and Jespersen and the states at the sides in `f64`, as one more `Traces`; a linear field comes back bit by bit; Burgers and the gas run on triangles; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1057s`, `14.17 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. Next: `C2-3`.
+**Progress:** `C2-1` (the exact theorem for second order on cells with any number of sides, and on triangles; equal shares work on every mesh, so the interfaces needed no new law; the factor of Barth and Jespersen in exact numbers; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1019s`, `9.78 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `C2-2` (the gradient, the factor of Barth and Jespersen and the states at the sides in `f64`, as one more `Traces`; a linear field comes back bit by bit; Burgers and the gas run on triangles; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1057s`, `14.17 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `C2-3` (a whole program with a contract on code `0`, with 1, 2 and 4 threads; a smooth bump, measured: on 64 x 64 squares second order is about 67 times nearer to the exact answer than first order; times; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1155s`, `10.29 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. Next: the old checks and `docs/PHASE2C_REPORT.md`.
 
 ## Phase 1R and Phase 2A Milestone Plan (Reorder, then the Gas in 2D)
 
