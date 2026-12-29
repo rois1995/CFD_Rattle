@@ -1,0 +1,103 @@
+-- The cells pass the test of the flux before each step, and all arrays have the lengths of the mesh.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌^◌
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Value use HasVal, val
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use rat, whole, ◌<◌
+from reals.Field.FieldLaws use rat-lt
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat, ◌//◌
+from std.Bool use true
+from std.Path use ap, subst, sym, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use between
+from Rattle.blocks_gas2.specs use GammaDomain
+from Rattle.blocks_interfaces.specs use Size
+from Rattle.blocks_near_triangles.specs use CellsLand, Gas2, triangles
+from Rattle.blocks_near_triangles.crate.needs {𝓁} use
+    gas_step-safe_step-requires-goal,
+    lands-gas_step-requires-goal, lands-loop-s-init-goal, lands-loop-s-preserved-goal, lands-returns-goal, pair-case-requires-goal,
+    uneven-case-requires-goal
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+zero_is : HasVal (Bits.of_bits binary64 0) (nat 0)
+unfolding val
+zero_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+one_is : HasVal (Bits.of_bits binary64 4607182418800017408) (nat 1)
+unfolding val
+one_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+abbrev gamma_f : Float
+gamma_f = Bits.of_bits binary64 4608983858650965606
+
+gamma_is : HasVal gamma_f (6305039478318694 // (2 ^ 52))
+unfolding val
+gamma_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+gamma_ok : GammaDomain gamma_f
+gamma_ok =
+    let is : real gamma_f ≡ rat (6305039478318694 // (2 ^ 52)) = ap rat gamma_is.1 in
+    ( gamma_is.0,
+      subst (λ z. whole {R = ℝ} 1 < z) (sym is) ((rat-lt ℝ (nat 1) (6305039478318694 // (2 ^ 52))).0 (lin tt (reify atom) unfold follows in tt)),
+      RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt )
+
+-- A step size between 0 and 1
+step_ok : (dt : Float) → Compare.le (Bits.of_bits binary64 0) dt ≡ true → Compare.le dt (Bits.of_bits binary64 4607182418800017408) ≡ true
+    → Size 1024 dt
+step_ok dt low high =
+    let (fin, a, b) = between _ _ _ _ _ zero_is one_is low high in
+    (fin, RS.lin a (reify RS.atom) unfold RS.follows in tt, RS.lin b (reify RS.atom) unfold RS.follows in tt)
+
+abbrev two_f : Float
+two_f = Bits.of_bits binary64 4611686018427387904
+
+two_is : HasVal two_f (2 // 1)
+unfolding val
+two_is = (tt, lin tt (reify atom) unfold follows in tt)
+
+two_ok : GammaDomain two_f
+two_ok =
+    let is : real two_f ≡ rat (2 // 1) = ap rat two_is.1 in
+    ( two_is.0,
+      subst (λ z. whole {R = ℝ} 1 < z) (sym is) ((rat-lt ℝ (nat 1) (2 // 1)).0 (lin tt (reify atom) unfold follows in tt)),
+      RS.lin (RS.of_≡ is) (reify RS.atom) unfold RS.follows in tt )
+
+-- The cells pass the test of the gas before the step.
+pub gas_step-safe_step-requires : gas_step-safe_step-requires-goal
+gas_step-safe_step-requires generics known =
+    let r = known.requires in
+    (r.1, r.0, r.2, r.3, r.4, r.5, r.6, known.all_ok.ensures.value known.if-not-all_ok.is)
+
+pub lands-loop-s-init : lands-loop-s-init-goal
+lands-loop-s-init generics known one = absurd (omega one)
+
+pub lands-gas_step-requires : lands-gas_step-requires-goal
+lands-gas_step-requires generics known =
+    let valid = known.check.ensures.value known.if-not-check.is in
+    let n_is = known.cells-n.ensures.value in
+    let faces_is = known.faces-faces.ensures.value.0 in
+    ( known.requires, valid, omega (known, n_is), omega (known, faces_is), omega (known, faces_is), omega (known, n_is),
+      step_ok known.args.dt known.if-not-dt.is known.if-not-dt-le.is )
+
+pub lands-loop-s-preserved : lands-loop-s-preserved-goal
+lands-loop-s-preserved generics known _ = (known.gas_step.ensures.value known.if-not-gas_step.is).0
+
+pub lands-returns : lands-returns-goal
+lands-returns generics known passed one =
+    let m = known.args.it.now.mesh in
+    subst (CellsLand Gas2 (triangles m.x.now m.y.now m.corner.now m.face.now m.owner.now m.other.now)) (known.same_rows.ensures.value passed)
+      (known.loop-s.invariant (omega (one, known.loop-s-test.is)))
+
+pub pair-case-requires : pair-case-requires-goal
+pair-case-requires generics known = two_ok
+
+pub uneven-case-requires : uneven-case-requires-goal
+uneven-case-requires generics known = gamma_ok

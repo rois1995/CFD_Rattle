@@ -1,0 +1,15 @@
+pub from std.Bool use true
+pub from std.Path use ◌≡◌
+pub from native.List use length
+from Prim.Native.Nat use ℕ
+from reals.Rational.Rat use ℚ
+from Rattle.blocks_rusanov.specs use face_ratio
+from Rattle.blocks_gas2.specs use plane2_ratio
+pub from Rattle.blocks_gas2.specs use Gas2, GammaDomain, plane2_size
+pub from Rattle.blocks_interfaces.specs use AllGood, Size, cells_of, faces_of, real
+pub from Rattle.blocks_near.specs use CellsLand, TotalsNear
+pub from Rattle.blocks_triangles.specs use MeshOk, triangles
+
+-- The largest flux of component k over the speed, for Rusanov with this gas
+abbrev pub gas_ratio : ℕ → ℚ
+gas_ratio k = face_ratio (plane2_size k) (plane2_ratio k)

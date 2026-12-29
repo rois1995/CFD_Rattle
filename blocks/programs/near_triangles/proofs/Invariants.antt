@@ -1,0 +1,14 @@
+from RattleGenerated.Prelude use ThisTarget, ⊤
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌≤◌
+use Rattle.blocks_near_triangles.crate.given {𝓁} as given
+from Rattle.blocks_near_triangles.specs use CellsLand, Gas2, triangles
+
+abbrev pub lands : (generics : _) → given.lands-given generics
+lands generics = record {
+  loop-s = λ now.
+      1 ≤ now.s
+        → CellsLand Gas2
+            (triangles now.it.now.mesh.x.now now.it.now.mesh.y.now now.it.now.mesh.corner.now now.it.now.mesh.face.now now.it.now.mesh.owner.now now.it.now.mesh.other.now) now.next.old;
+  loop-i = λ now. ⊤;
+}

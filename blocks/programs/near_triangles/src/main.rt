@@ -1,0 +1,180 @@
+//! Phase 2B: the f64 step with its test on triangles, for the gas with Rusanov, first order and forward Euler. The function `safe_step` and
+//! its theorem are those of phase 1R. The runs end with the bits of fv2d of CFD_Lean, so those numbers have a positive density and a
+//! positive internal energy, by a theorem. The time step of the case fixed-euler-triangles is too large for the test, and it is refused.
+
+#![targets("x86_64-linux")]
+
+use std::simd::Simd;
+
+use blocks1d_lanes::Roots;
+use blocks_boundaries::{Constant, Outflow};
+use blocks_cases2_triangles::{
+    pair_first, pair_last, quarter_last, uneven_corner, uneven_face, uneven_first, uneven_last, uneven_other, uneven_owner, uneven_x, uneven_y,
+};
+use blocks_gas2::GasPlane;
+use blocks_interfaces::Mesh;
+use blocks_march::same_rows;
+use blocks_methods::{ForwardEuler, SspRk3};
+use blocks_near::safe_step;
+use blocks_rusanov::Rusanov;
+use blocks_solver::{Scheme, all_ok};
+use blocks_theory::{ExactScheme, Parts};
+use blocks_triangles::Triangles;
+
+type Gas<'a> = Scheme<Rusanov<GasPlane>, Constant<Outflow>, Triangles<'a>>;
+
+/// The theorem of `safe_step` for this scheme. If the result is `true`: each new cell has a positive density and a positive internal energy,
+/// and the totals change only by what the f64 fluxes `flux` move through the boundary, and by a bounded rounding error.
+#[total]
+pub fn gas_step<const W: usize, V: Roots<W>>(
+    it: &Gas<'_>, dt: f64, u: &[[f64; 4]], flux: &mut [[f64; 4]], speed: &mut [f64], next: &mut [[f64; 4]],
+) -> bool
+    requires {
+        specs.GammaDomain it.now.flux.model.gamma
+          × specs.MeshOk it.now.mesh.x.now it.now.mesh.y.now it.now.mesh.corner.now it.now.mesh.face.now it.now.mesh.owner.now it.now.mesh.other.now
+          × (length u.now ≡ specs.cells_of (specs.triangles it.now.mesh.x.now it.now.mesh.y.now it.now.mesh.corner.now it.now.mesh.face.now it.now.mesh.owner.now it.now.mesh.other.now))
+          × (length flux.old ≡ length it.now.mesh.owner.now) × (length speed.old ≡ length it.now.mesh.owner.now) × (length next.old ≡ length u.now)
+          × specs.Size 1024 dt
+    }
+    ensures {
+        result ≡ true
+          → specs.CellsLand specs.Gas2
+              (specs.triangles it.now.mesh.x.now it.now.mesh.y.now it.now.mesh.corner.now it.now.mesh.face.now it.now.mesh.owner.now it.now.mesh.other.now) next.new
+            × specs.TotalsNear 4
+                (specs.triangles it.now.mesh.x.now it.now.mesh.y.now it.now.mesh.corner.now it.now.mesh.face.now it.now.mesh.owner.now it.now.mesh.other.now)
+                specs.plane2_size specs.gas_ratio (specs.real dt) u.now flux.new next.new
+    }
+{
+    if !all_ok::<4, 2, W, V, Rusanov<GasPlane>>(&it.flux, u) {
+        return false;
+    }
+    safe_step::<4, 2, W, V, Rusanov<GasPlane>, Triangles<'_>, Constant<Outflow>>(it, dt, u, flux, speed, next)
+}
+
+/// `true` if `steps` steps of size `dt` from the cells `u` pass all tests and end with the cells `end`, bit by bit. Then every cell of
+/// `end` has a positive density and a positive internal energy.
+#[total]
+pub fn lands<const W: usize, V: Roots<W>>(
+    it: &Gas<'_>, dt: f64, steps: usize, u: &mut [[f64; 4]], next: &mut [[f64; 4]], flux: &mut [[f64; 4]], speed: &mut [f64], end: &[[f64; 4]],
+) -> bool
+    requires { specs.GammaDomain it.now.flux.model.gamma }
+    ensures {
+        result ≡ true → 1 ≤ steps
+          → specs.CellsLand specs.Gas2
+              (specs.triangles it.now.mesh.x.now it.now.mesh.y.now it.now.mesh.corner.now it.now.mesh.face.now it.now.mesh.owner.now it.now.mesh.other.now) end.now
+    }
+{
+    if !it.mesh.check() {
+        return false;
+    }
+    if !(0.0 <= dt) {
+        return false;
+    }
+    if !(dt <= 1.0) {
+        return false;
+    }
+    let n = it.mesh.cells();
+    let faces = it.mesh.faces();
+    if u.len() != n {
+        return false;
+    }
+    if next.len() != n {
+        return false;
+    }
+    if flux.len() != faces {
+        return false;
+    }
+    if speed.len() != faces {
+        return false;
+    }
+    for s in 0..steps {
+        if !gas_step::<W, V>(it, dt, u, flux, speed, next) {
+            return false;
+        }
+        for i in 0..n {
+            u[i] = next[i];
+        }
+    }
+    same_rows::<4>(next, end)
+}
+
+/// The theorems in exact numbers need only the type of the scheme: K is kept and the totals change only through the boundary.
+#[total]
+pub fn has_theorems<S: ExactScheme<4, 2>>(_scheme: &S) -> bool {
+    true
+}
+
+/// One case of `faces` faces with all its arrays. The scheme also has the theorems of phase 1R in exact numbers, for two time methods.
+#[total]
+pub fn case<const W: usize, V: Roots<W>>(mesh: Triangles<'_>, gamma: f64, dt: f64, steps: usize, start: &[[f64; 4]], end: &[[f64; 4]]) -> bool
+    requires { specs.GammaDomain gamma }
+{
+    let flux = Rusanov { model: GasPlane { gamma } };
+    let n = start.len();
+    let faces = mesh.owner.len();
+    if n > 1024 {
+        return false;
+    }
+    if faces > 4096 {
+        return false;
+    }
+    has_theorems(&Parts { flux, mesh, edge: Outflow {}, method: ForwardEuler {} })
+        && has_theorems(&Parts { flux, mesh, edge: Outflow {}, method: SspRk3 {} })
+        && lands::<W, V>(
+            &Scheme { flux, traces: Constant { edge: Outflow {} }, mesh }, dt, steps, &mut start.to_vec(), &mut vec![[0.0; 4]; n],
+            &mut vec![[0.0; 4]; faces], &mut vec![0.0; faces], end,
+        )
+}
+
+/// The mesh of fixed-euler-triangles, with all lengths times 1/2, so all time steps are times 1/2 too.
+#[total]
+pub fn pair<const W: usize, V: Roots<W>>(dt: f64, steps: usize, end: &[[f64; 4]]) -> bool {
+    let mesh = Triangles {
+        x: &[0, 1048576, 1048576, 0],
+        y: &[0, 0, 524288, 1048576],
+        corner: &[2, 0, 1, 0, 2, 3],
+        face: &[0, 1, 2, 0, 3, 4],
+        owner: &[0, 1, 2, 4, 5],
+        other: &[3, 6, 6, 6, 6],
+    };
+    case::<W, V>(mesh, 2.0, dt, steps, &pair_first(), end)
+}
+
+/// The square of 32 uneven triangles.
+#[total]
+pub fn uneven<const W: usize, V: Roots<W>>() -> bool {
+    let mesh = Triangles {
+        x: &uneven_x(),
+        y: &uneven_y(),
+        corner: &uneven_corner(),
+        face: &uneven_face(),
+        owner: &uneven_owner(),
+        other: &uneven_other(),
+    };
+    case::<W, V>(mesh, 1.4, 0.0078125, 16, &uneven_first(), &uneven_last())
+}
+
+/// 0: all as promised. 1, 2: the case with a quarter of the time step does not end with the bits of CFD_Lean, or a test fails, with 1 lane, with 4.
+/// 3, 4: the same for the uneven triangles. 5, 6: the full time step of fixed-euler-triangles passes the tests.
+#[total]
+fn main() -> u8 {
+    if !pair::<1, f64>(0.015625, 8, &quarter_last()) {
+        return 1;
+    }
+    if !pair::<4, Simd<f64, 4>>(0.015625, 8, &quarter_last()) {
+        return 2;
+    }
+    if !uneven::<1, f64>() {
+        return 3;
+    }
+    if !uneven::<4, Simd<f64, 4>>() {
+        return 4;
+    }
+    if pair::<1, f64>(0.0625, 1, &pair_last()) {
+        return 5;
+    }
+    if pair::<4, Simd<f64, 4>>(0.0625, 1, &pair_last()) {
+        return 6;
+    }
+    0
+}

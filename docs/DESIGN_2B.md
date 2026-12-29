@@ -59,7 +59,7 @@ The runs of `B2-3` also end with the bits of `fv2d`. So for them both answers ho
 
 **Why the time step of the case is too large.** The test of `safe_step` asks that `dt` times the sum of the speeds of the sides of a cell is at most `0.9999999` times its measure. For Rusanov the exact theorem allows `2` times the measure (the rate is one half of the speed). The test keeps the other half as room for the rounding.
 
-| Case | `dt` times the sum of the speeds, over the measure, in the largest cell | Test |
+| Case | `dt` times the sum of the speeds, over the measure, the largest value over the cells | Test |
 |---|---|---|
 | `fixed-euler-triangles`, its time step | about `2.21` | refused; the exact theorem does not cover it either |
 | half of this time step | about `1.11` at the start | refused; the exact theorem covers it |

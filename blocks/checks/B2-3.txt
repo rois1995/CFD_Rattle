@@ -1,0 +1,160 @@
+# B2-3: texts, program and negative tests. Read by scripts/blocks_check.sh.
+
+@@ programs/near_triangles/specs/Lib.antt | gas_ratio
+abbrev pub gas_ratio : ℕ → ℚ
+gas_ratio k = face_ratio (plane2_size k) (plane2_ratio k)
+
+@@ programs/near_triangles/src/main.rt | type Gas<'a>
+type Gas<'a> = Scheme<Rusanov<GasPlane>, Constant<Outflow>, Triangles<'a>>;
+
+@@ programs/near_triangles/src/main.rt | pub fn gas_step
+pub fn gas_step<const W: usize, V: Roots<W>>(
+    it: &Gas<'_>, dt: f64, u: &[[f64; 4]], flux: &mut [[f64; 4]], speed: &mut [f64], next: &mut [[f64; 4]],
+) -> bool
+    requires {
+        specs.GammaDomain it.now.flux.model.gamma
+          × specs.MeshOk it.now.mesh.x.now it.now.mesh.y.now it.now.mesh.corner.now it.now.mesh.face.now it.now.mesh.owner.now it.now.mesh.other.now
+          × (length u.now ≡ specs.cells_of (specs.triangles it.now.mesh.x.now it.now.mesh.y.now it.now.mesh.corner.now it.now.mesh.face.now it.now.mesh.owner.now it.now.mesh.other.now))
+          × (length flux.old ≡ length it.now.mesh.owner.now) × (length speed.old ≡ length it.now.mesh.owner.now) × (length next.old ≡ length u.now)
+          × specs.Size 1024 dt
+    }
+    ensures {
+        result ≡ true
+          → specs.CellsLand specs.Gas2
+              (specs.triangles it.now.mesh.x.now it.now.mesh.y.now it.now.mesh.corner.now it.now.mesh.face.now it.now.mesh.owner.now it.now.mesh.other.now) next.new
+            × specs.TotalsNear 4
+                (specs.triangles it.now.mesh.x.now it.now.mesh.y.now it.now.mesh.corner.now it.now.mesh.face.now it.now.mesh.owner.now it.now.mesh.other.now)
+                specs.plane2_size specs.gas_ratio (specs.real dt) u.now flux.new next.new
+    }
+{
+    if !all_ok::<4, 2, W, V, Rusanov<GasPlane>>(&it.flux, u) {
+        return false;
+    }
+    safe_step::<4, 2, W, V, Rusanov<GasPlane>, Triangles<'_>, Constant<Outflow>>(it, dt, u, flux, speed, next)
+}
+
+@@ programs/near_triangles/src/main.rt | pub fn lands
+pub fn lands<const W: usize, V: Roots<W>>(
+    it: &Gas<'_>, dt: f64, steps: usize, u: &mut [[f64; 4]], next: &mut [[f64; 4]], flux: &mut [[f64; 4]], speed: &mut [f64], end: &[[f64; 4]],
+) -> bool
+    requires { specs.GammaDomain it.now.flux.model.gamma }
+    ensures {
+        result ≡ true → 1 ≤ steps
+          → specs.CellsLand specs.Gas2
+              (specs.triangles it.now.mesh.x.now it.now.mesh.y.now it.now.mesh.corner.now it.now.mesh.face.now it.now.mesh.owner.now it.now.mesh.other.now) end.now
+    }
+{
+    if !it.mesh.check() {
+        return false;
+    }
+    if !(0.0 <= dt) {
+        return false;
+    }
+    if !(dt <= 1.0) {
+        return false;
+    }
+    let n = it.mesh.cells();
+    let faces = it.mesh.faces();
+    if u.len() != n {
+        return false;
+    }
+    if next.len() != n {
+        return false;
+    }
+    if flux.len() != faces {
+        return false;
+    }
+    if speed.len() != faces {
+        return false;
+    }
+    for s in 0..steps {
+        if !gas_step::<W, V>(it, dt, u, flux, speed, next) {
+            return false;
+        }
+        for i in 0..n {
+            u[i] = next[i];
+        }
+    }
+    same_rows::<4>(next, end)
+}
+
+@@ programs/near_triangles/src/main.rt | pub fn has_theorems
+pub fn has_theorems<S: ExactScheme<4, 2>>(_scheme: &S) -> bool {
+    true
+}
+
+@@ programs/near_triangles/src/main.rt | pub fn case
+pub fn case<const W: usize, V: Roots<W>>(mesh: Triangles<'_>, gamma: f64, dt: f64, steps: usize, start: &[[f64; 4]], end: &[[f64; 4]]) -> bool
+    requires { specs.GammaDomain gamma }
+{
+    let flux = Rusanov { model: GasPlane { gamma } };
+    let n = start.len();
+    let faces = mesh.owner.len();
+    if n > 1024 {
+        return false;
+    }
+    if faces > 4096 {
+        return false;
+    }
+    has_theorems(&Parts { flux, mesh, edge: Outflow {}, method: ForwardEuler {} })
+        && has_theorems(&Parts { flux, mesh, edge: Outflow {}, method: SspRk3 {} })
+        && lands::<W, V>(
+            &Scheme { flux, traces: Constant { edge: Outflow {} }, mesh }, dt, steps, &mut start.to_vec(), &mut vec![[0.0; 4]; n],
+            &mut vec![[0.0; 4]; faces], &mut vec![0.0; faces], end,
+        )
+}
+
+@@ programs/near_triangles/src/main.rt | pub fn pair
+pub fn pair<const W: usize, V: Roots<W>>(dt: f64, steps: usize, end: &[[f64; 4]]) -> bool {
+    let mesh = Triangles {
+        x: &[0, 1048576, 1048576, 0],
+        y: &[0, 0, 524288, 1048576],
+        corner: &[2, 0, 1, 0, 2, 3],
+        face: &[0, 1, 2, 0, 3, 4],
+        owner: &[0, 1, 2, 4, 5],
+        other: &[3, 6, 6, 6, 6],
+    };
+    case::<W, V>(mesh, 2.0, dt, steps, &pair_first(), end)
+}
+
+@@ programs/near_triangles/src/main.rt | pub fn uneven
+pub fn uneven<const W: usize, V: Roots<W>>() -> bool {
+    let mesh = Triangles {
+        x: &uneven_x(),
+        y: &uneven_y(),
+        corner: &uneven_corner(),
+        face: &uneven_face(),
+        owner: &uneven_owner(),
+        other: &uneven_other(),
+    };
+    case::<W, V>(mesh, 1.4, 0.0078125, 16, &uneven_first(), &uneven_last())
+}
+
+@@ programs/near_triangles/src/main.rt | fn main
+fn main() -> u8 {
+    if !pair::<1, f64>(0.015625, 8, &quarter_last()) {
+        return 1;
+    }
+    if !pair::<4, Simd<f64, 4>>(0.015625, 8, &quarter_last()) {
+        return 2;
+    }
+    if !uneven::<1, f64>() {
+        return 3;
+    }
+    if !uneven::<4, Simd<f64, 4>>() {
+        return 4;
+    }
+    if pair::<1, f64>(0.0625, 1, &pair_last()) {
+        return 5;
+    }
+    if pair::<4, Simd<f64, 4>>(0.0625, 1, &pair_last()) {
+        return 6;
+    }
+    0
+}
+
+@@bin programs/near_triangles:blocks_near_triangles
+
+@@neg programs/near_triangles:blocks_near_triangles.bad_all | programs/near_triangles/bad_all/main.rt | programs/near_triangles/src/main.rt | if !all_ok::<4, 2, W, V, Rusanov<GasPlane>>(&it.flux, u) { | if all_ok::<4, 2, W, V, Rusanov<GasPlane>>(&it.flux, u) { | programs/near_triangles/proofs/Lib.antt | gas_step-safe_step-requires
+@@neg programs/near_triangles:blocks_near_triangles.bad_dt | programs/near_triangles/bad_dt/main.rt | programs/near_triangles/src/main.rt | if !(dt <= 1.0) { | if !(dt <= 2048.0) { | programs/near_triangles/proofs/Lib.antt | lands-gas_step-requires
+@@neg programs/near_triangles:blocks_near_triangles.bad_end | programs/near_triangles/bad_end/main.rt | programs/near_triangles/src/main.rt | same_rows::<4>(next, end) | same_rows::<4>(next, next) | programs/near_triangles/proofs/Lib.antt | lands-returns
