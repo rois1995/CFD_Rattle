@@ -1,0 +1,47 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (52 files)
+CONTRACTS_AND_SPECS_OK=PASS (9 blocks)
+NEGATIVE_DIFF_OK=PASS (3 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/near_triangles:blocks_near_triangles (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/near_triangles:blocks_near_triangles (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/near_triangles:blocks_near_triangles (2 packages loaded, 217 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/near_triangles:blocks_near_triangles up-to-date:
+  bazel-bin/blocks/programs/near_triangles/blocks_near_triangles
+INFO: Elapsed time: 0.630s, Critical Path: 0.07s
+INFO: 1 process: 189 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/near_triangles:blocks_near_triangles]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=1207644
+NEGATIVE_TEST[programs/near_triangles:blocks_near_triangles.bad_all]=PASS (rc=1, proof gas_step-safe_step-requires, programs/near_triangles/proofs/Lib.antt:74-78)
+error: record `Rattle.blocks_near_triangles.crate.needs.gas_step-known-3` has no field `if-not-all_ok`
+  --> blocks/programs/near_triangles/proofs/Lib.antt:77:73
+found 1 error
+NEGATIVE_TEST[programs/near_triangles:blocks_near_triangles.bad_dt]=PASS (rc=1, proof lands-gas_step-requires, programs/near_triangles/proofs/Lib.antt:82-89)
+error: computed as far as they go, the two types differ only where one has `0` (expected) and the other has `11` (found), in 2 places
+  --> blocks/programs/near_triangles/proofs/Lib.antt:88:48
+found 1 error
+NEGATIVE_TEST[programs/near_triangles:blocks_near_triangles.bad_end]=PASS (rc=1, proof lands-returns, programs/near_triangles/proofs/Lib.antt:93-98)
+error: computed as far as they go, the two types differ only where one has `known.args.end.now` (expected) and the other has `known.loop-s.next` (found), in 7 places
+  --> blocks/programs/near_triangles/proofs/Lib.antt:96:5
+found 1 error
+S1_DISK: free_4tb_start=62835032064 free_4tb_end=62834556928 free_ssd_start=56851312640 free_ssd_end=56850903040
+S1_STATUS[B2-3]=PASS
+Build completed successfully (11332 jobs).
+OWN_CASE: euler2d-triangles (not in cases/ of CFD_Lean)
+before 1.360308 0.188769 0.043977 3.008877
+boundary -0.121455 -0.359898 0.273172 -0.685311
+after 1.369965 0.244126 -0.008245 3.069104
+OWN_CASE: euler2d-triangles-quarter (not in cases/ of CFD_Lean)
+before 10.000000 10.000000 -10.000000 35.000000
+boundary -0.799220 -1.541391 2.283562 -4.333842
+after 10.679286 11.260751 -11.842215 38.956958
+before 10.000000 10.000000 -10.000000 35.000000
+boundary -6.000000 -11.000000 16.000000 -36.000000
+after 10.750000 11.375000 -12.000000 39.500000
+TABLES_EQUAL_CFD_LEAN=PASS (6 tables, 288 values)
+BLOCKS_TABLES_STATUS[B2-2]=PASS
