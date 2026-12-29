@@ -1,0 +1,37 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (62 files)
+CONTRACTS_AND_SPECS_OK=PASS (59 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/splits_run:blocks_splits_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/splits_run:blocks_splits_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/splits_run:blocks_splits_run (2 packages loaded, 217 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/splits_run:blocks_splits_run up-to-date:
+  bazel-bin/blocks/programs/splits_run/blocks_splits_run
+INFO: Elapsed time: 0.567s, Critical Path: 0.09s
+INFO: 1 process: 189 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/splits_run:blocks_splits_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=1297332
+NEGATIVE_TEST[splits:blocks_splits.bad_open]=PASS (rc=1, proof impl<const C: usize, const D: usize, F: Flux<C, D>, G: Mesh<D>, E: Keeps<C, D, F>, T: Method> SplitScheme<C, D> for Parts<F, G, E, T> {, splits/bad_open/lib.rt:43-52)
+error: as printed, the two types first differ where one has `Rattle.blocks_theory.crate.declarations.Parts-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_theory.types.Parts`
+  --> blocks/splits/bad_open/lib.rt:43:1
+found 1 error
+NEGATIVE_TEST[splits:blocks_splits.bad_valid]=PASS (rc=1, proof impl<const C: usize, const D: usize, F: Flux<C, D>, G: Mesh<D>, E: Keeps<C, D, F>, T: Method> SplitScheme<C, D> for Parts<F, G, E, T> {, splits/bad_valid/lib.rt:43-52)
+error: as printed, the two types first differ where one has `Rattle.blocks_theory.crate.declarations.Parts-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_theory.types.Parts`
+  --> blocks/splits/bad_valid/lib.rt:43:1
+found 1 error
+NEGATIVE_TEST[splits:blocks_splits.bad_lists]=PASS (rc=1, proof impl<'a, const C: usize, F: Flux<C, 2>, E: Keeps<C, 2, F>, T: Method> TiltScheme<C> for Parts<F, Triangles<'a>, E, T> {, splits/bad_lists/lib.rt:90-96)
+error: as printed, the two types first differ where one has `Rattle.blocks_theory.crate.declarations.Parts-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_theory.types.Parts`
+  --> blocks/splits/bad_lists/lib.rt:90:1
+found 1 error
+NEGATIVE_TEST[splits:blocks_splits.bad_limits]=PASS (rc=1, proof impl<'a, const C: usize, F: Flux<C, 2>, E: Keeps<C, 2, F>, T: Method> TiltScheme<C> for Parts<F, Triangles<'a>, E, T> {, splits/bad_limits/lib.rt:90-96)
+error: as printed, the two types first differ where one has `Rattle.blocks_theory.crate.declarations.Parts-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_theory.types.Parts`
+  --> blocks/splits/bad_limits/lib.rt:90:1
+found 1 error
+S1_DISK: free_4tb_start=49268158464 free_4tb_end=49243742208 free_ssd_start=52761894912 free_ssd_end=52761739264
+S1_STATUS[C2-1]=PASS
