@@ -131,7 +131,7 @@ Each bracket is a first-order step of a closed cell with measure `t_j V`. So `v`
 
 ### 4.3 The price: the time step
 
-Take an equilateral triangle with side `L` and one wave speed `s` everywhere. The rate of Rusanov is `s/2` times the length of the area. The inner areas have the length `L / sqrt(3)`, about `0.577 L`.
+Take an equilateral triangle with side `L` and one wave speed `s` everywhere. The rate of Rusanov for the gas is `s/2` times the length of the area. (For Burgers it is `s` times the length: then the two numbers in the table are halved, and their ratio stays.) The inner areas have the length `L / sqrt(3)`, about `0.577 L`.
 
 | | Condition | `dt s L / V` is at most |
 |---|---|---|
@@ -151,7 +151,7 @@ So the step of the theorem is about `2.2` times smaller. Flat triangles are wors
 
 | `CFD_Lean` | What it says for triangles |
 |---|---|
-| `Exec/FV/Contracts/Blocks/HO/Interfaces.lean`, `ReconstructionContract`: weights not negative, sum `1`, mean equal to `u`, all samples in `K` | the part "Weights" above is a case of it |
+| `Exec/FV/Contracts/Blocks/HO/Interfaces.lean`, `ReconstructionContract`: weights not negative, sum `1`, mean equal to `u`, all samples in `K`. These are four of its seven fields; the others are about the points on a face | the part "Weights" above is a case of these four |
 | the same file, `SubcellPartitionContract`: transfers between the samples of a cell, and the areas around each sample add to zero | the part "Inner areas" above is a case of it, with one group |
 | the instances of these two contracts: periodic lines and Cartesian grids | none for triangles |
 | `Exec/FV/Reconstruction2D.lean`, `barthJespersen`: a gradient from two differences and one factor from four faces, on a periodic grid of parallelograms | the idea can be used again; the code cannot |

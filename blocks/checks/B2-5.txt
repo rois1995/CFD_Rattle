@@ -1,0 +1,105 @@
+# B2-5: texts, program and negative tests. Read by scripts/blocks_check.sh.
+
+@@ programs/run_triangles/specs/Lib.antt | gas_rules
+abbrev pub gas_rules : (x y corner face owner other : List ℕ) (gamma dt stop : Float) → Rules
+gas_rules x y corner face owner other gamma dt stop =
+    let s = triangles x y corner face owner other in
+    let t = fixed dt stop in
+    rules_of 4 s (λ u. plane_good gamma u) (λ u. Gas2 u)
+      (λ a l r k. rusanov_ieee (larger_ieee (plane_wave gamma a l) (plane_wave gamma a r)) (plane_flux gamma a l k) (plane_flux gamma a r k) (at l k) (at r k))
+      (λ a l r. larger_ieee (plane_wave gamma a l) (plane_wave gamma a r))
+      (λ f. area_side x y corner (entry owner f)) (flat_left s) (flat_right s)
+      (λ h c u out. quotient_ieee (measure_of x y corner c) h u out) euler.more euler.old euler.new t.before t.dt t.time
+
+@@ programs/run_triangles/specs/Lib.antt | GasRun
+abbrev pub GasRun : (x y corner face owner other : List ℕ) (gamma dt stop : Float) (steps : ℕ) (start end : Cells) → Type 0
+GasRun x y corner face owner other gamma dt stop steps start end =
+    MeshOk x y corner face owner other × Reaches (gas_rules x y corner face owner other gamma dt stop) steps stop start end
+
+@@ programs/run_triangles/specs/Lib.antt | PairRun
+abbrev pub PairRun : (dt stop : Float) (steps : ℕ) (start end : Cells) → Type 0
+PairRun =
+    GasRun (0 ∷ 1048576 ∷ 1048576 ∷ 0 ∷ []) (0 ∷ 0 ∷ 524288 ∷ 1048576 ∷ []) (2 ∷ 0 ∷ 1 ∷ 0 ∷ 2 ∷ 3 ∷ []) (0 ∷ 1 ∷ 2 ∷ 0 ∷ 3 ∷ 4 ∷ [])
+      (0 ∷ 1 ∷ 2 ∷ 4 ∷ 5 ∷ []) (3 ∷ 6 ∷ 6 ∷ 6 ∷ 6 ∷ []) (num 4611686018427387904)
+
+@@ programs/run_triangles/specs/Lib.antt | FullStep
+abbrev pub FullStep : Type 0
+FullStep = PairRun (num 4589168020290535424) (num 4589168020290535424) 1 pair_first pair_last
+
+@@ programs/run_triangles/specs/Lib.antt | QuarterStep
+abbrev pub QuarterStep : Type 0
+QuarterStep = PairRun (num 4580160821035794432) (num 4593671619917905920) 8 pair_first quarter_last
+
+@@ programs/run_triangles/specs/Lib.antt | UnevenRun
+abbrev pub UnevenRun : Type 0
+UnevenRun =
+    GasRun uneven_x uneven_y uneven_corner uneven_face uneven_owner uneven_other (num 4608983858650965606) (num 4575657221408423936) (num 4593671619917905920) 16
+      uneven_first uneven_last
+
+@@ programs/run_triangles/src/main.rt | pub fn run_ok
+pub fn run_ok(mesh: Triangles<'_>, gamma: f64, dt: f64, stop: f64, steps: u32, u: &mut [[f64; 4]], end: &[[f64; 4]]) -> bool
+    ensures {
+        result ≡ true
+          → specs.GasRun mesh.x.now mesh.y.now mesh.corner.now mesh.face.now mesh.owner.now mesh.other.now gamma dt stop steps u.old end.now
+    }
+{
+    if !mesh.check() {
+        return false;
+    }
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma } }, traces: Constant { edge: Outflow {} }, mesh };
+    reaches::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Constant<Outflow>, Triangles<'_>, ForwardEuler, Fixed>(
+        &March { scheme, method: ForwardEuler {}, clock: Fixed { dt, end: stop } }, u, steps, stop, end,
+    )
+}
+
+@@ programs/run_triangles/src/main.rt | pub fn pair_ok
+pub fn pair_ok(dt: f64, stop: f64, steps: u32, u: &mut [[f64; 4]], end: &[[f64; 4]]) -> bool
+    ensures { result ≡ true → specs.PairRun dt stop steps u.old end.now }
+{
+    let mesh = Triangles {
+        x: &[0, 1048576, 1048576, 0],
+        y: &[0, 0, 524288, 1048576],
+        corner: &[2, 0, 1, 0, 2, 3],
+        face: &[0, 1, 2, 0, 3, 4],
+        owner: &[0, 1, 2, 4, 5],
+        other: &[3, 6, 6, 6, 6],
+    };
+    run_ok(mesh, 2.0, dt, stop, steps, u, end)
+}
+
+@@ programs/run_triangles/src/main.rt | pub fn uneven_ok
+pub fn uneven_ok() -> bool
+    ensures { result ≡ true → specs.UnevenRun }
+{
+    let mesh = Triangles {
+        x: &uneven_x(),
+        y: &uneven_y(),
+        corner: &uneven_corner(),
+        face: &uneven_face(),
+        owner: &uneven_owner(),
+        other: &uneven_other(),
+    };
+    run_ok(mesh, 1.4, 0.0078125, 0.125, 16, &mut uneven_first(), &uneven_last())
+}
+
+@@ programs/run_triangles/src/main.rt | fn main
+fn main() -> u8
+    ensures { result ≡ 0 → specs.FullStep × specs.QuarterStep × specs.UnevenRun }
+{
+    if !pair_ok(0.0625, 0.0625, 1, &mut pair_first(), &pair_last()) {
+        return 1;
+    }
+    if !pair_ok(0.015625, 0.125, 8, &mut pair_first(), &quarter_last()) {
+        return 2;
+    }
+    if !uneven_ok() {
+        return 3;
+    }
+    0
+}
+
+@@bin programs/run_triangles:blocks_run_triangles
+
+@@neg programs/run_triangles:blocks_run_triangles.bad_check | programs/run_triangles/bad_check/main.rt | programs/run_triangles/src/main.rt | if !mesh.check() { | if mesh.check() { | programs/run_triangles/proofs/Lib.antt | run_ok-returns
+@@neg programs/run_triangles:blocks_run_triangles.bad_step | programs/run_triangles/bad_step/main.rt | programs/run_triangles/src/main.rt | run_ok(mesh, 1.4, 0.0078125, 0.125, 16,  | run_ok(mesh, 1.4, 0.0078125, 0.125, 15,  | programs/run_triangles/proofs/Lib.antt | uneven_ok-returns
+@@neg programs/run_triangles:blocks_run_triangles.bad_end | programs/run_triangles/bad_end/main.rt | programs/run_triangles/src/main.rt | &uneven_last()) | &uneven_first()) | programs/run_triangles/proofs/Lib.antt | uneven_ok-returns

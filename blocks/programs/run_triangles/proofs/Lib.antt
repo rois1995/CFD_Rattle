@@ -1,0 +1,11 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.blocks_run_triangles.crate.needs {𝓁} use run_ok-returns-goal, uneven_ok-returns-goal
+
+-- The validator gives the conditions of the mesh; the contract of `reaches` with the blocks of this program is the text of the specs
+pub run_ok-returns : run_ok-returns-goal
+run_ok-returns known passed = (known.check.ensures.value known.if-not-check.is, known.reaches.ensures.value passed)
+
+pub uneven_ok-returns : uneven_ok-returns-goal
+uneven_ok-returns known = grind_qf
