@@ -80,3 +80,117 @@ These numbers are computed by hand (a script outside the repository). The progra
 | energy | `1024` | `17409 + 1024 = 18433` | `19457 * 2^-44` |
 
 **Lines that changed in the interfaces and in the solver for this milestone: 0.**
+
+## 4. MUSCL on Triangles: Analysis Only (`B2-4`)
+
+This section is reviewed together with `B2-5`: a milestone without code cannot move a cell of `docs/BLOCKS.md`, and `docs/PROCESS.md` asks for one.
+
+MUSCL is second order in space: each cell gets a slope, so the states at its sides differ from the state of the cell. There is no code and no machine-checked theorem in this section. The algebra is done by hand. Names of Rattle files are given where a statement is proved there.
+
+### 4.1 What the present law asks
+
+`Pairs<2>` (`blocks/interfaces`) says that the sides of a cell come in pairs. Its law `PairsContract` has these fields:
+
+| Field | Meaning | On a triangle |
+|---|---|---|
+| `sides` | the number of sides is two times the number of pairs | false: `3` is odd |
+| `opposite` | the area of the second side of a pair is the opposite of the first one | false: no two sides of a triangle are parallel |
+| `at_first`, `at_second` | each face knows its direction and whether it is ahead of its owner | no meaning without pairs |
+
+So no `impl` of `Pairs` for `Triangles` can exist. Also a cell with four sides fails, if it is not a parallelogram.
+
+Three things use the pairs:
+
+1. **The mean.** The two states of a pair are `u + d` and `u - d`, so their mean is `u` (`MeanIs`).
+2. **The proof of positivity.** `pair_cone` (`blocks/theory/specs/Exact/Halves.antt`) cuts the part of the cell for one pair into two halves, one for each state. The inner face between them has the area of the side.
+3. **The slope.** `Slope` takes three values on a line: behind, here, ahead (`shift back fwd a b c`). A triangle has no cell behind and ahead.
+
+### 4.2 The law that a triangle needs
+
+Take one cell with measure `V`, old state `u`, sides `j = 0 … n-1`, areas `a_j` seen from the cell (they add to zero), the state `w_j` on the inner side of side `j`, and the flux `H`. The law has two parts.
+
+- **Weights:** `t_j > 0`, the `t_j` add to `1`, and the sum of `t_j w_j` is `u`.
+- **Inner areas:** for each two sides an area `b_jk` with `b_kj = - b_jk`, and for each `j`: `a_j` plus the sum over `k` of `b_jk` is zero.
+
+Then the new cell is a sum of `n` small first-order steps. Each inner face is used two times with opposite signs, so the inner fluxes add to zero:
+
+`V v = sum over j of [ t_j V w_j - dt ( H(a_j; w_j, outside) + sum over k of H(b_jk; w_j, w_k) ) ]`
+
+Each bracket is a first-order step of a closed cell with measure `t_j V`. So `v` is in `K` if all `w_j` and the states outside are in `K`, and for each `j`:
+
+`dt ( rate(a_j) + sum over k of rate(b_jk) ) <= t_j V`
+
+| Mesh | Weights | Inner areas |
+|---|---|---|
+| pairs (what we have) | half of the part of the pair | `b = - a_j` between the two sides of a pair, zero for all others. This gives the condition `2 dt (rate + inner) <= part` of `halves_stay` |
+| triangle | `1/3` each | `b_jk = (a_k - a_j) / 3` |
+
+**Check for the triangle.** `b_kj = - b_jk` is clear. For the closure: `a_j + (a_k - a_j)/3 + (a_l - a_j)/3 = (a_j + a_k + a_l)/3 = 0`. There is also a picture: join the centre of gravity with the three corners. The cell falls into three small triangles, each with measure `V/3`. The inner areas are those of the three lines to the corners.
+
+**The weights.** With one gradient `G` for the cell and the states taken at the middles of the sides, `w_j = u + G . (m_j - x)`. The three middles have the mean `x`, the centre of gravity. So the mean of the `w_j` is `u`, for every `G`. A limiter that multiplies `G` by one number keeps this. A limiter with a different number for each side does not, so it cannot be used without a correction.
+
+### 4.3 The price: the time step
+
+Take an equilateral triangle with side `L` and one wave speed `s` everywhere. The rate of Rusanov is `s/2` times the length of the area. The inner areas have the length `L / sqrt(3)`, about `0.577 L`.
+
+| | Condition | `dt s L / V` is at most |
+|---|---|---|
+| first order | `dt * 3 * (s/2) L <= V` | `0.667` |
+| MUSCL with the law above | `dt * (s/2) (L + 2 * 0.577 L) <= V/3` | `0.309` |
+
+So the step of the theorem is about `2.2` times smaller. Flat triangles are worse, because their inner areas are long against their shortest side.
+
+### 4.4 What the gradient and the limiter must do
+
+- **Gradient.** It comes from the three neighbours, for example by least squares: two unknowns and three differences. It needs the places of the centres of gravity, and an outside state at the boundary. It fails if the three differences of place lie on one line.
+- **Limiter for one number (Burgers).** Barth-Jespersen takes one factor from `0` to `1` for the cell, so that each `w_j` stays between the smallest and the largest value of the cell and its neighbours. Then each `w_j` is in the interval `K`, by the convexity of the interval.
+- **The gas.** Limits for each component do not keep the pressure positive. Two ways: test each `w_j` at run time, as the solver does for the slopes of `A2-5`; or pull all three `w_j` towards `u` with one factor until they are in `K`. The factor exists, because `u` is in `K` and `K` is open and convex.
+- **Rounding.** The centre of gravity has a division by `3`. The vector from the centre to the middle of side `AB` is `((A - C) + (B - C)) / 6`: the sum is exact in the units of `2^-20`, the division is not. So the mean of the three `f64` states is not exactly `u`. Also in `A2-5` no theorem ties the `f64` states of second order to the exact ones.
+
+### 4.5 What `CFD_Lean` has at the pin
+
+| `CFD_Lean` | What it says for triangles |
+|---|---|
+| `Exec/FV/Contracts/Blocks/HO/Interfaces.lean`, `ReconstructionContract`: weights not negative, sum `1`, mean equal to `u`, all samples in `K` | the part "Weights" above is a case of it |
+| the same file, `SubcellPartitionContract`: transfers between the samples of a cell, and the areas around each sample add to zero | the part "Inner areas" above is a case of it, with one group |
+| the instances of these two contracts: periodic lines and Cartesian grids | none for triangles |
+| `Exec/FV/Reconstruction2D.lean`, `barthJespersen`: a gradient from two differences and one factor from four faces, on a periodic grid of parallelograms | the idea can be used again; the code cannot |
+| indexed meshes in `fv2d` | `scheme.reconstruction` can only be `"first-order"` (`docs/guides/case-files.md`). So there are no reference numbers for MUSCL on triangles |
+
+### 4.6 What would change here
+
+| Block | Change |
+|---|---|
+| the solver, the time loop, the fluxes, the models, `Triangles` | none expected: the solver takes any `Traces` |
+| `blocks/interfaces` | one new trait for a mesh with weights and inner areas. `Pairs` can stay as it is |
+| `blocks/theory` | one new theorem, the law of 4.2, with the steps of `pair_cone` for `n` states in place of two |
+| a new library | gradient, limiter, an `impl` of `Traces` |
+
+The new trait is an exception to "no change", because it is a new law of the interface. It adds text and changes no line that exists.
+
+**Two ways for the owner, for a later phase:**
+
+1. The law and the theorem first, for Burgers with Barth-Jespersen, without reference numbers from `CFD_Lean`. The author would choose this one: the law covers the pairs too, and it is the hard part.
+2. Wait until `CFD_Lean` has MUSCL on indexed meshes, and then follow it with equal numbers.
+
+**Lines that changed in the interfaces and in the solver for this milestone: 0.**
+
+## 5. What `B2-5` Adds: a Whole Program on Triangles
+
+`run_triangles` has a contract on its exit code. The scheme is written out in its specs (`gas_rules`): the mesh from its lists, the flux of Rusanov, the cells next to each face, forward Euler, a fixed time step. Code `0` means, for each of the three runs:
+
+1. the lists of the mesh have the conditions of the validator (`MeshOk`), so all laws of a mesh hold;
+2. the written steps lead from the first table to the last one, bit by bit, in the given number of steps, at the given end time;
+3. every state on the way is in `K`: positive density and positive internal energy.
+
+| Run | Steps | Lists |
+|---|---|---|
+| `FullStep`: `fixed-euler-triangles`, lengths and time step times `1/2` | 1 | written in the specs |
+| `QuarterStep`: the same mesh and first cells, a quarter of the time step | 8 | written in the specs |
+| `UnevenRun`: `euler2d-triangles` | 16 | `uneven_x` and the others of `blocks/cases2_triangles` |
+
+Point 3 is a test at run time of each state (`reaches`, `R1-7`), not a theorem from the start. `B2-3` has the theorem for one step.
+
+`CFD_Lean` has no contract on the exit code of `fv2d`. The formulas follow it as sections 1 and 2 say.
+
+**Lines that changed in the interfaces and in the solver for this milestone: 0.**
