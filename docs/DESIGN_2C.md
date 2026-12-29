@@ -12,16 +12,20 @@ The rule of this phase: second order on triangles is a new kind of states at the
 
 **What the gradient must do.** If it is the slope of the plane through the values at three centres that do not lie on one line (turned against the clock), and the values are those of a linear field, then it is the slope of the field, and with the factor `1` the state at each side is the value of the field there (`linear_kept`). This is the exact statement behind "second order". It is not a theorem about the order of accuracy of a run.
 
-**What the factor must do.** `BarthLaw` says it: the factor is not above a number that keeps the state of the side between the limits. `barth_law` proves it for the factor of Barth and Jespersen: the smallest of three numbers, one for each side, that fit the smallest and the largest value of the cell and of what is behind its sides. `up_fits` and `down_fits` say that their two quotients fit.
+**What the factor must do.** `BarthLaw` says it: the factor is not above a number that keeps the state of the side between the limits. `BarthFactor` defines the factor of Barth and Jespersen: the smallest of three numbers, one for each side. Each number is `min 1 (quotient)` for the smallest or the largest value of the cell and of what is behind its sides (`Candidate`). `candidate_fits` proves that such a number is not below `0` and fits, and `barth_law` that the factor has `BarthLaw`.
 
 | `CFD_Lean` | Rattle | Status |
 |---|---|---|
-| `Contracts/Blocks/HO/Interfaces.lean`, `ReconstructionContract`: weights not negative with sum `1`, mean equal to `u`, samples in `K` | `SplitContract` (weights), `MeanIs`, the field `in_K` of `TiltStep` | followed. Left out: the points on a face (here one point for each face) |
-| the same file, `SubcellPartitionContract`: transfers between the samples; the areas around each sample add to zero | `SplitContract`: `turned`, `closed` | followed for one group of transfers; the transfers are given as areas `b_jk` for each two sides |
+| `Contracts/Blocks/HO/Interfaces.lean`, `ReconstructionContract`: weights not negative with sum `1` (`weights_nonneg`, `weights_sum`), mean equal to `u` (`mean`), samples in `K` (`samples_mem`) | `SplitContract` (`weight_nonneg`, `weights`), `MeanIs`, the field `in_K` of `TiltStep` | followed |
+| the same contract, `selected`: the sample of a cell at a face is the state that the face uses | `SidesAre`; `side_is` proves it for triangles | followed |
+| the same contract, `count_pos`, `multipliers_nonneg`: points on a face and their weights | none | left out: here a face has one point, with the weight `1` |
+| the same file, `SubcellPartitionContract`: transfers between the samples; the areas around each sample add to zero (`closed`) | `SplitContract`: `turned`, `closed` | followed for one group of transfers; the transfers are given as areas `b_jk` for each two sides |
+| the same contract, `auxiliary_nonneg`, `same_multiplier`: the multipliers of the transfers | none | left out: there are no multipliers; the size of a transfer is in its area |
+| the same contract, `zero_weight`: a part with weight `0` has no transfers | none | left out: the proof does not need it, because the condition on the step holds for each part, also for one with weight `0` |
 | instances for periodic lines and Cartesian grids | `even_split`: every closed mesh | changed: more general in the mesh, with equal weights only |
 | `Exec/PeriodicMUSCL.lean`, `solve`: a gradient from two differences | `PlaneOf`: two equations, no division | followed as a law; the code comes in `C2-2` |
-| the same file, `candidate`: `min 1 ((hi - u) / d)` or `min 1 ((lo - u) / d)` | `Fits`, `up_fits`, `down_fits`, `smaller_fits` | followed as a law; the code comes in `C2-2` |
-| `Exec/FV/Reconstruction2D.lean`, `barthJespersen`: one factor for each scalar, from four faces of a periodic grid of parallelograms | one factor for each component, from three sides of any triangle; behind an open side there is the state of the boundary | changed: the mesh |
+| the same file, `candidate`: `min 1 ((hi - u) / d)` or `min 1 ((lo - u) / d)` | `Candidate`, `candidate_fits`, `Fits`, `smaller_fits` | followed as a definition in exact numbers; the code comes in `C2-2` |
+| `Exec/FV/Reconstruction2D.lean`, `barthJespersen`: one factor for each scalar, from four faces of a periodic grid of parallelograms | `BarthFactor`: one factor for each component, from three sides of any triangle; behind an open side there is the state of the boundary | changed: the mesh |
 
 **The price.** The condition on the step is `dt * (rate of the face + rates of the inner faces of this part) <= V / 3`. For equal triangles with one wave speed it is about `2.2` times smaller than in first order (section 4.3 of `DESIGN_2B.md`).
 
