@@ -1,0 +1,40 @@
+-- Every closed cell can be cut into equal shares: the face between the parts of the sides j and k has the area (a k - a j) * share.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Mesh use MeshContract, Shape
+from Rattle.blocks_interfaces.specs.Exact.Pairs use out_area
+from Rattle.blocks_interfaces.specs.Exact.Sum use State, total
+from Rattle.blocks_splits.specs.Exact.Law use SplitContract
+
+abbrev pub even_weight : (share : ℝ) → ℕ → ℕ → ℝ
+even_weight share c j = share
+
+abbrev pub even_inner : (s : Shape) (share : ℝ) → (c j k : ℕ) → State
+even_inner s share c j k i = (out_area s c k i - out_area s c j i) * share
+
+even_sum : (n : ℕ) (a : ℕ → ℝ) (here share : ℝ)
+    → total n (λ k. (a k - here) * share) ≡ total n a * share - here * total n (λ _. share)
+unfolding total
+even_sum zero a here share = RS.ring (reify RS.atom) unfold RS.alike in tt
+even_sum (suc n) a here share =
+    ap (λ z. z + (a n - here) * share) (even_sum n a here share) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+-- The law holds for every mesh with its laws: no pairs of sides, and no word about the number of sides
+pub even_split : (s : Shape) → MeshContract s → (share : ℝ) → 𝟘 ≤ share → total s.sides (λ _. share) ≡ 𝟙
+    → SplitContract s (even_weight share) (even_inner s share)
+even_split s mesh share low whole = record {
+  weight_nonneg = λ c j _ _. low;
+  weights = λ c _. whole;
+  turned = λ c j k i _ _ _. RS.ring (reify RS.atom) unfold RS.alike in tt;
+  closed = λ c j i c_in _.
+    RS.to_≡ (RS.lin
+      (RS.of_≡ (even_sum s.sides (λ k. out_area s c k i) (out_area s c j i) share)
+        & RS.multiple share (RS.of_≡ (mesh.closed c i c_in)) & RS.multiple (out_area s c j i) (RS.of_≡ whole))
+      (reify RS.atom) unfold RS.follows in tt);
+}

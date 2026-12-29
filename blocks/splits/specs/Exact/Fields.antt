@@ -1,0 +1,126 @@
+-- Two facts about the states of `Tilt`: a linear field comes back without error, and a limited state stays between the limits of the cells.
+use Prim.Native.Nat as N
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌/◌, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌
+from native.List use length
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from std.Bool use Bool, false, true
+from std.List use List
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Mesh use MeshContract, Shape
+from Rattle.blocks_interfaces.specs.Exact.Sum use State
+from Rattle.blocks_splits.specs.Exact.Slope use Candidate, Fits, PlaneOf, candidate_fits, cross, plane_exact, smaller_fits
+from Rattle.blocks_splits.specs.Exact.Tilt use centre, change, middle, tilted
+from Rattle.blocks_theory.specs.Exact.Second use across, beyond
+from Rattle.blocks_theory.specs.Exact.Step use other
+from Rattle.blocks_triangles.specs.Laws use triangles_mesh
+from Rattle.blocks_triangles.specs.Shape use MeshOk, triangles
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- The linear field a + (bx, by) . z at the point z
+abbrev pub linear : (a bx by : ℝ) (z : ℕ → ℝ) → ℝ
+linear a bx by z = a + bx * z 0 + by * z 1
+
+-- The gradient of cell c, component k, is that of the plane through the values v at the centres of the cells of the sides p, q and r
+abbrev pub FromThree : (x y corner : List ℕ) (grad : ℕ → ℕ → ℕ → ℝ) (c k p q r : ℕ) (v : ℕ → ℝ) → Type 1
+FromThree x y corner grad c k p q r v =
+    PlaneOf (grad c k 0) (grad c k 1) (centre x y corner p 0) (centre x y corner p 1) (v p) (centre x y corner q 0) (centre x y corner q 1) (v q)
+      (centre x y corner r 0) (centre x y corner r 1) (v r)
+
+abbrev pub Turned : (x y corner : List ℕ) (p q r : ℕ) → Type 0
+Turned x y corner p q r =
+    𝟘 < cross (centre x y corner p 0) (centre x y corner p 1) (centre x y corner q 0) (centre x y corner q 1) (centre x y corner r 0) (centre x y corner r 1)
+
+pub linear_kept : (x y corner : List ℕ) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ) (u : ℕ → State) (a bx by : ℝ) (s k p q r : ℕ)
+    → Turned x y corner p q r → FromThree x y corner grad (s / 3) k p q r (λ t. linear a bx by (centre x y corner t))
+    → u (s / 3) k ≡ linear a bx by (centre x y corner s) → factor (s / 3) k ≡ 𝟙
+    → tilted x y corner grad factor u s k ≡ linear a bx by (middle x y corner s)
+linear_kept x y corner grad factor u a bx by s k p q r turn plane here one =
+    let (gx, gy) = plane_exact _ _ bx by a _ _ _ _ _ _ turn plane in
+    RS.to_≡ (RS.lin
+      (RS.of_≡ here & RS.multiple (change x y corner grad s k) (RS.of_≡ one)
+        & RS.multiple (middle x y corner s 0 - centre x y corner s 0) (RS.of_≡ gx)
+        & RS.multiple (middle x y corner s 1 - centre x y corner s 1) (RS.of_≡ gy))
+      (reify RS.atom) unfold RS.follows in tt)
+
+abbrev pub Between : (lo hi v : ℝ) → Type 0
+Between lo hi v = (lo ≤ v) × (v ≤ hi)
+
+-- The law that a factor needs. If the cell and what is behind its sides are between lo and hi, then the factor of
+-- the cell is not above a factor that keeps the state at side j between lo and hi. It holds for the factor of Barth and Jespersen (`barth_law`).
+pub record BarthLaw (x y corner face owner other : List ℕ) (outside : ℕ → State → State) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ)
+    (u : ℕ → State) (k : ℕ) : Type 1 where
+  pub low : (c : ℕ) → c <ℕ (triangles x y corner face owner other).cells → 𝟘 ≤ factor c k
+  pub below : (c j : ℕ) (lo hi : ℝ) → c <ℕ (triangles x y corner face owner other).cells → j <ℕ 3 → Between lo hi (u c k)
+      → ((i : ℕ) → i <ℕ 3 → Between lo hi (across outside (triangles x y corner face owner other) u c i k))
+      → (m : ℝ) × (factor c k ≤ m) × Fits lo (u c k) hi (change x y corner grad (N.◌+◌ (N.◌*◌ 3 c) j) k) m
+
+-- The limits of Barth and Jespersen: low c and high c are the smallest and the largest value of the cell and of what is behind its sides
+pub record CellLimits (s : Shape) (outside : ℕ → State → State) (u : ℕ → State) (k : ℕ) (low high : ℕ → ℝ) : Type 1 where
+  pub here : (c : ℕ) → c <ℕ s.cells → Between (low c) (high c) (u c k)
+  pub around : (c i : ℕ) → c <ℕ s.cells → i <ℕ s.sides → Between (low c) (high c) (across outside s u c i k)
+  pub largest : (c : ℕ) (hi : ℝ) → c <ℕ s.cells → u c k ≤ hi → ((i : ℕ) → i <ℕ s.sides → across outside s u c i k ≤ hi) → high c ≤ hi
+  pub smallest : (c : ℕ) (lo : ℝ) → c <ℕ s.cells → lo ≤ u c k → ((i : ℕ) → i <ℕ s.sides → lo ≤ across outside s u c i k) → lo ≤ low c
+
+-- The factor of Barth and Jespersen: the smallest one of the numbers m c 0, m c 1 and m c 2 of the three sides
+pub record BarthFactor (x y corner face owner other : List ℕ) (outside : ℕ → State → State) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ)
+    (u : ℕ → State) (k : ℕ) : Type 1 where
+  pub low : ℕ → ℝ
+  pub high : ℕ → ℝ
+  pub m : ℕ → ℕ → ℝ
+  pub limits : CellLimits (triangles x y corner face owner other) outside u k low high
+  pub numbers : (c j : ℕ) → c <ℕ (triangles x y corner face owner other).cells → j <ℕ 3
+      → Candidate (low c) (u c k) (high c) (change x y corner grad (N.◌+◌ (N.◌*◌ 3 c) j) k) (m c j)
+  pub not_above : (c j : ℕ) → c <ℕ (triangles x y corner face owner other).cells → j <ℕ 3 → factor c k ≤ m c j
+  pub one_of : (c : ℕ) → c <ℕ (triangles x y corner face owner other).cells → (j : ℕ) × (j <ℕ 3) × (factor c k ≡ m c j)
+
+-- It has the law
+pub barth_law : (x y corner face owner other : List ℕ) (outside : ℕ → State → State) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ)
+    (u : ℕ → State) (k : ℕ) → BarthFactor x y corner face owner other outside grad factor u k → BarthLaw x y corner face owner other outside grad factor u k
+barth_law x y corner face owner other outside grad factor u k it = record {
+  low = λ c c_in.
+    let (j, j_in, is) = it.one_of c c_in in
+    let m0 = (candidate_fits _ _ _ _ _ (it.limits.here c c_in) (it.numbers c j c_in j_in)).0 in
+    RS.lin (RS.of_≡ is & m0) (reify RS.atom) unfold RS.follows in tt;
+  below = λ c j lo hi c_in j_in here all.
+    let (_, (down, up)) = candidate_fits _ _ _ _ _ (it.limits.here c c_in) (it.numbers c j c_in j_in) in
+    let top = it.limits.largest c hi c_in here.1 (λ i i_in. (all i i_in).1) in
+    let bottom = it.limits.smallest c lo c_in here.0 (λ i i_in. (all i i_in).0) in
+    ( it.m c j, it.not_above c j c_in j_in,
+      ( RS.lin (bottom & down) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (top & up) (reify RS.atom) unfold RS.follows in tt ) );
+}
+
+mod _ (s : Shape) (mesh : MeshContract s) (outside : ℕ → State → State) (u : ℕ → State) (k : ℕ) (lo hi : ℝ)
+    (all : (c : ℕ) → c <ℕ s.cells → Between lo hi (u c k)) (out : (f : ℕ) (z : State) → Between lo hi (z k) → Between lo hi (outside f z k)) where
+  behind : (c f : ℕ) (away : Bool) → c <ℕ s.cells → f <ℕ s.faces → Between lo hi (beyond outside s u c f away k)
+  unfolding beyond other
+  behind c f true c_in f_in = pick (s.neighbor f) (λ q e. all q (mesh.neighbor_in f q f_in e))
+    where
+      pick : (o : Option ℕ) → ((q : ℕ) → o ≡ some q → Between lo hi (u q k)) → Between lo hi (other (outside f (u c)) u o k)
+      pick none _ = out f (u c) (all c c_in)
+      pick (some q) each = each q refl
+  behind c f false c_in f_in = all _ (mesh.owner_in f f_in)
+
+-- One component that is between two limits in every cell is between them in every state at a side
+pub tilt_between : (x y corner face owner other : List ℕ) → MeshOk x y corner face owner other → (outside : ℕ → State → State)
+    (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ) (u : ℕ → State) (k : ℕ) (lo hi : ℝ)
+    → BarthLaw x y corner face owner other outside grad factor u k
+    → ((c : ℕ) → c <ℕ (triangles x y corner face owner other).cells → Between lo hi (u c k))
+    → ((f : ℕ) (z : State) → Between lo hi (z k) → Between lo hi (outside f z k))
+    → (s : ℕ) → s <ℕ length corner → Between lo hi (tilted x y corner grad factor u s k)
+tilt_between x y corner face owner other ok outside grad factor u k lo hi law all out s s_in =
+    let shape = triangles x y corner face owner other in
+    let mesh = triangles_mesh x y corner face owner other ok in
+    let c = s / 3 in
+    let c_in : c <ℕ shape.cells = omega (s_in, ok.sizes.threes) in
+    let j_in : s % 3 <ℕ 3 = omega tt in
+    let (m, small, fits) = law.below c (s % 3) lo hi c_in j_in (all c c_in)
+          (λ i i_in. behind shape mesh outside u k lo hi all out c _ (shape.away c i) c_in (mesh.hit c i c_in i_in).0) in
+    let here : N.◌+◌ (N.◌*◌ 3 c) (s % 3) ≡ s = omega tt in
+    smaller_fits lo (u c k) hi _ m (factor c k) (all c c_in) (subst (λ z. Fits lo (u c k) hi (change x y corner grad z k) m) here fits) (law.low c c_in, small)

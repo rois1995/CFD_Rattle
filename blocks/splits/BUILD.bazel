@@ -1,0 +1,123 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_splits",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/theory:blocks_theory",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_splits.bad_open",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_open/lib.rt",
+    specs = [
+        "specs/Exact.antt",
+        "specs/Exact/Even.antt",
+        "specs/Exact/Fields.antt",
+        "specs/Exact/Law.antt",
+        "specs/Exact/Slope.antt",
+        "specs/Exact/Stay.antt",
+        "specs/Exact/Step.antt",
+        "specs/Exact/Sums.antt",
+        "specs/Exact/Tilt.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_open/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/theory:blocks_theory",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_splits.bad_valid",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_valid/lib.rt",
+    specs = [
+        "specs/Exact.antt",
+        "specs/Exact/Even.antt",
+        "specs/Exact/Fields.antt",
+        "specs/Exact/Law.antt",
+        "specs/Exact/Slope.antt",
+        "specs/Exact/Stay.antt",
+        "specs/Exact/Step.antt",
+        "specs/Exact/Sums.antt",
+        "specs/Exact/Tilt.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_valid/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/theory:blocks_theory",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_splits.bad_lists",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_lists/lib.rt",
+    specs = [
+        "specs/Exact.antt",
+        "specs/Exact/Even.antt",
+        "specs/Exact/Fields.antt",
+        "specs/Exact/Law.antt",
+        "specs/Exact/Slope.antt",
+        "specs/Exact/Stay.antt",
+        "specs/Exact/Step.antt",
+        "specs/Exact/Sums.antt",
+        "specs/Exact/Tilt.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_lists/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/theory:blocks_theory",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_splits.bad_limits",
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_limits/lib.rt",
+    specs = [
+        "specs/Exact.antt",
+        "specs/Exact/Even.antt",
+        "specs/Exact/Fields.antt",
+        "specs/Exact/Law.antt",
+        "specs/Exact/Slope.antt",
+        "specs/Exact/Stay.antt",
+        "specs/Exact/Step.antt",
+        "specs/Exact/Sums.antt",
+        "specs/Exact/Tilt.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_limits/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/theory:blocks_theory",
+        "@rattle//library/std",
+    ],
+)

@@ -1,0 +1,60 @@
+//! The theorems of `SplitScheme` and `TiltScheme` apply to these blocks: the type check asks for all laws of each combination.
+
+#![targets("x86_64-linux")]
+
+use blocks_boundaries::Outflow;
+use blocks_burgers2::Burgers2;
+use blocks_gas2::GasPlane;
+use blocks_grid::{ByFace, Grid};
+use blocks_hll::Hll;
+use blocks_interfaces::Mesh;
+use blocks_methods::{ForwardEuler, SspRk2, SspRk3};
+use blocks_rusanov::Rusanov;
+use blocks_splits::{SplitScheme, TiltScheme};
+use blocks_theory::Parts;
+use blocks_triangles::Triangles;
+
+/// Only a scheme with all theorems of `SplitScheme` can come in.
+#[total]
+pub fn has_split<const C: usize, S: SplitScheme<C, 2>>(it: &S) {}
+
+/// Only a scheme with all theorems of `TiltScheme` can come in.
+#[total]
+pub fn has_tilt<const C: usize, S: TiltScheme<C>>(it: &S) {}
+
+/// Burgers and the gas, with Rusanov and HLL, on a grid and on triangles.
+#[total]
+pub fn eight<T: blocks_interfaces::Method + Copy>(mesh: Triangles<'_>, method: T) {
+    let grid = Grid { nx: 4, ny: 4, ring_x: true, ring_y: true, hx: 0.25, hy: 0.25, order: ByFace {} };
+    let edge = Outflow {};
+    let one = Burgers2 { low: -2.0, high: 2.0 };
+    let gas = GasPlane { gamma: 1.4 };
+    has_split::<1, Parts<Rusanov<Burgers2>, Grid<ByFace>, Outflow, T>>(&Parts { flux: Rusanov { model: one }, mesh: grid, edge, method });
+    has_split::<1, Parts<Hll<Burgers2>, Grid<ByFace>, Outflow, T>>(&Parts { flux: Hll { model: one }, mesh: grid, edge, method });
+    has_split::<4, Parts<Rusanov<GasPlane>, Grid<ByFace>, Outflow, T>>(&Parts { flux: Rusanov { model: gas }, mesh: grid, edge, method });
+    has_split::<4, Parts<Hll<GasPlane>, Grid<ByFace>, Outflow, T>>(&Parts { flux: Hll { model: gas }, mesh: grid, edge, method });
+    has_tilt::<1, Parts<Rusanov<Burgers2>, Triangles<'_>, Outflow, T>>(&Parts { flux: Rusanov { model: one }, mesh, edge, method });
+    has_tilt::<1, Parts<Hll<Burgers2>, Triangles<'_>, Outflow, T>>(&Parts { flux: Hll { model: one }, mesh, edge, method });
+    has_tilt::<4, Parts<Rusanov<GasPlane>, Triangles<'_>, Outflow, T>>(&Parts { flux: Rusanov { model: gas }, mesh, edge, method });
+    has_tilt::<4, Parts<Hll<GasPlane>, Triangles<'_>, Outflow, T>>(&Parts { flux: Hll { model: gas }, mesh, edge, method });
+}
+
+/// 0: the validator accepts the mesh of the two triangles, and all combinations have their theorems (this part is the type check).
+#[total]
+fn main() -> u8 {
+    let mesh = Triangles {
+        x: &[0, 1048576, 1048576, 0],
+        y: &[0, 0, 524288, 1048576],
+        corner: &[2, 0, 1, 0, 2, 3],
+        face: &[0, 1, 2, 0, 3, 4],
+        owner: &[0, 1, 2, 4, 5],
+        other: &[3, 6, 6, 6, 6],
+    };
+    if !mesh.check() {
+        return 1;
+    }
+    eight::<ForwardEuler>(mesh, ForwardEuler {});
+    eight::<SspRk2>(mesh, SspRk2 {});
+    eight::<SspRk3>(mesh, SspRk3 {});
+    0
+}

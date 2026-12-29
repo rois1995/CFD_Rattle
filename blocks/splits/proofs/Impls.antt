@@ -1,0 +1,91 @@
+-- The theorems as laws of every scheme.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use ◌*◌
+from std.Path use ap, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.crate.declarations {𝓁} use Boundary-Members, Flux-Members, Keeps-Members, Mesh-Members, Method-Members
+from native.List use length
+from std.List use List
+from Rattle.blocks_splits.specs use BarthLaw, Between, TiltStep, cells_in, tilted, triangles, AllIn, Closed, MethodOf, SplitStep, State, amount, area_of, cells_of, not_negative, ℕ, ℝ
+from Rattle.blocks_splits.specs.Exact.Step use split_step_stays
+from Rattle.blocks_theory.specs use less
+from Rattle.blocks_theory.specs.Exact.Balance use balance
+from Rattle.blocks_theory.specs.Exact.Method use net_zero
+from Rattle.blocks_theory.specs.Exact.Second use any_method_stays, any_method_total
+from Rattle.blocks_splits.specs.Exact.Fields use tilt_between
+from Rattle.blocks_splits.specs.Exact.Tilt use tilt_split
+from Rattle.blocks_theory.types use Parts
+from Rattle.blocks_interfaces.specs use Shape
+from Rattle.blocks_triangles.specs use MeshOk
+from Rattle.blocks_triangles.specs.Laws use triangles_mesh
+from Rattle.blocks_triangles.types use Triangles
+from Prim.Native.Nat use ◌<◌ as ◌<ℕ◌
+
+mod _ (C D : ℕ) (F G E T : Type 0) (F-Flux : Flux-Members F C D) (G-Mesh : Mesh-Members G D)
+    (E-Boundary : Boundary-Members E C D) (E-Keeps : Keeps-Members E C D F E-Boundary F-Flux) (T-Method : Method-Members T) where
+  abbrev Fine : Parts F G E T → Type 0
+  Fine it = F-Flux.valid it.flux × G-Mesh.valid it.mesh
+
+  abbrev Outer : Parts F G E T → ℕ → State → State
+  Outer it f u = E-Boundary.outside it.edge (area_of (G-Mesh.shape it.mesh) f) u
+
+  abbrev Whole : Parts F G E T → ℝ → (u v : ℕ → State) → Type 1
+  Whole it dt u v =
+      MethodOf (SplitStep (F-Flux.face it.flux) (F-Flux.rate it.flux) (G-Mesh.shape it.mesh) (Outer it) dt) (cells_of (G-Mesh.shape it.mesh))
+        (T-Method.more it.method) (T-Method.old it.method) (T-Method.new it.method) u v
+
+  pub impl-SplitScheme-C-D-for-Parts-F-G-E-T-stays : (it : Parts F G E T) (dt : ℝ) (u v : ℕ → State)
+      → Fine it → not_negative dt → Whole it dt u v → AllIn (F-Flux.safe it.flux) (G-Mesh.shape it.mesh) u
+      → AllIn (F-Flux.safe it.flux) (G-Mesh.shape it.mesh) v
+  impl-SplitScheme-C-D-for-Parts-F-G-E-T-stays it dt u v ok dt0 step =
+      any_method_stays (F-Flux.model it.flux ok.0) _ _ _ _ (T-Method.time it.method)
+        (λ x y one. split_step_stays (F-Flux.model it.flux ok.0) (F-Flux.transfer it.flux ok.0) (G-Mesh.shape it.mesh) (G-Mesh.mesh it.mesh ok.1)
+          (Outer it) (E-Keeps.in_K it.edge it.flux (area_of (G-Mesh.shape it.mesh))) dt x y dt0 one)
+        u v step
+
+  pub impl-SplitScheme-C-D-for-Parts-F-G-E-T-kept : (it : Parts F G E T) (dt : ℝ) (u v : ℕ → State) (k : ℕ)
+      → Fine it → Whole it dt u v → Closed (G-Mesh.shape it.mesh)
+      → amount (G-Mesh.shape it.mesh) v k ≡ amount (G-Mesh.shape it.mesh) u k
+  impl-SplitScheme-C-D-for-Parts-F-G-E-T-kept it dt u v k ok step ring =
+      any_method_total _ _ _ _ (T-Method.time it.method) (G-Mesh.shape it.mesh).measure k
+        (λ x y one. balance (G-Mesh.shape it.mesh) (G-Mesh.mesh it.mesh ok.1) (G-Mesh.count it.mesh ok.1) dt x y one.g one.new k
+          ∙ ap (λ z. less (amount (G-Mesh.shape it.mesh) x k) (dt * z)) (net_zero (G-Mesh.shape it.mesh) ring _)
+          ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt))
+        u v step
+
+mod _ (C : ℕ) (F E T : Type 0) (F-Flux : Flux-Members F C 2) (E-Boundary : Boundary-Members E C 2)
+    (E-Keeps : Keeps-Members E C 2 F E-Boundary F-Flux) (T-Method : Method-Members T) where
+  abbrev Good : Parts F Triangles E T → Type 0
+  Good it = F-Flux.valid it.flux × MeshOk it.mesh.x.now it.mesh.y.now it.mesh.corner.now it.mesh.face.now it.mesh.owner.now it.mesh.other.now
+
+  abbrev shape_of : Parts F Triangles E T → Shape
+  shape_of it = triangles it.mesh.x.now it.mesh.y.now it.mesh.corner.now it.mesh.face.now it.mesh.owner.now it.mesh.other.now
+
+  abbrev Beyond : Parts F Triangles E T → ℕ → State → State
+  Beyond it f u = E-Boundary.outside it.edge (area_of (shape_of it) f) u
+
+  pub impl-TiltScheme-C-for-Parts-F-Triangles-a-E-T-holds : (it : Parts F Triangles E T) (dt : ℝ) (u v : ℕ → State)
+      → Good it → not_negative dt
+      → MethodOf
+          (TiltStep (F-Flux.face it.flux) (F-Flux.rate it.flux) it.mesh.x.now it.mesh.y.now it.mesh.corner.now it.mesh.face.now it.mesh.owner.now
+            it.mesh.other.now (Beyond it) dt)
+          (cells_in it.mesh.corner.now) (T-Method.more it.method) (T-Method.old it.method) (T-Method.new it.method) u v
+      → AllIn (F-Flux.safe it.flux) (shape_of it) u → AllIn (F-Flux.safe it.flux) (shape_of it) v
+  impl-TiltScheme-C-for-Parts-F-Triangles-a-E-T-holds it dt u v ok dt0 step =
+      any_method_stays (F-Flux.model it.flux ok.0) _ _ _ _ (T-Method.time it.method)
+        (λ x y one. split_step_stays (F-Flux.model it.flux ok.0) (F-Flux.transfer it.flux ok.0) (shape_of it) (triangles_mesh _ _ _ _ _ _ ok.1)
+          (Beyond it) (E-Keeps.in_K it.edge it.flux (area_of (shape_of it))) dt x y dt0
+          (tilt_split it.mesh.x.now it.mesh.y.now it.mesh.corner.now it.mesh.face.now it.mesh.owner.now it.mesh.other.now ok.1 (Beyond it) dt x y one))
+        u v step
+
+  pub impl-TiltScheme-C-for-Parts-F-Triangles-a-E-T-between : (it : Parts F Triangles E T) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ) (u : ℕ → State)
+      (k : ℕ) (lo hi : ℝ) → Good it
+      → BarthLaw it.mesh.x.now it.mesh.y.now it.mesh.corner.now it.mesh.face.now it.mesh.owner.now it.mesh.other.now (Beyond it) grad factor u k
+      → ((c : ℕ) → c <ℕ cells_in it.mesh.corner.now → Between lo hi (u c k))
+      → ((f : ℕ) (z : State) → Between lo hi (z k) → Between lo hi (Beyond it f z k))
+      → (s : ℕ) → s <ℕ length it.mesh.corner.now → Between lo hi (tilted it.mesh.x.now it.mesh.y.now it.mesh.corner.now grad factor u s k)
+  impl-TiltScheme-C-for-Parts-F-Triangles-a-E-T-between it grad factor u k lo hi ok =
+      tilt_between _ _ _ _ _ _ ok.1 (Beyond it) grad factor u k lo hi

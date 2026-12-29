@@ -1,0 +1,92 @@
+-- One Euler step from two states at each face, for a mesh with any number of sides, and THE theorem for it.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from std.Bool use Bool, false, true
+from std.Option use Option, none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Contracts use FaceOf, FluxContract, FluxOf, ModelContract, RateOf
+from Rattle.blocks_interfaces.specs.Exact.Mesh use BoundaryContract, MeshContract, Shape, Touches
+from Rattle.blocks_interfaces.specs.Exact.Safe use moved, scaled
+from Rattle.blocks_interfaces.specs.Exact.Sum use State, total, total_times
+from Rattle.blocks_splits.specs.Exact.Even use even_inner, even_split, even_weight
+from Rattle.blocks_splits.specs.Exact.Stay use InnerRates, split_stays
+from Rattle.blocks_theory.specs.Exact.Halves use FacesTake, picks
+from Rattle.blocks_theory.specs.Exact.Step use StepOf
+
+-- The state of cell c at its side j: l if the cell is the owner of the face, else r
+abbrev pub side_state : (s : Shape) (l r : ℕ → State) → ℕ → ℕ → State
+side_state s l r c j = picks (s.away c j) (l (s.face_at c j)) (r (s.face_at c j))
+
+-- v is one Euler step from u with the states l and r at the faces. `share` is one over the number of sides.
+--   mean:   the states of a cell at its sides have the cell as mean
+--   in_K:   they are in K
+--   edge:   behind an open face there is the state outside
+--   inside: a bound of the rates of the faces inside the cells
+--   cfl:    dt times (the rate of the face + the rates of the faces inside, at this part) is at most the share of the measure
+pub record SplitStep {K : State → Type 0} (face : FaceOf K) (rate_of : RateOf K) (s : Shape) (outside : ℕ → State → State) (dt : ℝ)
+    (u v : ℕ → State) : Type 1 where
+  pub share : ℝ
+  pub l : ℕ → State
+  pub r : ℕ → State
+  pub g : ℕ → State
+  pub rate : ℕ → ℝ
+  pub inner : ℕ → ℕ → ℕ → ℝ
+  pub share_low : 𝟘 ≤ share
+  pub whole : total s.sides (λ _. share) ≡ 𝟙
+  pub mean : (c k : ℕ) → c <ℕ s.cells → total s.sides (λ j. share * side_state s l r c j k) ≡ u c k
+  pub left_in : (f : ℕ) → f <ℕ s.faces → K (l f)
+  pub right_in : (f c : ℕ) → f <ℕ s.faces → s.neighbor f ≡ some c → K (r f)
+  pub edge : (f : ℕ) → f <ℕ s.faces → s.neighbor f ≡ none → r f ≡ outside f (u (s.owner f))
+  pub faces : (f k : ℕ) → f <ℕ s.faces → (hl : K (l f)) (hr : K (r f)) → g f k ≡ face (s.area f) (l f) (r f) hl hr k
+  pub rates : (f : ℕ) → f <ℕ s.faces → (hl : K (l f)) (hr : K (r f)) → rate_of (s.area f) (l f) (r f) hl hr ≤ rate f
+  pub inside : InnerRates rate_of s (even_inner s share) (side_state s l r) inner
+  pub cfl : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → dt * (rate (s.face_at c j) + total s.sides (inner c j)) ≤ share * s.measure c
+  pub new : StepOf s dt g u v
+
+mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} {face : FaceOf K} {rate_of : RateOf K} {central : ℝ}
+    (model : ModelContract K Cone flux) (transfer : FluxContract K Cone flux face rate_of central) (s : Shape) (mesh : MeshContract s)
+    (outside : ℕ → State → State) where
+  take_faces : (l r g : ℕ → State) (rate : ℕ → ℝ) → ((f : ℕ) → f <ℕ s.faces → K (l f)) → ((f : ℕ) → f <ℕ s.faces → K (r f))
+      → ((f k : ℕ) → f <ℕ s.faces → (hl : K (l f)) (hr : K (r f)) → g f k ≡ face (s.area f) (l f) (r f) hl hr k)
+      → ((f : ℕ) → f <ℕ s.faces → (hl : K (l f)) (hr : K (r f)) → rate_of (s.area f) (l f) (r f) hl hr ≤ rate f)
+      → FacesTake model transfer s l r g rate
+  take_faces l r g rate l_in r_in faces rates = record {
+    owner = λ f f_in hl.
+      let hr = r_in f f_in in
+      let q = rate_of (s.area f) (l f) (r f) hl hr in
+      let room : 𝟘 ≤ rate f - q = RS.lin (rates f f_in hl hr) (reify RS.atom) unfold RS.follows in tt in
+      moved model.safe (q + (rate f - q)) (rate f) _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+        (λ k. RS.to_≡ (RS.lin (RS.of_≡ (faces f k f_in hl hr)) (reify RS.atom) unfold RS.follows in tt))
+        (model.safe.add _ _ _ _ (transfer.owner (s.area f) _ _ hl hr) (scaled model.safe (rate f - q) _ room hl));
+    neighbor = λ f f_in hr.
+      let hl = l_in f f_in in
+      let q = rate_of (s.area f) (l f) (r f) hl hr in
+      let room : 𝟘 ≤ rate f - q = RS.lin (rates f f_in hl hr) (reify RS.atom) unfold RS.follows in tt in
+      moved model.safe (q + (rate f - q)) (rate f) _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+        (λ k. RS.to_≡ (RS.lin (RS.of_≡ (faces f k f_in hl hr)) (reify RS.atom) unfold RS.follows in tt))
+        (model.safe.add _ _ _ _ (transfer.neighbor (s.area f) _ _ hl hr) (scaled model.safe (rate f - q) _ room hr));
+  }
+
+  pick_in : (away : Bool) (x y : State) → K x → K y → K (picks away x y)
+  pick_in true x y hx hy = hx
+  pick_in false x y hx hy = hy
+
+  -- THE theorem: every new cell is in K
+  pub split_step_stays : BoundaryContract K outside → (dt : ℝ) (u v : ℕ → State) → 𝟘 ≤ dt → SplitStep face rate_of s outside dt u v
+      → ((c : ℕ) → c <ℕ s.cells → K (u c)) → (c : ℕ) → c <ℕ s.cells → K (v c)
+  split_step_stays boundary dt u v dt0 it old =
+      split_stays model transfer s mesh (even_weight it.share) (even_inner s it.share) (even_split s mesh it.share it.share_low it.whole) dt u v
+        (side_state s it.l it.r) it.l it.r it.g it.rate it.inner dt0 (λ c j _ _. refl) it.mean
+        (λ c j c_in j_in. let f_in = (mesh.hit c j c_in j_in).0 in pick_in (s.away c j) _ _ (it.left_in _ f_in) (all_right _ f_in))
+        (take_faces it.l it.r it.g it.rate it.left_in all_right it.faces it.rates) it.inside it.cfl (λ c k c_in. it.new c k c_in)
+    where
+      go : (f : ℕ) → f <ℕ s.faces → (o : Option ℕ) → s.neighbor f ≡ o → K (it.r f)
+      go f f_in none e = subst K (sym (it.edge f f_in e)) (boundary.in_K f _ (old _ (mesh.owner_in f f_in)))
+      go f f_in (some c) e = it.right_in f c f_in e
+
+      all_right : (f : ℕ) → f <ℕ s.faces → K (it.r f)
+      all_right f f_in = go f f_in (s.neighbor f) refl

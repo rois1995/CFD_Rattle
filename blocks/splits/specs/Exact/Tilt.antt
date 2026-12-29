@@ -1,0 +1,187 @@
+-- Second order on triangles in exact numbers: each cell has one gradient and one factor for each component. The state at a side is the
+-- value at the middle of the side.
+use Prim.Native.Nat as N
+from Prim.Native.Nat use suc, zero, ℕ, ◌/◌, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+
+from native.Bool use ltb
+from native.List use length
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from reals.Rational.Rat use ◌//◌
+from std.Bool use Bool, cond, false, true
+from std.List use List
+from std.Logic use inl, inr
+from std.Option use Option, none, some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Contracts use FaceOf, RateOf, half
+from Rattle.blocks_interfaces.specs.Exact.Mesh use Shape, same
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_refl
+from Rattle.blocks_interfaces.specs.Exact.Sum use State, total
+from Rattle.blocks_splits.specs.Exact.Even use even_inner
+from Rattle.blocks_splits.specs.Exact.Stay use InnerRates
+from Rattle.blocks_splits.specs.Exact.Step use SplitStep, side_state
+from Rattle.blocks_theory.specs.Exact.Halves use picks
+from Rattle.blocks_theory.specs.Exact.Step use StepOf
+from Rattle.blocks_triangles.specs.Closed use last_after, next_after, place
+from Rattle.blocks_triangles.specs.Count use below
+from Rattle.blocks_triangles.specs.Shape use MeshOk, after, cells_in, entry, triangles
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abbrev pub third : ℝ
+third = rat (1 // 3)
+
+mod _ (x y corner : List ℕ) where
+  -- Coordinate i of point p, in lengths
+  unfoldable pub point : (p i : ℕ) → ℝ
+  point p zero = place (entry x p)
+  point p (suc i) = place (entry y p)
+
+  -- Side s of a cell goes from corner s to the next one. The third corner is the one after that.
+  abbrev pub middle : (s i : ℕ) → ℝ
+  middle s i = (point (entry corner s) i + point (entry corner (after s)) i) * half
+
+  -- The centre of gravity of the cell of side s
+  abbrev pub centre : (s i : ℕ) → ℝ
+  centre s i = (point (entry corner s) i + point (entry corner (after s)) i + point (entry corner (after (after s))) i) * third
+
+  -- The state at side s: factor * gradient . (middle - centre) is added to the cell
+  abbrev pub change : (grad : ℕ → ℕ → ℕ → ℝ) → (s k : ℕ) → ℝ
+  change grad s k = grad (s / 3) k 0 * (middle s 0 - centre s 0) + grad (s / 3) k 1 * (middle s 1 - centre s 1)
+
+  abbrev pub tilted : (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ) (u : ℕ → State) → ℕ → State
+  tilted grad factor u s k = u (s / 3) k + factor (s / 3) k * change grad s k
+
+  mod _ (owner other : List ℕ) where
+    abbrev pub tilt_left : (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ) (u : ℕ → State) → ℕ → State
+    tilt_left grad factor u f = tilted grad factor u (entry owner f)
+
+    abbrev pub tilt_right : (outside : ℕ → State → State) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ) (u : ℕ → State) → ℕ → State
+    tilt_right outside grad factor u f =
+        cond (ltb (entry other f) (length corner)) (tilted grad factor u (entry other f)) (outside f (u (entry owner f / 3)))
+
+-- One Euler step on triangles. The states at the faces come from any gradients and any factors.
+pub record TiltStep {K : State → Type 0} (face : FaceOf K) (rate_of : RateOf K) (x y corner faces_of owner other : List ℕ)
+    (outside : ℕ → State → State) (dt : ℝ) (u v : ℕ → State) : Type 1 where
+  pub grad : ℕ → ℕ → ℕ → ℝ
+  pub factor : ℕ → ℕ → ℝ
+  pub g : ℕ → State
+  pub rate : ℕ → ℝ
+  pub inner : ℕ → ℕ → ℕ → ℝ
+  pub in_K : (s : ℕ) → s <ℕ length corner → K (tilted x y corner grad factor u s)
+  pub faces : (f k : ℕ) → f <ℕ length owner → (hl : K (tilt_left x y corner owner other grad factor u f)) (hr : K (tilt_right x y corner owner other outside grad factor u f))
+      → g f k ≡ face ((triangles x y corner faces_of owner other).area f) (tilt_left x y corner owner other grad factor u f)
+          (tilt_right x y corner owner other outside grad factor u f) hl hr k
+  pub rates : (f : ℕ) → f <ℕ length owner → (hl : K (tilt_left x y corner owner other grad factor u f)) (hr : K (tilt_right x y corner owner other outside grad factor u f))
+      → rate_of ((triangles x y corner faces_of owner other).area f) (tilt_left x y corner owner other grad factor u f)
+          (tilt_right x y corner owner other outside grad factor u f) hl hr ≤ rate f
+  pub inside : InnerRates rate_of (triangles x y corner faces_of owner other) (even_inner (triangles x y corner faces_of owner other) third)
+      (side_state (triangles x y corner faces_of owner other) (tilt_left x y corner owner other grad factor u) (tilt_right x y corner owner other outside grad factor u)) inner
+  pub cfl : (c j : ℕ) → c <ℕ cells_in corner → j <ℕ 3
+      → dt * (rate (entry faces_of (N.◌+◌ (N.◌*◌ 3 c) j)) + total 3 (inner c j)) ≤ third * (triangles x y corner faces_of owner other).measure c
+  pub new : StepOf (triangles x y corner faces_of owner other) dt g u v
+
+mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owner other) (outside : ℕ → State → State)
+    (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ) (u : ℕ → State) where
+  abbrev mesh : Shape
+  mesh = triangles x y corner face owner other
+
+  abbrev l : ℕ → State
+  l = tilt_left x y corner owner other grad factor u
+
+  abbrev r : ℕ → State
+  r = tilt_right x y corner owner other outside grad factor u
+
+  -- The state that a face has for a cell is the state of the cell at this side
+  pub side_is : (c j : ℕ) → c <ℕ cells_in corner → j <ℕ 3 → side_state mesh l r c j ≡ tilted x y corner grad factor u (N.◌+◌ (N.◌*◌ 3 c) j)
+  side_is c j c_in j_in =
+      let s = N.◌+◌ (N.◌*◌ 3 c) j in
+      let f = entry face s in
+      let s_in : s <ℕ length corner = omega (c_in, j_in, ok.sizes.threes) in
+      let (f_in, which) = ok.known s s_in in
+      elim which [
+      | inl own ↦ ap (λ b. picks b (l f) (r f)) (ap (λ z. same z s) own ∙ same_refl s) ∙ ap (tilted x y corner grad factor u) own
+      | inr oth ↦
+          ap (λ b. picks b (l f) (r f)) (differ (entry owner f) s (λ e. (ok.joined f f_in).two (oth ∙ sym e)))
+          ∙ elim (below (entry other f) (length corner)) [
+            | inl (_, is) ↦ ap (λ b. cond b (tilted x y corner grad factor u (entry other f)) (outside f (u (entry owner f / 3)))) is ∙ ap (tilted x y corner grad factor u) oth
+            | inr (far, _) ↦ absurd (far (subst (λ z. z <ℕ length corner) (sym oth) s_in))
+            ]
+      ]
+
+  same_cell : (c j : ℕ) → j <ℕ 3 → N.◌+◌ (N.◌*◌ 3 c) j / 3 ≡ c
+  same_cell c j j_in = omega j_in
+
+  -- The same state from the three corners a (first), b (next) and d (third) of the side
+  abbrev form : (c k a b d : ℕ) → ℝ
+  form c k a b d =
+      u c k + factor c k *
+        (grad c k 0 * ((point x y corner a 0 + point x y corner b 0) * half - (point x y corner a 0 + point x y corner b 0 + point x y corner d 0) * third)
+          + grad c k 1 * ((point x y corner a 1 + point x y corner b 1) * half - (point x y corner a 1 + point x y corner b 1 + point x y corner d 1) * third))
+
+  -- The mean of the three states is the cell, for every gradient and every factor
+  pub tilt_mean : (c k : ℕ) → c <ℕ cells_in corner → total 3 (λ j. third * side_state mesh l r c j k) ≡ u c k
+  unfolding total
+  tilt_mean c k c_in =
+      let s = λ (j : ℕ). N.◌+◌ (N.◌*◌ 3 c) j in
+      let a0 : after (s 0) ≡ s 1 = next_after (s 0) (omega tt) ∙ omega tt in
+      let a1 : after (s 1) ≡ s 2 = next_after (s 1) (omega tt) ∙ omega tt in
+      let a2 : after (s 2) ≡ s 0 = last_after (s 2) (omega tt) ∙ omega tt in
+      let at = λ (j p q : ℕ) (j_in : j <ℕ 3) (one : after (s j) ≡ s p) (two : after (s p) ≡ s q).
+            ap (λ z. z k) (side_is c j c_in j_in)
+            ∙ ap (λ c. u c k + factor c k * (grad c k 0 * (middle x y corner (s j) 0 - centre x y corner (s j) 0) + grad c k 1 * (middle x y corner (s j) 1 - centre x y corner (s j) 1))) (same_cell c j j_in)
+            ∙ ap₂ (λ a b. form c k (entry corner (s j)) (entry corner a) (entry corner b)) one (ap after one ∙ two) in
+      ap₂ ◌+◌ (ap₂ ◌+◌ (ap (λ z. 𝟘 + third * z) (at 0 1 2 (omega tt) a0 a1)) (ap (λ z. third * z) (at 1 2 0 (omega tt) a1 a2)))
+        (ap (λ z. third * z) (at 2 0 1 (omega tt) a2 a0))
+      ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+  pub thirds : total 3 (λ _. third) ≡ 𝟙
+  unfolding total
+  thirds = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+  -- Behind an open side there is the state outside; behind a closed one the state of the neighbour
+  pub tilt_edge : (f : ℕ) → mesh.neighbor f ≡ none → r f ≡ outside f (u (mesh.owner f))
+  tilt_edge f = elim (below (entry other f) (length corner)) [
+    | inl (_, is) ↦ λ e. absurd (some_none _ (sym (ap (λ b. cond b (some (entry other f / 3)) none) is) ∙ e))
+    | inr (_, is) ↦ λ _. ap (λ b. cond b (tilted x y corner grad factor u (entry other f)) (outside f (u (entry owner f / 3)))) is
+    ]
+    where
+      some_none : (a : ℕ) → ¬ (some a ≡ none)
+      some_none a e = grind e
+
+  pub tilt_right_in : (K : State → Type 0) → ((s : ℕ) → s <ℕ length corner → K (tilted x y corner grad factor u s))
+      → (f c : ℕ) → mesh.neighbor f ≡ some c → K (r f)
+  tilt_right_in K all f c = elim (below (entry other f) (length corner)) [
+    | inl (t_in, is) ↦ λ _. subst K (sym (ap (λ b. cond b (tilted x y corner grad factor u (entry other f)) (outside f (u (entry owner f / 3)))) is)) (all _ t_in)
+    | inr (_, is) ↦ λ e. absurd (none_some c (sym (ap (λ b. cond b (some (entry other f / 3)) none) is) ∙ e))
+    ]
+    where
+      none_some : (a : ℕ) → ¬ (none ≡ some a)
+      none_some a e = grind e
+
+-- A step with gradients is a step of `SplitStep`, so its theorems hold: every new cell is in K, and the totals are kept
+pub tilt_split : {K : State → Type 0} {face : FaceOf K} {rate_of : RateOf K} (x y corner faces_of owner other : List ℕ)
+    → MeshOk x y corner faces_of owner other → (outside : ℕ → State → State) (dt : ℝ) (u v : ℕ → State)
+    → TiltStep face rate_of x y corner faces_of owner other outside dt u v
+    → SplitStep face rate_of (triangles x y corner faces_of owner other) outside dt u v
+tilt_split {K} x y corner faces_of owner other ok outside dt u v it = record {
+  share = third;
+  l = tilt_left x y corner owner other it.grad it.factor u;
+  r = tilt_right x y corner owner other outside it.grad it.factor u;
+  g = it.g;
+  rate = it.rate;
+  inner = it.inner;
+  share_low = RS.lin tt (reify RS.atom) unfold RS.follows in tt;
+  whole = thirds x y corner faces_of owner other ok outside it.grad it.factor u;
+  mean = tilt_mean x y corner faces_of owner other ok outside it.grad it.factor u;
+  left_in = λ f f_in. it.in_K _ (ok.joined f f_in).owner_in;
+  right_in = λ f c f_in e. tilt_right_in x y corner faces_of owner other ok outside it.grad it.factor u K it.in_K f c e;
+  edge = λ f f_in e. tilt_edge x y corner faces_of owner other ok outside it.grad it.factor u f e;
+  faces = it.faces;
+  rates = it.rates;
+  inside = it.inside;
+  cfl = it.cfl;
+  new = it.new;
+}

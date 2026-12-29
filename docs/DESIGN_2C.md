@@ -22,7 +22,7 @@ The rule of this phase: second order on triangles is a new kind of states at the
 | the same file, `SubcellPartitionContract`: transfers between the samples; the areas around each sample add to zero (`closed`) | `SplitContract`: `turned`, `closed` | followed for one group of transfers; the transfers are given as areas `b_jk` for each two sides |
 | the same contract, `auxiliary_nonneg`, `same_multiplier`: the multipliers of the transfers | none | left out: there are no multipliers; the size of a transfer is in its area |
 | the same contract, `zero_weight`: a part with weight `0` has no transfers | none | left out: the proof does not need it, because the condition on the step holds for each part, also for one with weight `0` |
-| instances for periodic lines and Cartesian grids | `even_split`: every closed mesh | changed: more general in the mesh, with equal weights only |
+| instances for periodic lines and Cartesian grids | `even_split`: every mesh with `MeshContract` | changed: more general in the mesh, with equal weights only |
 | `Exec/PeriodicMUSCL.lean`, `solve`: a gradient from two differences | `PlaneOf`: two equations, no division | followed as a law; the code comes in `C2-2` |
 | the same file, `candidate`: `min 1 ((hi - u) / d)` or `min 1 ((lo - u) / d)` | `Candidate`, `candidate_fits`, `Fits`, `smaller_fits` | followed as a definition in exact numbers; the code comes in `C2-2` |
 | `Exec/FV/Reconstruction2D.lean`, `barthJespersen`: one factor for each scalar, from four faces of a periodic grid of parallelograms | `BarthFactor`: one factor for each component, from three sides of any triangle; behind an open side there is the state of the boundary | changed: the mesh |

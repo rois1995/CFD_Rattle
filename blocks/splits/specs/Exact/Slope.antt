@@ -1,0 +1,114 @@
+-- The gradient of a plane through three points, and the factor of Barth and Jespersen, in exact numbers.
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.FieldLaws use mul-pos, not-lt_of_≤, ≤_of_not-lt, ≤_refl, <_trans
+from reals.Field.Strict use sub-pos, <_of_same_gap
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ◌≡◌
+
+-- (gx, gy) is the slope of a plane with the values v0, v1, v2 at the points 0, 1, 2
+pub record PlaneOf (gx gy x0 y0 v0 x1 y1 v1 x2 y2 v2 : ℝ) : Type 1 where
+  pub first : gx * (x1 - x0) + gy * (y1 - y0) ≡ v1 - v0
+  pub second : gx * (x2 - x0) + gy * (y2 - y0) ≡ v2 - v0
+
+abbrev pub cross : (x0 y0 x1 y1 x2 y2 : ℝ) → ℝ
+cross x0 y0 x1 y1 x2 y2 = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0)
+
+scale_less : (r a b : ℝ) → 𝟘 < r → a < b → r * a < r * b
+scale_less r a b r_pos less = <_of_same_gap 𝟘 _ (r * a) (r * b) (mul-pos r (b - a) r_pos (sub-pos a b less)) (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+
+less_of_scaled : (r a b : ℝ) → 𝟘 < r → r * a ≤ r * b → a ≤ b
+less_of_scaled r a b r_pos h = ≤_of_not-lt a b λ less. not-lt_of_≤ _ _ h (scale_less r b a r_pos less)
+
+same_scaled : (m a b : ℝ) → 𝟘 < m → m * a ≡ m * b → a ≡ b
+same_scaled m a b m_pos e =
+    RS.to_≡ (RS.lin
+      (less_of_scaled m a b m_pos (RS.lin (RS.of_≡ e) (reify RS.atom) unfold RS.follows in tt)
+        & less_of_scaled m b a m_pos (RS.lin (RS.of_≡ e) (reify RS.atom) unfold RS.follows in tt))
+      (reify RS.atom) unfold RS.follows in tt)
+
+-- If the values come from a linear field with the slope (bx, by), and the three points go against the clock, the gradient is (bx, by)
+pub plane_exact : (gx gy bx by a x0 y0 x1 y1 x2 y2 : ℝ) → 𝟘 < cross x0 y0 x1 y1 x2 y2
+    → PlaneOf gx gy x0 y0 (a + bx * x0 + by * y0) x1 y1 (a + bx * x1 + by * y1) x2 y2 (a + bx * x2 + by * y2) → (gx ≡ bx) × (gy ≡ by)
+plane_exact gx gy bx by a x0 y0 x1 y1 x2 y2 turn it =
+    ( same_scaled _ gx bx turn
+        (RS.to_≡ (RS.lin (RS.multiple (y2 - y0) (RS.of_≡ it.first) & RS.multiple (𝟘 - (y1 - y0)) (RS.of_≡ it.second)) (reify RS.atom) unfold RS.follows in tt)),
+      same_scaled _ gy by turn
+        (RS.to_≡ (RS.lin (RS.multiple (x1 - x0) (RS.of_≡ it.second) & RS.multiple (𝟘 - (x2 - x0)) (RS.of_≡ it.first)) (reify RS.atom) unfold RS.follows in tt)) )
+
+-- m is a factor for one side: with it the state u + m d is between lo and hi
+abbrev pub Fits : (lo u hi d m : ℝ) → Type 0
+Fits lo u hi d m = (lo ≤ u + m * d) × (u + m * d ≤ hi)
+
+under : (hi u d m f : ℝ) → u ≤ hi → u + m * d ≤ hi → 𝟘 ≤ f → f ≤ m → u + f * d ≤ hi
+under hi u d m f u_in m_in f0 fm =
+    ≤_of_not-lt _ _ λ less.
+      let e = u + f * d - hi in
+      let e_pos : 𝟘 < e = sub-pos hi (u + f * d) less in
+      let gone : f ≤ 𝟘 = less_of_scaled e f 𝟘 e_pos (RS.lin (f0 ✕ m_in & fm ✕ u_in & fm ✕ (≤_of_not-lt 𝟘 e λ back. not-lt_of_≤ _ _ (≤_refl 𝟘) (<_trans _ _ _ e_pos back))) (reify RS.atom) unfold RS.follows in tt) in
+      let zero : f ≡ 𝟘 = RS.to_≡ (RS.lin (gone & f0) (reify RS.atom) unfold RS.follows in tt) in
+      let low : e ≤ 𝟘 = RS.lin (u_in & RS.multiple d (RS.of_≡ zero)) (reify RS.atom) unfold RS.follows in tt in
+      not-lt_of_≤ _ _ low e_pos
+
+-- The smallest of several factors is a factor for each side: a smaller one, not below 0, also fits
+pub smaller_fits : (lo u hi d m f : ℝ) → (lo ≤ u) × (u ≤ hi) → Fits lo u hi d m → (𝟘 ≤ f) × (f ≤ m) → Fits lo u hi d f
+smaller_fits lo u hi d m f (lo_u, u_hi) (low, high) (f0, fm) =
+    let flip : 𝟘 - u + f * (𝟘 - d) ≤ 𝟘 - lo = under (𝟘 - lo) (𝟘 - u) (𝟘 - d) m f (RS.lin lo_u (reify RS.atom) unfold RS.follows in tt)
+          (RS.lin low (reify RS.atom) unfold RS.follows in tt) f0 fm in
+    (RS.lin flip (reify RS.atom) unfold RS.follows in tt, under hi u d m f u_hi high f0 fm)
+
+-- m is the smaller one of a and b
+abbrev pub Smaller : (a b m : ℝ) → Type 1
+Smaller a b m = (m ≤ a) × (m ≤ b) × ((m ≡ a) ⊎ (m ≡ b))
+
+-- The number of Barth and Jespersen for one side: min 1 ((hi - u) / d) if d is positive, min 1 ((lo - u) / d) if d is negative, else 1.
+-- d is the change at the side without a factor; q is the quotient.
+pub record Candidate (lo u hi d m : ℝ) : Type 1 where
+  pub up : 𝟘 < d → (q : ℝ) × (q * d ≡ hi - u) × Smaller 𝟙 q m
+  pub down : d < 𝟘 → (q : ℝ) × (q * d ≡ lo - u) × Smaller 𝟙 q m
+  pub level : d ≡ 𝟘 → m ≡ 𝟙
+
+-- An inequality that holds for each sign of d
+each_sign : (d a b : ℝ) → (𝟘 < d → a ≤ b) → (d < 𝟘 → a ≤ b) → (d ≡ 𝟘 → a ≤ b) → a ≤ b
+each_sign d a b up down level =
+    ≤_of_not-lt a b λ less.
+      let high : d ≤ 𝟘 = ≤_of_not-lt d 𝟘 λ pos. not-lt_of_≤ _ _ (up pos) less in
+      let low : 𝟘 ≤ d = ≤_of_not-lt 𝟘 d λ neg. not-lt_of_≤ _ _ (down neg) less in
+      not-lt_of_≤ _ _ (level (RS.to_≡ (RS.lin (high & low) (reify RS.atom) unfold RS.follows in tt))) less
+
+weak : (a b : ℝ) → a < b → a ≤ b
+weak a b less = ≤_of_not-lt a b λ back. not-lt_of_≤ _ _ (≤_refl a) (<_trans _ _ _ less back)
+
+-- The number is not below 0, and it fits
+pub candidate_fits : (lo u hi d m : ℝ) → (lo ≤ u) × (u ≤ hi) → Candidate lo u hi d m → (𝟘 ≤ m) × Fits lo u hi d m
+candidate_fits lo u hi d m (lo_u, u_hi) it = (m0, (low, high))
+  where
+    pick : (q : ℝ) → 𝟘 ≤ q → (m ≡ 𝟙) ⊎ (m ≡ q) → 𝟘 ≤ m
+    pick q q0 (inl one) = RS.lin (RS.of_≡ one) (reify RS.atom) unfold RS.follows in tt
+    pick q q0 (inr is) = RS.lin (RS.of_≡ is & q0) (reify RS.atom) unfold RS.follows in tt
+
+    m0 : 𝟘 ≤ m
+    m0 = each_sign d 𝟘 m
+          (λ pos. let (q, is, (_, _, which)) = it.up pos in
+            pick q (less_of_scaled d 𝟘 q pos (RS.lin (RS.of_≡ is & u_hi) (reify RS.atom) unfold RS.follows in tt)) which)
+          (λ neg. let (q, is, (_, _, which)) = it.down neg in
+            pick q (less_of_scaled (𝟘 - d) 𝟘 q (sub-pos d 𝟘 neg) (RS.lin (RS.of_≡ is & lo_u) (reify RS.atom) unfold RS.follows in tt)) which)
+          (λ flat. RS.lin (RS.of_≡ (it.level flat)) (reify RS.atom) unfold RS.follows in tt)
+
+    low : lo ≤ u + m * d
+    low = each_sign d lo (u + m * d)
+          (λ pos. RS.lin (lo_u & m0 ✕ weak _ _ pos) (reify RS.atom) unfold RS.follows in tt)
+          (λ neg. let (q, is, (_, small, _)) = it.down neg in
+            RS.lin (RS.of_≡ is & small ✕ weak _ _ neg) (reify RS.atom) unfold RS.follows in tt)
+          (λ flat. RS.lin (lo_u & RS.multiple m (RS.of_≡ flat)) (reify RS.atom) unfold RS.follows in tt)
+
+    high : u + m * d ≤ hi
+    high = each_sign d (u + m * d) hi
+          (λ pos. let (q, is, (_, small, _)) = it.up pos in
+            RS.lin (RS.of_≡ is & small ✕ weak _ _ pos) (reify RS.atom) unfold RS.follows in tt)
+          (λ neg. RS.lin (u_hi & m0 ✕ weak _ _ neg) (reify RS.atom) unfold RS.follows in tt)
+          (λ flat. RS.lin (u_hi & RS.multiple m (RS.of_≡ flat)) (reify RS.atom) unfold RS.follows in tt)

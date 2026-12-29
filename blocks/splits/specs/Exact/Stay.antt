@@ -1,0 +1,200 @@
+-- THE theorem for cells with any number of sides: with one state for each side, one exact step keeps every cell in K.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌*◌, ◌+◌, ◌-◌, ◌≤◌
+from std.Bool use Bool, false, true, true≢false
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Contracts use FaceOf, FluxContract, FluxOf, ModelContract, RateOf, half
+from Rattle.blocks_interfaces.specs.Exact.Mesh use MeshContract, Shape, orient, same
+from Rattle.blocks_interfaces.specs.Exact.Pairs use out_area
+from Rattle.blocks_interfaces.specs.Exact.Pick use same_is, same_refl
+from Rattle.blocks_interfaces.specs.Exact.Safe use ext, moved, scaled
+from Rattle.blocks_interfaces.specs.Exact.Sum use State, total
+from Rattle.blocks_splits.specs.Exact.Law use SplitContract
+from Rattle.blocks_splits.specs.Exact.Sums use sum_inner, sum_parts, sum_shares, total_turned
+from Rattle.blocks_theory.specs.Exact.Halves use FacesTake, picks
+from Rattle.blocks_theory.specs.Exact.Step use flux_turn, leaves
+
+-- The state w c j of cell c at its side j is the state l or r of the face
+abbrev pub SidesAre : (s : Shape) (w : ℕ → ℕ → State) (l r : ℕ → State) → Type 1
+SidesAre s w l r = (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → picks (s.away c j) (l (s.face_at c j)) (r (s.face_at c j)) ≡ w c j
+
+-- The mean of the states of a cell, with the weights of the mesh, is the cell
+abbrev pub MeanIs : (s : Shape) (weight : ℕ → ℕ → ℝ) (u : ℕ → State) (w : ℕ → ℕ → State) → Type 1
+MeanIs s weight u w = (c k : ℕ) → c <ℕ s.cells → total s.sides (λ j. weight c j * w c j k) ≡ u c k
+
+-- `inner c j k` is at least the two rates of the face inside cell c between the parts of the sides j and k. There is no such face for j = k.
+abbrev pub InnerRates : {K : State → Type 0} (rate_of : RateOf K) (s : Shape) (area : ℕ → ℕ → ℕ → State) (w : ℕ → ℕ → State)
+    (inner : ℕ → ℕ → ℕ → ℝ) → Type 0
+InnerRates {K} rate_of s area w inner =
+    (c j k : ℕ) → c <ℕ s.cells → j <ℕ s.sides → k <ℕ s.sides
+      → (𝟘 ≤ inner c j k)
+        × ((j ≡ k → ⊥) → (hj : K (w c j)) (hk : K (w c k))
+            → (rate_of (area c j k) (w c j) (w c k) hj hk ≤ inner c j k) × (rate_of (area c k j) (w c k) (w c j) hk hj ≤ inner c j k))
+
+-- Whether j is one of the first n numbers
+abbrev Here : (n j : ℕ) → Type 0
+Here n j = (j <ℕ n) ⊎ (j <ℕ n → ⊥)
+
+here : (n j : ℕ) → Here n j
+here zero j = inr (λ lt. omega lt)
+here (suc n) zero = inl (omega tt)
+here (suc n) (suc j) = elim (here n j) [
+    | inl lt ↦ inl (omega lt)
+    | inr far ↦ inr (λ lt. far (omega lt))
+    ]
+
+same_turn : (a b : ℕ) → same a b ≡ same b a
+unfolding same
+same_turn zero zero = refl
+same_turn zero (suc b) = refl
+same_turn (suc a) zero = refl
+same_turn (suc a) (suc b) = same_turn a b
+
+mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} {face : FaceOf K} {rate_of : RateOf K} {central : ℝ}
+    (model : ModelContract K Cone flux) (transfer : FluxContract K Cone flux face rate_of central) where
+
+  -- An area that is its own opposite lets nothing through
+  flux_none : (a u : State) (h : K u) (k : ℕ) → ((i : ℕ) → a i ≡ 𝟘 - a i) → flux a u h k ≡ 𝟘
+  unfolding orient
+  flux_none a u h k self =
+      let e : flux a u h k ≡ 𝟘 - flux a u h k = ap (λ z. flux z u h k) (ext self) ∙ flux_turn model false a u h k in
+      RS.to_≡ (RS.lin (RS.of_≡ e) (reify RS.atom) unfold RS.follows in tt)
+
+  -- The flux of one state through n areas is the flux through their sum
+  flux_total : (n : ℕ) (a : ℕ → State) (u : State) (h : K u) (k : ℕ)
+      → total n (λ j. flux (a j) u h k) ≡ flux (λ i. total n (λ j. a j i)) u h k
+  unfolding total
+  flux_total zero a u h k = sym (flux_none (λ _. 𝟘) u h k (λ _. RS.ring (reify RS.atom) unfold RS.alike in tt))
+  flux_total (suc n) a u h k = ap (λ z. z + flux (a n) u h k) (flux_total n a u h k) ∙ sym (model.flux_add _ _ u h k)
+
+  cones : (n : ℕ) (r : ℕ → ℝ) (x : ℕ → State) → ((j : ℕ) → j <ℕ n → Cone (r j) (x j)) → Cone (total n r) (λ k. total n (λ j. x j k))
+  unfolding total
+  cones zero r x each = model.safe.empty
+  cones (suc n) r x each = model.safe.add _ _ _ _ (cones n r x λ j lt. each j (omega lt)) (each n omega)
+
+  -- ---- One cell with n sides: p j is the state at side j, b j k the area between the parts j and k
+  mod _ (n : ℕ) (p : ℕ → State) (in_K : (j : ℕ) → j <ℕ n → K (p j)) (b : ℕ → ℕ → State) (q : ℕ → ℕ → ℝ)
+      (turned : (j k i : ℕ) → j <ℕ n → k <ℕ n → b j k i ≡ 𝟘 - b k j i) where
+    -- What goes from part j to part k: the mean of the flux seen from j and the one seen from k, so it needs no order of the sides
+    flow : (j k : ℕ) → Here n j → Here n k → Bool → State
+    flow j k (inl j_in) (inl k_in) false i =
+        half * (face (b j k) (p j) (p k) (in_K j j_in) (in_K k k_in) i - face (b k j) (p k) (p j) (in_K k k_in) (in_K j j_in) i)
+    flow j k (inl j_in) (inl k_in) true i = 𝟘
+    flow j k (inl j_in) (inr far) s i = 𝟘
+    flow j k (inr far) there s i = 𝟘
+
+    flow_turned : (j k : ℕ) (hj : Here n j) (hk : Here n k) (s : Bool) (i : ℕ) → flow j k hj hk s i ≡ 𝟘 - flow k j hk hj s i
+    unfolding flow
+    flow_turned j k (inl j_in) (inl k_in) false i = RS.ring (reify RS.atom) unfold RS.alike in tt
+    flow_turned j k (inl j_in) (inl k_in) true i = RS.ring (reify RS.atom) unfold RS.alike in tt
+    flow_turned j k (inl j_in) (inr far) s i = RS.ring (reify RS.atom) unfold RS.alike in tt
+    flow_turned j k (inr far) (inl k_in) s i = RS.ring (reify RS.atom) unfold RS.alike in tt
+    flow_turned j k (inr far) (inr far') s i = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+    abbrev goes : (j k : ℕ) → State
+    goes j k = flow j k (here n j) (here n k) (same j k)
+
+    goes_turned : (j k i : ℕ) → goes j k i ≡ 𝟘 - goes k j i
+    goes_turned j k i =
+        flow_turned j k (here n j) (here n k) (same j k) i ∙ ap (λ s. 𝟘 - flow k j (here n k) (here n j) s i) (same_turn j k)
+
+    mod _ (rates : (j k : ℕ) → j <ℕ n → k <ℕ n
+            → (𝟘 ≤ q j k) × ((j ≡ k → ⊥) → (hj : K (p j)) (hk : K (p k))
+                → (rate_of (b j k) (p j) (p k) hj hk ≤ q j k) × (rate_of (b k j) (p k) (p j) hk hj ≤ q j k))) where
+      -- One face inside the cell, seen from part j
+      flow_cone : (j k : ℕ) (hj : Here n j) (hk : Here n k) (s : Bool) → same j k ≡ s → (h : K (p j)) → j <ℕ n → k <ℕ n
+          → Cone (q j k) (λ i. central * flux (b j k) (p j) h i + q j k * p j i - flow j k hj hk s i)
+      unfolding orient flow
+      flow_cone j k (inl j_in) (inl k_in) false e h _ _ =
+          let hj = in_K j j_in in
+          let hk = in_K k k_in in
+          let (_, both) = rates j k j_in k_in in
+          let (one, two) = both (λ is. true≢false (sym (ap (same j) (sym is) ∙ same_refl j) ∙ e)) hj hk in
+          let r1 = rate_of (b j k) (p j) (p k) hj hk in
+          let r2 = rate_of (b k j) (p k) (p j) hk hj in
+          let half0 : 𝟘 ≤ half = RS.lin tt (reify RS.atom) unfold RS.follows in tt in
+          let room : 𝟘 ≤ q j k - half * (r1 + r2) = RS.lin (one & two) (reify RS.atom) unfold RS.follows in tt in
+          let back : (i : ℕ) → flux (b k j) (p j) hj i ≡ 𝟘 - flux (b j k) (p j) hj i = λ i.
+                ap (λ z. flux z (p j) hj i) (ext λ d. turned k j d k_in j_in) ∙ flux_turn model false (b j k) (p j) hj i in
+          let known : (i : ℕ) → flux (b j k) (p j) h i ≡ flux (b j k) (p j) hj i = λ i. ap (λ z. flux (b j k) (p j) z i) (model.once (p j) h hj) in
+          moved model.safe _ _ _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+            (λ i. RS.to_≡ (RS.lin (RS.multiple (central * half) (RS.of_≡ (back i)) & RS.multiple central (RS.of_≡ (known i))) (reify RS.atom) unfold RS.follows in tt))
+            (model.safe.add _ _ _ _
+              (model.safe.times half _ _ half0 (model.safe.add _ _ _ _ (transfer.owner (b j k) (p j) (p k) hj hk) (transfer.neighbor (b k j) (p k) (p j) hk hj)))
+              (scaled model.safe (q j k - half * (r1 + r2)) (p j) room hj))
+      flow_cone j k (inl j_in) (inl k_in) true e h _ _ =
+          let is : j ≡ k = same_is j k e in
+          let none : (i : ℕ) → flux (b j k) (p j) h i ≡ 𝟘 = λ i.
+                flux_none (b j k) (p j) h i (λ d. turned j k d j_in k_in ∙ ap₂ (λ x y. 𝟘 - b x y d) (sym is) is) in
+          moved model.safe _ _ _ _ refl
+            (λ i. RS.to_≡ (RS.lin (RS.multiple central (RS.of_≡ (none i))) (reify RS.atom) unfold RS.follows in tt))
+            (scaled model.safe (q j k) (p j) (rates j k j_in k_in).0 h)
+      flow_cone j k (inl _) (inr far) s e h j_in k_in = absurd (far k_in)
+      flow_cone j k (inr far) hk s e h j_in k_in = absurd (far j_in)
+
+      -- Part j as a closed cell of its own: a is the area of side j, x what leaves through it, r the rate of its face
+      part_cone : (j : ℕ) → j <ℕ n → (h : K (p j)) (a x : State) (r dt m : ℝ) → 𝟘 ≤ dt
+          → ((i : ℕ) → a i + total n (λ k. b j k i) ≡ 𝟘) → dt * (r + total n (q j)) ≤ m
+          → Cone r (λ i. central * flux a (p j) h i + r * p j i - x i)
+          → Cone m (λ i. m * p j i - dt * (x i + total n (λ k. goes j k i)))
+      part_cone j j_in h a x r dt m dt0 closed cfl outer =
+          let inside = cones n (q j) _ (λ k k_in. flow_cone j k (here n j) (here n k) (same j k) refl h j_in k_in) in
+          let zero : (i : ℕ) → flux a (p j) h i + total n (λ k. flux (b j k) (p j) h i) ≡ 𝟘 = λ i.
+                ap (λ z. flux a (p j) h i + z) (flux_total n (b j) (p j) h i) ∙ sym (model.flux_add a _ (p j) h i)
+                ∙ ap (λ z. flux z (p j) h i) (ext closed)
+                ∙ flux_none (λ _. 𝟘) (p j) h i (λ _. RS.ring (reify RS.atom) unfold RS.alike in tt) in
+          let room : 𝟘 ≤ m - dt * (r + total n (q j)) = RS.lin cfl (reify RS.atom) unfold RS.follows in tt in
+          moved model.safe _ _ _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+            (λ i. RS.to_≡ (RS.lin
+              (RS.multiple dt (RS.of_≡ (sum_inner n central (p j i) (λ k. flux (b j k) (p j) h i) (q j) (λ k. goes j k i)))
+                & RS.multiple (dt * central) (RS.of_≡ (zero i))) (reify RS.atom) unfold RS.follows in tt))
+            (model.safe.add _ _ _ _ (scaled model.safe _ (p j) room h)
+              (model.safe.times dt _ _ dt0 (model.safe.add _ _ _ _ outer inside)))
+
+  -- What leaves through one side, with its state p
+  one_side : (s : Shape) (l r g : ℕ → State) (rate : ℕ → ℝ) → FacesTake model transfer s l r g rate → (f : ℕ) (away : Bool) → f <ℕ s.faces
+      → (p : State) → picks away (l f) (r f) ≡ p → (h : K p)
+      → Cone (rate f) (λ k. central * flux (λ i. orient away (s.area f i)) p h k + rate f * p k - orient away (g f k))
+  unfolding orient
+  one_side s l r g rate take f true f_in p is =
+      subst (λ x. (h : K x) → Cone (rate f) (λ k. central * flux (s.area f) x h k + rate f * x k - g f k)) is (take.owner f f_in)
+  one_side s l r g rate take f false f_in p is =
+      subst (λ x. (h : K x) → Cone (rate f) (λ k. central * flux (λ i. 𝟘 - s.area f i) x h k + rate f * x k - (𝟘 - g f k))) is
+        (λ h. moved model.safe (rate f) (rate f) _ _ refl
+          (λ k. RS.to_≡ (RS.lin (RS.multiple central (RS.of_≡ (flux_turn model false (s.area f) (r f) h k))) (reify RS.atom) unfold RS.follows in tt))
+          (take.neighbor f f_in h))
+
+  -- THE theorem. The condition on the step: for each side j of each cell, dt times (the rate of the face + the rates of the faces inside
+  -- the cell at the part of side j) is at most the measure of this part.
+  pub split_stays : (s : Shape) → MeshContract s → (weight : ℕ → ℕ → ℝ) (area : ℕ → ℕ → ℕ → State) → SplitContract s weight area
+      → (dt : ℝ) (u v : ℕ → State) (w : ℕ → ℕ → State) (l r g : ℕ → State) (rate : ℕ → ℝ) (inner : ℕ → ℕ → ℕ → ℝ)
+      → 𝟘 ≤ dt → SidesAre s w l r → MeanIs s weight u w
+      → ((c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → K (w c j))
+      → FacesTake model transfer s l r g rate → InnerRates rate_of s area w inner
+      → ((c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → dt * (rate (s.face_at c j) + total s.sides (inner c j)) ≤ weight c j * s.measure c)
+      → ((c k : ℕ) → c <ℕ s.cells → s.measure c * v c k ≡ s.measure c * u c k - dt * leaves s g c k)
+      → (c : ℕ) → c <ℕ s.cells → K (v c)
+  split_stays s mesh weight area split dt u v w l r g rate inner dt0 sides mean in_K take rates cfl new c c_in =
+      let m = s.measure c in
+      let go = goes s.sides (w c) (λ j j_in. in_K c j c_in j_in) (area c) (inner c) (λ j k i j_in k_in. split.turned c j k i c_in j_in k_in) in
+      let turn = goes_turned s.sides (w c) (λ j j_in. in_K c j c_in j_in) (area c) (inner c) (λ j k i j_in k_in. split.turned c j k i c_in j_in k_in) in
+      let out = λ (j k : ℕ). orient (s.away c j) (g (s.face_at c j) k) in
+      let each = λ (j : ℕ) (j_in : j <ℕ s.sides).
+            part_cone s.sides (w c) (λ j j_in. in_K c j c_in j_in) (area c) (inner c) (λ j k i j_in k_in. split.turned c j k i c_in j_in k_in)
+              (λ j k j_in k_in. rates c j k c_in j_in k_in) j j_in (in_K c j c_in j_in) (out_area s c j) (out j) (rate (s.face_at c j)) dt
+              (weight c j * m) dt0 (λ i. split.closed c j i c_in j_in) (cfl c j c_in j_in)
+              (one_side s l r g rate take (s.face_at c j) (s.away c j) (mesh.hit c j c_in j_in).0 (w c j) (sides c j c_in j_in) (in_K c j c_in j_in)) in
+      model.safe.back m (v c) (mesh.positive c c_in)
+        (moved model.safe _ _ _ _
+          (sum_shares s.sides m (weight c) ∙ RS.to_≡ (RS.lin (RS.multiple m (RS.of_≡ (split.weights c c_in))) (reify RS.atom) unfold RS.follows in tt))
+          (λ k. sum_parts s.sides m dt (weight c) (λ j. w c j k) (λ j. out j k) (λ j. total s.sides (λ i. go j i k))
+            ∙ RS.to_≡ (RS.lin
+                (RS.multiple m (RS.of_≡ (mean c k c_in)) & RS.multiple dt (RS.of_≡ (total_turned s.sides (λ j i. go j i k) (λ j i _ _. turn j i k)))
+                  & RS.of_≡ (new c k c_in)) (reify RS.atom) unfold RS.follows in tt))
+          (cones s.sides (λ j. weight c j * m) _ each))

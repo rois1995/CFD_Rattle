@@ -1,0 +1,97 @@
+//! Phase 2C: two states at each face on a mesh with any number of sides, in exact numbers. A cell with n sides is cut into n equal
+//! shares, one for each side. This takes the place of the pairs of opposite sides of phase 1R, so it also fits triangles.
+//! The theorems are in `specs/Exact`. Here they become laws of every scheme that is made of blocks.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_interfaces::{Flux, Keeps, Mesh, Method};
+use blocks_theory::Parts;
+use blocks_triangles::Triangles;
+
+/// What is true for the exact numbers of a scheme with two states at each face. `specs.SplitStep` holds what these states must have
+/// and the condition on the step.
+pub trait SplitScheme<const C: usize, const D: usize> {
+    ghost valid: { Self → Type 0 };
+    ghost safe: { Self → specs.State → Type 0 };
+    ghost face: { (self : Self) → specs.FaceOf (safe self) };
+    ghost rate: { (self : Self) → specs.RateOf (safe self) };
+    ghost shape: { Self → specs.Shape };
+    ghost outside: { Self → specs.ℕ → specs.State → specs.State };
+    ghost more: { Self → specs.ℕ };
+    ghost old: { Self → specs.ℕ → specs.ℝ };
+    ghost new: { Self → specs.ℕ → specs.ℝ };
+
+    /// THE theorem: every new cell is in K.
+    ghost stays: {
+        (self : Self) (dt : specs.ℝ) (u v : specs.ℕ → specs.State)
+          → valid self → specs.not_negative dt
+          → specs.MethodOf (specs.SplitStep (face self) (rate self) (shape self) (outside self) dt)
+              (specs.cells_of (shape self)) (more self) (old self) (new self) u v
+          → specs.AllIn (safe self) (shape self) u → specs.AllIn (safe self) (shape self) v
+    };
+    /// On a mesh without boundary the totals do not change.
+    ghost kept: {
+        (self : Self) (dt : specs.ℝ) (u v : specs.ℕ → specs.State) (k : specs.ℕ)
+          → valid self
+          → specs.MethodOf (specs.SplitStep (face self) (rate self) (shape self) (outside self) dt)
+              (specs.cells_of (shape self)) (more self) (old self) (new self) u v
+          → specs.Closed (shape self) → specs.amount (shape self) v k ≡ specs.amount (shape self) u k
+    };
+}
+
+impl<const C: usize, const D: usize, F: Flux<C, D>, G: Mesh<D>, E: Keeps<C, D, F>, T: Method> SplitScheme<C, D> for Parts<F, G, E, T> {
+    ghost valid = { λ it. F-Flux.valid it.flux × G-Mesh.valid it.mesh };
+    ghost safe = { λ it u. F-Flux.safe it.flux u };
+    ghost face = { λ it a l r hl hr k. F-Flux.face it.flux a l r hl hr k };
+    ghost rate = { λ it a l r hl hr. F-Flux.rate it.flux a l r hl hr };
+    ghost shape = { λ it. G-Mesh.shape it.mesh };
+    ghost outside = { λ it f u. E-Boundary.outside it.edge (specs.area_of (G-Mesh.shape it.mesh) f) u };
+    ghost more = { λ it. T-Method.more it.method };
+    ghost old = { λ it s. T-Method.old it.method s };
+    ghost new = { λ it s. T-Method.new it.method s };
+}
+
+/// Second order on triangles: each cell has a gradient and a factor for each component. `specs.TiltStep` takes any gradients and any
+/// factors; the states at the middles of the sides must be in K.
+pub trait TiltScheme<const C: usize>: SplitScheme<C, 2> {
+    /// The six lists of the mesh.
+    ghost x: { Self → specs.List specs.ℕ };
+    ghost y: { Self → specs.List specs.ℕ };
+    ghost corner: { Self → specs.List specs.ℕ };
+    ghost side_face: { Self → specs.List specs.ℕ };
+    ghost owner: { Self → specs.List specs.ℕ };
+    ghost other: { Self → specs.List specs.ℕ };
+
+    /// THE theorem on triangles: every new cell is in K.
+    ghost holds: {
+        (self : Self) (dt : specs.ℝ) (u v : specs.ℕ → specs.State)
+          → Self-SplitScheme.valid self → specs.not_negative dt
+          → specs.MethodOf
+              (specs.TiltStep (Self-SplitScheme.face self) (Self-SplitScheme.rate self) (x self) (y self)
+                (corner self) (side_face self) (owner self) (other self) (Self-SplitScheme.outside self) dt)
+              (specs.cells_in (corner self)) (Self-SplitScheme.more self) (Self-SplitScheme.old self) (Self-SplitScheme.new self) u v
+          → specs.AllIn (Self-SplitScheme.safe self) (Self-SplitScheme.shape self) u → specs.AllIn (Self-SplitScheme.safe self) (Self-SplitScheme.shape self) v
+    };
+    /// With factors that have `BarthLaw`, such as the factor of Barth and Jespersen (`barth_law`), a component that is between two limits in every cell is between them at every side.
+    ghost between: {
+        (self : Self) (grad : specs.ℕ → specs.ℕ → specs.ℕ → specs.ℝ) (factor : specs.ℕ → specs.ℕ → specs.ℝ) (u : specs.ℕ → specs.State)
+          (k : specs.ℕ) (lo hi : specs.ℝ)
+          → Self-SplitScheme.valid self
+          → specs.BarthLaw (x self) (y self) (corner self) (side_face self) (owner self)
+              (other self) (Self-SplitScheme.outside self) grad factor u k
+          → ((c : specs.ℕ) → c < specs.cells_in (corner self) → specs.Between lo hi (u c k))
+          → ((f : specs.ℕ) (z : specs.State) → specs.Between lo hi (z k) → specs.Between lo hi (Self-SplitScheme.outside self f z k))
+          → (s : specs.ℕ) → s < specs.length (corner self)
+          → specs.Between lo hi (specs.tilted (x self) (y self) (corner self) grad factor u s k)
+    };
+}
+
+impl<'a, const C: usize, F: Flux<C, 2>, E: Keeps<C, 2, F>, T: Method> TiltScheme<C> for Parts<F, Triangles<'a>, E, T> {
+    ghost x = { λ it. it.mesh.x.now };
+    ghost y = { λ it. it.mesh.y.now };
+    ghost corner = { λ it. it.mesh.face.now };
+    ghost side_face = { λ it. it.mesh.face.now };
+    ghost owner = { λ it. it.mesh.owner.now };
+    ghost other = { λ it. it.mesh.other.now };
+}

@@ -1,0 +1,58 @@
+-- Sums over two numbers.
+from Prim.Native.Nat use suc, zero, ℕ, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌*◌, ◌+◌, ◌-◌
+from std.Path use ap, ap₂, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Sum use total, total_add, total_same, total_times
+
+pub total_none : (n : ℕ) → total n (λ _. 𝟘) ≡ 𝟘
+unfolding total
+total_none zero = refl
+total_none (suc n) = ap (λ z. z + 𝟘) (total_none n) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+-- The order of the two sums does not matter
+pub total_swap : (n m : ℕ) (x : ℕ → ℕ → ℝ) → total n (λ j. total m (λ k. x j k)) ≡ total m (λ k. total n (λ j. x j k))
+unfolding total
+total_swap zero m x = sym (total_none m)
+total_swap (suc n) m x = ap (λ z. z + total m (x n)) (total_swap n m x) ∙ sym (total_add m (λ k. total n (λ j. x j k)) (x n))
+
+pub total_less : (n : ℕ) (x : ℕ → ℝ) → total n (λ j. 𝟘 - x j) ≡ 𝟘 - total n x
+unfolding total
+total_less zero x = RS.ring (reify RS.atom) unfold RS.alike in tt
+total_less (suc n) x = ap (λ z. z + (𝟘 - x n)) (total_less n x) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+-- What goes from j to k is what comes from k to j, with the opposite sign: the sum over all is zero
+pub total_turned : (n : ℕ) (x : ℕ → ℕ → ℝ) → ((j k : ℕ) → j <ℕ n → k <ℕ n → x j k ≡ 𝟘 - x k j)
+    → total n (λ j. total n (λ k. x j k)) ≡ 𝟘
+total_turned n x turned =
+    let s = total n (λ j. total n (λ k. x j k)) in
+    let back : s ≡ 𝟘 - s =
+          total_same n _ (λ j. 𝟘 - total n (λ k. x k j))
+            (λ j j_in. total_same n _ _ (λ k k_in. turned j k j_in k_in) ∙ total_less n (λ k. x k j))
+          ∙ total_less n (λ j. total n (λ k. x k j))
+          ∙ ap (λ z. 𝟘 - z) (sym (total_swap n n x)) in
+    RS.to_≡ (RS.lin (RS.of_≡ back) (reify RS.atom) unfold RS.follows in tt)
+
+-- ---- Two sums that the theorem needs, taken apart
+
+pub sum_inner : (n : ℕ) (central u : ℝ) (f q x : ℕ → ℝ)
+    → total n (λ k. central * f k + q k * u - x k) ≡ central * total n f + total n q * u - total n x
+unfolding total
+sum_inner zero central u f q x = RS.ring (reify RS.atom) unfold RS.alike in tt
+sum_inner (suc n) central u f q x =
+    ap (λ z. z + (central * f n + q n * u - x n)) (sum_inner n central u f q x) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+pub sum_parts : (n : ℕ) (m dt : ℝ) (w p o t : ℕ → ℝ)
+    → total n (λ j. w j * m * p j - dt * (o j + t j)) ≡ m * total n (λ j. w j * p j) - dt * (total n o + total n t)
+unfolding total
+sum_parts zero m dt w p o t = RS.ring (reify RS.atom) unfold RS.alike in tt
+sum_parts (suc n) m dt w p o t =
+    ap (λ z. z + (w n * m * p n - dt * (o n + t n))) (sum_parts n m dt w p o t) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+pub sum_shares : (n : ℕ) (m : ℝ) (w : ℕ → ℝ) → total n (λ j. w j * m) ≡ total n w * m
+unfolding total
+sum_shares zero m w = RS.ring (reify RS.atom) unfold RS.alike in tt
+sum_shares (suc n) m w = ap (λ z. z + w n * m) (sum_shares n m w) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)

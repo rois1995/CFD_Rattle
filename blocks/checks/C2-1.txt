@@ -1,0 +1,423 @@
+# C2-1: texts, program and negative tests. Read by scripts/blocks_check.sh.
+
+@@ splits/specs/Exact/Law.antt | SplitContract
+pub record SplitContract (s : Shape) (weight : ℕ → ℕ → ℝ) (inner : ℕ → ℕ → ℕ → State) : Type 1 where
+  pub weight_nonneg : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → 𝟘 ≤ weight c j
+  pub weights : (c : ℕ) → c <ℕ s.cells → total s.sides (weight c) ≡ 𝟙
+  pub turned : (c j k i : ℕ) → c <ℕ s.cells → j <ℕ s.sides → k <ℕ s.sides → inner c j k i ≡ 𝟘 - inner c k j i
+  pub closed : (c j i : ℕ) → c <ℕ s.cells → j <ℕ s.sides → out_area s c j i + total s.sides (λ k. inner c j k i) ≡ 𝟘
+
+@@ splits/specs/Exact/Stay.antt | SidesAre
+abbrev pub SidesAre : (s : Shape) (w : ℕ → ℕ → State) (l r : ℕ → State) → Type 1
+SidesAre s w l r = (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → picks (s.away c j) (l (s.face_at c j)) (r (s.face_at c j)) ≡ w c j
+
+@@ splits/specs/Exact/Stay.antt | MeanIs
+abbrev pub MeanIs : (s : Shape) (weight : ℕ → ℕ → ℝ) (u : ℕ → State) (w : ℕ → ℕ → State) → Type 1
+MeanIs s weight u w = (c k : ℕ) → c <ℕ s.cells → total s.sides (λ j. weight c j * w c j k) ≡ u c k
+
+@@ splits/specs/Exact/Stay.antt | InnerRates
+abbrev pub InnerRates : {K : State → Type 0} (rate_of : RateOf K) (s : Shape) (area : ℕ → ℕ → ℕ → State) (w : ℕ → ℕ → State)
+    (inner : ℕ → ℕ → ℕ → ℝ) → Type 0
+InnerRates {K} rate_of s area w inner =
+    (c j k : ℕ) → c <ℕ s.cells → j <ℕ s.sides → k <ℕ s.sides
+      → (𝟘 ≤ inner c j k)
+        × ((j ≡ k → ⊥) → (hj : K (w c j)) (hk : K (w c k))
+            → (rate_of (area c j k) (w c j) (w c k) hj hk ≤ inner c j k) × (rate_of (area c k j) (w c k) (w c j) hk hj ≤ inner c j k))
+
+@@ splits/specs/Exact/Stay.antt | split_stays
+  pub split_stays : (s : Shape) → MeshContract s → (weight : ℕ → ℕ → ℝ) (area : ℕ → ℕ → ℕ → State) → SplitContract s weight area
+      → (dt : ℝ) (u v : ℕ → State) (w : ℕ → ℕ → State) (l r g : ℕ → State) (rate : ℕ → ℝ) (inner : ℕ → ℕ → ℕ → ℝ)
+      → 𝟘 ≤ dt → SidesAre s w l r → MeanIs s weight u w
+      → ((c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → K (w c j))
+      → FacesTake model transfer s l r g rate → InnerRates rate_of s area w inner
+      → ((c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → dt * (rate (s.face_at c j) + total s.sides (inner c j)) ≤ weight c j * s.measure c)
+      → ((c k : ℕ) → c <ℕ s.cells → s.measure c * v c k ≡ s.measure c * u c k - dt * leaves s g c k)
+      → (c : ℕ) → c <ℕ s.cells → K (v c)
+
+@@ splits/specs/Exact/Even.antt | even_weight
+abbrev pub even_weight : (share : ℝ) → ℕ → ℕ → ℝ
+even_weight share c j = share
+
+@@ splits/specs/Exact/Even.antt | even_inner
+abbrev pub even_inner : (s : Shape) (share : ℝ) → (c j k : ℕ) → State
+even_inner s share c j k i = (out_area s c k i - out_area s c j i) * share
+
+@@ splits/specs/Exact/Even.antt | even_split
+pub even_split : (s : Shape) → MeshContract s → (share : ℝ) → 𝟘 ≤ share → total s.sides (λ _. share) ≡ 𝟙
+    → SplitContract s (even_weight share) (even_inner s share)
+
+@@ splits/specs/Exact/Step.antt | side_state
+abbrev pub side_state : (s : Shape) (l r : ℕ → State) → ℕ → ℕ → State
+side_state s l r c j = picks (s.away c j) (l (s.face_at c j)) (r (s.face_at c j))
+
+@@ splits/specs/Exact/Step.antt | SplitStep
+pub record SplitStep {K : State → Type 0} (face : FaceOf K) (rate_of : RateOf K) (s : Shape) (outside : ℕ → State → State) (dt : ℝ)
+    (u v : ℕ → State) : Type 1 where
+  pub share : ℝ
+  pub l : ℕ → State
+  pub r : ℕ → State
+  pub g : ℕ → State
+  pub rate : ℕ → ℝ
+  pub inner : ℕ → ℕ → ℕ → ℝ
+  pub share_low : 𝟘 ≤ share
+  pub whole : total s.sides (λ _. share) ≡ 𝟙
+  pub mean : (c k : ℕ) → c <ℕ s.cells → total s.sides (λ j. share * side_state s l r c j k) ≡ u c k
+  pub left_in : (f : ℕ) → f <ℕ s.faces → K (l f)
+  pub right_in : (f c : ℕ) → f <ℕ s.faces → s.neighbor f ≡ some c → K (r f)
+  pub edge : (f : ℕ) → f <ℕ s.faces → s.neighbor f ≡ none → r f ≡ outside f (u (s.owner f))
+  pub faces : (f k : ℕ) → f <ℕ s.faces → (hl : K (l f)) (hr : K (r f)) → g f k ≡ face (s.area f) (l f) (r f) hl hr k
+  pub rates : (f : ℕ) → f <ℕ s.faces → (hl : K (l f)) (hr : K (r f)) → rate_of (s.area f) (l f) (r f) hl hr ≤ rate f
+  pub inside : InnerRates rate_of s (even_inner s share) (side_state s l r) inner
+  pub cfl : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → dt * (rate (s.face_at c j) + total s.sides (inner c j)) ≤ share * s.measure c
+  pub new : StepOf s dt g u v
+
+@@ splits/specs/Exact/Step.antt | split_step_stays
+  pub split_step_stays : BoundaryContract K outside → (dt : ℝ) (u v : ℕ → State) → 𝟘 ≤ dt → SplitStep face rate_of s outside dt u v
+      → ((c : ℕ) → c <ℕ s.cells → K (u c)) → (c : ℕ) → c <ℕ s.cells → K (v c)
+
+@@ splits/specs/Exact/Tilt.antt | third
+abbrev pub third : ℝ
+third = rat (1 // 3)
+
+@@ splits/specs/Exact/Tilt.antt | point
+  unfoldable pub point : (p i : ℕ) → ℝ
+  point p zero = place (entry x p)
+  point p (suc i) = place (entry y p)
+
+@@ splits/specs/Exact/Tilt.antt | middle
+  abbrev pub middle : (s i : ℕ) → ℝ
+  middle s i = (point (entry corner s) i + point (entry corner (after s)) i) * half
+
+@@ splits/specs/Exact/Tilt.antt | centre
+  abbrev pub centre : (s i : ℕ) → ℝ
+  centre s i = (point (entry corner s) i + point (entry corner (after s)) i + point (entry corner (after (after s))) i) * third
+
+@@ splits/specs/Exact/Tilt.antt | change
+  abbrev pub change : (grad : ℕ → ℕ → ℕ → ℝ) → (s k : ℕ) → ℝ
+  change grad s k = grad (s / 3) k 0 * (middle s 0 - centre s 0) + grad (s / 3) k 1 * (middle s 1 - centre s 1)
+
+@@ splits/specs/Exact/Tilt.antt | tilted
+  abbrev pub tilted : (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ) (u : ℕ → State) → ℕ → State
+  tilted grad factor u s k = u (s / 3) k + factor (s / 3) k * change grad s k
+
+@@ splits/specs/Exact/Tilt.antt | tilt_left
+    abbrev pub tilt_left : (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ) (u : ℕ → State) → ℕ → State
+    tilt_left grad factor u f = tilted grad factor u (entry owner f)
+
+@@ splits/specs/Exact/Tilt.antt | tilt_right
+    abbrev pub tilt_right : (outside : ℕ → State → State) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ) (u : ℕ → State) → ℕ → State
+    tilt_right outside grad factor u f =
+        cond (ltb (entry other f) (length corner)) (tilted grad factor u (entry other f)) (outside f (u (entry owner f / 3)))
+
+@@ splits/specs/Exact/Tilt.antt | TiltStep
+pub record TiltStep {K : State → Type 0} (face : FaceOf K) (rate_of : RateOf K) (x y corner faces_of owner other : List ℕ)
+    (outside : ℕ → State → State) (dt : ℝ) (u v : ℕ → State) : Type 1 where
+  pub grad : ℕ → ℕ → ℕ → ℝ
+  pub factor : ℕ → ℕ → ℝ
+  pub g : ℕ → State
+  pub rate : ℕ → ℝ
+  pub inner : ℕ → ℕ → ℕ → ℝ
+  pub in_K : (s : ℕ) → s <ℕ length corner → K (tilted x y corner grad factor u s)
+  pub faces : (f k : ℕ) → f <ℕ length owner → (hl : K (tilt_left x y corner owner other grad factor u f)) (hr : K (tilt_right x y corner owner other outside grad factor u f))
+      → g f k ≡ face ((triangles x y corner faces_of owner other).area f) (tilt_left x y corner owner other grad factor u f)
+          (tilt_right x y corner owner other outside grad factor u f) hl hr k
+  pub rates : (f : ℕ) → f <ℕ length owner → (hl : K (tilt_left x y corner owner other grad factor u f)) (hr : K (tilt_right x y corner owner other outside grad factor u f))
+      → rate_of ((triangles x y corner faces_of owner other).area f) (tilt_left x y corner owner other grad factor u f)
+          (tilt_right x y corner owner other outside grad factor u f) hl hr ≤ rate f
+  pub inside : InnerRates rate_of (triangles x y corner faces_of owner other) (even_inner (triangles x y corner faces_of owner other) third)
+      (side_state (triangles x y corner faces_of owner other) (tilt_left x y corner owner other grad factor u) (tilt_right x y corner owner other outside grad factor u)) inner
+  pub cfl : (c j : ℕ) → c <ℕ cells_in corner → j <ℕ 3
+      → dt * (rate (entry faces_of (N.◌+◌ (N.◌*◌ 3 c) j)) + total 3 (inner c j)) ≤ third * (triangles x y corner faces_of owner other).measure c
+  pub new : StepOf (triangles x y corner faces_of owner other) dt g u v
+
+@@ splits/specs/Exact/Tilt.antt | side_is
+  pub side_is : (c j : ℕ) → c <ℕ cells_in corner → j <ℕ 3 → side_state mesh l r c j ≡ tilted x y corner grad factor u (N.◌+◌ (N.◌*◌ 3 c) j)
+
+@@ splits/specs/Exact/Tilt.antt | tilt_mean
+  pub tilt_mean : (c k : ℕ) → c <ℕ cells_in corner → total 3 (λ j. third * side_state mesh l r c j k) ≡ u c k
+
+@@ splits/specs/Exact/Tilt.antt | tilt_split
+pub tilt_split : {K : State → Type 0} {face : FaceOf K} {rate_of : RateOf K} (x y corner faces_of owner other : List ℕ)
+    → MeshOk x y corner faces_of owner other → (outside : ℕ → State → State) (dt : ℝ) (u v : ℕ → State)
+    → TiltStep face rate_of x y corner faces_of owner other outside dt u v
+    → SplitStep face rate_of (triangles x y corner faces_of owner other) outside dt u v
+
+@@ splits/specs/Exact/Slope.antt | PlaneOf
+pub record PlaneOf (gx gy x0 y0 v0 x1 y1 v1 x2 y2 v2 : ℝ) : Type 1 where
+  pub first : gx * (x1 - x0) + gy * (y1 - y0) ≡ v1 - v0
+  pub second : gx * (x2 - x0) + gy * (y2 - y0) ≡ v2 - v0
+
+@@ splits/specs/Exact/Slope.antt | cross
+abbrev pub cross : (x0 y0 x1 y1 x2 y2 : ℝ) → ℝ
+cross x0 y0 x1 y1 x2 y2 = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0)
+
+@@ splits/specs/Exact/Slope.antt | plane_exact
+pub plane_exact : (gx gy bx by a x0 y0 x1 y1 x2 y2 : ℝ) → 𝟘 < cross x0 y0 x1 y1 x2 y2
+    → PlaneOf gx gy x0 y0 (a + bx * x0 + by * y0) x1 y1 (a + bx * x1 + by * y1) x2 y2 (a + bx * x2 + by * y2) → (gx ≡ bx) × (gy ≡ by)
+
+@@ splits/specs/Exact/Slope.antt | Fits
+abbrev pub Fits : (lo u hi d m : ℝ) → Type 0
+Fits lo u hi d m = (lo ≤ u + m * d) × (u + m * d ≤ hi)
+
+@@ splits/specs/Exact/Slope.antt | smaller_fits
+pub smaller_fits : (lo u hi d m f : ℝ) → (lo ≤ u) × (u ≤ hi) → Fits lo u hi d m → (𝟘 ≤ f) × (f ≤ m) → Fits lo u hi d f
+
+@@ splits/specs/Exact/Slope.antt | Smaller
+abbrev pub Smaller : (a b m : ℝ) → Type 1
+Smaller a b m = (m ≤ a) × (m ≤ b) × ((m ≡ a) ⊎ (m ≡ b))
+
+@@ splits/specs/Exact/Slope.antt | Candidate
+pub record Candidate (lo u hi d m : ℝ) : Type 1 where
+  pub up : 𝟘 < d → (q : ℝ) × (q * d ≡ hi - u) × Smaller 𝟙 q m
+  pub down : d < 𝟘 → (q : ℝ) × (q * d ≡ lo - u) × Smaller 𝟙 q m
+  pub level : d ≡ 𝟘 → m ≡ 𝟙
+
+@@ splits/specs/Exact/Slope.antt | candidate_fits
+pub candidate_fits : (lo u hi d m : ℝ) → (lo ≤ u) × (u ≤ hi) → Candidate lo u hi d m → (𝟘 ≤ m) × Fits lo u hi d m
+
+@@ splits/specs/Exact/Fields.antt | linear
+abbrev pub linear : (a bx by : ℝ) (z : ℕ → ℝ) → ℝ
+linear a bx by z = a + bx * z 0 + by * z 1
+
+@@ splits/specs/Exact/Fields.antt | FromThree
+abbrev pub FromThree : (x y corner : List ℕ) (grad : ℕ → ℕ → ℕ → ℝ) (c k p q r : ℕ) (v : ℕ → ℝ) → Type 1
+FromThree x y corner grad c k p q r v =
+    PlaneOf (grad c k 0) (grad c k 1) (centre x y corner p 0) (centre x y corner p 1) (v p) (centre x y corner q 0) (centre x y corner q 1) (v q)
+      (centre x y corner r 0) (centre x y corner r 1) (v r)
+
+@@ splits/specs/Exact/Fields.antt | Turned
+abbrev pub Turned : (x y corner : List ℕ) (p q r : ℕ) → Type 0
+Turned x y corner p q r =
+    𝟘 < cross (centre x y corner p 0) (centre x y corner p 1) (centre x y corner q 0) (centre x y corner q 1) (centre x y corner r 0) (centre x y corner r 1)
+
+@@ splits/specs/Exact/Fields.antt | linear_kept
+pub linear_kept : (x y corner : List ℕ) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ) (u : ℕ → State) (a bx by : ℝ) (s k p q r : ℕ)
+    → Turned x y corner p q r → FromThree x y corner grad (s / 3) k p q r (λ t. linear a bx by (centre x y corner t))
+    → u (s / 3) k ≡ linear a bx by (centre x y corner s) → factor (s / 3) k ≡ 𝟙
+    → tilted x y corner grad factor u s k ≡ linear a bx by (middle x y corner s)
+
+@@ splits/specs/Exact/Fields.antt | Between
+abbrev pub Between : (lo hi v : ℝ) → Type 0
+Between lo hi v = (lo ≤ v) × (v ≤ hi)
+
+@@ splits/specs/Exact/Fields.antt | BarthLaw
+pub record BarthLaw (x y corner face owner other : List ℕ) (outside : ℕ → State → State) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ)
+    (u : ℕ → State) (k : ℕ) : Type 1 where
+  pub low : (c : ℕ) → c <ℕ (triangles x y corner face owner other).cells → 𝟘 ≤ factor c k
+  pub below : (c j : ℕ) (lo hi : ℝ) → c <ℕ (triangles x y corner face owner other).cells → j <ℕ 3 → Between lo hi (u c k)
+      → ((i : ℕ) → i <ℕ 3 → Between lo hi (across outside (triangles x y corner face owner other) u c i k))
+      → (m : ℝ) × (factor c k ≤ m) × Fits lo (u c k) hi (change x y corner grad (N.◌+◌ (N.◌*◌ 3 c) j) k) m
+
+@@ splits/specs/Exact/Fields.antt | CellLimits
+pub record CellLimits (s : Shape) (outside : ℕ → State → State) (u : ℕ → State) (k : ℕ) (low high : ℕ → ℝ) : Type 1 where
+  pub here : (c : ℕ) → c <ℕ s.cells → Between (low c) (high c) (u c k)
+  pub around : (c i : ℕ) → c <ℕ s.cells → i <ℕ s.sides → Between (low c) (high c) (across outside s u c i k)
+  pub largest : (c : ℕ) (hi : ℝ) → c <ℕ s.cells → u c k ≤ hi → ((i : ℕ) → i <ℕ s.sides → across outside s u c i k ≤ hi) → high c ≤ hi
+  pub smallest : (c : ℕ) (lo : ℝ) → c <ℕ s.cells → lo ≤ u c k → ((i : ℕ) → i <ℕ s.sides → lo ≤ across outside s u c i k) → lo ≤ low c
+
+@@ splits/specs/Exact/Fields.antt | BarthFactor
+pub record BarthFactor (x y corner face owner other : List ℕ) (outside : ℕ → State → State) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ)
+    (u : ℕ → State) (k : ℕ) : Type 1 where
+  pub low : ℕ → ℝ
+  pub high : ℕ → ℝ
+  pub m : ℕ → ℕ → ℝ
+  pub limits : CellLimits (triangles x y corner face owner other) outside u k low high
+  pub numbers : (c j : ℕ) → c <ℕ (triangles x y corner face owner other).cells → j <ℕ 3
+      → Candidate (low c) (u c k) (high c) (change x y corner grad (N.◌+◌ (N.◌*◌ 3 c) j) k) (m c j)
+  pub not_above : (c j : ℕ) → c <ℕ (triangles x y corner face owner other).cells → j <ℕ 3 → factor c k ≤ m c j
+  pub one_of : (c : ℕ) → c <ℕ (triangles x y corner face owner other).cells → (j : ℕ) × (j <ℕ 3) × (factor c k ≡ m c j)
+
+@@ splits/specs/Exact/Fields.antt | barth_law
+pub barth_law : (x y corner face owner other : List ℕ) (outside : ℕ → State → State) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ)
+    (u : ℕ → State) (k : ℕ) → BarthFactor x y corner face owner other outside grad factor u k → BarthLaw x y corner face owner other outside grad factor u k
+
+@@ splits/specs/Exact/Fields.antt | tilt_between
+pub tilt_between : (x y corner face owner other : List ℕ) → MeshOk x y corner face owner other → (outside : ℕ → State → State)
+    (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ) (u : ℕ → State) (k : ℕ) (lo hi : ℝ)
+    → BarthLaw x y corner face owner other outside grad factor u k
+    → ((c : ℕ) → c <ℕ (triangles x y corner face owner other).cells → Between lo hi (u c k))
+    → ((f : ℕ) (z : State) → Between lo hi (z k) → Between lo hi (outside f z k))
+    → (s : ℕ) → s <ℕ length corner → Between lo hi (tilted x y corner grad factor u s k)
+
+@@ splits/src/lib.rt | pub trait SplitScheme
+pub trait SplitScheme<const C: usize, const D: usize> {
+    ghost valid: { Self → Type 0 };
+    ghost safe: { Self → specs.State → Type 0 };
+    ghost face: { (self : Self) → specs.FaceOf (safe self) };
+    ghost rate: { (self : Self) → specs.RateOf (safe self) };
+    ghost shape: { Self → specs.Shape };
+    ghost outside: { Self → specs.ℕ → specs.State → specs.State };
+    ghost more: { Self → specs.ℕ };
+    ghost old: { Self → specs.ℕ → specs.ℝ };
+    ghost new: { Self → specs.ℕ → specs.ℝ };
+
+    ghost stays: {
+        (self : Self) (dt : specs.ℝ) (u v : specs.ℕ → specs.State)
+          → valid self → specs.not_negative dt
+          → specs.MethodOf (specs.SplitStep (face self) (rate self) (shape self) (outside self) dt)
+              (specs.cells_of (shape self)) (more self) (old self) (new self) u v
+          → specs.AllIn (safe self) (shape self) u → specs.AllIn (safe self) (shape self) v
+    };
+    ghost kept: {
+        (self : Self) (dt : specs.ℝ) (u v : specs.ℕ → specs.State) (k : specs.ℕ)
+          → valid self
+          → specs.MethodOf (specs.SplitStep (face self) (rate self) (shape self) (outside self) dt)
+              (specs.cells_of (shape self)) (more self) (old self) (new self) u v
+          → specs.Closed (shape self) → specs.amount (shape self) v k ≡ specs.amount (shape self) u k
+    };
+}
+
+@@ splits/src/lib.rt | impl<const C: usize, const D: usize, F: Flux<C, D>
+impl<const C: usize, const D: usize, F: Flux<C, D>, G: Mesh<D>, E: Keeps<C, D, F>, T: Method> SplitScheme<C, D> for Parts<F, G, E, T> {
+    ghost valid = { λ it. F-Flux.valid it.flux × G-Mesh.valid it.mesh };
+    ghost safe = { λ it u. F-Flux.safe it.flux u };
+    ghost face = { λ it a l r hl hr k. F-Flux.face it.flux a l r hl hr k };
+    ghost rate = { λ it a l r hl hr. F-Flux.rate it.flux a l r hl hr };
+    ghost shape = { λ it. G-Mesh.shape it.mesh };
+    ghost outside = { λ it f u. E-Boundary.outside it.edge (specs.area_of (G-Mesh.shape it.mesh) f) u };
+    ghost more = { λ it. T-Method.more it.method };
+    ghost old = { λ it s. T-Method.old it.method s };
+    ghost new = { λ it s. T-Method.new it.method s };
+}
+
+@@ splits/src/lib.rt | pub trait TiltScheme
+pub trait TiltScheme<const C: usize>: SplitScheme<C, 2> {
+    ghost x: { Self → specs.List specs.ℕ };
+    ghost y: { Self → specs.List specs.ℕ };
+    ghost corner: { Self → specs.List specs.ℕ };
+    ghost side_face: { Self → specs.List specs.ℕ };
+    ghost owner: { Self → specs.List specs.ℕ };
+    ghost other: { Self → specs.List specs.ℕ };
+
+    ghost holds: {
+        (self : Self) (dt : specs.ℝ) (u v : specs.ℕ → specs.State)
+          → Self-SplitScheme.valid self → specs.not_negative dt
+          → specs.MethodOf
+              (specs.TiltStep (Self-SplitScheme.face self) (Self-SplitScheme.rate self) (x self) (y self)
+                (corner self) (side_face self) (owner self) (other self) (Self-SplitScheme.outside self) dt)
+              (specs.cells_in (corner self)) (Self-SplitScheme.more self) (Self-SplitScheme.old self) (Self-SplitScheme.new self) u v
+          → specs.AllIn (Self-SplitScheme.safe self) (Self-SplitScheme.shape self) u → specs.AllIn (Self-SplitScheme.safe self) (Self-SplitScheme.shape self) v
+    };
+    ghost between: {
+        (self : Self) (grad : specs.ℕ → specs.ℕ → specs.ℕ → specs.ℝ) (factor : specs.ℕ → specs.ℕ → specs.ℝ) (u : specs.ℕ → specs.State)
+          (k : specs.ℕ) (lo hi : specs.ℝ)
+          → Self-SplitScheme.valid self
+          → specs.BarthLaw (x self) (y self) (corner self) (side_face self) (owner self)
+              (other self) (Self-SplitScheme.outside self) grad factor u k
+          → ((c : specs.ℕ) → c < specs.cells_in (corner self) → specs.Between lo hi (u c k))
+          → ((f : specs.ℕ) (z : specs.State) → specs.Between lo hi (z k) → specs.Between lo hi (Self-SplitScheme.outside self f z k))
+          → (s : specs.ℕ) → s < specs.length (corner self)
+          → specs.Between lo hi (specs.tilted (x self) (y self) (corner self) grad factor u s k)
+    };
+}
+
+@@ splits/src/lib.rt | impl<'a, const C: usize
+impl<'a, const C: usize, F: Flux<C, 2>, E: Keeps<C, 2, F>, T: Method> TiltScheme<C> for Parts<F, Triangles<'a>, E, T> {
+    ghost x = { λ it. it.mesh.x.now };
+    ghost y = { λ it. it.mesh.y.now };
+    ghost corner = { λ it. it.mesh.corner.now };
+    ghost side_face = { λ it. it.mesh.face.now };
+    ghost owner = { λ it. it.mesh.owner.now };
+    ghost other = { λ it. it.mesh.other.now };
+}
+
+@@ splits/proofs/Impls.antt | Fine
+  abbrev Fine : Parts F G E T → Type 0
+  Fine it = F-Flux.valid it.flux × G-Mesh.valid it.mesh
+
+@@ splits/proofs/Impls.antt | Outer
+  abbrev Outer : Parts F G E T → ℕ → State → State
+  Outer it f u = E-Boundary.outside it.edge (area_of (G-Mesh.shape it.mesh) f) u
+
+@@ splits/proofs/Impls.antt | Whole
+  abbrev Whole : Parts F G E T → ℝ → (u v : ℕ → State) → Type 1
+  Whole it dt u v =
+      MethodOf (SplitStep (F-Flux.face it.flux) (F-Flux.rate it.flux) (G-Mesh.shape it.mesh) (Outer it) dt) (cells_of (G-Mesh.shape it.mesh))
+        (T-Method.more it.method) (T-Method.old it.method) (T-Method.new it.method) u v
+
+@@ splits/proofs/Impls.antt | impl-SplitScheme-C-D-for-Parts-F-G-E-T-stays
+  pub impl-SplitScheme-C-D-for-Parts-F-G-E-T-stays : (it : Parts F G E T) (dt : ℝ) (u v : ℕ → State)
+      → Fine it → not_negative dt → Whole it dt u v → AllIn (F-Flux.safe it.flux) (G-Mesh.shape it.mesh) u
+      → AllIn (F-Flux.safe it.flux) (G-Mesh.shape it.mesh) v
+
+@@ splits/proofs/Impls.antt | impl-SplitScheme-C-D-for-Parts-F-G-E-T-kept
+  pub impl-SplitScheme-C-D-for-Parts-F-G-E-T-kept : (it : Parts F G E T) (dt : ℝ) (u v : ℕ → State) (k : ℕ)
+      → Fine it → Whole it dt u v → Closed (G-Mesh.shape it.mesh)
+      → amount (G-Mesh.shape it.mesh) v k ≡ amount (G-Mesh.shape it.mesh) u k
+
+@@ splits/proofs/Impls.antt | Good
+  abbrev Good : Parts F Triangles E T → Type 0
+  Good it = F-Flux.valid it.flux × MeshOk it.mesh.x.now it.mesh.y.now it.mesh.corner.now it.mesh.face.now it.mesh.owner.now it.mesh.other.now
+
+@@ splits/proofs/Impls.antt | shape_of
+  abbrev shape_of : Parts F Triangles E T → Shape
+  shape_of it = triangles it.mesh.x.now it.mesh.y.now it.mesh.corner.now it.mesh.face.now it.mesh.owner.now it.mesh.other.now
+
+@@ splits/proofs/Impls.antt | Beyond
+  abbrev Beyond : Parts F Triangles E T → ℕ → State → State
+  Beyond it f u = E-Boundary.outside it.edge (area_of (shape_of it) f) u
+
+@@ splits/proofs/Impls.antt | impl-TiltScheme-C-for-Parts-F-Triangles-a-E-T-holds
+  pub impl-TiltScheme-C-for-Parts-F-Triangles-a-E-T-holds : (it : Parts F Triangles E T) (dt : ℝ) (u v : ℕ → State)
+      → Good it → not_negative dt
+      → MethodOf
+          (TiltStep (F-Flux.face it.flux) (F-Flux.rate it.flux) it.mesh.x.now it.mesh.y.now it.mesh.corner.now it.mesh.face.now it.mesh.owner.now
+            it.mesh.other.now (Beyond it) dt)
+          (cells_in it.mesh.corner.now) (T-Method.more it.method) (T-Method.old it.method) (T-Method.new it.method) u v
+      → AllIn (F-Flux.safe it.flux) (shape_of it) u → AllIn (F-Flux.safe it.flux) (shape_of it) v
+
+@@ splits/proofs/Impls.antt | impl-TiltScheme-C-for-Parts-F-Triangles-a-E-T-between
+  pub impl-TiltScheme-C-for-Parts-F-Triangles-a-E-T-between : (it : Parts F Triangles E T) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ) (u : ℕ → State)
+      (k : ℕ) (lo hi : ℝ) → Good it
+      → BarthLaw it.mesh.x.now it.mesh.y.now it.mesh.corner.now it.mesh.face.now it.mesh.owner.now it.mesh.other.now (Beyond it) grad factor u k
+      → ((c : ℕ) → c <ℕ cells_in it.mesh.corner.now → Between lo hi (u c k))
+      → ((f : ℕ) (z : State) → Between lo hi (z k) → Between lo hi (Beyond it f z k))
+      → (s : ℕ) → s <ℕ length it.mesh.corner.now → Between lo hi (tilted it.mesh.x.now it.mesh.y.now it.mesh.corner.now grad factor u s k)
+
+@@ programs/splits_run/src/main.rt | pub fn has_split
+pub fn has_split<const C: usize, S: SplitScheme<C, 2>>(it: &S) {}
+
+@@ programs/splits_run/src/main.rt | pub fn has_tilt
+pub fn has_tilt<const C: usize, S: TiltScheme<C>>(it: &S) {}
+
+@@ programs/splits_run/src/main.rt | pub fn eight
+pub fn eight<T: blocks_interfaces::Method + Copy>(mesh: Triangles<'_>, method: T) {
+    let grid = Grid { nx: 4, ny: 4, ring_x: true, ring_y: true, hx: 0.25, hy: 0.25, order: ByFace {} };
+    let edge = Outflow {};
+    let one = Burgers2 { low: -2.0, high: 2.0 };
+    let gas = GasPlane { gamma: 1.4 };
+    has_split::<1, Parts<Rusanov<Burgers2>, Grid<ByFace>, Outflow, T>>(&Parts { flux: Rusanov { model: one }, mesh: grid, edge, method });
+    has_split::<1, Parts<Hll<Burgers2>, Grid<ByFace>, Outflow, T>>(&Parts { flux: Hll { model: one }, mesh: grid, edge, method });
+    has_split::<4, Parts<Rusanov<GasPlane>, Grid<ByFace>, Outflow, T>>(&Parts { flux: Rusanov { model: gas }, mesh: grid, edge, method });
+    has_split::<4, Parts<Hll<GasPlane>, Grid<ByFace>, Outflow, T>>(&Parts { flux: Hll { model: gas }, mesh: grid, edge, method });
+    has_tilt::<1, Parts<Rusanov<Burgers2>, Triangles<'_>, Outflow, T>>(&Parts { flux: Rusanov { model: one }, mesh, edge, method });
+    has_tilt::<1, Parts<Hll<Burgers2>, Triangles<'_>, Outflow, T>>(&Parts { flux: Hll { model: one }, mesh, edge, method });
+    has_tilt::<4, Parts<Rusanov<GasPlane>, Triangles<'_>, Outflow, T>>(&Parts { flux: Rusanov { model: gas }, mesh, edge, method });
+    has_tilt::<4, Parts<Hll<GasPlane>, Triangles<'_>, Outflow, T>>(&Parts { flux: Hll { model: gas }, mesh, edge, method });
+}
+
+@@ programs/splits_run/src/main.rt | fn main
+fn main() -> u8 {
+    let mesh = Triangles {
+        x: &[0, 1048576, 1048576, 0],
+        y: &[0, 0, 524288, 1048576],
+        corner: &[2, 0, 1, 0, 2, 3],
+        face: &[0, 1, 2, 0, 3, 4],
+        owner: &[0, 1, 2, 4, 5],
+        other: &[3, 6, 6, 6, 6],
+    };
+    if !mesh.check() {
+        return 1;
+    }
+    eight::<ForwardEuler>(mesh, ForwardEuler {});
+    eight::<SspRk2>(mesh, SspRk2 {});
+    eight::<SspRk3>(mesh, SspRk3 {});
+    0
+}
+
+@@bin programs/splits_run:blocks_splits_run
+
+@@neg splits:blocks_splits.bad_open | splits/bad_open/lib.rt | splits/src/lib.rt | → specs.Closed (shape self) → specs.amount | → specs.amount | splits/bad_open/lib.rt | impl<const C: usize, const D: usize, F: Flux<C, D>, G: Mesh<D>, E: Keeps<C, D, F>, T: Method> SplitScheme<C, D> for Parts<F, G, E, T> {
+@@neg splits:blocks_splits.bad_valid | splits/bad_valid/lib.rt | splits/src/lib.rt | ghost valid = { λ it. F-Flux.valid it.flux × G-Mesh.valid it.mesh }; | ghost valid = { λ it. F-Flux.valid it.flux × F-Flux.valid it.flux }; | splits/bad_valid/lib.rt | impl<const C: usize, const D: usize, F: Flux<C, D>, G: Mesh<D>, E: Keeps<C, D, F>, T: Method> SplitScheme<C, D> for Parts<F, G, E, T> {
+@@neg splits:blocks_splits.bad_lists | splits/bad_lists/lib.rt | splits/src/lib.rt | ghost corner = { λ it. it.mesh.corner.now }; | ghost corner = { λ it. it.mesh.face.now }; | splits/bad_lists/lib.rt | impl<'a, const C: usize, F: Flux<C, 2>, E: Keeps<C, 2, F>, T: Method> TiltScheme<C> for Parts<F, Triangles<'a>, E, T> {
+@@neg splits:blocks_splits.bad_limits | splits/bad_limits/lib.rt | splits/src/lib.rt | → ((f : specs.ℕ) (z : specs.State) → specs.Between lo hi (z k) → specs.Between lo hi (Self-SplitScheme.outside self f z k)) | → ((f : specs.ℕ) (z : specs.State) → specs.Between lo hi (z k) → specs.Between lo hi (z k)) | splits/bad_limits/lib.rt | impl<'a, const C: usize, F: Flux<C, 2>, E: Keeps<C, 2, F>, T: Method> TiltScheme<C> for Parts<F, Triangles<'a>, E, T> {
