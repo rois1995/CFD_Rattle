@@ -40,7 +40,7 @@ The rule of this phase: second order on triangles is a new kind of states at the
 - the **arm** of a side with the ends `A`, `B` and the third corner `P`: `(A - P) - (P - B)`. It is six times the way from the centre of gravity to the middle of the side (`arm_exact`);
 - the **reach** of a side: `Q - P`, where `Q` is the third corner of the cell behind. It is three times the way between the two centres of gravity (`reach_exact`).
 
-**The gradient.** It is that of the plane through the values behind the three sides, at the three centres behind the sides. The value of the cell itself is not used for the gradient. On most meshes the three points go around the cell against the clock. On a valid mesh they can also lie on one line or go with the clock. If the cross product `det` is below `1` (in units squared), the gradient is `0`: this cell is then of first order. That is safe, because the theorem of section 1 holds for every gradient. So there is no division by zero, on any mesh.
+**The gradient.** It is that of the plane through the values behind the three sides, at the three centres behind the sides. The value of the cell itself is not used for the gradient. On most meshes the three points go around the cell against the clock. On a valid mesh they can also lie on one line or go with the clock. If the cross product `det` of the ways between the reaches is below `1`, the gradient is `0`: this cell is then of first order. That is safe, because the theorem of section 1 holds for every gradient. So there is no division by zero, on any mesh.
 
 **The factor 3 and the factor 6.** The gradient comes out for lengths times `3`. The arm is times `6`. So the change at a side is `(gradient . arm) * 0.5` (`rise_is`).
 
@@ -59,5 +59,24 @@ The rule of this phase: second order on triangles is a new kind of states at the
 | the same file, modes `first` and `musclNone`; `directional`; `supplied`; `stencilCells`; the `SeamData` of a periodic grid, `incidences`, `offset`, `Mode`, `Grid`, `reconstruct`; the theorems `reconstruct_interior`, `supplied_zero` | none | left out: `Constant` is first order; no unlimited mode on triangles; the others belong to periodic grids |
 
 `CFD_Lean` has no case of second order on triangles at the pin, so no numbers are compared with it.
+
+**Lines that changed in the interfaces, in the solver and in the closed libraries for this milestone: 0.**
+
+## 3. What `C2-3` Adds: Whole Runs, Accuracy, Times
+
+**A whole program with a contract (`run_second`).** The gas on the 32 uneven triangles of `B2-2`, second order, Rusanov, SSP-RK2, a fixed step. Code `0` means: 32 steps of the written `f64` scheme lead from the written table to some last cells at `t = 0.125`, and every state on the way is in `K`, also in the stages. The contract says that such last cells exist; it does not name them, because no other program has numbers for this case (owner rule f). The run is done with 1, 2 and 4 threads by the time loop of `blocks/march_teams`, with no new code there. A test compares the three ends bit by bit.
+
+**A smooth case (`bump`, `bump_run`).** A bump of the density moves with the gas at the same velocity and pressure everywhere. The exact flow only moves the bump, so the exact answer is known without another program. The bump is `1 + (1 - r^2)^4 / 2`. The program measures the mean distance from the exact density at the centres of the cells, on three meshes, and tests that each distance is in a written interval, and that second order falls more than `4` times from mesh to mesh. This is a measurement, not a theorem about the order.
+
+**Why a factor above 4 is possible.** Second order gives `4` on fine meshes. A likely reason for more on these meshes: the limiter still cuts the top of the bump, and this error falls faster. This was not looked at. The numbers are no sign of an order above two.
+
+**Times (`turns_tilts`, `scripts/blocks_time4.sh`).** First and second order on `32768` triangles, 32 steps, with 1 and 2 threads. No limit.
+
+**Left out on purpose:** a guard that goes back to first order in a cell with a bad state. The solver stops the run at such a state, as in all phases before. A guard needs one more test in `Traces` that knows the model, so it changes an interface.
+
+| `CFD_Lean` | Rattle | Status |
+|---|---|---|
+| no case of second order on triangles at the pin | `run_second`, `bump_run` | new here; no reference is invented |
+| `fv2d` starts no thread | 1, 2 and 4 threads | new in Phase 1D, used here |
 
 **Lines that changed in the interfaces, in the solver and in the closed libraries for this milestone: 0.**
