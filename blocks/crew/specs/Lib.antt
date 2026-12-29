@@ -1,0 +1,18 @@
+-- Parts of two lists.
+pub mod Lemmas
+from Prim.Native.Nat use ◌+◌, ◌≤◌ as ◌≤ℕ◌, ◌^◌
+pub from Prim.Native.Nat use ℕ
+from native.List use get_elem?, length
+from std.List use List
+from std.Option use some
+pub from std.Bool use true
+from std.Path use ◌≡◌
+
+-- The places of xs and ys are entries of the whole work
+abbrev pub Fits : {X Y : Type 0} (count from : ℕ) (xs : List X) (ys : List Y) → Type 0
+Fits count from xs ys = (from + length xs ≤ℕ count) × (from + length xs ≤ℕ 2 ^ 60) × (length ys ≡ length xs)
+
+-- Place i of xs and ys holds entry from + i of the work
+abbrev pub AllDone : {X Y : Type 0} (done : ℕ → X → Y → Type 0) (from : ℕ) (xs : List X) (ys : List Y) → Type 0
+AllDone {X = X} {Y = Y} done from xs ys =
+    (i : ℕ) (x : X) (y : Y) → get_elem? xs i ≡ some x → get_elem? ys i ≡ some y → done (from + i) x y

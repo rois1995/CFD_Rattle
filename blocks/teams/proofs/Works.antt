@@ -1,0 +1,81 @@
+-- The loops as work for a crew, and the contracts of the solver from it.
+from RattleGenerated.Prelude use ThisTarget
+mod Works {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌+◌, ◌<◌ as ◌<ℕ◌
+from native.List use drop, get_or-drop, get_or-take, length, length-drop, length-take_of_le, take
+from std.List use []
+from std.Path use ap, subst, subst₂, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use at_seen, row_seen
+from Rattle.blocks_solver.specs.Lemmas use inside_of
+from Rattle.blocks_teams.crate.needs {𝓁} use
+    advance-returns-goal, fluxes-returns-goal, impl-Work-f64-C-f64-for-Faces-a-C-D-W-V-F-T-G-part-returns-goal,
+    impl-Work-f64-C-for-Cells-a-C-D-G-part-returns-goal, impl-Work-for-Tests-a-C-D-W-V-F-part-returns-goal,
+    tests-returns-goal
+from Rattle.blocks_teams.specs use CellHolds, Float, Held, List, at, row
+from Rattle.blocks_teams.specs.Lemmas use done_at
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub impl-Work-f64-C-f64-for-Faces-a-C-D-W-V-F-T-G-part-returns : impl-Work-f64-C-f64-for-Faces-a-C-D-W-V-F-T-G-part-returns-goal
+impl-Work-f64-C-f64-for-Faces-a-C-D-W-V-F-T-G-part-returns generics known good i x y x_is y_is =
+    let it = known.args.self.now.it.now in
+    let u = known.args.self.now.u.now in
+    let f = known.args.from + i in
+    let long : length known.args.xs.new ≡ length known.args.xs.old = grind (known, default_tactic) in
+    let i_in = inside_of _ i x_is in
+    subst₂ (Held generics.C (generics.F-Flux.good it.flux) (generics.F-Flux.face_ieee it.flux) (generics.F-Flux.speed_ieee it.flux)
+          (generics.G-Mesh.area_ieee it.mesh f) (generics.T-Traces.left_ieee it.traces it.mesh u f) (generics.T-Traces.right_ieee it.traces it.mesh u f))
+      (ap (λ z. row z i) (sym known.end-xs) ∙ row_seen _ i x_is) (ap (λ z. at z i) (sym known.end-ys) ∙ at_seen _ i y_is)
+      (known.faces_part.ensures.value good i (omega (i_in, long)))
+
+pub fluxes-returns : fluxes-returns-goal
+fluxes-returns generics known good f f_in =
+    let it = known.args.it.now in
+    let u = known.args.u.now in
+    let (_, _, g_len, s_len, _) = known.requires in
+    let (x, y, x_is, y_is, held) = done_at (λ f x y.
+          Held generics.C (generics.F-Flux.good it.flux) (generics.F-Flux.face_ieee it.flux) (generics.F-Flux.speed_ieee it.flux)
+            (generics.G-Mesh.area_ieee it.mesh f) (generics.T-Traces.left_ieee it.traces it.mesh u f) (generics.T-Traces.right_ieee it.traces it.mesh u f) x y) _ _ (known.split.ensures.value good) f
+          (omega (f_in, g_len, known.borrow-split-2.length)) (omega (f_in, s_len, known.borrow-split.length)) in
+    subst₂ (Held generics.C (generics.F-Flux.good it.flux) (generics.F-Flux.face_ieee it.flux) (generics.F-Flux.speed_ieee it.flux)
+          (generics.G-Mesh.area_ieee it.mesh f) (generics.T-Traces.left_ieee it.traces it.mesh u f) (generics.T-Traces.right_ieee it.traces it.mesh u f))
+      (sym (ap (λ z. row z f) known.end-g ∙ row_seen _ f x_is)) (sym (ap (λ z. at z f) known.end-s ∙ at_seen _ f y_is)) held
+
+pub impl-Work-f64-C-for-Cells-a-C-D-G-part-returns : impl-Work-f64-C-for-Cells-a-C-D-G-part-returns-goal
+impl-Work-f64-C-for-Cells-a-C-D-G-part-returns generics known _ i x y x_is y_is =
+    let it = known.args.self.now in
+    let long : length known.args.xs.new ≡ length known.args.xs.old = grind (known, default_tactic) in
+    subst (CellHolds generics.C (generics.G-Mesh.shape it.mesh.now) (generics.G-Mesh.new_ieee it.mesh.now it.dt) it.u.now it.g.now (known.args.from + i))
+      (ap (λ z. row z i) (sym known.end-xs) ∙ row_seen _ i x_is)
+      (known.cells_part.ensures.value i (omega (inside_of _ i x_is, long)))
+
+pub advance-returns : advance-returns-goal
+advance-returns generics known good c c_in =
+    let mesh = known.args.mesh.now in
+    let (_, u_len, _, out_len, _, _, _) = known.requires in
+    let units : length known.deref_mut.result.new ≡ length known.args.u.now = grind (known, default_tactic) in
+    let (x, _, x_is, _, held) = done_at (λ c x _. CellHolds generics.C (generics.G-Mesh.shape mesh) (generics.G-Mesh.new_ieee mesh known.args.dt) known.args.u.now known.args.g.now c x) _ _ (known.split.ensures.value good) c
+          (omega (c_in, u_len, out_len, known.borrow-split.length)) (omega (c_in, u_len, units)) in
+    subst (CellHolds generics.C (generics.G-Mesh.shape mesh) (generics.G-Mesh.new_ieee mesh known.args.dt) known.args.u.now known.args.g.now c)
+      (sym (ap (λ z. row z c) known.end-out ∙ row_seen _ c x_is)) held
+
+pub impl-Work-for-Tests-a-C-D-W-V-F-part-returns : impl-Work-for-Tests-a-C-D-W-V-F-part-returns-goal
+impl-Work-for-Tests-a-C-D-W-V-F-part-returns generics known good i x y x_is y_is =
+    let u = known.args.self.now.u.now in
+    let from = known.args.from in
+    let n = known.len.result in
+    let (_, (fits, _, _)) = known.requires in
+    let i_in : i <ℕ n = omega (inside_of _ i x_is, ap length known.end-xs, known.len.ensures.value) in
+    let part = take (from + n) u in
+    let is : known.index.result.now ≡ drop from part = known.index.ensures.value in
+    let long : length known.index.result.now ≡ n =
+          ap length is ∙ length-drop from part ∙ omega (length-take_of_le (from + n) u (omega (fits, known.len.ensures.value))) in
+    subst (generics.F-Flux.good known.args.self.now.flux.now)
+      (ap (λ z. row z i) is ∙ get_or-drop from part i [] ∙ get_or-take (from + n) u (from + i) [] (omega i_in))
+      (known.all_ok.ensures.value good i (omega (i_in, long)))
+
+pub tests-returns : tests-returns-goal
+tests-returns generics known good c c_in =
+    let one : length known.deref_mut.result.new ≡ length known.args.u.now = grind (known, default_tactic) in
+    let two : length known.deref_mut-2.result.new ≡ length known.args.u.now = grind (known, default_tactic) in
+    let (_, _, _, _, held) = done_at (λ c _ _. generics.F-Flux.good known.args.flux.now (row known.args.u.now c)) _ _ (known.split.ensures.value good) c (omega (c_in, one)) (omega (c_in, two)) in
+    held

@@ -1,0 +1,56 @@
+//! Phase 1D: work on a list, cut into parts, one thread for each part. This library knows no flow and no mesh.
+//! A thread writes only its own part, so the threads cannot meet at a place.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::thread;
+
+/// Work that fills two lists of the same length, any part of them alone.
+pub trait Work<X, Y> {
+    ghost valid: { Self → Type 0 };
+    /// How many entries there are in all.
+    ghost count: { Self → specs.ℕ };
+    /// What x and y must be at entry i.
+    ghost done: { Self → specs.ℕ → X → Y → Type 0 };
+
+    /// Fills the entries from, from + 1, ... : one for each place of xs. If `true`, each one is as `done` says.
+    fn part(&self, from: usize, xs: &mut [X], ys: &mut [Y]) -> bool
+        requires { valid self.now × specs.Fits (count self.now) from xs.old ys.old }
+        ensures { result ≡ specs.true → specs.AllDone (done self.now) from xs.new ys.new };
+}
+
+/// The same on 2^depth parts, each one on its own thread.
+pub fn split<X, Y, J>(job: &J, from: usize, xs: &mut [X], ys: &mut [Y], depth: u32) -> bool
+where
+    X: Send,
+    Y: Send,
+    J: Work<X, Y> + Sync,
+    requires { J-Work.valid job.now × specs.Fits (J-Work.count job.now) from xs.old ys.old }
+    ensures { result ≡ true → specs.AllDone (J-Work.done job.now) from xs.new ys.new }
+    total_if { 2 + depth < this-call.lock_limit × ((c : _) (j : _) (f : _) (x : _) (y : _) → J-Work.part-total_if c j f x y) }
+    panics_only_if { (c : _) × (j : _) × (f : _) × (x : _) × (y : _) × J-Work.part-allows c j f x y panic }
+{
+    if depth == 0 {
+        return job.part(from, xs, ys);
+    }
+    let half = xs.len() / 2;
+    let middle = from + half;
+    let (x_front, x_back) = xs.split_at_mut(half);
+    let (y_front, y_back) = ys.split_at_mut(half);
+    let (one, two) = thread::join(
+        move || -> bool
+            requires { J-Work.valid job.now × specs.Fits (J-Work.count job.now) from x_front.old y_front.old × (0 < depth) }
+            ensures { result ≡ true → specs.AllDone (J-Work.done job.now) from x_front.new y_front.new }
+            total_if { 1 + depth < this-call.lock_limit × ((c : _) (j : _) (f : _) (x : _) (y : _) → J-Work.part-total_if c j f x y) }
+            panics_only_if { (c : _) × (j : _) × (f : _) × (x : _) × (y : _) × J-Work.part-allows c j f x y panic }
+        { split(job, from, x_front, y_front, depth - 1) },
+        move || -> bool
+            requires { J-Work.valid job.now × specs.Fits (J-Work.count job.now) middle x_back.old y_back.old × (0 < depth) }
+            ensures { result ≡ true → specs.AllDone (J-Work.done job.now) middle x_back.new y_back.new }
+            total_if { 1 + depth < this-call.lock_limit × ((c : _) (j : _) (f : _) (x : _) (y : _) → J-Work.part-total_if c j f x y) }
+            panics_only_if { (c : _) × (j : _) × (f : _) × (x : _) × (y : _) × J-Work.part-allows c j f x y panic }
+        { split(job, middle, x_back, y_back, depth - 1) },
+    );
+    one
+}

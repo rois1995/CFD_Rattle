@@ -1,0 +1,43 @@
+//! Phase 1D: threads do not change the numbers. One step on one core with W lanes, and the same step on 2^depth threads with X lanes.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks1d_lanes::Wide;
+use blocks_interfaces::{FluxCode, Mesh, Traces};
+use blocks_solver::{Scheme, step};
+use blocks_teams::step as step_teams;
+
+/// The step of the solver on one core with W lanes to `out`, and the step on 2^depth threads with X lanes to `out2`. If both pass their
+/// tests, all numbers are equal, bit by bit: the fluxes, the speeds and the new cells.
+pub fn step_twice<const C: usize, const D: usize, const W: usize, V: Wide<W>, const X: usize, Z: Wide<X> + Sync,
+    F: FluxCode<C, D, W, V> + FluxCode<C, D, X, Z> + Sync, G: Mesh<D> + Sync, T: Traces<C, D, G> + Sync>(
+    it: &Scheme<F, T, G>, dt: f64, u: &[[f64; C]], g: &mut [[f64; C]], s: &mut [f64], out: &mut [[f64; C]],
+    g2: &mut [[f64; C]], s2: &mut [f64], out2: &mut [[f64; C]], depth: u32,
+) -> bool
+    requires {
+        G-Mesh.valid it.now.mesh × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.mesh))
+          × (length g.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh)) × (length s.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh))
+          × (length out.old ≡ length u.now) × (length g2.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh))
+          × (length s2.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh)) × (length out2.old ≡ length u.now)
+          × specs.Size 1024 dt × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures {
+        result ≡ true
+          → specs.SameRows C (specs.faces_of (G-Mesh.shape it.now.mesh)) g.new g2.new
+            × specs.SameList (specs.faces_of (G-Mesh.shape it.now.mesh)) s.new s2.new
+            × specs.SameRows C (specs.cells_of (G-Mesh.shape it.now.mesh)) out.new out2.new
+    }
+    spec {
+        λ run. total_if (λ call _ _ _ _ _ _ _ _ _ depth. (2 + depth < call.lock_limit) × bounds-end call × ((c : _) → bounds-end c)) (λ _ _ _ _ _ _ _ _ _ _ _. panics_only_if ((c : _) × bounds-panic c))
+            requires run ensures
+    }
+{
+    if !step::<C, D, W, V, F, G, T>(it, dt, u, g, s, out) {
+        return false;
+    }
+    if !step_teams::<C, D, X, Z, F, G, T>(it, dt, u, g2, s2, out2, depth) {
+        return false;
+    }
+    true
+}

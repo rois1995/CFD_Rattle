@@ -1,0 +1,28 @@
+-- Phase 1D: proofs for blocks/teams_same. The lemmas are those of blocks/lanes: the contract gives one number for each place.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.List use List
+from std.Path use subst, sym, ◌≡◌
+from RattleFloats.Ieee use Float
+from Rattle.blocks_teams_same.crate.needs {𝓁} use step_twice-returns-goal
+from Rattle.blocks_lanes.specs use SameList, SameRows, ℕ
+from Rattle.blocks_lanes.specs.Lemmas use cells_same, faces_same
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+rows : (c n : ℕ) {a a' b b' : List (List Float)} → a ≡ a' → b ≡ b' → SameRows c n a' b' → SameRows c n a b
+rows c n {a' = a'} {b = b} p q same = subst (λ z. SameRows c n z b) (sym p) (subst (SameRows c n a') (sym q) same)
+
+pub step_twice-returns : step_twice-returns-goal
+step_twice-returns generics known _ =
+    let (h1, n1) = known.step.ensures.value known.if-not-step.is in
+    let (h2, n2) = known.step-2.ensures.value known.if-not-step-2.is in
+    let it = known.args.it.now in
+    let u = known.args.u.now in
+    let (faces, speeds) = faces_same _ _ (generics.F-Flux.good it.flux) (generics.F-Flux.face_ieee it.flux) (generics.F-Flux.speed_ieee it.flux)
+          (generics.G-Mesh.area_ieee it.mesh) (generics.T-Traces.left_ieee it.traces it.mesh u) (generics.T-Traces.right_ieee it.traces it.mesh u)
+          _ _ _ _ h1 h2 in
+    let n = (generics.G-Mesh.shape it.mesh).faces in
+    ( rows generics.C n known.end-g known.end-g2 faces,
+      subst (λ z. SameList n z known.args.s2.new) (sym known.end-s) (subst (SameList n known.borrow-step-3.new) (sym known.end-s2) speeds),
+      rows generics.C _ known.end-out known.end-out2
+        (cells_same _ _ (generics.G-Mesh.mesh it.mesh known.requires.0) (generics.G-Mesh.new_ieee it.mesh known.args.dt) u _ _ _ _ faces n1 n2) )

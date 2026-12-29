@@ -1,0 +1,25 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_crew",
+    deps = [
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_crew.bad_one",
+    proofs = [
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+    ],
+    root = "bad_one/lib.rt",
+    specs = [
+        "specs/Lemmas.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_one/lib.rt"],
+    deps = [
+        "@rattle//library/std",
+    ],
+)

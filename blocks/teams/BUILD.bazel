@@ -1,0 +1,88 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_teams",
+    deps = [
+        "//blocks/crew:blocks_crew",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_teams.bad_cell",
+    proofs = [
+        "proofs/Cells.antt",
+        "proofs/Faces.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Works.antt",
+    ],
+    root = "bad_cell/lib.rt",
+    specs = [
+        "specs/Lemmas.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_cell/lib.rt"],
+    deps = [
+        "//blocks/crew:blocks_crew",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_teams.bad_lane",
+    proofs = [
+        "proofs/Cells.antt",
+        "proofs/Faces.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Works.antt",
+    ],
+    root = "bad_lane/lib.rt",
+    specs = [
+        "specs/Lemmas.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_lane/lib.rt"],
+    deps = [
+        "//blocks/crew:blocks_crew",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_teams.bad_tests",
+    proofs = [
+        "proofs/Cells.antt",
+        "proofs/Faces.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Works.antt",
+    ],
+    root = "bad_tests/lib.rt",
+    specs = [
+        "specs/Lemmas.antt",
+        "specs/Lib.antt",
+    ],
+    srcs = ["bad_tests/lib.rt"],
+    deps = [
+        "//blocks/crew:blocks_crew",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)

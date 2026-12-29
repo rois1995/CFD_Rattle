@@ -1,0 +1,26 @@
+-- Parts of the faces and of the cells.
+pub mod Lemmas
+from Prim.Native.Nat use ◌+◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+pub from std.Bool use true
+pub from std.Path use ◌≡◌
+pub from Rattle.blocks_interfaces.specs use AllGood, EachIs, EachSize, Float, List, Shape, Size, at, cells_of, faces_of, row, ℕ
+pub from Rattle.blocks_solver.specs use FaceHolds, FacesHold, StepIs, leaves_of
+
+-- Entry i of g and s is face from + i, for the n faces of a part
+abbrev pub PartHolds : (c from n : ℕ) → (good : List Float → Type 0) → (face : (a l r : List Float) → ℕ → Float)
+    → (speed : (a l r : List Float) → Float) → (area l r : ℕ → List Float) → (g : List (List Float)) → (s : List Float) → Type 0
+PartHolds c from n good face speed area l r g s =
+    FacesHold c n good face speed (λ i. area (from + i)) (λ i. l (from + i)) (λ i. r (from + i)) g s
+
+-- What the flux g and the speed s of a face must be, for its area a and its states l and r
+abbrev pub Held : (c : ℕ) → (good : List Float → Type 0) → (face : (a l r : List Float) → ℕ → Float) → (speed : (a l r : List Float) → Float)
+    → (a l r : List Float) → (g : List Float) → (s : Float) → Type 0
+Held c good face speed a l r g s = good l × good r × EachIs (2 ^ 60) c (face a l r) g × Size (2 ^ 42) s × (s ≡ speed a l r)
+
+-- x is the new cell c
+abbrev pub CellHolds : (c : ℕ) → (s : Shape) → (new : (cell : ℕ) → (u out : Float) → Float) → (u g : List (List Float)) → (i : ℕ) → (x : List Float) → Type 0
+CellHolds c s new u g i x = EachIs (2 ^ 100) c (λ k. new i (at (row u i) k) (leaves_of s g i k)) x
+
+-- Entry i of v is the new cell from + i, for the n cells of a part
+abbrev pub CellsHold : (c from n : ℕ) → (s : Shape) → (new : (cell : ℕ) → (u out : Float) → Float) → (u g v : List (List Float)) → Type 0
+CellsHold c from n s new u g v = (i : ℕ) → i <ℕ n → CellHolds c s new u g (from + i) (row v i)

@@ -1,0 +1,34 @@
+-- Two parts side by side are one part.
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌ as ◌<ℕ◌, ◌≤◌ as ◌≤ℕ◌
+from native.List use get_elem?, length
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_crew.specs use AllDone
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+in_front : {X : Type 0} (a b : List X) (i : ℕ) → i <ℕ length a → get_elem? (a ++ b) i ≡ get_elem? a i
+in_front [] b i lt = absurd (omega lt)
+in_front (x ∷ a) b zero lt = refl
+in_front (x ∷ a) b (suc i) lt = in_front a b i (omega lt)
+
+in_back : {X : Type 0} (a b : List X) (i : ℕ) → get_elem? (a ++ b) (length a + i) ≡ get_elem? b i
+in_back [] b i = ap (get_elem? b) (omega tt)
+in_back (x ∷ a) b i = ap (get_elem? (x ∷ (a ++ b))) {x = length (x ∷ a) + i} {y = suc (length a + i)} (omega tt) ∙ in_back a b i
+
+side : (i half : ℕ) → i <ℕ half ⊎ half ≤ℕ i
+side i half = omega tt
+
+pub both_parts : {X Y : Type 0} (done : ℕ → X → Y → Type 0) (from half : ℕ) (a b : List X) (c d : List Y)
+    → length a ≡ half → length c ≡ half → AllDone done from a c → AllDone done (from + half) b d → AllDone done from (a ++ b) (c ++ d)
+both_parts done from half a b c d a_long c_long front back i x y x_is y_is =
+    elim (side i half) [
+    | inl less ↦ front i x y (sym (in_front a b i (omega (less, a_long))) ∙ x_is) (sym (in_front c d i (omega (less, c_long))) ∙ y_is)
+    | inr more ↦
+        let j = i - half in
+        let a_is : length a + j ≡ i = omega (more, a_long) in
+        let c_is : length c + j ≡ i = omega (more, c_long) in
+        subst (λ n. done n x y) (omega more)
+          (back j x y (sym (in_back a b j) ∙ ap (get_elem? (a ++ b)) a_is ∙ x_is) (sym (in_back c d j) ∙ ap (get_elem? (c ++ d)) c_is ∙ y_is))
+    ]

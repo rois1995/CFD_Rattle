@@ -1,0 +1,60 @@
+-- The new cells of a part.
+from RattleGenerated.Prelude use ThisTarget
+mod Cells {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use suc, ◌+◌, ◌<◌ as ◌<ℕ◌, ◌^◌
+from native.List use length, lengths
+from RattleLanguage.Target use address_space
+from std.Path use ap, ap₂, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, write, write_row
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use at_seen, row_seen
+from Rattle.blocks_solver.specs.Lemmas use inside_of
+from Rattle.blocks_teams.crate.needs {𝓁} use cells_part-advance-v-requires-goal, cells_part-loop-i-preserved-goal, cells_part-loop-k-preserved-goal
+from Rattle.blocks_teams.specs use CellHolds, Size, at, leaves_of, row
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub cells_part-advance-v-requires : cells_part-advance-v-requires-goal
+cells_part-advance-v-requires generics known =
+    let (valid, u_len, _, _, dt_in, u_in, _) = known.requires in
+    let c = known.c.result in
+    let k = known.loop-k.k in
+    let k_in = known.loop-k-test.is in
+    let u = known.args.u.now in
+    let c_in : c <ℕ length u = inside_of u c known.element-u.is in
+    ( valid, omega (c_in, u_len), dt_in,
+      subst (Size 1024) (ap (λ z. at z k) (row_seen u c known.element-u.is) ∙ at_seen _ k known.element-u-2.is) (u_in c c_in k k_in),
+      subst (Size (2 ^ 76)) (at_seen _ k known.element-x.is) (known.leaves-x.ensures.value k k_in).0 )
+
+pub cells_part-loop-k-preserved : cells_part-loop-k-preserved-goal
+cells_part-loop-k-preserved generics known =
+    let k = known.loop-k.k in
+    let k_in = known.loop-k-test.is in
+    let c = known.c.result in
+    let u = known.args.u.now in
+    let next_k = count_up k generics.C (address_space known.target) k_in known.ranges.generics-C in
+    let new = generics.G-Mesh.new_ieee known.args.mesh.now known.args.dt c in
+    let shape = generics.G-Mesh.shape known.args.mesh.now in
+    let (small, is) = known.advance-v.ensures.value in
+    ( omega (next_k, k_in),
+      λ m lt.
+        write (λ m y. Size (2 ^ 100) y × (y ≡ new (at (row u c) m) (leaves_of shape known.args.g.now c m))) known.loop-k.v k _
+          (inside_of _ k known.element-v.is)
+          ( small,
+            is ∙ ap₂ new (sym (ap (λ z. at z k) (row_seen u c known.element-u.is) ∙ at_seen _ k known.element-u-2.is))
+              (sym (at_seen _ k known.element-x.is) ∙ (known.leaves-x.ensures.value k k_in).1) )
+          known.loop-k.invariant.1 m (omega (lt, next_k)) )
+
+pub cells_part-loop-i-preserved : cells_part-loop-i-preserved-goal
+cells_part-loop-i-preserved generics known =
+    let i = known.loop-i.i in
+    let i_in = known.loop-i-test.is in
+    let next_i = count_up i known.len.result (address_space known.target) i_in known.len.range in
+    let Here = CellHolds generics.C (generics.G-Mesh.shape known.args.mesh.now) (generics.G-Mesh.new_ieee known.args.mesh.now known.args.dt)
+                 known.args.u.now known.args.g.now in
+    let (_, len, before) = known.loop-i.invariant in
+    let inside = inside_of _ i known.element-out.is in
+    ( omega (next_i, i_in, known.len.ensures.value),
+      grind (len, inside, lengths),
+      λ j lt.
+        write_row (λ j r. Here (known.args.from + j) r) known.loop-i.out i known.loop-k.v inside
+          (subst (λ z. Here z known.loop-k.v) known.c.is (λ k k_in. known.loop-k.invariant.1 k (omega (k_in, known.loop-k-test.is))))
+          before j (omega (lt, next_i)) )

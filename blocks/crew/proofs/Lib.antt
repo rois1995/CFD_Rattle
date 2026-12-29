@@ -1,0 +1,37 @@
+-- Phase 1D: proofs for blocks/crew.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌≤◌ as ◌≤ℕ◌
+from native.List use length, length-take_of_le
+from std.Bool use true, true≢false
+from std.Logic use inl, inr
+from std.Path use ap, subst, subst₂, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_crew.crate.needs {𝓁} use split-part-allowed-goal, split-returns-goal
+from Rattle.blocks_crew.specs use AllDone
+from Rattle.blocks_crew.specs.Lemmas use both_parts
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub split-part-allowed : split-part-allowed-goal
+split-part-allowed generics known h = (_, _, _, _, _, h)
+
+pub split-returns : split-returns-goal
+split-returns generics known good =
+    let done = generics.J-Work.done known.args.job.now in
+    let from = known.args.from in
+    let x = known.split_at_mut-x_front in
+    let y = known.split_at_mut-y_front in
+    let half = known.half.result in
+    let (_, _, same) = known.requires.1 in
+    let x_fits : half ≤ℕ length known.args.xs.old = omega (known.half.is, known.len.ensures.value) in
+    let y_fits : half ≤ℕ length known.args.ys.old = omega (x_fits, same) in
+    let x_long : length x.result.0.new ≡ half = x.range-field-0-last_length ∙ ap length x.ensures.front ∙ length-take_of_le half _ x_fits in
+    let y_long : length y.result.0.new ≡ half = y.range-field-0-last_length ∙ ap length y.ensures.front ∙ length-take_of_le half _ y_fits in
+    let both : (known.join-one.result.0 ≡ true) × (known.join-one.result.1 ≡ true) = 
+          elim known.after-if-one.branch [
+          | inl w ↦ (w.if-one.is, w.if-two.is)
+          | inr w ↦ absurd (true≢false (sym good ∙ w.value-is))
+          ] in
+    let front = (known.join-one.ensures.value.0).lower both.0 in
+    let back = subst (λ n. AllDone done n x.result.1.new y.result.1.new) known.middle.is ((known.join-one.ensures.value.1).lower both.1) in
+    subst₂ (AllDone done from) (sym (known.end-xs ∙ x.ensures.writes_back)) (sym (known.end-ys ∙ y.ensures.writes_back))
+      (both_parts done from half _ _ _ _ x_long y_long front back)

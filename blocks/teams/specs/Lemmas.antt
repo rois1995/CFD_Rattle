@@ -1,0 +1,18 @@
+-- From the entries of two lists to their places, and back.
+from Prim.Native.Nat use zero, ℕ, ◌+◌, ◌<◌ as ◌<ℕ◌
+from native.List use get_elem?, length
+from std.List use List
+from std.Option use some
+from std.Path use ap, subst, subst₂, sym, ◌≡◌
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use some_at
+from Rattle.blocks_crew.specs use AllDone
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- What a whole work says at place i. Any second list with that place will do.
+pub done_at : {X Y : Type 0} (done : ℕ → X → Y → Type 0) (xs : List X) (ys : List Y) → AllDone done 0 xs ys
+    → (i : ℕ) → i <ℕ length xs → i <ℕ length ys
+    → (x : X) × (y : Y) × (get_elem? xs i ≡ some x) × (get_elem? ys i ≡ some y) × done i x y
+done_at done xs ys all i x_in y_in =
+    let (x, x_is) = some_at xs i x_in in
+    let (y, y_is) = some_at ys i y_in in
+    (x, y, x_is, y_is, subst (λ n. done n x y) (omega tt) (all i x y x_is y_is))

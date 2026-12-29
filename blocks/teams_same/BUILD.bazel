@@ -1,0 +1,31 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_teams_same",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/lanes:blocks_lanes",
+        "//blocks/solver:blocks_solver",
+        "//blocks/teams:blocks_teams",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_teams_same.bad_order",
+    proofs = ["proofs/Lib.antt"],
+    root = "bad_order/lib.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_order/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/lanes:blocks_lanes",
+        "//blocks/solver:blocks_solver",
+        "//blocks/teams:blocks_teams",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)

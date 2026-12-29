@@ -1,0 +1,14 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌*◌, ◌+◌
+use Rattle.blocks_crew.crate.given {𝓁} as given
+
+-- Each fork leaves one level less
+abbrev pub split-size : given.split-size-type
+split-size X Y J J-Work job from xs ys depth = 2 * depth + 1
+
+abbrev pub split-closure-1-FnOnce-call_once-size : given.split-closure-1-FnOnce-call_once-size-type
+split-closure-1-FnOnce-call_once-size X Y J J-Work outer it _ = 2 * it.depth
+
+abbrev pub split-closure-2-FnOnce-call_once-size : given.split-closure-2-FnOnce-call_once-size-type
+split-closure-2-FnOnce-call_once-size X Y J J-Work outer it _ = 2 * it.depth
