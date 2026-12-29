@@ -1,0 +1,117 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+BUILD_BAZEL_OK=PASS (69 files)
+CONTRACTS_AND_SPECS_OK=PASS (29 blocks)
+NEGATIVE_DIFF_OK=PASS (3 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/run_second:blocks_run_second (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/run_second:blocks_run_second (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/run_second:blocks_run_second (2 packages loaded, 247 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/run_second:blocks_run_second up-to-date:
+  bazel-bin/blocks/programs/run_second/blocks_run_second
+INFO: Elapsed time: 0.744s, Critical Path: 0.08s
+INFO: 1 process: 279 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/run_second:blocks_run_second]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/bump_run:blocks_bump_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/bump_run:blocks_bump_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/bump_run:blocks_bump_run (0 packages loaded, 6 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/bump_run:blocks_bump_run up-to-date:
+  bazel-bin/blocks/programs/bump_run/blocks_bump_run
+INFO: Elapsed time: 0.238s, Critical Path: 0.01s
+INFO: 1 process: 21 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/bump_run:blocks_bump_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns_tilts:tri_first_t1 (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns_tilts:tri_first_t1 (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns_tilts:tri_first_t1 (0 packages loaded, 10 targets configured).
+INFO: Found 1 target...
+Target //blocks/turns_tilts:tri_first_t1 up-to-date:
+  bazel-bin/blocks/turns_tilts/tri_first_t1
+INFO: Elapsed time: 0.234s, Critical Path: 0.03s
+INFO: 1 process: 33 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[turns_tilts:tri_first_t1]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns_tilts:tri_first_t2 (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns_tilts:tri_first_t2 (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns_tilts:tri_first_t2 (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks/turns_tilts:tri_first_t2 up-to-date:
+  bazel-bin/blocks/turns_tilts/tri_first_t2
+INFO: Elapsed time: 0.193s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[turns_tilts:tri_first_t2]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns_tilts:tri_second_t1 (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns_tilts:tri_second_t1 (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns_tilts:tri_second_t1 (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks/turns_tilts:tri_second_t1 up-to-date:
+  bazel-bin/blocks/turns_tilts/tri_second_t1
+INFO: Elapsed time: 0.188s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[turns_tilts:tri_second_t1]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns_tilts:tri_second_t2 (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns_tilts:tri_second_t2 (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns_tilts:tri_second_t2 (0 packages loaded, 2 targets configured).
+INFO: Found 1 target...
+Target //blocks/turns_tilts:tri_second_t2 up-to-date:
+  bazel-bin/blocks/turns_tilts/tri_second_t2
+INFO: Elapsed time: 0.196s, Critical Path: 0.01s
+INFO: 1 process: 9 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[turns_tilts:tri_second_t2]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=5s peak_combined_rss_kb=1293872
+NEGATIVE_TEST[programs/run_second:blocks_run_second.bad_check]=PASS (rc=1, proof run_ok-returns, programs/run_second/proofs/Lib.antt:13-25)
+error: record `Rattle.blocks_run_second.crate.needs.run_ok-known-13` has no field `if-not-check`
+  --> blocks/programs/run_second/proofs/Lib.antt:14:58
+found 1 error
+NEGATIVE_TEST[programs/run_second:blocks_run_second.bad_count]=PASS (rc=1, proof run_ok-returns, programs/run_second/proofs/Lib.antt:13-25)
+error: list a lemma about the terms that it did not look into, or the instance that you need, `grind (h a)` — `grind` found no proof.
+  --> blocks/programs/run_second/proofs/Lib.antt:14:76
+found 1 error
+NEGATIVE_TEST[programs/run_second:blocks_run_second.bad_step]=PASS (rc=1, proof uneven_ok-returns, programs/run_second/proofs/Lib.antt:30-40)
+error: as printed, the two types differ only where one has `(lists known.uneven_x.result known.uneven_y.result known.uneven_corner.result known.uneven_face.result known.uneven_owner.result known.uneven_other.result) (num 4608983858650965606) (num 4571153621781053440) (num 4593671619917905920) 32 kno
+  --> blocks/programs/run_second/proofs/Lib.antt:39:95
+found 1 error
+S1_DISK: free_4tb_start=47433805824 free_4tb_end=47433793536 free_ssd_start=54640586752 free_ssd_end=54639984640
+S1_STATUS[C2-3]=PASS
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: 4 targets (0 packages loaded, 0 targets configured)
+Analyzing: 4 targets (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed 4 targets (0 packages loaded, 18 targets configured).
+INFO: Found 4 targets...
+INFO: Elapsed time: 0.257s, Critical Path: 0.02s
+INFO: 1 process: 66 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+TIME[triangles]: first order 1 thread 0.1499s, first order 2 threads 0.0940s, second order 1 thread 0.6234s, second order 2 threads 0.5605s
+RATIO[triangles]: second / first order 4.16 (1 thread), 5.96 (2 threads); 2 threads / 1 thread 0.627 (first order), 0.899 (second order)
+BLOCKS_TIME4=PASS (no limit)
