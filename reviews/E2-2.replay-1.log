@@ -1,0 +1,190 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+@@bin programs/mixed_gas:blocks_mixed_gas
+@@neg mixed_traces:blocks_mixed_traces.bad_fourth | mixed_traces/bad_fourth/lib.rt | mixed_traces/src/lib.rt | w[k] = t.3; | w[k] = t.2; | mixed_traces/proofs/Lib.antt | cell-loop-k-preserved
+BUILD_BAZEL_OK=PASS (77 files)
+CONTRACTS_AND_SPECS_OK=PASS (3 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/mixed_gas:blocks_mixed_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/mixed_gas:blocks_mixed_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/mixed_gas:blocks_mixed_gas (2 packages loaded, 233 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/mixed_gas:blocks_mixed_gas up-to-date:
+  bazel-bin/blocks/programs/mixed_gas/blocks_mixed_gas
+INFO: Elapsed time: 1.197s, Critical Path: 0.10s
+INFO: 1 process: 237 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/mixed_gas:blocks_mixed_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=2s peak_combined_rss_kb=496896
+NEGATIVE_TEST[mixed_traces:blocks_mixed_traces.bad_fourth]=PASS (rc=1, proof cell-loop-k-preserved, mixed_traces/proofs/Lib.antt:60-86)
+error: as printed, the two types differ only where one has `known.four-t.result.2` (expected), right after `at (set known.loop-k.w known.loop-k.k`, and the other has `known.four-t.result.3` (found)
+  --> blocks/mixed_traces/proofs/Lib.antt:84:15
+found 1 error
+S1_DISK: free_4tb_start=27556446208 free_4tb_end=27556446208 free_ssd_start=56865808384 free_ssd_end=56865722368
+S1_STATUS[E2-2]=PASS
+test_affine (__main__.Mixed.test_affine) ... ok
+test_boundaries (__main__.Mixed.test_boundaries) ... ok
+test_cli (__main__.Mixed.test_cli) ... ok
+test_connectivity_errors (__main__.Mixed.test_connectivity_errors) ... ok
+test_fourth_guard (__main__.Mixed.test_fourth_guard) ... ok
+test_import (__main__.Mixed.test_import) ... ok
+test_limiter (__main__.Mixed.test_limiter) ... ok
+test_su2_errors (__main__.Mixed.test_su2_errors) ... ok
+test_triangle (__main__.Mixed.test_triangle) ... ok
+test_validation (__main__.Mixed.test_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.105s
+
+OK
+BUILD_BAZEL_OK=PASS (77 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/mixed_run:blocks_mixed_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/mixed_run:blocks_mixed_run (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/mixed_run:blocks_mixed_run (6 packages loaded, 243 targets configured).
+[204 / 208] Checking the theorem of //blocks/programs/mixed_run:blocks_mixed_run; 1s linux-sandbox
+[205 / 208] [Prepa] Checking the verdict of //blocks/programs/mixed_run:blocks_mixed_run
+[205 / 208] Checking the verdict of //blocks/programs/mixed_run:blocks_mixed_run; 1s linux-sandbox
+INFO: Found 1 target...
+Target //blocks/programs/mixed_run:blocks_mixed_run up-to-date:
+  bazel-bin/blocks/programs/mixed_run/blocks_mixed_run
+INFO: Elapsed time: 9.979s, Critical Path: 9.01s
+INFO: 5 processes: 203 action cache hit, 1 internal, 4 linux-sandbox.
+INFO: Build completed successfully, 5 total actions
+PROGRAM[programs/mixed_run:blocks_mixed_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=10s peak_combined_rss_kb=610220
+NEGATIVE_TEST[meshes/mixed:blocks_mixed.bad_turn]=PASS (rc=1, proof impl-Mixed-a-face_joined-returns, meshes/mixed/proofs/Code.antt:121-144)
+error: as printed, the two types differ only where one has `eqb` (expected), at the start, and the other has `leb` (found)
+   --> blocks/meshes/mixed/proofs/Code.antt:140:130
+found 1 error
+S1_DISK: free_4tb_start=27556446208 free_4tb_end=27556438016 free_ssd_start=56865738752 free_ssd_end=56866201600
+S1_STATUS[E2-1]=PASS
+BUILD_BAZEL_OK=PASS (77 files)
+CONTRACTS_AND_SPECS_OK=PASS (59 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/triangles_run:blocks_triangles_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/triangles_run:blocks_triangles_run (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/triangles_run:blocks_triangles_run (3 packages loaded, 217 targets configured).
+[180 / 184] Checking the theorem of //blocks/programs/triangles_run:blocks_triangles_run; 1s linux-sandbox
+[181 / 184] [Prepa] Checking the verdict of //blocks/programs/triangles_run:blocks_triangles_run
+[181 / 184] Checking the verdict of //blocks/programs/triangles_run:blocks_triangles_run; 1s linux-sandbox
+[182 / 184] [Prepa] RattlePublish blocks/programs/triangles_run/blocks_triangles_run
+INFO: Found 1 target...
+Target //blocks/programs/triangles_run:blocks_triangles_run up-to-date:
+  bazel-bin/blocks/programs/triangles_run/blocks_triangles_run
+INFO: Elapsed time: 9.144s, Critical Path: 8.34s
+INFO: 10 processes: 174 action cache hit, 5 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 10 total actions
+PROGRAM[programs/triangles_run:blocks_triangles_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=9s peak_combined_rss_kb=596944
+NEGATIVE_TEST[meshes/triangles:blocks_triangles.bad_turn]=PASS (rc=1, proof impl-Triangles-a-face_joined-returns, meshes/triangles/proofs/Code.antt:123-146)
+error: as printed, the two types differ only where one has `eqb` (expected), at the start, and the other has `leb` (found)
+   --> blocks/meshes/triangles/proofs/Code.antt:142:130
+found 1 error
+NEGATIVE_TEST[meshes/triangles:blocks_triangles.bad_known]=PASS (rc=1, proof impl-Triangles-a-side_known-returns, meshes/triangles/proofs/Code.antt:88-95)
+error: computed as far as they go, the two types differ only where one has `is_eq` (expected) and the other has `is_le` (found)
+  --> blocks/meshes/triangles/proofs/Code.antt:94:145
+found 1 error
+NEGATIVE_TEST[meshes/triangles:blocks_triangles.bad_after]=PASS (rc=1, proof after-returns, meshes/triangles/proofs/Code.antt:41-46)
+error: expected type `known.args.s - 1 ≡ ?0 this_target known w`, but this has type `known.args.s - 2 ≡ after known.args.s`
+  --> blocks/meshes/triangles/proofs/Code.antt:43:26
+found 1 error
+NEGATIVE_TEST[meshes/triangles:blocks_triangles.bad_wide]=PASS (rc=1, proof impl<'a> Triangles<'a> {, meshes/triangles/bad_wide/lib.rt:59-271)
+error: `impl-Triangles-a-all_wide` has goals that its tactic doesn't prove
+   --> blocks/meshes/triangles/bad_wide/lib.rt:255:5
+found 1 error
+S1_DISK: free_4tb_start=27556433920 free_4tb_end=27556417536 free_ssd_start=56866217984 free_ssd_end=56776163328
+S1_STATUS[B2-1]=PASS
+BUILD_BAZEL_OK=PASS (77 files)
+CONTRACTS_AND_SPECS_OK=PASS (9 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/guard_run:blocks_guard_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/guard_run:blocks_guard_run (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/guard_run:blocks_guard_run (9 packages loaded, 269 targets configured).
+[149 / 250] Checking the contracts of //blocks/crew:blocks_crew; 1s linux-sandbox ... (2 actions running)
+[156 / 250] Checking the theorem of //blocks/cases2_triangles:blocks_cases2_triangles; 0s linux-sandbox ... (2 actions running)
+[157 / 250] Checking the theorem of //blocks/crew:blocks_crew; 2s linux-sandbox ... (2 actions, 1 running)
+[162 / 250] Checking the typing of //blocks/crew:blocks_crew; 0s linux-sandbox ... (2 actions, 1 running)
+[219 / 250] Checking the contracts of //blocks/teams:blocks_teams; 0s linux-sandbox ... (2 actions, 1 running)
+[220 / 250] Checking the contracts of //blocks/teams:blocks_teams; 1s linux-sandbox ... (2 actions running)
+[224 / 250] Checking the contracts of //blocks/squares:blocks_squares; 0s linux-sandbox ... (2 actions, 1 running)
+[225 / 250] Checking the theorem of //blocks/cases:blocks_cases; 1s linux-sandbox ... (2 actions, 1 running)
+[225 / 250] Checking the theorem of //blocks/cases:blocks_cases; 2s linux-sandbox ... (2 actions running)
+[226 / 250] Checking the theorem of //blocks/teams:blocks_teams; 3s linux-sandbox ... (2 actions running)
+[227 / 250] Checking the theorem of //blocks/squares:blocks_squares; 2s linux-sandbox ... (2 actions, 1 running)
+[228 / 250] Checking the theorem of //blocks/squares:blocks_squares; 3s linux-sandbox ... (2 actions, 1 running)
+[230 / 250] Checking the typing of //blocks/squares:blocks_squares; 0s linux-sandbox ... (2 actions, 1 running)
+[242 / 250] Checking the contracts of //blocks/march_teams:blocks_march_teams; 1s linux-sandbox
+[244 / 250] Checking the theorem of //blocks/programs/guard_run:blocks_guard_run; 0s linux-sandbox ... (2 actions running)
+[246 / 250] [Prepa] Checking the typing of //blocks/march_teams:blocks_march_teams
+[247 / 250] Checking the verdict of //blocks/programs/guard_run:blocks_guard_run; 0s linux-sandbox
+INFO: From Checking the verdict of //blocks/programs/guard_run:blocks_guard_run:
+note: O3 declined 2 of 238 functions, which aren't optimized
+note: `core::simd::lanes::impl-Lanes-N-for-f64::from_array` is left to the baseline generator (lowering: shared code doesn't cover this use of a generic type or of a witness)
+note: `core::simd::lanes::impl-Lanes-N-for-f64::to_array` is left to the baseline generator (lowering: shared code doesn't cover this use of a generic type or of a witness)
+[248 / 250] [Prepa] RattlePublish blocks/programs/guard_run/blocks_guard_run
+INFO: Found 1 target...
+Target //blocks/programs/guard_run:blocks_guard_run up-to-date:
+  bazel-bin/blocks/programs/guard_run/blocks_guard_run
+INFO: Elapsed time: 34.500s, Critical Path: 19.23s
+INFO: 46 processes: 204 action cache hit, 5 internal, 41 linux-sandbox.
+INFO: Build completed successfully, 46 total actions
+PROGRAM[programs/guard_run:blocks_guard_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=34s peak_combined_rss_kb=1418004
+NEGATIVE_TEST[guard:blocks_guard.bad_third]=PASS (rc=1, proof choose-returns, guard/proofs/Lib.antt:67-74)
+error: computed as far as they go, the two types differ only where one has `known.args.c` (expected) and the other has `known.args.b` (found), in 40 places
+  --> blocks/guard/proofs/Lib.antt:71:11
+found 1 error
+S1_DISK: free_4tb_start=27556417536 free_4tb_end=27556413440 free_ssd_start=56776183808 free_ssd_end=56608428032
+S1_STATUS[D2-1]=PASS
+BUILD_BAZEL_OK=PASS (77 files)
+CONTRACTS_AND_SPECS_OK=PASS (9 blocks)
+SAME_TEXT[programs/staged_run/specs/Lib.antt / blocks/programs/guard_run/specs/Lib.antt]=PASS (4 definitions)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/staged_run:blocks_staged_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/staged_run:blocks_staged_run (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/staged_run:blocks_staged_run (4 packages loaded, 247 targets configured).
+[248 / 256] Checking the contracts of //blocks/prepared:blocks_prepared; 1s linux-sandbox
+[250 / 256] Checking the theorem of //blocks/prepared:blocks_prepared; 1s linux-sandbox ... (2 actions running)
+[251 / 256] Checking the theorem of //blocks/prepared:blocks_prepared; 7s linux-sandbox
+[252 / 256] [Prepa] Checking the typing of //blocks/prepared:blocks_prepared
+[253 / 256] Checking the verdict of //blocks/programs/staged_run:blocks_staged_run; 0s linux-sandbox
+INFO: From Checking the verdict of //blocks/programs/staged_run:blocks_staged_run:
+note: O3 declined 2 of 248 functions, which aren't optimized
+note: `core::simd::lanes::impl-Lanes-N-for-f64::from_array` is left to the baseline generator (lowering: shared code doesn't cover this use of a generic type or of a witness)
+note: `core::simd::lanes::impl-Lanes-N-for-f64::to_array` is left to the baseline generator (lowering: shared code doesn't cover this use of a generic type or of a witness)
+[254 / 256] [Prepa] RattlePublish blocks/programs/staged_run/blocks_staged_run
+INFO: Found 1 target...
+Target //blocks/programs/staged_run:blocks_staged_run up-to-date:
+  bazel-bin/blocks/programs/staged_run/blocks_staged_run
+INFO: Elapsed time: 19.291s, Critical Path: 18.50s
+INFO: 16 processes: 240 action cache hit, 5 internal, 11 linux-sandbox.
+INFO: Build completed successfully, 16 total actions
+PROGRAM[programs/staged_run:blocks_staged_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=23s peak_combined_rss_kb=1563320
+NEGATIVE_TEST[prepared:blocks_prepared.bad_side]=PASS (rc=1, proof cell-loop-k-preserved, prepared/proofs/Lib.antt:58-99)
+error: as printed, the two types differ only where one has `known.triple-t.result.1` (expected), right after `at (set known.loop-k.z known.loop-k.k`, and the other has `known.triple-t.result.2` (found)
+  --> blocks/prepared/proofs/Lib.antt:97:15
+found 1 error
+S1_DISK: free_4tb_start=27556413440 free_4tb_end=27556405248 free_ssd_start=56608444416 free_ssd_end=56528183296
+S1_STATUS[F2-1]=PASS
