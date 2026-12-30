@@ -526,7 +526,7 @@ still under discussion.
 |---|---|
 | 2D | Gas on triangles. Check all three reconstructed states at each stage. If any fails, use the cell average on all three sides. The counterexample, proofs, numerical cases and whole program share [D2-1](../reviews/D2-1.md). |
 | 2F | [F2-1](../reviews/F2-1.md) prepares three guarded side states once per triangle and stage. Both solver paths share the face loop. [Results and limits](PHASE2F_REPORT.md) include the four pending four-thread runs. Comparisons with other codes remain deferred. |
-| 2E | Mixed triangles and quadrilaterals, then real meshes and their boundaries. |
+| 2E | [Mixed meshes and SU2 boundary markers](PHASE2E_REPORT.md). Both milestones accepted and cold-replayed. Four legacy executions still require four threads. |
 
 **Phase 2E decision recorded 2026-12-30.** The owner asked “Il codice gira
 su griglie con elementi sia triangolari che quadrilateri?” and accepted
@@ -543,6 +543,16 @@ cover triangles and quadrilaterals in the same grid. The mixed gas step
 matches all twelve reference values with one and four SIMD lanes. The
 cold build and run took 965 s with zero axioms. The D1-1 replay
 covered contracts and negative proofs only.
+
+**E2-2 accepted and cold-replayed** at `2ea5a8f`. [The gas reconstruction](../reviews/E2-2.md)
+uses one gradient and limiter per component and one guard per cell at
+each stage. The SU2 front end handles triangle and quad cells, free
+outflow and axis-aligned slip walls. The driver runs one SSP-RK2 step.
+The cold build and execution took 995 s with zero axioms. All ten
+import and numerical tests passed. [Regression index](../reviews/E2-2.regressions.log)
+covers 40 full groups and three partial groups under the local two-core
+limit. The [phase report](PHASE2E_REPORT.md) lists the four pending
+executions and gives commands to run the mixed program.
 
 ## Phase 2C Draft Plan (Second Order on Triangles)
 

@@ -1,0 +1,147 @@
+Phase 2E regression results, one row per earlier group
+E2-1 gate at de34f4ea3a79dbb46fd269cd5139c6a3f4161e02 (reviews/E2-1.replay-1.log)
+E2-2 gate at b7ecb5c8d193c4135520e1eb8586ba2b7026e3b0 (reviews/E2-2.replay-1.log)
+Phase close at 2ea5a8f3275ffb0ee6521125a97002ffe349a54e (same program and test sources as E2-2 gate)
+Where a group ran more than once, use the last replay. Counts include repeated targets across groups.
+
+A2-1   E2-1 gate    S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=4
+A2-2   phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=2
+A2-3   phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=1
+A2-4   phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=2
+A2-5   E2-1 gate    S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=3
+A2-6   phase close  S1_STATUS=PASS PROGRAM=7 NEGATIVE_TEST=1
+A2-7   phase close  S1_STATUS=PASS PROGRAM=2 NEGATIVE_TEST=1
+B2-1   E2-2 gate    S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=4
+B2-2   phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=1
+B2-3   phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=3
+B2-5   phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=3
+C2-1   phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=4
+C2-2   phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=3
+C2-3   phase close  CONTRACTS_AND_NEGATIVES=PASS NEGATIVE_TEST=3
+D1-1   E2-1 gate    CONTRACTS_AND_NEGATIVES=PASS NEGATIVE_TEST=6
+D1-2   phase close  CONTRACTS_AND_NEGATIVES=PASS NEGATIVE_TEST=5
+D2-1   E2-2 gate    S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=1
+F2-1   E2-2 gate    S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=1
+P1-1   phase close  S1_STATUS=PASS PROGRAM=5 NEGATIVE_TEST=6 RATIO=2
+P1-3   phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=4
+P1-6   phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=4
+P1-7   phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=7
+P1-8   phase close  S1_STATUS=PASS PROGRAM=3 NEGATIVE_TEST=6
+P1-R1  phase close  S1_STATUS=PASS PROGRAM=3 NEGATIVE_TEST=2 RATIO=1
+R1-1   E2-1 gate    S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=4
+R1-2   E2-1 gate    S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=4
+R1-3   E2-1 gate    S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=4
+R1-4   E2-1 gate    S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=5
+R1-5   E2-1 gate    S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=5
+R1-6   E2-1 gate    S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=3
+R1-7   E2-1 gate    S1_STATUS=PASS PROGRAM=18 NEGATIVE_TEST=4
+S1-1   phase close  S1_STATUS=PASS PROGRAM=3 NEGATIVE_TEST=2 INLINE=3 RATIO=2
+S1-2   phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=2
+S1-3   phase close  S1_STATUS=PASS PROGRAM=4 NEGATIVE_TEST=2 RATIO=2
+S1-4   phase close  S1_STATUS=PASS PROGRAM=3 NEGATIVE_TEST=2 RATIO=1
+S1-5   phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=2
+S1-6   phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=1
+S1-R2  phase close  S1_STATUS=PASS PROGRAM=1 NEGATIVE_TEST=1
+S1-R3  phase close  S1_STATUS=PASS PROGRAM=2 NEGATIVE_TEST=2 INLINE=2 RATIO=1
+V1-2   phase close  S1_STATUS=PASS PROGRAM=20 NEGATIVE_TEST=8 RATIO=3
+V1-4   phase close  S1_STATUS=PASS PROGRAM=6 NEGATIVE_TEST=5 RATIO=1
+V1-5   phase close  S1_STATUS=PASS PROGRAM=13 NEGATIVE_TEST=7 RATIO=6
+V1-6   phase close  S1_STATUS=PASS PROGRAM=26 NEGATIVE_TEST=5 RATIO=5
+
+Supplementary checks for D1-1, D1-2, C2-3
+START: 2ea5a8f3275ffb0ee6521125a97002ffe349a54e 2026-12-30 21:31:49 CET
+VERDICT[programs/teams_plane:blocks_teams_plane]=PASS RUN=PENDING (4 threads)
+VERDICT[programs/run_teams:blocks_run_teams]=PASS RUN=PENDING (4 threads)
+VERDICT[turns_teams:same_bits]=PASS RUN=PENDING (4 threads)
+VERDICT[turns_teams:grid_64_t1]=PASS RUN=PASS
+VERDICT[turns_teams:grid_64_t2]=PASS RUN=PASS
+VERDICT[turns_teams:grid_256_t1]=PASS RUN=PASS
+VERDICT[turns_teams:grid_256_t2]=PASS RUN=PASS
+VERDICT[turns_teams:grid_512_t1]=PASS RUN=PASS
+VERDICT[turns_teams:grid_512_t2]=PASS RUN=PASS
+VERDICT[programs/run_second:blocks_run_second]=PASS RUN=PENDING (4 threads)
+VERDICT[programs/bump_run:blocks_bump_run]=PASS RUN=PASS
+VERDICT[turns_tilts:tri_first_t1]=PASS RUN=PASS
+VERDICT[turns_tilts:tri_first_t2]=PASS RUN=PASS
+VERDICT[turns_tilts:tri_second_t1]=PASS RUN=PASS
+VERDICT[turns_tilts:tri_second_t2]=PASS RUN=PASS
+END: 2026-12-30 21:39:49 CET
+
+Checks at phase close
+START: 2ea5a8f3275ffb0ee6521125a97002ffe349a54e 2026-12-30 21:39:49 CET
+21:42:07 S1_STATUS[A2-2]=PASS
+21:44:19 S1_STATUS[A2-3]=PASS
+21:46:38 S1_STATUS[A2-4]=PASS
+21:49:40 S1_STATUS[A2-6]=PASS
+21:52:02 S1_STATUS[A2-7]=PASS
+21:54:11 S1_STATUS[B2-2]=PASS
+21:56:29 S1_STATUS[B2-3]=PASS
+21:58:44 S1_STATUS[B2-5]=PASS
+22:00:58 S1_STATUS[C2-1]=PASS
+22:03:30 S1_STATUS[C2-2]=PASS
+22:05:38 CONTRACTS_AND_NEGATIVES[C2-3]=PASS (partial, no program runs, machine-code checks or timings)
+22:08:00 CONTRACTS_AND_NEGATIVES[D1-2]=PASS (partial, no program runs, machine-code checks or timings)
+22:10:41 S1_STATUS[S1-1]=PASS
+22:12:56 S1_STATUS[S1-2]=PASS
+22:15:59 S1_STATUS[S1-3]=PASS
+22:18:23 S1_STATUS[S1-4]=PASS
+22:20:42 S1_STATUS[S1-5]=PASS
+22:22:53 S1_STATUS[S1-6]=PASS
+22:25:56 S1_STATUS[P1-1]=PASS
+22:28:16 S1_STATUS[P1-3]=PASS
+22:30:47 S1_STATUS[P1-6]=PASS
+22:33:17 S1_STATUS[P1-7]=PASS
+22:36:04 S1_STATUS[P1-8]=PASS
+22:38:13 S1_STATUS[S1-R2]=PASS
+22:40:55 S1_STATUS[S1-R3]=PASS
+22:43:29 S1_STATUS[P1-R1]=PASS
+22:49:36 S1_STATUS[V1-2]=PASS
+22:53:13 S1_STATUS[V1-4]=PASS
+23:00:11 S1_STATUS[V1-5]=PASS
+23:06:40 S1_STATUS[V1-6]=PASS
+END: 2026-12-30 23:06:40 CET
+
+Timing checks with original limits
+P1-1 RATIO[scheme_turns:blocks1d_scheme_turns / euler_turns:blocks1d_euler_turns]=0.9367 limit=1.10 PASS
+P1-1 RATIO[scheme_burgers:blocks1d_scheme_burgers / burgers_turns:blocks1d_burgers_turns]=1.0288 limit=1.10 PASS
+P1-R1 RATIO[cells_turns:blocks1d_cells_turns / euler_turns:blocks1d_euler_turns]=0.9478 limit=1.10 PASS
+S1-1 RATIO[cost:cost_trait / cost:cost_concrete]=1.0043 limit=1.10 PASS
+S1-1 RATIO[cost:cost_closure / cost:cost_concrete]=1.0023 limit=1.10 PASS
+S1-3 RATIO[euler_turns:blocks1d_euler_turns / concrete:blocks1d_concrete]=1.0152 limit=1.10 PASS
+S1-3 RATIO[euler_run:blocks1d_euler_run / //euler1d/solver:euler1d_solver]=0.9956 limit=1.10 PASS
+S1-4 RATIO[burgers_turns:blocks1d_burgers_turns / burgers_concrete:blocks1d_burgers_concrete]=0.9798 limit=1.10 PASS
+S1-R3 RATIO[simd_run:simd_four / simd_run:simd_one]=0.9992 limit=1.10 PASS
+V1-2 RATIO[face_lanes:burgers_blocks4_loop / face_lanes:burgers_solver_loop]=0.5757 limit=0.80 PASS
+V1-2 RATIO[face_lanes:gas_blocks4_loop / face_lanes:gas_solver_loop]=0.5385 limit=0.80 PASS
+V1-2 RATIO[lanes_turns:burgers_four / lanes_turns:burgers_scalar]=0.7352 limit=1.10 PASS
+V1-4 RATIO[lanes_gas_turns:gas_four / lanes_gas_turns:gas_scalar]=0.7841 limit=1.10 PASS
+V1-5 RATIO[lanes_muscl_turns:wave_muscl_four / lanes_muscl_turns:wave_muscl_scalar]=0.3347 limit=0.80 PASS
+V1-5 RATIO[lanes_muscl_turns:wave_muscl_four_80 / lanes_muscl_turns:wave_muscl_scalar_80]=0.7400 limit=1.10 PASS
+V1-5 RATIO[lanes_muscl_turns:gas_hll_four / lanes_muscl_turns:gas_hll_scalar]=0.4628 limit=0.80 PASS
+V1-5 RATIO[lanes_muscl_turns:gas_hll_four_80 / lanes_muscl_turns:gas_hll_scalar_80]=0.6532 limit=1.10 PASS
+V1-5 RATIO[lanes_muscl_turns:gas_muscl_four / lanes_muscl_turns:gas_muscl_scalar]=0.4538 limit=0.80 PASS
+V1-5 RATIO[lanes_muscl_turns:gas_muscl_four_80 / lanes_muscl_turns:gas_muscl_scalar_80]=0.7602 limit=1.10 PASS
+V1-6 RATIO[lanes_whole_turns:fixed_200_four / lanes_whole_turns:fixed_200_scalar]=0.6470 limit=1.10 PASS
+V1-6 RATIO[lanes_whole_turns:time_200_four / lanes_whole_turns:time_200_scalar]=0.6514 limit=1.10 PASS
+V1-6 RATIO[lanes_whole_turns:square_100_four / lanes_whole_turns:square_100_scalar]=0.8631 limit=1.10 PASS
+V1-6 RATIO[lanes_whole_turns:tube_50_four / lanes_whole_turns:tube_50_scalar]=0.8267 limit=1.10 PASS
+V1-6 RATIO[lanes_whole_turns:euler_80_four / lanes_whole_turns:euler_80_scalar]=0.9134 limit=1.10 PASS
+
+Independent of the regression counts
+Local SU2 geometry checks at 2ea5a8f3275ffb0ee6521125a97002ffe349a54e, scale 8 for both quad meshes and both derived mixed meshes, outflow on all markers
+TestCases/navierstokes/periodic2D/sector.su2 cells 1521 faces 3120 tags 156 constant=PASS perturbation=PASS changed 9
+TestCases/fea_topology/quick_start/mesh.su2 cells 1600 faces 3300 tags 200 constant=PASS perturbation=PASS changed 6
+QuickStart/mesh_NACA0012_inv.su2 REJECT cell 0 has area outside [1/1024, 1024], check scale
+TestCases/navierstokes/periodic2D/sector.su2 cells 2282 tri 1522 quad 760 tri/quad interfaces 2964 faces 3881 boundary 156 constant=PASS perturbation=PASS pairs=PASS changed 8
+TestCases/fea_topology/quick_start/mesh.su2 cells 2400 tri 1600 quad 800 tri/quad interfaces 1580 faces 4100 boundary 200 constant=PASS perturbation=PASS pairs=PASS changed 6
+Report example
+1.0 0.0 0.0 2.0
+1.0 0.0 0.0 2.0
+1.0 0.0 0.0 2.0
+1.0 0.0 0.0 2.0
+1.0 0.0 0.0 2.0
+
+Matched program, mutation, machine-code and timing results against the earlier check files.
+Full groups=40 PROGRAM=141 NEGATIVE_TEST=131 INLINE=5 RATIO=24
+Partial groups=3 NEGATIVE_TEST=14
+Supplementary VERDICT=15 RUN_PASS=11 RUN_PENDING=4
