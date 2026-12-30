@@ -1,0 +1,21 @@
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/staged_run:blocks_staged_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/staged_run:blocks_staged_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/staged_run:blocks_staged_run (1 packages loaded, 9 targets configured).
+[3 / 12] Checking the theorem of //blocks/programs/staged_run:blocks_staged_run; 1s linux-sandbox
+[5 / 15] [Prepa] Running the bodies step of //blocks/programs/staged_run:blocks_staged_run
+[13 / 16] Checking the verdict of //blocks/programs/staged_run:blocks_staged_run; 0s linux-sandbox
+INFO: From Checking the verdict of //blocks/programs/staged_run:blocks_staged_run:
+note: O3 declined 2 of 248 functions, which aren't optimized
+note: `core::simd::lanes::impl-Lanes-N-for-f64::from_array` is left to the baseline generator (lowering: shared code doesn't cover this use of a generic type or of a witness)
+note: `core::simd::lanes::impl-Lanes-N-for-f64::to_array` is left to the baseline generator (lowering: shared code doesn't cover this use of a generic type or of a witness)
+[14 / 16] [Prepa] RattlePublish blocks/programs/staged_run/blocks_staged_run
+INFO: Found 1 target...
+Target //blocks/programs/staged_run:blocks_staged_run up-to-date:
+  bazel-bin/blocks/programs/staged_run/blocks_staged_run
+INFO: Elapsed time: 12.796s, Critical Path: 12.43s
+INFO: 7 processes: 9 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions

@@ -1,0 +1,578 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+@@bin programs/staged_run:blocks_staged_run
+@@neg prepared:blocks_prepared.bad_side | prepared/bad_side/lib.rt | prepared/src/lib.rt | z[k] = t.2; | z[k] = t.1; | prepared/proofs/Lib.antt | cell-loop-k-preserved
+BUILD_BAZEL_OK=PASS (73 files)
+CONTRACTS_AND_SPECS_OK=PASS (9 blocks)
+SAME_TEXT[programs/staged_run/specs/Lib.antt / blocks/programs/guard_run/specs/Lib.antt]=PASS (4 definitions)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/staged_run:blocks_staged_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/staged_run:blocks_staged_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/staged_run:blocks_staged_run (2 packages loaded, 239 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/staged_run:blocks_staged_run up-to-date:
+  bazel-bin/blocks/programs/staged_run/blocks_staged_run
+INFO: Elapsed time: 1.347s, Critical Path: 0.28s
+INFO: 1 process: 255 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/staged_run:blocks_staged_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=4s peak_combined_rss_kb=686568
+NEGATIVE_TEST[prepared:blocks_prepared.bad_side]=PASS (rc=1, proof cell-loop-k-preserved, prepared/proofs/Lib.antt:58-99)
+error: as printed, the two types differ only where one has `known.triple-t.result.1` (expected), right after `at (set known.loop-k.z known.loop-k.k`, and the other has `known.triple-t.result.2` (found)
+  --> blocks/prepared/proofs/Lib.antt:97:15
+found 1 error
+S1_DISK: free_4tb_start=31369007104 free_4tb_end=31368785920 free_ssd_start=51674464256 free_ssd_end=51674382336
+S1_STATUS[F2-1]=PASS
+CPUS=[0, 1] TABLE_BYTES=3145728
+direct1 run=1 wall_s=1.693191 maxrss_kib=8340
+staged1 run=1 wall_s=0.295279 maxrss_kib=11008
+direct2 run=1 wall_s=0.872316 maxrss_kib=8340
+staged2 run=1 wall_s=0.254110 maxrss_kib=10880
+staged1 run=2 wall_s=0.292418 maxrss_kib=11008
+direct2 run=2 wall_s=0.874951 maxrss_kib=8344
+staged2 run=2 wall_s=0.250295 maxrss_kib=10880
+direct1 run=2 wall_s=1.702692 maxrss_kib=8344
+direct2 run=3 wall_s=0.867228 maxrss_kib=8344
+staged2 run=3 wall_s=0.243604 maxrss_kib=10880
+direct1 run=3 wall_s=1.669380 maxrss_kib=8344
+staged1 run=3 wall_s=0.289173 maxrss_kib=11008
+staged2 run=4 wall_s=0.238645 maxrss_kib=10880
+direct1 run=4 wall_s=1.666845 maxrss_kib=8344
+staged1 run=4 wall_s=0.279412 maxrss_kib=11008
+direct2 run=4 wall_s=0.850131 maxrss_kib=8344
+direct1 run=5 wall_s=1.669501 maxrss_kib=8344
+staged1 run=5 wall_s=0.291677 maxrss_kib=11008
+direct2 run=5 wall_s=0.853277 maxrss_kib=8344
+staged2 run=5 wall_s=0.238744 maxrss_kib=10880
+staged1 run=6 wall_s=0.276978 maxrss_kib=11008
+direct2 run=6 wall_s=0.858645 maxrss_kib=8344
+staged2 run=6 wall_s=0.239182 maxrss_kib=10880
+direct1 run=6 wall_s=1.667131 maxrss_kib=8344
+direct2 run=7 wall_s=0.852700 maxrss_kib=8344
+staged2 run=7 wall_s=0.236294 maxrss_kib=10880
+direct1 run=7 wall_s=1.666873 maxrss_kib=8344
+staged1 run=7 wall_s=0.280683 maxrss_kib=11008
+staged2 run=8 wall_s=0.236373 maxrss_kib=10880
+direct1 run=8 wall_s=1.668761 maxrss_kib=8344
+staged1 run=8 wall_s=0.277244 maxrss_kib=11008
+direct2 run=8 wall_s=0.851127 maxrss_kib=8344
+MEDIAN[direct1] wall_s=1.669071 maxrss_kib=8344
+MEDIAN[staged1] wall_s=0.284928 maxrss_kib=11008
+MEDIAN[direct2] wall_s=0.855961 maxrss_kib=8344
+MEDIAN[staged2] wall_s=0.238963 maxrss_kib=10880
+@@neg solver:blocks_solver.bad_group | solver/bad_group/lib.rt | solver/src/lib.rt | g[first + k] = column_of::<C, W>(&x, k); | g[first + k] = column_of::<C, W>(&x, 0); | solver/proofs/Faces.antt | faces_part-loop-k-2-preserved
+BUILD_BAZEL_OK=PASS (73 files)
+CONTRACTS_AND_SPECS_OK=PASS (68 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/line_run:blocks_line_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/line_run:blocks_line_run (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/line_run:blocks_line_run (3 packages loaded, 205 targets configured).
+[144 / 148] Checking the theorem of //blocks/programs/line_run:blocks_line_run; 1s linux-sandbox
+[145 / 148] [Prepa] Checking the verdict of //blocks/programs/line_run:blocks_line_run
+[145 / 148] Checking the verdict of //blocks/programs/line_run:blocks_line_run; 1s linux-sandbox
+[146 / 148] [Prepa] RattlePublish blocks/programs/line_run/blocks_line_run
+INFO: Found 1 target...
+Target //blocks/programs/line_run:blocks_line_run up-to-date:
+  bazel-bin/blocks/programs/line_run/blocks_line_run
+INFO: Elapsed time: 9.858s, Critical Path: 9.22s
+INFO: 7 processes: 141 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[programs/line_run:blocks_line_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=10s peak_combined_rss_kb=736564
+NEGATIVE_TEST[meshes/line:blocks_line.bad_sign]=PASS (rc=1, proof impl-Mesh-1-for-Line-S-area-returns, meshes/line/proofs/Faces.antt:29-34)
+error: `record {if-f-n : record {is : Equal Natural known.args.f known.args.self.now.n}}` has no field `value-is` — its fields are `if-f-n`
+  --> blocks/meshes/line/proofs/Faces.antt:31:14
+found 1 error
+NEGATIVE_TEST[meshes/line:blocks_line.bad_left]=PASS (rc=1, proof impl-Mesh-1-for-Line-S-side-returns, meshes/line/proofs/Faces.antt:80-108)
+error: expected type `true ≡ ?0 this_target generics known w v`, but this has type `false ≡ line_away known.args.self.now.ring known.args.c known.args.j`
+  --> blocks/meshes/line/proofs/Faces.antt:94:111
+found 1 error
+NEGATIVE_TEST[boundaries:blocks_boundaries.bad_edge]=PASS (rc=1, proof impl-Traces-C-D-G-for-Constant-E-pair-returns, boundaries/proofs/Lib.antt:12-30)
+error: `record {in-None : record {is : Equal (option-Option-Value ℕ) known.neighbor.result (option-Option-make-None {𝓁} ℕ)}; right-is : Equal (ListOf Float) known.match-neighbor.right known.element-u.value}`
+  --> blocks/boundaries/proofs/Lib.antt:27:25
+found 1 error
+NEGATIVE_TEST[solver:blocks_solver.bad_enter]=PASS (rc=1, proof leaves-loop-j-preserved, solver/proofs/Cells.antt:107-127)
+error: as printed, the two types first differ where one has `true` (expected), right after `signed_ieee`, and the other has `known.side-side.result.away` (found)
+   --> blocks/solver/proofs/Cells.antt:125:18
+found 1 error
+S1_DISK: free_4tb_start=31368785920 free_4tb_end=31368773632 free_ssd_start=51674398720 free_ssd_end=51672477696
+S1_STATUS[R1-2]=PASS
+BUILD_BAZEL_OK=PASS (73 files)
+CONTRACTS_AND_SPECS_OK=PASS (12 blocks)
+NEGATIVE_DIFF_OK=PASS (3 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/lanes_run:blocks_lanes_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/lanes_run:blocks_lanes_run (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/lanes_run:blocks_lanes_run (5 packages loaded, 224 targets configured).
+[152 / 172] Checking the contracts of //blocks/lanes:blocks_lanes; 1s linux-sandbox ... (2 actions running)
+[153 / 172] Checking the contracts of //blocks/fluxes/hll:blocks_hll; 2s linux-sandbox ... (2 actions running)
+[156 / 172] Checking the theorem of //blocks/lanes:blocks_lanes; 2s linux-sandbox ... (2 actions running)
+[159 / 172] Checking the theorem of //blocks/programs/lanes_run:blocks_lanes_run; 0s linux-sandbox ... (2 actions, 1 running)
+[160 / 172] Checking the theorem of //blocks/programs/lanes_run:blocks_lanes_run; 1s linux-sandbox ... (2 actions, 1 running)
+[164 / 172] Checking the theorem of //blocks/programs/lanes_run:blocks_lanes_run; 3s linux-sandbox ... (2 actions running)
+[168 / 172] Checking the theorem of //blocks/programs/lanes_run:blocks_lanes_run; 5s linux-sandbox
+[169 / 172] Checking the verdict of //blocks/programs/lanes_run:blocks_lanes_run; 0s linux-sandbox
+[170 / 172] [Prepa] RattlePublish blocks/programs/lanes_run/blocks_lanes_run
+INFO: Found 1 target...
+Target //blocks/programs/lanes_run:blocks_lanes_run up-to-date:
+  bazel-bin/blocks/programs/lanes_run/blocks_lanes_run
+INFO: Elapsed time: 17.766s, Critical Path: 14.22s
+INFO: 19 processes: 153 action cache hit, 2 internal, 17 linux-sandbox.
+INFO: Build completed successfully, 19 total actions
+PROGRAM[programs/lanes_run:blocks_lanes_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=17s peak_combined_rss_kb=1496892
+NEGATIVE_TEST[fluxes/rusanov:blocks_rusanov.bad_lanes]=PASS (rc=1, proof impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-returns, fluxes/rusanov/proofs/Lib.antt:64-72)
+error: expected type `get_elem? known.loop-c.flux j ≡ some x`, but this has type `get_elem? known.if-eq1.value j ≡ some x`
+  --> blocks/fluxes/rusanov/proofs/Lib.antt:70:120
+found 1 error
+NEGATIVE_TEST[solver:blocks_solver.bad_group]=PASS (rc=1, proof faces_part-loop-k-2-preserved, solver/proofs/Faces.antt:95-148)
+error: computed as far as they go, the two types differ only where one has `known.loop-k-2.k` (expected) and the other has `0` (found)
+   --> blocks/solver/proofs/Faces.antt:136:97
+found 1 error
+NEGATIVE_TEST[lanes:blocks_lanes.bad_order]=PASS (rc=1, proof step_twice-returns, lanes/proofs/Lib.antt:15-28)
+error: record `Rattle.blocks_lanes.crate.needs.step_twice-known-8` has no field `if-not-step-2` (did you mean `if-not-step`?) (an operator that touches a label is read as a part of it)
+  --> blocks/lanes/proofs/Lib.antt:18:52
+found 1 error
+S1_DISK: free_4tb_start=31368773632 free_4tb_end=31214772224 free_ssd_start=51672494080 free_ssd_end=51669204992
+S1_STATUS[R1-6]=PASS
+BUILD_BAZEL_OK=PASS (73 files)
+CONTRACTS_AND_SPECS_OK=PASS (82 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/run_burgers:blocks_run_burgers (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/run_burgers:blocks_run_burgers (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/run_burgers:blocks_run_burgers (3 packages loaded, 220 targets configured).
+[186 / 190] Checking the theorem of //blocks/programs/run_burgers:blocks_run_burgers; 1s linux-sandbox
+[187 / 190] Checking the verdict of //blocks/programs/run_burgers:blocks_run_burgers; 1s linux-sandbox
+[188 / 190] [Prepa] RattlePublish blocks/programs/run_burgers/blocks_run_burgers
+INFO: Found 1 target...
+Target //blocks/programs/run_burgers:blocks_run_burgers up-to-date:
+  bazel-bin/blocks/programs/run_burgers/blocks_run_burgers
+INFO: Elapsed time: 9.067s, Critical Path: 8.58s
+INFO: 7 processes: 183 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[programs/run_burgers:blocks_run_burgers]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/run_square:blocks_run_square (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/run_square:blocks_run_square (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/run_square:blocks_run_square (1 packages loaded, 5 targets configured).
+[6 / 10] Checking the theorem of //blocks/programs/run_square:blocks_run_square; 1s linux-sandbox
+[7 / 10] Checking the verdict of //blocks/programs/run_square:blocks_run_square; 0s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/programs/run_square/blocks_run_square
+INFO: Found 1 target...
+Target //blocks/programs/run_square:blocks_run_square up-to-date:
+  bazel-bin/blocks/programs/run_square/blocks_run_square
+INFO: Elapsed time: 8.383s, Critical Path: 8.20s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[programs/run_square:blocks_run_square]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/run_tube:blocks_run_tube (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/run_tube:blocks_run_tube (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/run_tube:blocks_run_tube (1 packages loaded, 5 targets configured).
+[6 / 10] Checking the theorem of //blocks/programs/run_tube:blocks_run_tube; 1s linux-sandbox
+[7 / 10] Checking the verdict of //blocks/programs/run_tube:blocks_run_tube; 1s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/programs/run_tube/blocks_run_tube
+INFO: Found 1 target...
+Target //blocks/programs/run_tube:blocks_run_tube up-to-date:
+  bazel-bin/blocks/programs/run_tube/blocks_run_tube
+INFO: Elapsed time: 8.516s, Critical Path: 8.34s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[programs/run_tube:blocks_run_tube]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/run_euler:blocks_run_euler (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/run_euler:blocks_run_euler (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/run_euler:blocks_run_euler (1 packages loaded, 5 targets configured).
+[6 / 10] Checking the theorem of //blocks/programs/run_euler:blocks_run_euler; 1s linux-sandbox
+[7 / 10] Checking the verdict of //blocks/programs/run_euler:blocks_run_euler; 0s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/programs/run_euler/blocks_run_euler
+INFO: Found 1 target...
+Target //blocks/programs/run_euler:blocks_run_euler up-to-date:
+  bazel-bin/blocks/programs/run_euler/blocks_run_euler
+INFO: Elapsed time: 8.066s, Critical Path: 7.89s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[programs/run_euler:blocks_run_euler]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns:minmod_27_one (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns:minmod_27_one (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns:minmod_27_one (4 packages loaded, 19 targets configured).
+[27 / 34] [Prepa] Checking the theorem of //blocks/turns:minmod_27_one.tests
+[28 / 34] Checking the theorem of //blocks/turns:blocks_turns; 1s linux-sandbox ... (2 actions running)
+[29 / 34] Checking the theorem of //blocks/turns:blocks_turns; 3s linux-sandbox
+[30 / 34] Checking the typing of //blocks/turns:blocks_turns; 0s linux-sandbox
+[31 / 34] Checking the verdict of //blocks/turns:minmod_27_one; 1s linux-sandbox
+[32 / 34] [Prepa] RattlePublish blocks/turns/minmod_27_one
+INFO: Found 1 target...
+Target //blocks/turns:minmod_27_one up-to-date:
+  bazel-bin/blocks/turns/minmod_27_one
+INFO: Elapsed time: 12.425s, Critical Path: 12.20s
+INFO: 13 processes: 21 action cache hit, 2 internal, 11 linux-sandbox.
+INFO: Build completed successfully, 13 total actions
+PROGRAM[turns:minmod_27_one]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns:minmod_27_four (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns:minmod_27_four (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns:minmod_27_four (0 packages loaded, 3 targets configured).
+[6 / 10] Checking the theorem of //blocks/turns:minmod_27_four; 1s linux-sandbox
+[7 / 10] Checking the verdict of //blocks/turns:minmod_27_four; 0s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/turns/minmod_27_four
+INFO: Found 1 target...
+Target //blocks/turns:minmod_27_four up-to-date:
+  bazel-bin/blocks/turns/minmod_27_four
+INFO: Elapsed time: 8.244s, Critical Path: 8.08s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[turns:minmod_27_four]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns:free_27_one (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns:free_27_one (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns:free_27_one (0 packages loaded, 3 targets configured).
+[6 / 10] Checking the theorem of //blocks/turns:free_27_one; 1s linux-sandbox
+[7 / 10] Checking the verdict of //blocks/turns:free_27_one; 1s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/turns/free_27_one
+INFO: Found 1 target...
+Target //blocks/turns:free_27_one up-to-date:
+  bazel-bin/blocks/turns/free_27_one
+INFO: Elapsed time: 8.061s, Critical Path: 7.88s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[turns:free_27_one]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns:free_27_four (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns:free_27_four (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns:free_27_four (0 packages loaded, 3 targets configured).
+[6 / 10] Checking the theorem of //blocks/turns:free_27_four; 1s linux-sandbox
+[7 / 10] Checking the verdict of //blocks/turns:free_27_four; 0s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/turns/free_27_four
+INFO: Found 1 target...
+Target //blocks/turns:free_27_four up-to-date:
+  bazel-bin/blocks/turns/free_27_four
+INFO: Elapsed time: 8.060s, Critical Path: 7.89s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[turns:free_27_four]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns:fixed_200_one (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns:fixed_200_one (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns:fixed_200_one (0 packages loaded, 3 targets configured).
+[6 / 10] Checking the theorem of //blocks/turns:fixed_200_one; 1s linux-sandbox
+[7 / 10] Checking the verdict of //blocks/turns:fixed_200_one; 1s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/turns/fixed_200_one
+INFO: Found 1 target...
+Target //blocks/turns:fixed_200_one up-to-date:
+  bazel-bin/blocks/turns/fixed_200_one
+INFO: Elapsed time: 8.024s, Critical Path: 7.84s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[turns:fixed_200_one]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns:fixed_200_four (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns:fixed_200_four (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns:fixed_200_four (0 packages loaded, 3 targets configured).
+[7 / 10] [Prepa] Checking the verdict of //blocks/turns:fixed_200_four
+[7 / 10] Checking the verdict of //blocks/turns:fixed_200_four; 1s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/turns/fixed_200_four
+INFO: Found 1 target...
+Target //blocks/turns:fixed_200_four up-to-date:
+  bazel-bin/blocks/turns/fixed_200_four
+INFO: Elapsed time: 7.855s, Critical Path: 7.69s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[turns:fixed_200_four]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns:time_200_one (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns:time_200_one (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns:time_200_one (0 packages loaded, 3 targets configured).
+[7 / 10] [Prepa] Checking the verdict of //blocks/turns:time_200_one
+[7 / 10] Checking the verdict of //blocks/turns:time_200_one; 1s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/turns/time_200_one
+INFO: Found 1 target...
+Target //blocks/turns:time_200_one up-to-date:
+  bazel-bin/blocks/turns/time_200_one
+INFO: Elapsed time: 7.905s, Critical Path: 7.73s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[turns:time_200_one]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns:time_200_four (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns:time_200_four (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns:time_200_four (0 packages loaded, 3 targets configured).
+[6 / 10] Checking the theorem of //blocks/turns:time_200_four; 1s linux-sandbox
+[7 / 10] Checking the verdict of //blocks/turns:time_200_four; 1s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/turns/time_200_four
+INFO: Found 1 target...
+Target //blocks/turns:time_200_four up-to-date:
+  bazel-bin/blocks/turns/time_200_four
+INFO: Elapsed time: 8.125s, Critical Path: 7.95s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[turns:time_200_four]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns:square_100_one (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns:square_100_one (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns:square_100_one (0 packages loaded, 3 targets configured).
+[6 / 10] Checking the theorem of //blocks/turns:square_100_one; 1s linux-sandbox
+[7 / 10] Checking the verdict of //blocks/turns:square_100_one; 1s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/turns/square_100_one
+INFO: Found 1 target...
+Target //blocks/turns:square_100_one up-to-date:
+  bazel-bin/blocks/turns/square_100_one
+INFO: Elapsed time: 8.250s, Critical Path: 8.06s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[turns:square_100_one]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns:square_100_four (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns:square_100_four (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns:square_100_four (0 packages loaded, 3 targets configured).
+[7 / 10] [Prepa] Checking the verdict of //blocks/turns:square_100_four
+[7 / 10] Checking the verdict of //blocks/turns:square_100_four; 0s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/turns/square_100_four
+INFO: Found 1 target...
+Target //blocks/turns:square_100_four up-to-date:
+  bazel-bin/blocks/turns/square_100_four
+INFO: Elapsed time: 8.160s, Critical Path: 7.99s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[turns:square_100_four]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns:tube_50_one (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns:tube_50_one (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns:tube_50_one (0 packages loaded, 3 targets configured).
+[6 / 10] Checking the theorem of //blocks/turns:tube_50_one; 1s linux-sandbox
+[7 / 10] Checking the verdict of //blocks/turns:tube_50_one; 1s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/turns/tube_50_one
+INFO: Found 1 target...
+Target //blocks/turns:tube_50_one up-to-date:
+  bazel-bin/blocks/turns/tube_50_one
+INFO: Elapsed time: 7.993s, Critical Path: 7.80s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[turns:tube_50_one]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns:tube_50_four (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns:tube_50_four (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns:tube_50_four (0 packages loaded, 3 targets configured).
+[7 / 10] [Prepa] Checking the verdict of //blocks/turns:tube_50_four
+[7 / 10] Checking the verdict of //blocks/turns:tube_50_four; 1s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/turns/tube_50_four
+INFO: Found 1 target...
+Target //blocks/turns:tube_50_four up-to-date:
+  bazel-bin/blocks/turns/tube_50_four
+INFO: Elapsed time: 7.804s, Critical Path: 7.63s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[turns:tube_50_four]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns:euler_80_one (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns:euler_80_one (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns:euler_80_one (0 packages loaded, 3 targets configured).
+[7 / 10] [Prepa] Checking the verdict of //blocks/turns:euler_80_one
+[7 / 10] Checking the verdict of //blocks/turns:euler_80_one; 1s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/turns/euler_80_one
+INFO: Found 1 target...
+Target //blocks/turns:euler_80_one up-to-date:
+  bazel-bin/blocks/turns/euler_80_one
+INFO: Elapsed time: 7.886s, Critical Path: 7.69s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[turns:euler_80_one]=PASS (whole-program verdict, zero axioms, exit code 0)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/turns:euler_80_four (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/turns:euler_80_four (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/turns:euler_80_four (0 packages loaded, 3 targets configured).
+[6 / 10] Checking the theorem of //blocks/turns:euler_80_four; 1s linux-sandbox
+[7 / 10] Checking the verdict of //blocks/turns:euler_80_four; 0s linux-sandbox
+[8 / 10] [Prepa] RattlePublish blocks/turns/euler_80_four
+INFO: Found 1 target...
+Target //blocks/turns:euler_80_four up-to-date:
+  bazel-bin/blocks/turns/euler_80_four
+INFO: Elapsed time: 8.104s, Critical Path: 7.94s
+INFO: 7 processes: 3 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[turns:euler_80_four]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=159s peak_combined_rss_kb=2043664
+NEGATIVE_TEST[clocks:blocks_clocks.bad_pace]=PASS (rc=1, proof impl-Pace-D-G-for-FaceSpeeds-pace-loop-f-preserved, clocks/proofs/Lib.antt:52-66)
+error: as printed, the two types first differ where one has `p.element-s-2.value` (expected), at the start, and the other has `known.element-s.value` (found)
+  --> blocks/clocks/proofs/Lib.antt:62:33
+found 1 error
+NEGATIVE_TEST[clocks:blocks_clocks.bad_top]=PASS (rc=1, proof impl-Clock-D-G-for-Cfl-P-plan-plan-p-requires, clocks/proofs/Lib.antt:43-47)
+error: as printed, the two sides differ only where one has `4800837202776948736` (left), right after `HasVal (Bits.of_bits binary64`, and the other has `4796333603149578240` (right)
+  --> blocks/clocks/proofs/Lib.antt:45:49
+found 1 error
+NEGATIVE_TEST[march:blocks_march.bad_dt]=PASS (rc=1, proof whole_step-returns, march/proofs/Lib.antt:56-84)
+error: computed as far as they go, the two types differ only where one has `known.plan-p.result.dt` (expected) and the other has `known.plan-p.result.t` (found)
+  --> blocks/march/proofs/Lib.antt:81:102
+found 1 error
+NEGATIVE_TEST[march:blocks_march.bad_state]=PASS (rc=1, proof run-loop-i-init, march/proofs/Lib.antt:85-91)
+error: record `Rattle.blocks_march.crate.needs.run-known-2` has no field `all_ok`
+  --> blocks/march/proofs/Lib.antt:90:190
+found 1 error
+S1_DISK: free_4tb_start=31214772224 free_4tb_end=31209926656 free_ssd_start=51669221376 free_ssd_end=51665723392
+S1_STATUS[R1-7]=PASS
+BUILD_BAZEL_OK=PASS (73 files)
+CONTRACTS_AND_SPECS_OK=PASS (9 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/guard_run:blocks_guard_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/guard_run:blocks_guard_run (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/guard_run:blocks_guard_run (3 packages loaded, 240 targets configured).
+[246 / 250] Checking the theorem of //blocks/programs/guard_run:blocks_guard_run; 1s linux-sandbox
+[247 / 250] [Prepa] Checking the verdict of //blocks/programs/guard_run:blocks_guard_run
+[247 / 250] Checking the verdict of //blocks/programs/guard_run:blocks_guard_run; 0s linux-sandbox
+INFO: From Checking the verdict of //blocks/programs/guard_run:blocks_guard_run:
+note: O3 declined 2 of 238 functions, which aren't optimized
+note: `core::simd::lanes::impl-Lanes-N-for-f64::from_array` is left to the baseline generator (lowering: shared code doesn't cover this use of a generic type or of a witness)
+note: `core::simd::lanes::impl-Lanes-N-for-f64::to_array` is left to the baseline generator (lowering: shared code doesn't cover this use of a generic type or of a witness)
+[248 / 250] [Prepa] RattlePublish blocks/programs/guard_run/blocks_guard_run
+INFO: Found 1 target...
+Target //blocks/programs/guard_run:blocks_guard_run up-to-date:
+  bazel-bin/blocks/programs/guard_run/blocks_guard_run
+INFO: Elapsed time: 10.385s, Critical Path: 9.88s
+INFO: 7 processes: 243 action cache hit, 2 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 7 total actions
+PROGRAM[programs/guard_run:blocks_guard_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=10s peak_combined_rss_kb=2044224
+NEGATIVE_TEST[guard:blocks_guard.bad_third]=PASS (rc=1, proof choose-returns, guard/proofs/Lib.antt:67-74)
+error: computed as far as they go, the two types differ only where one has `known.args.c` (expected) and the other has `known.args.b` (found), in 40 places
+  --> blocks/guard/proofs/Lib.antt:71:11
+found 1 error
+S1_DISK: free_4tb_start=31209926656 free_4tb_end=31208718336 free_ssd_start=51665739776 free_ssd_end=51663704064
+S1_STATUS[D2-1]=PASS
+BUILD_BAZEL_OK=PASS (73 files)
+CONTRACTS_AND_SPECS_OK=PASS (32 blocks)
+NEGATIVE_DIFF_OK=PASS (6 sources)
+NEGATIVE_TEST[crew:blocks_crew.bad_one]=PASS (rc=1, proof split-returns, crew/proofs/Lib.antt:17-37)
+error: record `Rattle.blocks_crew.crate.needs.split-known-10` has no field `after-if-one`
+  --> blocks/crew/proofs/Lib.antt:30:21
+found 1 error
+NEGATIVE_TEST[teams:blocks_teams.bad_cell]=PASS (rc=1, proof cells_part-loop-k-preserved, teams/proofs/Cells.antt:27-45)
+error: as printed, the two types differ only where one has `known.c.result` (expected), right after `… ) (leaves_of (generics.G-Mesh.shape known.args.mesh.now) known.args.g.now`
+  --> blocks/teams/proofs/Cells.antt:42:13
+found 1 error
+NEGATIVE_TEST[solver:blocks_solver.bad_group]=PASS (rc=1, proof faces_part-loop-k-2-preserved, solver/proofs/Faces.antt:95-148)
+error: computed as far as they go, the two types differ only where one has `known.loop-k-2.k` (expected) and the other has `0` (found)
+   --> blocks/solver/proofs/Faces.antt:136:97
+found 1 error
+NEGATIVE_TEST[teams:blocks_teams.bad_tests]=PASS (rc=1, proof impl-Work-for-Tests-a-C-D-W-V-F-part-returns, teams/proofs/Works.antt:69-83)
+error: as printed, the two types differ only where one has `drop known.args.from (take (known.args.from + known.len.result) known.args.self.now.u.now)` (expected), right after `known.index.result.now ≡`
+  --> blocks/teams/proofs/Works.antt:77:56
+found 1 error
+NEGATIVE_TEST[teams_same:blocks_teams_same.bad_order]=PASS (rc=1, proof step_twice-returns, teams_same/proofs/Lib.antt:15-28)
+error: record `Rattle.blocks_teams_same.crate.needs.step_twice-known-8` has no field `if-not-step-2` (did you mean `if-not-step`?) (an operator that touches a label is read as a part of it)
+  --> blocks/teams_same/proofs/Lib.antt:18:52
+found 1 error
+NEGATIVE_TEST[programs/teams_plane:blocks_teams_plane.bad_check]=PASS (rc=1, proof ready-returns, programs/teams_plane/proofs/Lib.antt:39-47)
+error: `omega`: the goal does not follow from what it read. All of that holds, and the goal fails, at `length known.args.g2.now` = 1, `address_space known.target` = 18446744073709551616, `2 ^ usize_bits` = 18446744073709551616, `known.len-5.result` = 1, and 0 for every other atom. It read 81 hypothe
+  --> blocks/programs/teams_plane/proofs/Lib.antt:45:7
+found 1 error
+CONTRACTS_AND_NEGATIVES[D1-1]=PASS (partial, no program runs, machine-code checks or timings)
+BUILD_BAZEL_OK=PASS (73 files)
+CONTRACTS_AND_SPECS_OK=PASS (26 blocks)
+NEGATIVE_DIFF_OK=PASS (5 sources)
+NEGATIVE_TEST[march_teams:blocks_march_teams.bad_mix]=PASS (rc=1, proof stages-loop-m-preserved, march_teams/proofs/Lib.antt:34-57)
+error: as printed, the two types differ only where one has `mix_ieee known.weights-a.result.0 known.weights-a.result.1 (at (row known.args.u.now i) j) (at (row known.borrow-step.new i) j)`
+  --> blocks/march_teams/proofs/Lib.antt:54:13
+found 1 error
+NEGATIVE_TEST[march_teams:blocks_march_teams.bad_steps]=PASS (rc=1, proof reaches-returns, march_teams/proofs/Lib.antt:130-131)
+error: list a lemma about the terms that it did not look into, or the instance that you need, `grind (h a)` — `grind` found no proof.
+   --> blocks/march_teams/proofs/Lib.antt:131:39
+found 1 error
+NEGATIVE_TEST[march_teams:blocks_march_teams.bad_last]=PASS (rc=1, proof whole_step-returns, march_teams/proofs/Lib.antt:58-86)
+error: record `Rattle.blocks_march_teams.crate.needs.whole_step-known-18` has no field `if-not-stages`
+  --> blocks/march_teams/proofs/Lib.antt:70:49
+found 1 error
+NEGATIVE_TEST[programs/run_teams:blocks_run_teams.bad_check]=PASS (rc=1, proof run_ok-returns, programs/run_teams/proofs/Lib.antt:13-15)
+error: record `Rattle.blocks_run_teams.crate.needs.run_ok-known-6` has no field `if-not-check`
+  --> blocks/programs/run_teams/proofs/Lib.antt:14:63
+found 1 error
+NEGATIVE_TEST[programs/run_teams:blocks_run_teams.bad_step]=PASS (rc=1, proof uneven_ok-returns, programs/run_teams/proofs/Lib.antt:16-17)
+error: list a hypothesis at its arguments, write the step by hand, or call `grind` — `grind_qf` finds no proof, but the goal may hold
+  --> blocks/programs/run_teams/proofs/Lib.antt:17:27
+found 1 error
+CONTRACTS_AND_NEGATIVES[D1-2]=PASS (partial, no program runs, machine-code checks or timings)
+BUILD_BAZEL_OK=PASS (73 files)
+CONTRACTS_AND_SPECS_OK=PASS (29 blocks)
+NEGATIVE_DIFF_OK=PASS (3 sources)
+NEGATIVE_TEST[programs/run_second:blocks_run_second.bad_check]=PASS (rc=1, proof run_ok-returns, programs/run_second/proofs/Lib.antt:13-25)
+error: record `Rattle.blocks_run_second.crate.needs.run_ok-known-13` has no field `if-not-check`
+  --> blocks/programs/run_second/proofs/Lib.antt:14:58
+found 1 error
+NEGATIVE_TEST[programs/run_second:blocks_run_second.bad_count]=PASS (rc=1, proof run_ok-returns, programs/run_second/proofs/Lib.antt:13-25)
+error: list a lemma about the terms that it did not look into, or the instance that you need, `grind (h a)` — `grind` found no proof.
+  --> blocks/programs/run_second/proofs/Lib.antt:14:76
+found 1 error
+NEGATIVE_TEST[programs/run_second:blocks_run_second.bad_step]=PASS (rc=1, proof uneven_ok-returns, programs/run_second/proofs/Lib.antt:30-40)
+error: as printed, the two types differ only where one has `(lists known.uneven_x.result known.uneven_y.result known.uneven_corner.result known.uneven_face.result known.uneven_owner.result known.uneven_other.result) (num 4608983858650965606) (num 4571153621781053440) (num 4593671619917905920) 32 kno
+  --> blocks/programs/run_second/proofs/Lib.antt:39:95
+found 1 error
+CONTRACTS_AND_NEGATIVES[C2-3]=PASS (partial, no program runs, machine-code checks or timings)

@@ -1,0 +1,39 @@
+CPUS=[0, 1] TABLE_BYTES=3145728
+CONTROL[/bin/true] cpus=1 maxrss_kib=1152
+CONTROL[/bin/true] cpus=2 maxrss_kib=1152
+direct1 run=1 wall_s=1.678012 maxrss_kib=7936
+staged1 run=1 wall_s=0.285155 maxrss_kib=11008
+direct2 run=1 wall_s=0.872151 maxrss_kib=7808
+staged2 run=1 wall_s=0.236933 maxrss_kib=10880
+staged1 run=2 wall_s=0.282287 maxrss_kib=11008
+direct2 run=2 wall_s=0.863286 maxrss_kib=7808
+staged2 run=2 wall_s=0.245802 maxrss_kib=10880
+direct1 run=2 wall_s=1.671820 maxrss_kib=7936
+direct2 run=3 wall_s=0.871874 maxrss_kib=7808
+staged2 run=3 wall_s=0.256489 maxrss_kib=10880
+direct1 run=3 wall_s=1.714586 maxrss_kib=7936
+staged1 run=3 wall_s=0.298996 maxrss_kib=11008
+staged2 run=4 wall_s=0.249468 maxrss_kib=10880
+direct1 run=4 wall_s=1.698403 maxrss_kib=7936
+staged1 run=4 wall_s=0.296459 maxrss_kib=11008
+direct2 run=4 wall_s=0.867505 maxrss_kib=7808
+direct1 run=5 wall_s=1.699837 maxrss_kib=7936
+staged1 run=5 wall_s=0.317876 maxrss_kib=11008
+direct2 run=5 wall_s=0.865292 maxrss_kib=7808
+staged2 run=5 wall_s=0.251386 maxrss_kib=10880
+staged1 run=6 wall_s=0.292726 maxrss_kib=11008
+direct2 run=6 wall_s=0.868331 maxrss_kib=7808
+staged2 run=6 wall_s=0.249977 maxrss_kib=10880
+direct1 run=6 wall_s=1.698374 maxrss_kib=7936
+direct2 run=7 wall_s=0.868086 maxrss_kib=7808
+staged2 run=7 wall_s=0.248712 maxrss_kib=10880
+direct1 run=7 wall_s=1.698093 maxrss_kib=7936
+staged1 run=7 wall_s=0.291606 maxrss_kib=11008
+staged2 run=8 wall_s=0.265260 maxrss_kib=10880
+direct1 run=8 wall_s=1.699935 maxrss_kib=7936
+staged1 run=8 wall_s=0.293605 maxrss_kib=11008
+direct2 run=8 wall_s=0.876477 maxrss_kib=7808
+MEDIAN[direct1] wall_s=1.698389 maxrss_kib=7936
+MEDIAN[staged1] wall_s=0.293165 maxrss_kib=11008
+MEDIAN[direct2] wall_s=0.868209 maxrss_kib=7808
+MEDIAN[staged2] wall_s=0.249722 maxrss_kib=10880
