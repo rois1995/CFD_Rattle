@@ -83,3 +83,11 @@ impl<'a> Traces<4, 2, Triangles<'a>> for Guarded {
         Pair { left, right }
     }
 }
+
+/// The D2-1 decision for a whole cell, shared by its three outputs.
+#[total]
+pub fn keep(g: f64, a: &[f64; 4], b: &[f64; 4], c: &[f64; 4]) -> bool
+    ensures { result ≡ specs.keep g a.now b.now c.now }
+{
+    passes(g, a) & passes(g, b) & passes(g, c)
+}

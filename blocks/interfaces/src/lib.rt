@@ -216,6 +216,34 @@ pub trait Traces<const C: usize, const D: usize, G: Mesh<D>> {
         ensures {
             (result.left ≡ left_ieee self.now mesh.now u.now f) × (result.right ≡ right_ieee self.now mesh.now u.now f)
         };
+
+    /// Private meaning of the scratch rows, tied to this mesh and this stage.
+    ghost ready: { Self → G → specs.List (specs.List specs.Float) → specs.List (specs.List specs.Float) → Type 0 }
+        = { λ _ _ _ _. ⊤ };
+
+    fn prepare(&self, mesh: &G, u: &[[f64; C]]) -> Vec<[f64; C]>
+        requires {
+            G-Mesh.valid mesh.now × (length u.now ≡ specs.cells_of (G-Mesh.shape mesh.now))
+              × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+        }
+        ensures { 0 < length result → ready self.now mesh.now u.now result }
+    {
+        Vec::new()
+    }
+
+    fn prepared(&self, mesh: &G, u: &[[f64; C]], rows: &[[f64; C]], f: usize) -> Pair<C>
+        requires {
+            G-Mesh.valid mesh.now × (length u.now ≡ specs.cells_of (G-Mesh.shape mesh.now))
+              × (f < specs.faces_of (G-Mesh.shape mesh.now))
+              × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+              × ready self.now mesh.now u.now rows.now
+        }
+        ensures {
+            (result.left ≡ left_ieee self.now mesh.now u.now f) × (result.right ≡ right_ieee self.now mesh.now u.now f)
+        }
+    {
+        self.pair(mesh, u, f)
+    }
 }
 
 /// A time method of forward Euler steps and mean values: stage s + 1 is old s * u + new s * (Euler step of stage s).

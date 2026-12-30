@@ -1,0 +1,94 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Numbers {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌^◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Rounds use real
+from RattleFloats.Solve.Rat use atom, follows, lin
+use RattleFloats.Solve.Real as RS
+use RattleIeee.Arithmetic as Ieee
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+from std.Path use ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use not_nan_T, size_of, wider
+from Rattle.blocks_prepared.crate.needs {𝓁} use
+    triple-fit-2-requires-goal, triple-fit-3-requires-goal, triple-fit-requires-goal, triple-larger-2-requires-goal, triple-larger-requires-goal,
+    triple-larger-up-requires-goal, triple-plane-g-requires-goal, triple-smaller-2-requires-goal,
+    triple-smaller-down-requires-goal, triple-smaller-requires-goal,
+    triple-not_nan_add-x-goal, triple-not_nan_add-y-goal, triple-not_nan_add-z-goal
+from Rattle.blocks_tilts.specs use NotAbove, NotBelow, Size, zero_f
+from Rattle.blocks_tilts.specs.Lemmas use change_sized, gap_sized, state_sized, zero_small
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+gap : (x y : Float) → Size 1024 x → Size 1024 y → Size (2 ^ 14) (Ieee.sub binary64 x y)
+gap x y x_in y_in = size_of (2 ^ 14) _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (gap_sized x y x_in y_in))
+
+zero_in : Size (2 ^ 14) zero_f
+zero_in = size_of (2 ^ 14) _ (zero_small _ (lin tt (reify atom) unfold follows in tt))
+
+zero_is : real zero_f ≡ Real.𝟘
+unfolding RattleFloats.Value.val
+zero_is = RS.to_≡ (RS.lin tt (reify RS.atom) unfold RS.follows in tt)
+
+zero_low : NotBelow zero_f
+zero_low = RS.lin (RS.of_≡ zero_is) (reify RS.atom) unfold RS.follows in tt
+
+zero_high : NotAbove zero_f
+zero_high = RS.lin (RS.of_≡ zero_is) (reify RS.atom) unfold RS.follows in tt
+
+pub triple-plane-g-requires : triple-plane-g-requires-goal
+triple-plane-g-requires known =
+    let (far, _, _, a, b, c) = known.requires in (far, size_of (2 ^ 12) _ (gap_sized _ _ b a), size_of (2 ^ 12) _ (gap_sized _ _ c a))
+
+pub triple-larger-requires : triple-larger-requires-goal
+triple-larger-requires known = let (_, _, v, a, b, c) = known.requires in (zero_in, gap _ _ a v, zero_low)
+
+pub triple-larger-2-requires : triple-larger-2-requires-goal
+triple-larger-2-requires known =
+    let (_, _, v, a, b, c) = known.requires in let m = known.larger.ensures.value in (m.0, gap _ _ b v, m.1)
+
+pub triple-larger-up-requires : triple-larger-up-requires-goal
+triple-larger-up-requires known =
+    let (_, _, v, a, b, c) = known.requires in let m = known.larger-2.ensures.value in (m.0, gap _ _ c v, m.1)
+
+pub triple-smaller-requires : triple-smaller-requires-goal
+triple-smaller-requires known = let (_, _, v, a, b, c) = known.requires in (zero_in, gap _ _ a v)
+
+pub triple-smaller-2-requires : triple-smaller-2-requires-goal
+triple-smaller-2-requires known = let (_, _, v, a, b, c) = known.requires in (known.smaller.ensures.value.0, gap _ _ b v)
+
+pub triple-smaller-down-requires : triple-smaller-down-requires-goal
+triple-smaller-down-requires known = let (_, _, v, a, b, c) = known.requires in (known.smaller-2.ensures.value.0, gap _ _ c v)
+
+pub triple-fit-requires : triple-fit-requires-goal
+triple-fit-requires known =
+    let up = known.larger-up.ensures.value in
+    let down = known.smaller-down.ensures.value in
+    (known.rise-d0.ensures.value.0, down.0, down.1 (known.smaller-2.ensures.value.1 (known.smaller.ensures.value.1 zero_high)), up.0, up.1)
+
+pub triple-fit-2-requires : triple-fit-2-requires-goal
+triple-fit-2-requires known =
+    let up = known.larger-up.ensures.value in
+    let down = known.smaller-down.ensures.value in
+    (known.rise-d1.ensures.value.0, down.0, down.1 (known.smaller-2.ensures.value.1 (known.smaller.ensures.value.1 zero_high)), up.0, up.1)
+
+pub triple-fit-3-requires : triple-fit-3-requires-goal
+triple-fit-3-requires known =
+    let up = known.larger-up.ensures.value in
+    let down = known.smaller-down.ensures.value in
+    (known.rise-d2.ensures.value.0, down.0, down.1 (known.smaller-2.ensures.value.1 (known.smaller.ensures.value.1 zero_high)), up.0, up.1)
+
+pub triple-not_nan_add-x : triple-not_nan_add-x-goal
+triple-not_nan_add-x known =
+    let (_, _, v, _, _, _) = known.requires in
+    not_nan_T _ (state_sized _ _ v (change_sized _ _ known.smaller-factor.ensures.value.0 known.rise-d0.ensures.value.0)).0
+
+pub triple-not_nan_add-y : triple-not_nan_add-y-goal
+triple-not_nan_add-y known =
+    let (_, _, v, _, _, _) = known.requires in
+    not_nan_T _ (state_sized _ _ v (change_sized _ _ known.smaller-factor.ensures.value.0 known.rise-d1.ensures.value.0)).0
+
+pub triple-not_nan_add-z : triple-not_nan_add-z-goal
+triple-not_nan_add-z known =
+    let (_, _, v, _, _, _) = known.requires in
+    not_nan_T _ (state_sized _ _ v (change_sized _ _ known.smaller-factor.ensures.value.0 known.rise-d2.ensures.value.0)).0

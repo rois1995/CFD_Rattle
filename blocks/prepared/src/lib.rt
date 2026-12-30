@@ -1,0 +1,131 @@
+//! Guarded MUSCL. A stage owns a row for each triangle side.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_boundaries::Outflow;
+use blocks_guard::{Guarded, keep};
+use blocks_interfaces::{Pair, Traces};
+use blocks_tilts::{arm, behind, fit, larger, plane, reach, rise, smaller};
+use blocks_triangles::Triangles;
+
+#[derive(Clone, Copy)]
+pub struct Staged {
+    pub gamma: f64,
+}
+
+/// All three values of C2-2 lean, with one plane and one limiter.
+fn triple(
+    r: ((f64, f64), (f64, f64), (f64, f64)), e: ((f64, f64), (f64, f64), (f64, f64)), v: f64, v0: f64, v1: f64, v2: f64,
+) -> (f64, f64, f64)
+    requires { specs.Far r × specs.Far e × specs.Size 1024 v × specs.Size 1024 v0 × specs.Size 1024 v1 × specs.Size 1024 v2 }
+    ensures {
+        (result.0 ≡ specs.lean_ieee r e v v0 v1 v2 0)
+          × (result.1 ≡ specs.lean_ieee r e v v0 v1 v2 1)
+          × (result.2 ≡ specs.lean_ieee r e v v0 v1 v2 2)
+    }
+{
+    let g = plane(r, v1 - v0, v2 - v0);
+    let up = larger(larger(larger(0.0, v0 - v), v1 - v), v2 - v);
+    let down = smaller(smaller(smaller(0.0, v0 - v), v1 - v), v2 - v);
+    let d0 = rise(g, e.0);
+    let d1 = rise(g, e.1);
+    let d2 = rise(g, e.2);
+    let factor = smaller(smaller(fit(d0, down, up), fit(d1, down, up)), fit(d2, down, up));
+    let x = v + factor * d0;
+    let y = v + factor * d1;
+    let z = v + factor * d2;
+    (x, y, z)
+}
+
+/// Return the D2-1 choice at all three indices.
+fn select(g: f64, v: [f64; 4], a: [f64; 4], b: [f64; 4], c: [f64; 4]) -> ([f64; 4], [f64; 4], [f64; 4])
+    ensures {
+        (result.0 ≡ specs.choose g v a b c 0)
+          × (result.1 ≡ specs.choose g v a b c 1)
+          × (result.2 ≡ specs.choose g v a b c 2)
+    }
+{
+    if keep(g, &a, &b, &c) { (a, b, c) } else { (v, v, v) }
+}
+
+fn cell(g: f64, mesh: &Triangles<'_>, u: &[[f64; 4]], i: usize) -> ([f64; 4], [f64; 4], [f64; 4])
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now) × (i < length u.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 4) u.now
+    }
+    ensures {
+        (result.0 ≡ specs.side g mesh.now u.now (3 * i))
+          × (result.1 ≡ specs.side g mesh.now u.now (3 * i + 1))
+          × (result.2 ≡ specs.side g mesh.now u.now (3 * i + 2))
+    }
+{
+    let a = 3 * i;
+    let r = (reach(mesh, a), reach(mesh, a + 1), reach(mesh, a + 2));
+    let e = (arm(mesh, a), arm(mesh, a + 1), arm(mesh, a + 2));
+    let v0 = behind::<4, Outflow>(&Outflow {}, mesh, u, a);
+    let v1 = behind::<4, Outflow>(&Outflow {}, mesh, u, a + 1);
+    let v2 = behind::<4, Outflow>(&Outflow {}, mesh, u, a + 2);
+    let v = u[i];
+    let mut x = [0.0; 4];
+    let mut y = [0.0; 4];
+    let mut z = [0.0; 4];
+    for k in 0..4 {
+        let t = triple(r, e, v[k], v0[k], v1[k], v2[k]);
+        x[k] = t.0;
+        y[k] = t.1;
+        z[k] = t.2;
+    }
+    select(g, v, x, y, z)
+}
+
+fn fill(g: f64, mesh: &Triangles<'_>, u: &[[f64; 4]], rows: &mut [[f64; 4]])
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 4) u.now × (length rows.old ≡ length mesh.now.corner.now)
+    }
+    ensures { specs.Ready g mesh.now u.now rows.new }
+{
+    for i in 0..u.len() {
+        let states = cell(g, mesh, u, i);
+        let s = 3 * i;
+        rows[s] = states.0;
+        rows[s + 1] = states.1;
+        rows[s + 2] = states.2;
+    }
+}
+
+/// Unlike direct reconstruction the stage always has one row per side, even before a face is requested.
+pub fn stage(g: f64, mesh: &Triangles<'_>, u: &[[f64; 4]]) -> Vec<[f64; 4]>
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 4) u.now
+    }
+    ensures { specs.Ready g mesh.now u.now result }
+{
+    let mut rows = vec![[0.0; 4]; mesh.corner.len()];
+    fill(g, mesh, u, &mut rows);
+    rows
+}
+
+impl<'a> Traces<4, 2, Triangles<'a>> for Staged {
+    ghost left_ieee = { λ it mesh u f. specs.side it.gamma mesh u (specs.entry mesh.owner.now f) };
+    ghost right_ieee = { λ it mesh u f. specs.right it.gamma mesh u f };
+    ghost ready = { λ it. specs.Ready it.gamma };
+
+    fn pair(&self, mesh: &Triangles<'a>, u: &[[f64; 4]], f: usize) -> Pair<4> {
+        Guarded { gamma: self.gamma }.pair(mesh, u, f)
+    }
+
+    fn prepare(&self, mesh: &Triangles<'a>, u: &[[f64; 4]]) -> Vec<[f64; 4]> {
+        stage(self.gamma, mesh, u)
+    }
+
+    fn prepared(&self, mesh: &Triangles<'a>, u: &[[f64; 4]], rows: &[[f64; 4]], f: usize) -> Pair<4> {
+        let s = mesh.owner[f];
+        let t = mesh.other[f];
+        let left = rows[s];
+        let right = if t < mesh.corner.len() { rows[t] } else { u[s / 3] };
+        Pair { left, right }
+    }
+}

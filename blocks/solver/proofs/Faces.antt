@@ -10,47 +10,56 @@ from std.Path use ap, refl, subst, subst₂, sym, ◌∙◌, ◌≡◌
 from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up
 from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use at_seen, group_next, row_seen
 from Rattle.blocks_solver.crate.needs {𝓁} use
-    fluxes-area-requires-goal, fluxes-faces-m-requires-goal, fluxes-loop-b-preserved-goal, fluxes-loop-k-2-preserved-goal,
-    fluxes-loop-k-preserved-goal, fluxes-pair-p-requires-goal
+    faces_part-area-requires-goal, faces_part-faces-m-requires-goal, faces_part-loop-b-preserved-goal, faces_part-loop-k-2-preserved-goal,
+    faces_part-loop-k-preserved-goal, faces_part-overflow_add-f-2-goal, faces_part-trace_at-p-requires-goal
 from Rattle.blocks_solver.specs use ColumnIs, EachIs, Float, List, Size, at, fewer, row
 from Rattle.blocks_interfaces.specs use zero_f
+from Rattle.blocks_solver.specs use Held
 from std.List use []
 from Rattle.blocks_solver.specs.Lemmas use cell_held, columns_more, fewer_in, fewer_is, first_lane, group_start, inside_of
 from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-pub fluxes-pair-p-requires : fluxes-pair-p-requires-goal
-fluxes-pair-p-requires generics known =
-    let (valid, u_len, _, _, small) = known.requires in
-    let total_is = known.faces-total.ensures.value.0 in
+pub faces_part-overflow_add-f-2 : faces_part-overflow_add-f-2-goal
+faces_part-overflow_add-f-2 generics known =
+    let (_, _, _, room, _, _, _) = known.requires in
+    let total_is = known.len-total.ensures.value in
     let one = (known.divides.ensures.value known.if-not-divides.is).0 in
-    let some = group_start known.faces-total.result generics.W known.loop-b.b one known.loop-b-test.is in
-    ( valid, u_len, omega (fewer_in (known.first.result + known.loop-k.k) known.faces-total.result (omega some), known.fewer-f.ensures.value, total_is),
-      small )
+    let some = group_start known.len-total.result generics.W known.loop-b.b one known.loop-b-test.is in
+    omega (fewer_in (known.first.result + known.loop-k.k) known.len-total.result (omega some), known.fewer.ensures.value, total_is, room, known.wide_words.address_space)
 
-pub fluxes-area-requires : fluxes-area-requires-goal
-fluxes-area-requires generics known =
-    let (valid, _, _, _, _) = known.requires in
-    let total_is = known.faces-total.ensures.value.0 in
+pub faces_part-trace_at-p-requires : faces_part-trace_at-p-requires-goal
+faces_part-trace_at-p-requires generics known =
+    let (valid, u_len, inside, room, _, small, ready) = known.requires in
+    let total_is = known.len-total.ensures.value in
     let one = (known.divides.ensures.value known.if-not-divides.is).0 in
-    let some = group_start known.faces-total.result generics.W known.loop-b.b one known.loop-b-test.is in
-    (valid, omega (fewer_in (known.first.result + known.loop-k.k) known.faces-total.result (omega some), known.fewer-f.ensures.value, total_is))
+    let some = group_start known.len-total.result generics.W known.loop-b.b one known.loop-b-test.is in
+    ( valid, u_len, omega (fewer_in (known.first.result + known.loop-k.k) known.len-total.result (omega some), known.fewer.ensures.value, total_is, inside, known.f.is),
+      small, ready )
 
-pub fluxes-loop-k-preserved : fluxes-loop-k-preserved-goal
-fluxes-loop-k-preserved generics known =
+pub faces_part-area-requires : faces_part-area-requires-goal
+faces_part-area-requires generics known =
+    let (valid, _, inside, room, _, _, _) = known.requires in
+    let total_is = known.len-total.ensures.value in
+    let one = (known.divides.ensures.value known.if-not-divides.is).0 in
+    let some = group_start known.len-total.result generics.W known.loop-b.b one known.loop-b-test.is in
+    (valid, omega (fewer_in (known.first.result + known.loop-k.k) known.len-total.result (omega some), known.fewer.ensures.value, total_is, inside, known.f.is))
+
+pub faces_part-loop-k-preserved : faces_part-loop-k-preserved-goal
+faces_part-loop-k-preserved generics known =
     let k = known.loop-k.k in
     let k_in = known.loop-k-test.is in
     let next_k = count_up k generics.W (address_space known.target) k_in known.ranges.generics-W in
     let it = known.args.it.now in
     let u = known.args.u.now in
-    let face = λ (m : ℕ). fewer (known.first.result + m) (known.faces-total.result - 1) in
-    let f_is = known.fewer-f.ensures.value in
+    let face = λ (m : ℕ). known.args.from + fewer (known.first.result + m) (known.len-total.result - 1) in
+    let f_is = known.f.is ∙ ap (λ z. known.args.from + z) known.fewer.ensures.value in
     let area = λ (m : ℕ). at (generics.G-Mesh.area_ieee it.mesh (face m)) in
     let left = λ (m : ℕ). at (generics.T-Traces.left_ieee it.traces it.mesh u (face m)) in
     let right = λ (m : ℕ). at (generics.T-Traces.right_ieee it.traces it.mesh u (face m)) in
     let (here_a, there_a) = known.set_column.ensures.value in
     let (here_l, there_l) = known.set_column-2.ensures.value in
     let (here_r, there_r) = known.set_column-3.ensures.value in
-    let (left_is, right_is) = known.pair-p.ensures.value in
+    let (left_is, right_is) = known.trace_at-p.ensures.value in
     let before = known.loop-k.invariant.1 in
     ( omega (next_k, k_in),
       λ m lt.
@@ -67,12 +76,12 @@ fluxes-loop-k-preserved generics known =
               (right_is ∙ ap (generics.T-Traces.right_ieee it.traces it.mesh u) f_is) here_r)
             there_r (λ m lt. (before m lt).2) m (omega (lt, next_k)) ) )
 
-pub fluxes-faces-m-requires : fluxes-faces-m-requires-goal
-fluxes-faces-m-requires generics known k k_in =
-    let (valid, _, _, _, _) = known.requires in
+pub faces_part-faces-m-requires : faces_part-faces-m-requires-goal
+faces_part-faces-m-requires generics known k k_in =
+    let (valid, _, _, _, _, _, _) = known.requires in
     let it = known.args.it.now in
     let u = known.args.u.now in
-    let f = fewer (known.first.result + k) (known.faces-total.result - 1) in
+    let f = known.args.from + fewer (known.first.result + k) (known.len-total.result - 1) in
     let lane = generics.V-Lanes.lane in
     let (a_is, l_is, r_is) = known.loop-k.invariant.1 k (omega (k_in, known.loop-k-test.is)) in
     let l = first_lane lane generics.C known.fetch-lv.result k known.loop-k.l _ (known.fetch-lv.ensures.value k k_in) l_is in
@@ -83,15 +92,9 @@ fluxes-faces-m-requires generics known k k_in =
       known.tests.ensures.value known.if-not-tests.is k _ k_in l, l,
       known.tests-else-not-tests.ensures.value known.if-not-tests-else-not-tests.is k _ k_in r, r )
 
--- What the flux and the speed at face f must be
-Held : (c : ℕ) (good : List Float → Type 0) (face : (a l r : List Float) → ℕ → Float) (speed : (a l r : List Float) → Float)
-    (a l r : List Float) (g : List Float) (s : Float) → Type 0
-Held c good face speed a l r g s = good l × good r × EachIs (2 ^ 60) c (face a l r) g × Size (2 ^ 42) s × (s ≡ speed a l r)
-
-pub fluxes-loop-k-2-preserved : fluxes-loop-k-2-preserved-goal
-unfolding Held
-fluxes-loop-k-2-preserved generics known =
-    let (valid, _, _, _, _) = known.requires in
+pub faces_part-loop-k-2-preserved : faces_part-loop-k-2-preserved-goal
+faces_part-loop-k-2-preserved generics known =
+    let (valid, _, _, _, _, _, _) = known.requires in
     let k = known.loop-k-2.k in
     let k_in = known.loop-k-2-test.is in
     let next_k = count_up k generics.W (address_space known.target) k_in known.ranges.generics-W in
@@ -99,9 +102,10 @@ fluxes-loop-k-2-preserved generics known =
     let u = known.args.u.now in
     let i = known.first.result + k in
     let lane = generics.V-Lanes.lane in
-    let area = generics.G-Mesh.area_ieee it.mesh in
-    let left = generics.T-Traces.left_ieee it.traces it.mesh u in
-    let right = generics.T-Traces.right_ieee it.traces it.mesh u in
+    let from = known.args.from in
+    let area = λ (i : ℕ). generics.G-Mesh.area_ieee it.mesh (from + i) in
+    let left = λ (i : ℕ). generics.T-Traces.left_ieee it.traces it.mesh u (from + i) in
+    let right = λ (i : ℕ). generics.T-Traces.right_ieee it.traces it.mesh u (from + i) in
     let Here = λ (f : ℕ). Held generics.C (generics.F-Flux.good it.flux) (generics.F-Flux.face_ieee it.flux) (generics.F-Flux.speed_ieee it.flux)
                   (area f) (left f) (right f) in
     let (_, before) = known.loop-k-2.invariant in
@@ -119,15 +123,15 @@ fluxes-loop-k-2-preserved generics known =
                     (sym (get_or-set-ne known.loop-k-2.s i f w.element-y-2.value zero_f (λ e. absurd (omega (e, less)))))
                     (before f less f_in)
               | inl same ↦
-                  let j = fewer i (known.faces-total.result - 1) in
-                  let j_is : j ≡ f = fewer_is i known.faces-total.result w.if-first-total.is ∙ sym same in
+                  let j = fewer i (known.len-total.result - 1) in
+                  let j_is : j ≡ f = fewer_is i known.len-total.result w.if-first-total.is ∙ sym same in
                   let (a_is, l_is, r_is) = known.loop-k.invariant.1 k (omega (k_in, known.loop-k-test.is)) in
                   let a = first_lane lane generics.D known.fetch.result k known.loop-k.a _ (known.fetch.ensures.value k k_in) a_is in
                   let l = first_lane lane generics.C known.fetch-lv.result k known.loop-k.l _ (known.fetch-lv.ensures.value k k_in) l_is in
                   let r = first_lane lane generics.C known.fetch-rv.result k known.loop-k.r _ (known.fetch-rv.ensures.value k k_in) r_is in
                   let l_good = known.tests.ensures.value known.if-not-tests.is k _ k_in l in
                   let r_good = known.tests-else-not-tests.ensures.value known.if-not-tests-else-not-tests.is k _ k_in r in
-                  let (flux, speed_in, speed_is) = known.faces-m.ensures.value k _ _ _ k_in (generics.G-Mesh.area_ok it.mesh j valid) a l_good l r_good r in
+                  let (flux, speed_in, speed_is) = known.faces-m.ensures.value k _ _ _ k_in (generics.G-Mesh.area_ok it.mesh (from + j) valid) a l_good l r_good r in
                   let cell = cell_held (2 ^ 60) lane generics.C known.faces-m.result.flux k known.borrow-put.new _ w.column_of-g.result
                         known.faces-m.range-flux-length (known.put.ensures.value.0 k k_in) flux w.column_of-g.ensures.value in
                   let y_is : lane known.faces-m.result.speed k ≡ w.element-y-2.value =
@@ -142,8 +146,8 @@ fluxes-loop-k-2-preserved generics known =
               ])
         ] )
 
-pub fluxes-loop-b-preserved : fluxes-loop-b-preserved-goal
-fluxes-loop-b-preserved generics known f lt f_in =
+pub faces_part-loop-b-preserved : faces_part-loop-b-preserved-goal
+faces_part-loop-b-preserved generics known f lt f_in =
     let b = known.loop-b.b in
     let next_b = count_up b _ (address_space known.target) known.loop-b-test.is known.ranges-loop-b.b-end in
     known.loop-k-2.invariant.1 f

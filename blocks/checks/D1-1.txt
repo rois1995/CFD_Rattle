@@ -59,13 +59,13 @@ where
     one && two
 }
 
-@@ teams/specs/Lib.antt | PartHolds
+@@ solver/specs/Lib.antt | PartHolds
 abbrev pub PartHolds : (c from n : ℕ) → (good : List Float → Type 0) → (face : (a l r : List Float) → ℕ → Float)
     → (speed : (a l r : List Float) → Float) → (area l r : ℕ → List Float) → (g : List (List Float)) → (s : List Float) → Type 0
 PartHolds c from n good face speed area l r g s =
     FacesHold c n good face speed (λ i. area (from + i)) (λ i. l (from + i)) (λ i. r (from + i)) g s
 
-@@ teams/specs/Lib.antt | Held
+@@ solver/specs/Lib.antt | Held
 abbrev pub Held : (c : ℕ) → (good : List Float → Type 0) → (face : (a l r : List Float) → ℕ → Float) → (speed : (a l r : List Float) → Float)
     → (a l r : List Float) → (g : List Float) → (s : Float) → Type 0
 Held c good face speed a l r g s = good l × good r × EachIs (2 ^ 60) c (face a l r) g × Size (2 ^ 42) s × (s ≡ speed a l r)
@@ -78,14 +78,15 @@ CellHolds c s new u g i x = EachIs (2 ^ 100) c (λ k. new i (at (row u i) k) (le
 abbrev pub CellsHold : (c from n : ℕ) → (s : Shape) → (new : (cell : ℕ) → (u out : Float) → Float) → (u g v : List (List Float)) → Type 0
 CellsHold c from n s new u g v = (i : ℕ) → i <ℕ n → CellHolds c s new u g (from + i) (row v i)
 
-@@ teams/src/lib.rt | pub fn faces_part
+@@ solver/src/lib.rt | pub fn faces_part
 pub fn faces_part<const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V>, G: Mesh<D>, T: Traces<C, D, G>>(
-    it: &Scheme<F, T, G>, u: &[[f64; C]], from: usize, g: &mut [[f64; C]], s: &mut [f64],
+    it: &Scheme<F, T, G>, u: &[[f64; C]], rows: &[[f64; C]], from: usize, g: &mut [[f64; C]], s: &mut [f64],
 ) -> bool
     requires {
         G-Mesh.valid it.now.mesh × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.mesh))
           × (from + length g.old ≤ specs.faces_of (G-Mesh.shape it.now.mesh)) × (from + length g.old ≤ 2 ^ 60) × (length s.old ≡ length g.old)
           × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+          × (0 < length rows.now → T-Traces.ready it.now.traces it.now.mesh u.now rows.now)
     }
     ensures {
         result ≡ true
@@ -106,7 +107,7 @@ pub fn faces_part<const C: usize, const D: usize, const W: usize, V: Wide<W>, F:
         let mut r = [[0.0; W]; C];
         for k in 0..W {
             let f = from + fewer(first + k, total - 1);
-            let p = it.traces.pair(&it.mesh, u, f);
+            let p = trace_at::<C, D, G, T>(&it.traces, &it.mesh, u, rows, f);
             set_column::<D, W>(&mut a, k, &it.mesh.area(f));
             set_column::<C, W>(&mut l, k, &p.left);
             set_column::<C, W>(&mut r, k, &p.right);
@@ -135,6 +136,7 @@ pub fn faces_part<const C: usize, const D: usize, const W: usize, V: Wide<W>, F:
 pub struct Faces<'a, const C: usize, const D: usize, const W: usize, V, F, T, G> {
     pub it: &'a Scheme<F, T, G>,
     pub u: &'a [[f64; C]],
+    pub rows: &'a [[f64; C]],
     pub lanes: PhantomData<V>,
 }
 
@@ -145,6 +147,7 @@ impl<'a, const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode
     ghost valid = {
         λ self. G-Mesh.valid self.it.now.mesh × (length self.u.now ≡ specs.cells_of (G-Mesh.shape self.it.now.mesh))
           × specs.AllGood (length self.u.now) (specs.EachSize 1024 C) self.u.now
+          × (0 < length self.rows.now → T-Traces.ready self.it.now.traces self.it.now.mesh self.u.now self.rows.now)
     };
     ghost count = { λ self. specs.faces_of (G-Mesh.shape self.it.now.mesh) };
     ghost done = {
@@ -155,7 +158,7 @@ impl<'a, const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode
     };
 
     fn part(&self, from: usize, xs: &mut [[f64; C]], ys: &mut [f64]) -> bool {
-        faces_part::<C, D, W, V, F, G, T>(self.it, self.u, from, xs, ys)
+        faces_part::<C, D, W, V, F, G, T>(self.it, self.u, self.rows, from, xs, ys)
     }
 }
 
@@ -182,7 +185,8 @@ pub fn fluxes<const C: usize, const D: usize, const W: usize, V: Wide<W> + Sync,
     if g.len() > 1152921504606846976 {
         return false;
     }
-    split(&Faces::<C, D, W, V, F, T, G> { it, u, lanes: PhantomData }, 0, g, s, depth)
+    let rows = it.traces.prepare(&it.mesh, u);
+    split(&Faces::<C, D, W, V, F, T, G> { it, u, rows: &rows, lanes: PhantomData }, 0, g, s, depth)
 }
 
 @@ teams/src/lib.rt | pub fn cells_part
@@ -575,7 +579,7 @@ fn main() -> u8 {
 
 @@neg crew:blocks_crew.bad_one | crew/bad_one/lib.rt | crew/src/lib.rt | one && two | one | crew/proofs/Lib.antt | split-returns
 @@neg teams:blocks_teams.bad_cell | teams/bad_cell/lib.rt | teams/src/lib.rt | leaves::<C, D, G>(mesh, g, c) | leaves::<C, D, G>(mesh, g, i) | teams/proofs/Cells.antt | cells_part-loop-k-preserved
-@@neg teams:blocks_teams.bad_lane | teams/bad_lane/lib.rt | teams/src/lib.rt | g[first + k] = column_of::<C, W>(&x, k); | g[first + k] = column_of::<C, W>(&x, 0); | teams/proofs/Faces.antt | faces_part-loop-k-2-preserved
+@@neg solver:blocks_solver.bad_group | solver/bad_group/lib.rt | solver/src/lib.rt | g[first + k] = column_of::<C, W>(&x, k); | g[first + k] = column_of::<C, W>(&x, 0); | solver/proofs/Faces.antt | faces_part-loop-k-2-preserved
 @@neg teams:blocks_teams.bad_tests | teams/bad_tests/lib.rt | teams/src/lib.rt | &self.u[from..from + xs.len()] | &self.u[0..xs.len()] | teams/proofs/Works.antt | impl-Work-for-Tests-a-C-D-W-V-F-part-returns
 @@neg teams_same:blocks_teams_same.bad_order | teams_same/bad_order/lib.rt | teams_same/src/lib.rt | if !step_teams:: | if step_teams:: | teams_same/proofs/Lib.antt | step_twice-returns
 @@neg programs/teams_plane:blocks_teams_plane.bad_check | programs/teams_plane/bad_check/main.rt | programs/teams_plane/src/main.rt | if g2.len() != faces { | if g2.len() == faces { | programs/teams_plane/proofs/Lib.antt | ready-returns

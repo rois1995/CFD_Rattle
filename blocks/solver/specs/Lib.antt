@@ -1,5 +1,5 @@
 pub mod Lemmas
-from Prim.Native.Nat use suc, zero, ◌<◌ as ◌<ℕ◌, ◌^◌
+from Prim.Native.Nat use suc, zero, ◌+◌, ◌<◌ as ◌<ℕ◌, ◌^◌
 use native.Nat as Nat
 pub from std.Bool use true
 pub from std.Path use ◌≡◌
@@ -26,6 +26,17 @@ FaceHolds c good face speed area l r g s f =
 abbrev pub FacesHold : (c faces : ℕ) → (good : List Float → Type 0) → (face : (a l r : List Float) → ℕ → Float)
     → (speed : (a l r : List Float) → Float) → (area l r : ℕ → List Float) → (g : List (List Float)) → (s : List Float) → Type 0
 FacesHold c faces good face speed area l r g s = (f : ℕ) → f <ℕ faces → FaceHolds c good face speed area l r g s f
+
+-- Entry i of g and s is face from + i, for the n faces of a part
+abbrev pub PartHolds : (c from n : ℕ) → (good : List Float → Type 0) → (face : (a l r : List Float) → ℕ → Float)
+    → (speed : (a l r : List Float) → Float) → (area l r : ℕ → List Float) → (g : List (List Float)) → (s : List Float) → Type 0
+PartHolds c from n good face speed area l r g s =
+    FacesHold c n good face speed (λ i. area (from + i)) (λ i. l (from + i)) (λ i. r (from + i)) g s
+
+-- What the flux g and the speed s of a face must be, for its area a and its states l and r
+abbrev pub Held : (c : ℕ) → (good : List Float → Type 0) → (face : (a l r : List Float) → ℕ → Float) → (speed : (a l r : List Float) → Float)
+    → (a l r : List Float) → (g : List Float) → (s : Float) → Type 0
+Held c good face speed a l r g s = good l × good r × EachIs (2 ^ 60) c (face a l r) g × Size (2 ^ 42) s × (s ≡ speed a l r)
 
 -- What leaves cell c, component k
 abbrev pub leaves_of : (s : Shape) → (g : List (List Float)) → (c k : ℕ) → Float

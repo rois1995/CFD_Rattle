@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # Phase 1S: checks one milestone of blocks1d/ (or of blocks/, see scripts/blocks_check.sh).
-#   s1_check.sh ID [--warm]
+#   s1_check.sh ID [--warm] [--contracts-and-negatives]
 # blocks1d/checks/ID.txt holds the exact texts that must be in the sources, the programs to build, the
 # negative tests, the machine-code checks and the time limits. See the parser below for the format.
 set -euo pipefail
 
 ID="${1:-}"; shift || true
 WARM=0
+PARTIAL=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --warm) WARM=1; shift ;;
-    *) echo "Usage: $0 ID [--warm]" >&2; exit 2 ;;
+    --contracts-and-negatives) PARTIAL=1; shift ;;
+    *) echo "Usage: $0 ID [--warm] [--contracts-and-negatives]" >&2; exit 2 ;;
   esac
 done
 
@@ -161,6 +163,7 @@ path_of() { local l; l="$(label_of "$1")"; l="${l#//}"; echo "${l/://}"; }
 # The full guard also looks at every file of the Bazel cache (about 40 s), so it runs at the start and at the end.
 phase0a_guard "${GUARD_DIRS[@]}"
 
+if [ "$PARTIAL" -eq 0 ]; then
 # 1. Verified build and run of each program, with an RSS sample every 10 s. Only the first one is cold.
 echo 0 > "$WORK/rss"
 (
@@ -184,6 +187,8 @@ done < "$WORK/bin"
 T1="$(date +%s)"
 stop_sampler
 echo "METRIC[${PKG}_build]: elapsed=$((T1 - T0))s peak_combined_rss_kb=$(cat "$WORK/rss")"
+
+fi
 
 # 2. Each negative source must fail in the proving steps, inside the named proof and nowhere else
 while read -r target first last proofs proof; do
@@ -211,6 +216,12 @@ PY
   echo "NEGATIVE_TEST[$target]=PASS (rc=$rc, proof $proof, $proofs:$first-$last)"
   grep -E '^error|^\s*-->|^found' "$WORK/log" | cut -c1-300
 done < "$WORK/neg"
+
+if [ "$PARTIAL" -eq 1 ]; then
+  phase0a_guard "${GUARD_DIRS[@]}"
+  echo "CONTRACTS_AND_NEGATIVES[$ID]=PASS (partial, no program runs, machine-code checks or timings)"
+  exit 0
+fi
 
 # 3. Machine code: the named function holds a multiplication, and calls nothing but the allowed function
 while IFS= read -r line; do

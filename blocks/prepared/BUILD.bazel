@@ -1,0 +1,37 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_prepared",
+    deps = [
+        "//blocks/boundaries:blocks_boundaries",
+        "//blocks/guard:blocks_guard",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/reconstructions:blocks_reconstructions",
+        "//blocks/tilts:blocks_tilts",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_prepared.bad_side",
+    proofs = ["proofs/Invariants.antt", "proofs/Lib.antt", "proofs/Numbers.antt"],
+    root = "bad_side/lib.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_side/lib.rt"],
+    deps = [
+        "//blocks/boundaries:blocks_boundaries",
+        "//blocks/guard:blocks_guard",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/reconstructions:blocks_reconstructions",
+        "//blocks/tilts:blocks_tilts",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)

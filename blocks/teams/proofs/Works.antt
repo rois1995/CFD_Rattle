@@ -4,10 +4,12 @@ mod Works {𝓁} ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ◌+◌, ◌<◌ as ◌<ℕ◌
 from native.List use drop, get_or-drop, get_or-take, length, length-drop, length-take_of_le, take
 from std.List use []
+from std.Logic use inl, inr
 from std.Path use ap, subst, subst₂, sym, ◌∙◌, ◌≡◌
 from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use at_seen, row_seen
 from Rattle.blocks_solver.specs.Lemmas use inside_of
 from Rattle.blocks_teams.crate.needs {𝓁} use
+    fluxes-prepare-rows-ends-goal, fluxes-prepare-rows-allowed-goal,
     advance-returns-goal, fluxes-returns-goal, impl-Work-f64-C-f64-for-Faces-a-C-D-W-V-F-T-G-part-returns-goal,
     impl-Work-f64-C-for-Cells-a-C-D-G-part-returns-goal, impl-Work-for-Tests-a-C-D-W-V-F-part-returns-goal,
     tests-returns-goal
@@ -26,6 +28,12 @@ impl-Work-f64-C-f64-for-Faces-a-C-D-W-V-F-T-G-part-returns generics known good i
           (generics.G-Mesh.area_ieee it.mesh f) (generics.T-Traces.left_ieee it.traces it.mesh u f) (generics.T-Traces.right_ieee it.traces it.mesh u f))
       (ap (λ z. row z i) (sym known.end-xs) ∙ row_seen _ i x_is) (ap (λ z. at z i) (sym known.end-ys) ∙ at_seen _ i y_is)
       (known.faces_part.ensures.value good i (omega (i_in, long)))
+
+pub fluxes-prepare-rows-ends : fluxes-prepare-rows-ends-goal
+fluxes-prepare-rows-ends generics known h = (h.1 known.this-call).1.1.1.1.1.1.1.1.1.1.1.1.0.1.0 _ _ _
+
+pub fluxes-prepare-rows-allowed : fluxes-prepare-rows-allowed-goal
+fluxes-prepare-rows-allowed generics known h = (known.this-call, inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl (inr (inl (_, (_, (_, h))))))))))))))))))
 
 pub fluxes-returns : fluxes-returns-goal
 fluxes-returns generics known good f f_in =

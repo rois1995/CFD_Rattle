@@ -1,0 +1,193 @@
+-- The states at the sides and at the faces.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleLanguage.Target use address_space
+from native.Bool use ltb, ltb-eq-true_iff, ltb-eq-false_iff
+from native.List use get_elem?, length, set, length-set
+from std.Bool use Bool, cond
+from std.List use List
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, write, write_row
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use at_seen, row_seen
+from Rattle.blocks1d_scheme.specs.Lemmas.Lists use tab_ext
+from Rattle.blocks_reconstructions.specs.Lemmas.Next use inside_seen
+from Rattle.blocks_tilts.specs use EachSize, Float, Size, Two, arms, at, behind_of, entry, lean_ieee, one_side, reaches, row, tilt_ieee
+from Rattle.blocks_tilts.specs.Places use got
+from Rattle.blocks_guard.specs use choose, side
+from Rattle.blocks_triangles.types use Triangles
+from Rattle.blocks_prepared.crate.needs {𝓁} use
+    cell-triple-t-requires-goal, cell-loop-k-preserved-goal, cell-returns-goal,
+    fill-loop-i-preserved-goal, fill-returns-goal,
+    impl-Traces-4-2-Triangles-a-for-Staged-prepared-in_bounds-rows-goal,
+    impl-Traces-4-2-Triangles-a-for-Staged-prepared-in_bounds-u-goal,
+    impl-Traces-4-2-Triangles-a-for-Staged-prepared-returns-goal
+pub mod Numbers
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+got_size : (n c k : ℕ) (xs ys : List Float) {x : Float} → xs ≡ ys → get_elem? xs k ≡ some x → k < c → EachSize n c ys → Size n x
+got_size n c k xs ys same is k_in all = subst (Size n) (sym (ap (λ z. at z k) same) ∙ at_seen xs k is) (all k k_in)
+
+pub cell-triple-t-requires : cell-triple-t-requires-goal
+cell-triple-t-requires known =
+    let (_, _, _, all) = known.requires in
+    let u = known.args.u.now in
+    let k_in = known.loop-k-test.is in
+    let r0 = known.reach.ensures.value in
+    let r1 = known.reach-2.ensures.value in
+    let r2 = known.reach-3.ensures.value in
+    let e0 = known.arm.ensures.value in
+    let e1 = known.arm-2.ensures.value in
+    let e2 = known.arm-3.ensures.value in
+    ( ((r0.0, r0.1), (r1.0, r1.1), (r2.0, r2.1)), ((e0.0, e0.1), (e1.0, e1.1), (e2.0, e2.1)),
+      got_size 1024 4 _ _ _ (sym (row_seen u _ known.element-u.is)) known.element-v.is k_in (all _ (inside_seen u _ known.element-u.is)),
+      got_size 1024 4 _ _ _ refl known.element-v0.is k_in known.behind-v0.ensures.value.0,
+      got_size 1024 4 _ _ _ refl known.element-v1.is k_in known.behind-v1.ensures.value.0,
+      got_size 1024 4 _ _ _ refl known.element-v2.is k_in known.behind-v2.ensures.value.0 )
+
+pair_is : (x : Two) {a b : Float} → x.0 ≡ a → x.1 ≡ b → x ≡ (a, b)
+pair_is x p q = ap₂ (λ a b. (a, b)) p q
+
+same_lean : (j j' : ℕ) {r0 r1 r2 e0 e1 e2 r0' r1' r2' e0' e1' e2' : Two} {v v0 v1 v2 v' v0' v1' v2' : Float}
+    → j ≡ j' → r0 ≡ r0' → r1 ≡ r1' → r2 ≡ r2' → e0 ≡ e0' → e1 ≡ e1' → e2 ≡ e2' → v ≡ v' → v0 ≡ v0' → v1 ≡ v1' → v2 ≡ v2'
+    → lean_ieee (r0, r1, r2) (e0, e1, e2) v v0 v1 v2 j ≡ lean_ieee (r0', r1', r2') (e0', e1', e2') v' v0' v1' v2' j'
+same_lean j j' indices p0 p1 p2 q0 q1 q2 a b c d = cc (indices, p0, p1, p2, q0, q1, q2, a, b, c, d)
+
+pub cell-loop-k-preserved : cell-loop-k-preserved-goal
+cell-loop-k-preserved known =
+    let k = known.loop-k.k in
+    let k_in = known.loop-k-test.is in
+    let next_k = count_up k 4 (address_space known.target) k_in (omega known.wide_words.address_space) in
+    let mesh = known.args.mesh.now in
+    let u = known.args.u.now in
+    let i = known.args.i in
+    let out = λ (_ v : List Float). v in
+    let r = known.reach.ensures.value in
+    let r' = known.reach-2.ensures.value in
+    let r'' = known.reach-3.ensures.value in
+    let e = known.arm.ensures.value in
+    let e' = known.arm-2.ensures.value in
+    let e'' = known.arm-3.ensures.value in
+    let t = known.triple-t.ensures.value in
+    let at_side = λ (j s : ℕ) (belongs : i ≡ s / 3) (index : j ≡ s % 3).
+          let a_is : known.a.result ≡ 3 * (s / 3) = omega (known.a.is, belongs) in
+          let b_is : known.a.result + 1 ≡ 3 * (s / 3) + 1 = omega a_is in
+          let c_is : known.a.result + 2 ≡ 3 * (s / 3) + 2 = omega a_is in
+          same_lean j (s % 3) index (pair_is known.reach.result r.2 r.3 ∙ ap (reaches mesh) a_is) (pair_is known.reach-2.result r'.2 r'.3 ∙ ap (reaches mesh) b_is)
+              (pair_is known.reach-3.result r''.2 r''.3 ∙ ap (reaches mesh) c_is) (pair_is known.arm.result e.2 e.3 ∙ ap (arms mesh) a_is)
+              (pair_is known.arm-2.result e'.2 e'.3 ∙ ap (arms mesh) b_is) (pair_is known.arm-3.result e''.2 e''.3 ∙ ap (arms mesh) c_is)
+              (sym (at_seen _ k known.element-v.is) ∙ ap (λ z. at z k) (sym (row_seen u _ known.element-u.is) ∙ ap (row u) belongs))
+              (sym (at_seen _ k known.element-v0.is) ∙ ap (λ z. at z k) (known.behind-v0.ensures.value.1 ∙ ap (behind_of out mesh u) a_is))
+              (sym (at_seen _ k known.element-v1.is) ∙ ap (λ z. at z k) (known.behind-v1.ensures.value.1 ∙ ap (behind_of out mesh u) b_is))
+              (sym (at_seen _ k known.element-v2.is) ∙ ap (λ z. at z k) (known.behind-v2.ensures.value.1 ∙ ap (behind_of out mesh u) c_is)) in
+    let (_, x, y, z) = known.loop-k.invariant in
+    let a : known.triple-t.result.0 ≡ one_side out mesh u (3 * i) k =
+          t.0 ∙ at_side 0 (3 * i) (omega tt) (omega tt) in
+    let b : known.triple-t.result.1 ≡ one_side out mesh u (3 * i + 1) k =
+          t.1 ∙ at_side 1 (3 * i + 1) (omega tt) (omega tt) in
+    let c : known.triple-t.result.2 ≡ one_side out mesh u (3 * i + 2) k =
+          t.2 ∙ at_side 2 (3 * i + 2) (omega tt) (omega tt) in
+    ( omega (next_k, k_in),
+      λ m lt. write (λ m y. y ≡ one_side out mesh u (3 * i) m) known.loop-k.x k _
+        (inside_seen _ k known.element-x.is) a x m (omega (lt, next_k)),
+      λ m lt. write (λ m y. y ≡ one_side out mesh u (3 * i + 1) m) known.loop-k.y k _
+        (inside_seen _ k known.element-y.is) b y m (omega (lt, next_k)),
+      λ m lt. write (λ m y. y ≡ one_side out mesh u (3 * i + 2) m) known.loop-k.z k _
+        (inside_seen _ k known.element-z.is) c z m (omega (lt, next_k)) )
+
+-- Each candidate is exactly the component table in C2-2.
+chosen : (g : Float) (mesh : Triangles) (u : List (List Float)) (i : ℕ) (v a b c : List Float)
+    → v ≡ row u i
+    → a ≡ tilt_ieee 4 (λ _ v. v) mesh u (3 * i)
+    → b ≡ tilt_ieee 4 (λ _ v. v) mesh u (3 * i + 1)
+    → c ≡ tilt_ieee 4 (λ _ v. v) mesh u (3 * i + 2)
+    → (j s : ℕ) → i ≡ s / 3 → j ≡ s % 3 → choose g v a b c j ≡ side g mesh u s
+chosen g mesh u i v a b c p q r t j s cell_is index_is = cc (p, q, r, t, cell_is, index_is)
+
+pub cell-returns : cell-returns-goal
+cell-returns known =
+    let (top, x, y, z) = known.loop-k.invariant in
+    let i = known.args.i in
+    let (a, b, c) = known.select.ensures.value in
+    let agree = chosen known.args.g known.args.mesh.now known.args.u.now i _ _ _ _
+          (sym (row_seen known.args.u.now i known.element-u.is))
+          (tab_ext 4 _ _ known.ranges-loop-k.x-length (λ k lt. x k (omega (lt, top, known.loop-k-test.is))))
+          (tab_ext 4 _ _ known.ranges-loop-k.y-length (λ k lt. y k (omega (lt, top, known.loop-k-test.is))))
+          (tab_ext 4 _ _ known.ranges-loop-k.z-length (λ k lt. z k (omega (lt, top, known.loop-k-test.is)))) in
+    ( a ∙ agree 0 (3 * i) (omega tt) (omega tt),
+      b ∙ agree 1 (3 * i + 1) (omega tt) (omega tt),
+      c ∙ agree 2 (3 * i + 2) (omega tt) (omega tt) )
+
+-- Extend the verified prefix by the three consecutive rows for one cell.
+pub fill-loop-i-preserved : fill-loop-i-preserved-goal
+fill-loop-i-preserved known =
+    let (ok, u_len, _, _) = known.requires in
+    let (_, long, made) = known.loop-i.invariant in
+    let i = known.loop-i.i in
+    let next_i = count_up i _ (address_space known.target) known.loop-i-test.is known.len.range in
+    let inside = known.loop-i-test.is in
+    let u_is = known.len.ensures.value in
+    let s = known.s.result in
+    let xs = known.loop-i.rows in
+    let v = known.cell-states.result in
+    let ys = set xs s v.0 in
+    let zs = set ys (s + 1) v.1 in
+    let first = length-set xs s v.0 ∙ long in
+    let second = length-set ys (s + 1) v.1 ∙ first in
+    let value = side known.args.g known.args.mesh.now known.args.u.now in
+    let P = λ (k : ℕ) (r : List Float). r ≡ value k in
+    let (a, b, c) = known.cell-states.ensures.value in
+    let one = write_row P xs s v.0 (omega (long, inside, u_is, u_len, ok.sizes.threes, known.s.is))
+          (a ∙ ap value (sym known.s.is)) (λ k lt. made k (omega (lt, known.s.is))) in
+    let two = write_row P ys (s + 1) v.1 (omega (first, inside, u_is, u_len, ok.sizes.threes, known.s.is))
+          (b ∙ ap (λ z. value (z + 1)) (sym known.s.is)) (λ k lt. one k (omega lt)) in
+    let three = write_row P zs (s + 2) v.2 (omega (second, inside, u_is, u_len, ok.sizes.threes, known.s.is))
+          (c ∙ ap (λ z. value (z + 2)) (sym known.s.is)) (λ k lt. two k (omega lt)) in
+    ( omega (next_i, inside, u_is), length-set zs (s + 2) v.2 ∙ second,
+      λ k lt. three k (omega (lt, next_i, known.s.is)) )
+
+pub fill-returns : fill-returns-goal
+fill-returns known =
+    let (ok, u_len, _, _) = known.requires in
+    let (top, long, made) = known.loop-i.invariant in
+    ( ap length known.end-rows ∙ long,
+      λ s lt. ap (λ z. row z s) known.end-rows
+        ∙ made s (omega (lt, u_len, ok.sizes.threes, top, known.len.ensures.value, known.loop-i-test.is)) )
+
+pub impl-Traces-4-2-Triangles-a-for-Staged-prepared-in_bounds-rows : impl-Traces-4-2-Triangles-a-for-Staged-prepared-in_bounds-rows-goal
+impl-Traces-4-2-Triangles-a-for-Staged-prepared-in_bounds-rows known =
+    let (ok, _, f_in, _, (long, _)) = known.requires in
+    let mesh = known.args.mesh.now in
+    let s_is = got mesh.owner.now _ known.element-mesh-owner.is f_in in
+    omega (long, s_is, (ok.joined _ f_in).owner_in)
+
+pub impl-Traces-4-2-Triangles-a-for-Staged-prepared-in_bounds-u : impl-Traces-4-2-Triangles-a-for-Staged-prepared-in_bounds-u-goal
+impl-Traces-4-2-Triangles-a-for-Staged-prepared-in_bounds-u known =
+    let (ok, long, f_in, _, _) = known.requires in
+    let mesh = known.args.mesh.now in
+    let s_is = got mesh.owner.now _ known.element-mesh-owner.is f_in in
+    omega (subst (λ z. z < length mesh.corner.now) s_is (ok.joined _ f_in).owner_in, long, ok.sizes.threes)
+
+pub impl-Traces-4-2-Triangles-a-for-Staged-prepared-returns : impl-Traces-4-2-Triangles-a-for-Staged-prepared-returns-goal
+impl-Traces-4-2-Triangles-a-for-Staged-prepared-returns known =
+    let (ok, _, f_in, _, (_, ready)) = known.requires in
+    let mesh = known.args.mesh.now in
+    let u = known.args.u.now in
+    let f = known.args.f in
+    let s = entry mesh.owner.now f in
+    let t = entry mesh.other.now f in
+    let m = length mesh.corner.now in
+    let state = side known.args.self.now.gamma mesh u in
+    let s_is = got mesh.owner.now f known.element-mesh-owner.is f_in in
+    let t_is = got mesh.other.now f known.element-mesh-other.is (omega (f_in, ok.sizes.same_faces)) in
+    let m_is = known.len.ensures.value in
+    let branch = λ (b : Bool). cond b (state t) (row u (s / 3)) in
+    ( sym (row_seen known.args.rows.now _ known.element-rows.is) ∙ ready _ (omega (s_is, (ok.joined _ f_in).owner_in)) ∙ ap state (sym s_is),
+      elim known.if-t-len.branch [
+      | inl w ↦ w.right-is ∙ sym (row_seen known.args.rows.now _ w.element-rows-2.is) ∙ ready _ (omega (w.if-t-len.is, m_is)) ∙ ap state (sym t_is)
+          ∙ sym (ap branch ((ltb-eq-true_iff t m).1 (omega (w.if-t-len.is, t_is, m_is))))
+      | inr w ↦ w.right-is ∙ sym (row_seen u _ w.element-u.is) ∙ ap (λ z. row u (z / 3)) (sym s_is)
+          ∙ sym (ap branch ((ltb-eq-false_iff t m).1 (omega (w.if-t-len.is, t_is, m_is))))
+      ] )

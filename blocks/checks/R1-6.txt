@@ -184,5 +184,5 @@ fn main() -> u8 {
 @@bin programs/lanes_run:blocks_lanes_run
 
 @@neg fluxes/rusanov:blocks_rusanov.bad_lanes | fluxes/rusanov/bad_lanes/lib.rt | fluxes/rusanov/src/lib.rt | Moved { flux, speed } | Moved { flux: if W == 1 { flux } else { p.flux }, speed } | fluxes/rusanov/proofs/Lib.antt | impl-FluxCode-C-D-W-V-for-Rusanov-M-faces-returns
-@@neg solver:blocks_solver.bad_group | solver/bad_group/lib.rt | solver/src/lib.rt | g[first + k] = column_of::<C, W>(&x, k); | g[first + k] = column_of::<C, W>(&x, 0); | solver/proofs/Faces.antt | fluxes-loop-k-2-preserved
+@@neg solver:blocks_solver.bad_group | solver/bad_group/lib.rt | solver/src/lib.rt | g[first + k] = column_of::<C, W>(&x, k); | g[first + k] = column_of::<C, W>(&x, 0); | solver/proofs/Faces.antt | faces_part-loop-k-2-preserved
 @@neg lanes:blocks_lanes.bad_order | lanes/bad_order/lib.rt | lanes/src/lib.rt | if !step::<C, D, X, Z, F, G, T>(it, dt, u, g2, s2, out2) { | if step::<C, D, X, Z, F, G, T>(it, dt, u, g2, s2, out2) { | lanes/proofs/Lib.antt | step_twice-returns

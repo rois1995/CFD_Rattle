@@ -31,29 +31,29 @@ all_ok generics = record {
           → ColumnIs generics.C now.xs m (at (row now.u.now (fewer (now.b * generics.W + m) (length now.u.now - 1)))));
 }
 
-abbrev pub fluxes : (generics : _) → given.fluxes-given generics
-fluxes generics = record {
+abbrev pub faces_part : (generics : _) → given.faces_part-given generics
+faces_part generics = record {
   loop-b = λ now.
       let mesh = now.it.now.mesh in
       (f : ℕ) → f < now.b * generics.W → f < now.total
         → FaceHolds generics.C (generics.F-Flux.good now.it.now.flux) (generics.F-Flux.face_ieee now.it.now.flux)
-            (generics.F-Flux.speed_ieee now.it.now.flux) (generics.G-Mesh.area_ieee mesh)
-            (generics.T-Traces.left_ieee now.it.now.traces mesh now.u.now) (generics.T-Traces.right_ieee now.it.now.traces mesh now.u.now)
+            (generics.F-Flux.speed_ieee now.it.now.flux) (λ i. generics.G-Mesh.area_ieee mesh (now.from + i))
+            (λ i. generics.T-Traces.left_ieee now.it.now.traces mesh now.u.now (now.from + i)) (λ i. generics.T-Traces.right_ieee now.it.now.traces mesh now.u.now (now.from + i))
             now.g.old now.s.old f;
   loop-k = λ now.
       let mesh = now.it.now.mesh in
       (now.k ≤ generics.W)
         × ((m : ℕ) → m < now.k
-          → ColumnIs generics.D now.a m (at (generics.G-Mesh.area_ieee mesh (fewer (now.first + m) (now.total - 1))))
-            × ColumnIs generics.C now.l m (at (generics.T-Traces.left_ieee now.it.now.traces mesh now.u.now (fewer (now.first + m) (now.total - 1))))
-            × ColumnIs generics.C now.r m (at (generics.T-Traces.right_ieee now.it.now.traces mesh now.u.now (fewer (now.first + m) (now.total - 1)))));
+          → ColumnIs generics.D now.a m (at (generics.G-Mesh.area_ieee mesh (now.from + fewer (now.first + m) (now.total - 1))))
+            × ColumnIs generics.C now.l m (at (generics.T-Traces.left_ieee now.it.now.traces mesh now.u.now (now.from + fewer (now.first + m) (now.total - 1))))
+            × ColumnIs generics.C now.r m (at (generics.T-Traces.right_ieee now.it.now.traces mesh now.u.now (now.from + fewer (now.first + m) (now.total - 1)))));
   loop-k-2 = λ now.
       let mesh = now.it.now.mesh in
       (now.k ≤ generics.W)
         × ((f : ℕ) → f < now.first + now.k → f < now.total
           → FaceHolds generics.C (generics.F-Flux.good now.it.now.flux) (generics.F-Flux.face_ieee now.it.now.flux)
-              (generics.F-Flux.speed_ieee now.it.now.flux) (generics.G-Mesh.area_ieee mesh)
-              (generics.T-Traces.left_ieee now.it.now.traces mesh now.u.now) (generics.T-Traces.right_ieee now.it.now.traces mesh now.u.now)
+              (generics.F-Flux.speed_ieee now.it.now.flux) (λ i. generics.G-Mesh.area_ieee mesh (now.from + i))
+              (λ i. generics.T-Traces.left_ieee now.it.now.traces mesh now.u.now (now.from + i)) (λ i. generics.T-Traces.right_ieee now.it.now.traces mesh now.u.now (now.from + i))
               now.g.old now.s.old f);
 }
 

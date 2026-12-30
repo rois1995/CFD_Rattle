@@ -1,0 +1,523 @@
+# F2-1. Compare the shared loop, the preparation proof and all run paths with their reviewed text.
+
+@@ interfaces/src/lib.rt | pub trait Traces<
+pub trait Traces<const C: usize, const D: usize, G: Mesh<D>> {
+    ghost left_ieee: { Self → G → specs.List (specs.List specs.Float) → specs.ℕ → specs.List specs.Float };
+    ghost right_ieee: { Self → G → specs.List (specs.List specs.Float) → specs.ℕ → specs.List specs.Float };
+
+    fn pair(&self, mesh: &G, u: &[[f64; C]], f: usize) -> Pair<C>
+        requires {
+            G-Mesh.valid mesh.now × (length u.now ≡ specs.cells_of (G-Mesh.shape mesh.now))
+              × (f < specs.faces_of (G-Mesh.shape mesh.now))
+              × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+        }
+        ensures {
+            (result.left ≡ left_ieee self.now mesh.now u.now f) × (result.right ≡ right_ieee self.now mesh.now u.now f)
+        };
+
+    ghost ready: { Self → G → specs.List (specs.List specs.Float) → specs.List (specs.List specs.Float) → Type 0 }
+        = { λ _ _ _ _. ⊤ };
+
+    fn prepare(&self, mesh: &G, u: &[[f64; C]]) -> Vec<[f64; C]>
+        requires {
+            G-Mesh.valid mesh.now × (length u.now ≡ specs.cells_of (G-Mesh.shape mesh.now))
+              × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+        }
+        ensures { 0 < length result → ready self.now mesh.now u.now result }
+    {
+        Vec::new()
+    }
+
+    fn prepared(&self, mesh: &G, u: &[[f64; C]], rows: &[[f64; C]], f: usize) -> Pair<C>
+        requires {
+            G-Mesh.valid mesh.now × (length u.now ≡ specs.cells_of (G-Mesh.shape mesh.now))
+              × (f < specs.faces_of (G-Mesh.shape mesh.now))
+              × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+              × ready self.now mesh.now u.now rows.now
+        }
+        ensures {
+            (result.left ≡ left_ieee self.now mesh.now u.now f) × (result.right ≡ right_ieee self.now mesh.now u.now f)
+        }
+    {
+        self.pair(mesh, u, f)
+    }
+}
+
+@@ solver/src/lib.rt | fn trace_at
+fn trace_at<const C: usize, const D: usize, G: Mesh<D>, T: Traces<C, D, G>>(
+    traces: &T, mesh: &G, u: &[[f64; C]], rows: &[[f64; C]], f: usize,
+) -> Pair<C>
+    requires {
+        G-Mesh.valid mesh.now × (length u.now ≡ specs.cells_of (G-Mesh.shape mesh.now))
+          × (f < specs.faces_of (G-Mesh.shape mesh.now))
+          × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+          × (0 < length rows.now → T-Traces.ready traces.now mesh.now u.now rows.now)
+    }
+    ensures {
+        (result.left ≡ T-Traces.left_ieee traces.now mesh.now u.now f)
+          × (result.right ≡ T-Traces.right_ieee traces.now mesh.now u.now f)
+    }
+{
+    if rows.len() == 0 { traces.pair(mesh, u, f) } else { traces.prepared(mesh, u, rows, f) }
+}
+
+@@ solver/src/lib.rt | pub fn faces_part
+pub fn faces_part<const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V>, G: Mesh<D>, T: Traces<C, D, G>>(
+    it: &Scheme<F, T, G>, u: &[[f64; C]], rows: &[[f64; C]], from: usize, g: &mut [[f64; C]], s: &mut [f64],
+) -> bool
+    requires {
+        G-Mesh.valid it.now.mesh × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.mesh))
+          × (from + length g.old ≤ specs.faces_of (G-Mesh.shape it.now.mesh)) × (from + length g.old ≤ 2 ^ 60) × (length s.old ≡ length g.old)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+          × (0 < length rows.now → T-Traces.ready it.now.traces it.now.mesh u.now rows.now)
+    }
+    ensures {
+        result ≡ true
+          → specs.PartHolds C from (length g.old) (F-Flux.good it.now.flux)
+              (F-Flux.face_ieee it.now.flux) (F-Flux.speed_ieee it.now.flux) (G-Mesh.area_ieee it.now.mesh)
+              (T-Traces.left_ieee it.now.traces it.now.mesh u.now) (T-Traces.right_ieee it.now.traces it.now.mesh u.now)
+              g.new s.new
+    }
+{
+    let total = g.len();
+    if !divides(W) {
+        return false;
+    }
+    for b in 0..(total + W - 1) / W {
+        let first = b * W;
+        let mut a = [[0.0; W]; D];
+        let mut l = [[0.0; W]; C];
+        let mut r = [[0.0; W]; C];
+        for k in 0..W {
+            let f = from + fewer(first + k, total - 1);
+            let p = trace_at::<C, D, G, T>(&it.traces, &it.mesh, u, rows, f);
+            set_column::<D, W>(&mut a, k, &it.mesh.area(f));
+            set_column::<C, W>(&mut l, k, &p.left);
+            set_column::<C, W>(&mut r, k, &p.right);
+        }
+        let lv = fetch::<C, W, W, V>(&l, 0);
+        let rv = fetch::<C, W, W, V>(&r, 0);
+        if !it.flux.tests(&lv) || !it.flux.tests(&rv) {
+            return false;
+        }
+        let m = it.flux.faces(&fetch::<D, W, W, V>(&a, 0), &lv, &rv);
+        let mut x = [[0.0; W]; C];
+        let mut y = [[0.0; W]; 1];
+        put::<C, W, W, V>(&m.flux, &mut x, 0);
+        put::<1, W, W, V>(&[m.speed], &mut y, 0);
+        for k in 0..W {
+            if first + k < total {
+                g[first + k] = column_of::<C, W>(&x, k);
+                s[first + k] = y[0][k];
+            }
+        }
+    }
+    true
+}
+
+@@ solver/src/lib.rt | pub fn fluxes
+pub fn fluxes<const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V>, G: Mesh<D>, T: Traces<C, D, G>>(
+    it: &Scheme<F, T, G>, u: &[[f64; C]], g: &mut [[f64; C]], s: &mut [f64],
+) -> bool
+    requires {
+        G-Mesh.valid it.now.mesh × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.mesh))
+          × (length g.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh)) × (length s.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh))
+          × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures {
+        result ≡ true
+          → specs.FacesHold C (specs.faces_of (G-Mesh.shape it.now.mesh)) (F-Flux.good it.now.flux)
+              (F-Flux.face_ieee it.now.flux) (F-Flux.speed_ieee it.now.flux) (G-Mesh.area_ieee it.now.mesh)
+              (T-Traces.left_ieee it.now.traces it.now.mesh u.now) (T-Traces.right_ieee it.now.traces it.now.mesh u.now)
+              g.new s.new
+    }
+{
+    if g.len() > 1152921504606846976 {
+        return false;
+    }
+    let rows = it.traces.prepare(&it.mesh, u);
+    faces_part::<C, D, W, V, F, G, T>(it, u, &rows, 0, g, s)
+}
+
+@@ teams/src/lib.rt | pub fn fluxes
+pub fn fluxes<const C: usize, const D: usize, const W: usize, V: Wide<W> + Sync, F: FluxCode<C, D, W, V> + Sync, G: Mesh<D> + Sync, T: Traces<C, D, G> + Sync>(
+    it: &Scheme<F, T, G>, u: &[[f64; C]], g: &mut [[f64; C]], s: &mut [f64], depth: u32,
+) -> bool
+    requires {
+        G-Mesh.valid it.now.mesh × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.mesh))
+          × (length g.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh)) × (length s.old ≡ specs.faces_of (G-Mesh.shape it.now.mesh))
+          × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
+    }
+    ensures {
+        result ≡ true
+          → specs.FacesHold C (specs.faces_of (G-Mesh.shape it.now.mesh)) (F-Flux.good it.now.flux) (F-Flux.face_ieee it.now.flux) (F-Flux.speed_ieee it.now.flux) (G-Mesh.area_ieee it.now.mesh)
+              (T-Traces.left_ieee it.now.traces it.now.mesh u.now) (T-Traces.right_ieee it.now.traces it.now.mesh u.now)
+              g.new s.new
+    }
+    spec {
+        λ run. total_if (λ call _ _ _ _ depth. (2 + depth < call.lock_limit) × ((c : _) → bounds-end c)) (λ call _ _ _ _ _. panics_only_if ((c : _) × bounds-panic c))
+            requires run ensures
+    }
+{
+    if g.len() > 1152921504606846976 {
+        return false;
+    }
+    let rows = it.traces.prepare(&it.mesh, u);
+    split(&Faces::<C, D, W, V, F, T, G> { it, u, rows: &rows, lanes: PhantomData }, 0, g, s, depth)
+}
+
+@@ guard/src/lib.rt | pub fn keep
+pub fn keep(g: f64, a: &[f64; 4], b: &[f64; 4], c: &[f64; 4]) -> bool
+    ensures { result ≡ specs.keep g a.now b.now c.now }
+{
+    passes(g, a) & passes(g, b) & passes(g, c)
+}
+
+@@ prepared/specs/Lib.antt | current stage
+abbrev pub Ready : Float → Triangles → List (List Float) → List (List Float) → Type 0
+Ready g mesh u rows =
+    (length rows ≡ length mesh.corner.now)
+      × ((s : ℕ) → s < length mesh.corner.now → row rows s ≡ side g mesh u s)
+
+@@ prepared/src/lib.rt | one gradient per component, three states per cell and lookup
+fn triple(
+    r: ((f64, f64), (f64, f64), (f64, f64)), e: ((f64, f64), (f64, f64), (f64, f64)), v: f64, v0: f64, v1: f64, v2: f64,
+) -> (f64, f64, f64)
+    requires { specs.Far r × specs.Far e × specs.Size 1024 v × specs.Size 1024 v0 × specs.Size 1024 v1 × specs.Size 1024 v2 }
+    ensures {
+        (result.0 ≡ specs.lean_ieee r e v v0 v1 v2 0)
+          × (result.1 ≡ specs.lean_ieee r e v v0 v1 v2 1)
+          × (result.2 ≡ specs.lean_ieee r e v v0 v1 v2 2)
+    }
+{
+    let g = plane(r, v1 - v0, v2 - v0);
+    let up = larger(larger(larger(0.0, v0 - v), v1 - v), v2 - v);
+    let down = smaller(smaller(smaller(0.0, v0 - v), v1 - v), v2 - v);
+    let d0 = rise(g, e.0);
+    let d1 = rise(g, e.1);
+    let d2 = rise(g, e.2);
+    let factor = smaller(smaller(fit(d0, down, up), fit(d1, down, up)), fit(d2, down, up));
+    let x = v + factor * d0;
+    let y = v + factor * d1;
+    let z = v + factor * d2;
+    (x, y, z)
+}
+
+fn select(g: f64, v: [f64; 4], a: [f64; 4], b: [f64; 4], c: [f64; 4]) -> ([f64; 4], [f64; 4], [f64; 4])
+    ensures {
+        (result.0 ≡ specs.choose g v a b c 0)
+          × (result.1 ≡ specs.choose g v a b c 1)
+          × (result.2 ≡ specs.choose g v a b c 2)
+    }
+{
+    if keep(g, &a, &b, &c) { (a, b, c) } else { (v, v, v) }
+}
+
+fn cell(g: f64, mesh: &Triangles<'_>, u: &[[f64; 4]], i: usize) -> ([f64; 4], [f64; 4], [f64; 4])
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now) × (i < length u.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 4) u.now
+    }
+    ensures {
+        (result.0 ≡ specs.side g mesh.now u.now (3 * i))
+          × (result.1 ≡ specs.side g mesh.now u.now (3 * i + 1))
+          × (result.2 ≡ specs.side g mesh.now u.now (3 * i + 2))
+    }
+{
+    let a = 3 * i;
+    let r = (reach(mesh, a), reach(mesh, a + 1), reach(mesh, a + 2));
+    let e = (arm(mesh, a), arm(mesh, a + 1), arm(mesh, a + 2));
+    let v0 = behind::<4, Outflow>(&Outflow {}, mesh, u, a);
+    let v1 = behind::<4, Outflow>(&Outflow {}, mesh, u, a + 1);
+    let v2 = behind::<4, Outflow>(&Outflow {}, mesh, u, a + 2);
+    let v = u[i];
+    let mut x = [0.0; 4];
+    let mut y = [0.0; 4];
+    let mut z = [0.0; 4];
+    for k in 0..4 {
+        let t = triple(r, e, v[k], v0[k], v1[k], v2[k]);
+        x[k] = t.0;
+        y[k] = t.1;
+        z[k] = t.2;
+    }
+    select(g, v, x, y, z)
+}
+
+fn fill(g: f64, mesh: &Triangles<'_>, u: &[[f64; 4]], rows: &mut [[f64; 4]])
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 4) u.now × (length rows.old ≡ length mesh.now.corner.now)
+    }
+    ensures { specs.Ready g mesh.now u.now rows.new }
+{
+    for i in 0..u.len() {
+        let states = cell(g, mesh, u, i);
+        let s = 3 * i;
+        rows[s] = states.0;
+        rows[s + 1] = states.1;
+        rows[s + 2] = states.2;
+    }
+}
+
+pub fn stage(g: f64, mesh: &Triangles<'_>, u: &[[f64; 4]]) -> Vec<[f64; 4]>
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 4) u.now
+    }
+    ensures { specs.Ready g mesh.now u.now result }
+{
+    let mut rows = vec![[0.0; 4]; mesh.corner.len()];
+    fill(g, mesh, u, &mut rows);
+    rows
+}
+
+impl<'a> Traces<4, 2, Triangles<'a>> for Staged {
+    ghost left_ieee = { λ it mesh u f. specs.side it.gamma mesh u (specs.entry mesh.owner.now f) };
+    ghost right_ieee = { λ it mesh u f. specs.right it.gamma mesh u f };
+    ghost ready = { λ it. specs.Ready it.gamma };
+
+    fn pair(&self, mesh: &Triangles<'a>, u: &[[f64; 4]], f: usize) -> Pair<4> {
+        Guarded { gamma: self.gamma }.pair(mesh, u, f)
+    }
+
+    fn prepare(&self, mesh: &Triangles<'a>, u: &[[f64; 4]]) -> Vec<[f64; 4]> {
+        stage(self.gamma, mesh, u)
+    }
+
+    fn prepared(&self, mesh: &Triangles<'a>, u: &[[f64; 4]], rows: &[[f64; 4]], f: usize) -> Pair<4> {
+        let s = mesh.owner[f];
+        let t = mesh.other[f];
+        let left = rows[s];
+        let right = if t < mesh.corner.len() { rows[t] } else { u[s / 3] };
+        Pair { left, right }
+    }
+}
+
+@@ programs/staged_run/src/main.rt | all runs and exit conditions
+pub fn run_ok(mesh: Triangles<'_>, gamma: f64, dt: f64, stop: f64, steps: u32, u: &mut [[f64; 4]], depth: u32) -> bool
+    ensures { result ≡ true → specs.GuardedRun mesh gamma dt stop steps u.old u.new }
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    if !mesh.check() {
+        return false;
+    }
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma } }, traces: Staged { gamma }, mesh };
+    let done = go::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Staged, Triangles<'_>, SspRk2, Fixed>(
+        &March { scheme, method: SspRk2 {}, clock: Fixed { dt, end: stop } }, 0.0, u, steps, depth,
+    );
+    if !done.ok {
+        return false;
+    }
+    if done.steps != steps {
+        return false;
+    }
+    if !same_f64(done.t, stop) {
+        return false;
+    }
+    true
+}
+
+pub fn uneven_ok(u: &mut [[f64; 4]; 32], depth: u32) -> bool
+    ensures { result ≡ true → u.old ≡ specs.uneven_first → specs.UnevenGuarded }
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let mesh = Triangles {
+        x: &uneven_x(),
+        y: &uneven_y(),
+        corner: &uneven_corner(),
+        face: &uneven_face(),
+        owner: &uneven_owner(),
+        other: &uneven_other(),
+    };
+    run_ok(mesh, 1.4, 0.00390625, 0.125, 32, u, depth)
+}
+
+fn faces<F: FluxCode<4, 2, 1, f64>>(flux: &F, mesh: Triangles<'_>, u: &[[f64; 4]]) -> bool {
+    if !mesh.check() || u.len() != mesh.cells() || !all_ok::<4, 2, 1, f64, F>(flux, u) {
+        return false;
+    }
+    let it = Staged { gamma: 2.0 };
+    let rows = blocks_prepared::stage(2.0, &mesh, u);
+    for f in 0..mesh.faces() {
+        let direct = Guarded { gamma: 2.0 }.pair(&mesh, u, f);
+        let staged = it.prepared(&mesh, u, &rows, f);
+        if !same_rows::<4>(&[direct.left, direct.right], &[staged.left, staged.right]) {
+            return false;
+        }
+    }
+    true
+}
+
+fn scalar(mesh: Triangles<'_>, staged: bool, u: &mut [[f64; 4]], reject: bool) -> bool {
+    let flux = Rusanov { model: GasPlane { gamma: 2.0 } };
+    let clock = Fixed { dt: 0.0000152587890625, end: 0.0001220703125 };
+    let done = if staged {
+        let scheme = Scheme { flux, traces: Staged { gamma: 2.0 }, mesh };
+        serial::<4, 2, 1, f64, Rusanov<GasPlane>, Staged, Triangles<'_>, SspRk2, Fixed>(
+            &March { scheme, method: SspRk2 {}, clock }, 0.0, u, 8,
+        )
+    } else {
+        let scheme = Scheme { flux, traces: Guarded { gamma: 2.0 }, mesh };
+        serial::<4, 2, 1, f64, Rusanov<GasPlane>, Guarded, Triangles<'_>, SspRk2, Fixed>(
+            &March { scheme, method: SspRk2 {}, clock }, 0.0, u, 8,
+        )
+    };
+    if reject {
+        !done.ok && done.steps == 0 && same_f64(done.t, 0.0)
+    } else {
+        done.ok && done.steps == 8 && same_f64(done.t, 0.0001220703125)
+    }
+}
+
+fn compare(mesh: Triangles<'_>, start: [[f64; 4]; 18]) -> bool
+    total_if { 3 < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let flux = Rusanov { model: GasPlane { gamma: 2.0 } };
+    let mut reference = start;
+    let mut a = start;
+    let mut b = start;
+    let mut c = start;
+    faces::<Rusanov<GasPlane>>(&flux, mesh, &start)
+        && scalar(mesh, false, &mut reference, false)
+        && scalar(mesh, true, &mut a, false)
+        && run_ok(mesh, 2.0, 0.0000152587890625, 0.0001220703125, 8, &mut b, 0)
+        && run_ok(mesh, 2.0, 0.0000152587890625, 0.0001220703125, 8, &mut c, 1)
+        && same_rows::<4>(&reference, &a) && same_rows::<4>(&reference, &b) && same_rows::<4>(&reference, &c)
+}
+
+fn examples() -> bool
+    total_if { 3 < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let lists = cut(3, 3);
+    let mesh = lists.mesh();
+    let mut u = [[1.0, 0.0, 0.0, 1.0]; 18];
+    u[8] = [1.0, 1.0, 0.0, 1.0];
+    u[3] = [1.0, 3.0, 0.0, 7.0];
+    if !compare(mesh, u) {
+        return false;
+    }
+    u[11] = u[3];
+    u[3] = [1.0, 0.0, 0.0, 1.0];
+    if !compare(mesh, u) {
+        return false;
+    }
+    u[9] = u[11];
+    u[11] = [1.0, 0.0, 0.0, 1.0];
+    if !compare(mesh, u) {
+        return false;
+    }
+    let mut jump = [[1.0, 0.0, 0.0, 4.0]; 18];
+    for i in 0..18 {
+        let (x, _) = centre(3, i);
+        if x >= 10 {
+            return false;
+        }
+        u[i] = [1.0 + (x as i64 as f64) * 0.0625, 0.0, 0.0, 1.0];
+        if x >= 4 {
+            jump[i] = [1.0, 0.0, 0.0, 0.001953125];
+        }
+    }
+    if !compare(mesh, u) || !compare(mesh, jump) {
+        return false;
+    }
+    u[8] = [1.0, 2.0, 0.0, 1.0];
+    let mut old = u;
+    scalar(mesh, false, &mut old, true) && scalar(mesh, true, &mut u, true)
+}
+
+fn direct(mesh: Triangles<'_>, dt: f64, stop: f64, u: &mut [[f64; 4]], depth: u32) -> bool
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    if !mesh.check() {
+        return false;
+    }
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma: 1.4 } }, traces: Guarded { gamma: 1.4 }, mesh };
+    let done = go::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Guarded, Triangles<'_>, SspRk2, Fixed>(
+        &March { scheme, method: SspRk2 {}, clock: Fixed { dt, end: stop } }, 0.0, u, 32, depth,
+    );
+    done.ok && done.steps == 32 && same_f64(done.t, stop)
+}
+
+fn compare_uneven(staged: &[[f64; 4]]) -> bool
+    total_if { 3 < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let mesh = Triangles {
+        x: &uneven_x(), y: &uneven_y(), corner: &uneven_corner(),
+        face: &uneven_face(), owner: &uneven_owner(), other: &uneven_other(),
+    };
+    let mut u = uneven_first();
+    direct(mesh, 0.00390625, 0.125, &mut u, 0) && same_rows::<4>(&u, staged)
+}
+
+fn large(staged: bool, depth: u32, u: &mut [[f64; 4]]) -> bool
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let lists = cut(128, 128);
+    for i in 0..u.len() {
+        if i % 32 < 16 {
+            u[i] = [1.5, 0.5, 0.25, 4.0];
+        } else {
+            u[i] = [1.0, 0.25, -0.125, 2.5];
+        }
+    }
+    if staged {
+        run_ok(lists.mesh(), 1.4, 0.001953125, 0.0625, 32, u, depth)
+    } else {
+        direct(lists.mesh(), 0.001953125, 0.0625, u, depth)
+    }
+}
+
+fn compare_large() -> bool
+    total_if { 3 < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let mut a = vec![[0.0; 4]; 32768];
+    let mut b = vec![[0.0; 4]; 32768];
+    large(false, 0, &mut a)
+        && large(true, 0, &mut b) && same_rows::<4>(&a, &b)
+        && large(false, 1, &mut b) && same_rows::<4>(&a, &b)
+        && large(true, 1, &mut b) && same_rows::<4>(&a, &b)
+}
+
+fn checks(a: &[[f64; 4]]) -> bool
+    total_if { 3 < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let mut args = std::env::args();
+    let _path = args.next_bytes();
+    let Some(mode) = args.next_bytes() else {
+        return compare_uneven(a) && examples() && compare_large();
+    };
+    let mut u = vec![[0.0; 4]; 32768];
+    match mode {
+        b"direct1" => large(false, 0, &mut u),
+        b"direct2" => large(false, 1, &mut u),
+        b"staged1" => large(true, 0, &mut u),
+        b"staged2" => large(true, 1, &mut u),
+        _ => false,
+    }
+}
+
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.UnevenGuarded }
+{
+    let mut a = uneven_first();
+    if !uneven_ok(&mut a, 0) {
+        return 1;
+    }
+    if checks(&a) { 0 } else { 2 }
+}
+
+@@same programs/staged_run/specs/Lib.antt | blocks/programs/guard_run/specs/Lib.antt | guarded_rules, GuardedRun, uneven, UnevenGuarded
+
+@@bin programs/staged_run:blocks_staged_run
+
+@@neg prepared:blocks_prepared.bad_side | prepared/bad_side/lib.rt | prepared/src/lib.rt | z[k] = t.2; | z[k] = t.1; | prepared/proofs/Lib.antt | cell-loop-k-preserved

@@ -6,73 +6,20 @@
 
 use std::marker::PhantomData;
 
-use blocks1d_lanes::{Wide, divides, fetch, put};
+use blocks1d_lanes::Wide;
 use blocks_crew::{Work, split};
 use blocks_interfaces::{FluxCode, Mesh, Traces};
-use blocks_solver::{Scheme, all_ok, column_of, fewer, leaves, set_column};
-
-/// The fluxes g and the speeds s of the faces from, from + 1, ... : one for each entry of g. The loop of `fluxes` of the solver, on a part.
-#[total]
-pub fn faces_part<const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode<C, D, W, V>, G: Mesh<D>, T: Traces<C, D, G>>(
-    it: &Scheme<F, T, G>, u: &[[f64; C]], from: usize, g: &mut [[f64; C]], s: &mut [f64],
-) -> bool
-    requires {
-        G-Mesh.valid it.now.mesh × (length u.now ≡ specs.cells_of (G-Mesh.shape it.now.mesh))
-          × (from + length g.old ≤ specs.faces_of (G-Mesh.shape it.now.mesh)) × (from + length g.old ≤ 2 ^ 60) × (length s.old ≡ length g.old)
-          × specs.AllGood (length u.now) (specs.EachSize 1024 C) u.now
-    }
-    ensures {
-        result ≡ true
-          → specs.PartHolds C from (length g.old) (F-Flux.good it.now.flux)
-              (F-Flux.face_ieee it.now.flux) (F-Flux.speed_ieee it.now.flux) (G-Mesh.area_ieee it.now.mesh)
-              (T-Traces.left_ieee it.now.traces it.now.mesh u.now) (T-Traces.right_ieee it.now.traces it.now.mesh u.now)
-              g.new s.new
-    }
-{
-    let total = g.len();
-    if !divides(W) {
-        return false;
-    }
-    for b in 0..(total + W - 1) / W {
-        let first = b * W;
-        let mut a = [[0.0; W]; D];
-        let mut l = [[0.0; W]; C];
-        let mut r = [[0.0; W]; C];
-        for k in 0..W {
-            let f = from + fewer(first + k, total - 1);
-            let p = it.traces.pair(&it.mesh, u, f);
-            set_column::<D, W>(&mut a, k, &it.mesh.area(f));
-            set_column::<C, W>(&mut l, k, &p.left);
-            set_column::<C, W>(&mut r, k, &p.right);
-        }
-        let lv = fetch::<C, W, W, V>(&l, 0);
-        let rv = fetch::<C, W, W, V>(&r, 0);
-        if !it.flux.tests(&lv) || !it.flux.tests(&rv) {
-            return false;
-        }
-        let m = it.flux.faces(&fetch::<D, W, W, V>(&a, 0), &lv, &rv);
-        let mut x = [[0.0; W]; C];
-        let mut y = [[0.0; W]; 1];
-        put::<C, W, W, V>(&m.flux, &mut x, 0);
-        put::<1, W, W, V>(&[m.speed], &mut y, 0);
-        for k in 0..W {
-            if first + k < total {
-                g[first + k] = column_of::<C, W>(&x, k);
-                s[first + k] = y[0][k];
-            }
-        }
-    }
-    true
-}
+use blocks_solver::{Scheme, all_ok, faces_part, leaves};
 
 /// The faces of a mesh as work for a crew.
 pub struct Faces<'a, const C: usize, const D: usize, const W: usize, V, F, T, G> {
     pub it: &'a Scheme<F, T, G>,
     pub u: &'a [[f64; C]],
+    pub rows: &'a [[f64; C]],
     pub lanes: PhantomData<V>,
 }
 
-/// Two references: a copy costs nothing and needs nothing from V, F, T and G.
+/// Three references: a copy costs nothing and needs nothing from V, F, T and G.
 impl<'a, const C: usize, const D: usize, const W: usize, V, F, T, G> Copy for Faces<'a, C, D, W, V, F, T, G> {}
 
 impl<'a, const C: usize, const D: usize, const W: usize, V, F, T, G> Clone for Faces<'a, C, D, W, V, F, T, G> {
@@ -87,6 +34,7 @@ impl<'a, const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode
     ghost valid = {
         λ self. G-Mesh.valid self.it.now.mesh × (length self.u.now ≡ specs.cells_of (G-Mesh.shape self.it.now.mesh))
           × specs.AllGood (length self.u.now) (specs.EachSize 1024 C) self.u.now
+          × (0 < length self.rows.now → T-Traces.ready self.it.now.traces self.it.now.mesh self.u.now self.rows.now)
     };
     ghost count = { λ self. specs.faces_of (G-Mesh.shape self.it.now.mesh) };
     ghost done = {
@@ -97,7 +45,7 @@ impl<'a, const C: usize, const D: usize, const W: usize, V: Wide<W>, F: FluxCode
     };
 
     fn part(&self, from: usize, xs: &mut [[f64; C]], ys: &mut [f64]) -> bool {
-        faces_part::<C, D, W, V, F, G, T>(self.it, self.u, from, xs, ys)
+        faces_part::<C, D, W, V, F, G, T>(self.it, self.u, self.rows, from, xs, ys)
     }
 }
 
@@ -124,7 +72,8 @@ pub fn fluxes<const C: usize, const D: usize, const W: usize, V: Wide<W> + Sync,
     if g.len() > 1152921504606846976 {
         return false;
     }
-    split(&Faces::<C, D, W, V, F, T, G> { it, u, lanes: PhantomData }, 0, g, s, depth)
+    let rows = it.traces.prepare(&it.mesh, u);
+    split(&Faces::<C, D, W, V, F, T, G> { it, u, rows: &rows, lanes: PhantomData }, 0, g, s, depth)
 }
 
 /// The new cells from, from + 1, ... : one for each entry of out. The loop of `advance` of the solver, on a part.

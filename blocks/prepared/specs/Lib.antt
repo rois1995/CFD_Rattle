@@ -1,0 +1,11 @@
+from Prim.Native.Nat use ◌<◌
+pub from native.List use length
+pub from std.Path use ◌≡◌
+pub from Rattle.blocks_guard.specs use choose, right, side
+pub from Rattle.blocks_tilts.specs use AllGood, EachSize, Far, Float, Good, List, Size, cells_in, entry, lean_ieee, row, ℕ
+from Rattle.blocks_triangles.types use Triangles
+
+abbrev pub Ready : Float → Triangles → List (List Float) → List (List Float) → Type 0
+Ready g mesh u rows =
+    (length rows ≡ length mesh.corner.now)
+      × ((s : ℕ) → s < length mesh.corner.now → row rows s ≡ side g mesh u s)
