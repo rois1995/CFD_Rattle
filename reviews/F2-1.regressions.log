@@ -1,0 +1,76 @@
+SHA: 8a50b002d7144980361e4456ba7c84a2aff915b8
+Implementation gate (reviews/F2-1.replay-2.log, same solver and test sources as final replay)
+S1_STATUS[R1-2]=PASS
+S1_STATUS[R1-6]=PASS
+S1_STATUS[R1-7]=PASS
+S1_STATUS[D2-1]=PASS
+CONTRACTS_AND_NEGATIVES[D1-1]=PASS (partial, no program runs, machine-code checks or timings)
+CONTRACTS_AND_NEGATIVES[D1-2]=PASS (partial, no program runs, machine-code checks or timings)
+CONTRACTS_AND_NEGATIVES[C2-3]=PASS (partial, no program runs, machine-code checks or timings)
+
+Separate verdict checks and executions for the three partial groups
+START: 8a50b002d7144980361e4456ba7c84a2aff915b8 2026-12-30 15:53:15 CET
+VERDICT[programs/teams_plane:blocks_teams_plane]=PASS RUN=PENDING (4 threads)
+VERDICT[programs/run_teams:blocks_run_teams]=PASS RUN=PENDING (4 threads)
+VERDICT[turns_teams:same_bits]=PASS RUN=PENDING (4 threads)
+VERDICT[turns_teams:grid_64_t1]=PASS RUN=PASS
+VERDICT[turns_teams:grid_64_t2]=PASS RUN=PASS
+VERDICT[turns_teams:grid_256_t1]=PASS RUN=PASS
+VERDICT[turns_teams:grid_256_t2]=PASS RUN=PASS
+VERDICT[turns_teams:grid_512_t1]=PASS RUN=PASS
+VERDICT[turns_teams:grid_512_t2]=PASS RUN=PASS
+VERDICT[programs/run_second:blocks_run_second]=PASS RUN=PENDING (4 threads)
+VERDICT[programs/bump_run:blocks_bump_run]=PASS RUN=PASS
+VERDICT[turns_tilts:tri_first_t1]=PASS RUN=PASS
+VERDICT[turns_tilts:tri_first_t2]=PASS RUN=PASS
+VERDICT[turns_tilts:tri_second_t1]=PASS RUN=PASS
+VERDICT[turns_tilts:tri_second_t2]=PASS RUN=PASS
+END: 2026-12-30 15:59:12 CET
+
+Remaining regression checks, one at a time
+START: 8a50b002d7144980361e4456ba7c84a2aff915b8 2026-12-30 15:59:20 CET
+16:01:49 S1_STATUS[R1-1]=PASS
+16:04:04 S1_STATUS[R1-3]=PASS
+16:06:34 S1_STATUS[R1-4]=PASS
+16:09:00 S1_STATUS[R1-5]=PASS
+16:11:32 S1_STATUS[A2-1]=PASS
+16:13:52 S1_STATUS[A2-2]=PASS
+16:16:09 S1_STATUS[A2-3]=PASS
+16:18:25 S1_STATUS[A2-4]=PASS
+16:20:54 S1_STATUS[A2-5]=PASS
+16:24:01 S1_STATUS[A2-6]=PASS
+16:26:23 S1_STATUS[A2-7]=PASS
+16:29:06 S1_STATUS[B2-1]=PASS
+16:31:17 S1_STATUS[B2-2]=PASS
+16:33:45 S1_STATUS[B2-3]=PASS
+16:36:02 S1_STATUS[B2-5]=PASS
+16:38:18 S1_STATUS[C2-1]=PASS
+16:40:51 S1_STATUS[C2-2]=PASS
+16:43:33 S1_STATUS[S1-1]=PASS
+16:45:50 S1_STATUS[S1-2]=PASS
+16:48:56 S1_STATUS[S1-3]=PASS
+16:51:20 S1_STATUS[S1-4]=PASS
+16:53:39 S1_STATUS[S1-5]=PASS
+16:55:51 S1_STATUS[S1-6]=PASS
+16:58:55 S1_STATUS[P1-1]=PASS
+17:01:17 S1_STATUS[P1-3]=PASS
+17:03:46 S1_STATUS[P1-6]=PASS
+17:06:19 S1_STATUS[P1-7]=PASS
+17:09:05 S1_STATUS[P1-8]=PASS
+17:11:14 S1_STATUS[S1-R2]=PASS
+17:13:55 S1_STATUS[S1-R3]=PASS
+17:16:30 S1_STATUS[P1-R1]=PASS
+17:22:44 S1_STATUS[V1-2]=PASS
+17:26:24 S1_STATUS[V1-4]=PASS
+17:33:26 S1_STATUS[V1-5]=PASS
+17:39:59 S1_STATUS[V1-6]=PASS
+END: 2026-12-30 17:39:59 CET
+
+Matched the logs against every old blocks/checks and blocks1d/checks text file.
+Full groups: 39 Counts include repeated targets.
+PROGRAM PASS 140
+NEGATIVE_TEST PASS 130
+INLINE PASS 5
+TIMING_RATIO PASS 24
+Partial groups: 3 NEGATIVE_TEST PASS 14
+VERDICT PASS 15, RUN PASS 11, RUN PENDING 4 (would require four threads)
