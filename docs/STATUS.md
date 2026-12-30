@@ -21,6 +21,7 @@
 | **Phase 2C** | Second order (MUSCL) on triangles | `Partially proved` | **All milestones closed; report: [`PHASE2C_REPORT.md`](PHASE2C_REPORT.md).** The status stays `Partially proved`: the link from the `f64` states to the exact ones, and the order of accuracy, are not proved. After Phase 1D (owner decision 2026-12-29; plan below). A new kind of states at the faces; zero changes of the solver is the goal. |
 | **Phase 2B** | Unstructured Euler 2D (triangles) | `Partially proved` | **All milestones closed; report: [`PHASE2B_REPORT.md`](PHASE2B_REPORT.md).** The status stays `Partially proved`: rounding is proved only for one step, and that a run passes its tests is not proved. Before Phase 1D (owner decision 2026-12-28, goals and draft plan below). Zero changes of the solver. `B2-1` (a mesh of triangles from lists as one more mesh, with a proved validator; areas and measures with no rounding error; meshes with one defect are refused; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1014s`, `10.09 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `B2-2` (the gas with Rusanov on triangles, from blocks that exist; `fixed-euler-triangles` with lengths and time step times `1/2`, and an own case with 32 uneven triangles, end with the bits of `CFD_Lean`; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1021s`, `13.87 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `B2-3` (positivity, conservation and rounding of one step on triangles from the theorems of Phase 1R, on two runs with a smaller time step that also end with the bits of `CFD_Lean`; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1019s`, `9.73 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `B2-5` (a whole program on triangles with a contract on code `0`, three runs with the bits of `CFD_Lean`; together with the analysis `B2-4` of MUSCL on triangles, text only (`docs/DESIGN_2B.md`, section 4), `-O3`, `∅` axioms, cold final replay `1033s`, `9.44 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. The work stops here, as the owner asked. |
 | **Phase 2D** | Guarded MUSCL for gas on triangles | `Partially proved` | [D2-1](../reviews/D2-1.md) passed both gates and the cold replay. If the average passes the model test, the selected side has positive density and internal energy. A run may still reject an update. [Phase report](PHASE2D_REPORT.md). All 38 eligible earlier checks passed. D1-1, D1-2 and C2-3 remain pending in full due to four-thread runs. |
+| **Phase 2F** | One guarded reconstruction per triangle and stage | `Partially proved` | [F2-1](../reviews/F2-1.md) passed both gates and the cold replay. The stage table and face lookup agree with the 2D IEEE rule. Equality of final cells across complete runs is tested. [Phase report](PHASE2F_REPORT.md). |
 | **Phase 3** | MUSCL, limiters, WENO, Roe 3D, median-dual tetrahedra | `Planned` | Individual research milestones. |
 
 ## Milestone Closing Log
@@ -100,6 +101,7 @@
 | `C2-2` | `0c200de` | `ACCEPT` (impl r1 + cold final replay) | `∅` | `1057s` cold (`0` USB resets) | `14.17 GiB` (`bazel`+`rattle` RSS) | `44.4 GiB` (4TB) / `53.3 GiB` (SSD) |
 | `C2-3` | `0d33364` | `ACCEPT` (impl r1 + cold final replay) | `∅` | `1155s` cold (`0` USB resets) | `10.29 GiB` (`bazel`+`rattle` RSS) | `44.0 GiB` (4TB) / `52.8 GiB` (SSD) |
 | `D2-1` | `406f596` | `ACCEPT` (impl r1 + cold final replay) | `∅` | `981s` cold (`0` USB resets) | `9.38 GiB` (combined RSS sample) | `33.3 GiB` (4TB) / `53.2 GiB` (SSD) |
+| `F2-1` | `8a50b00` | `ACCEPT` (impl r2 + cold final replay) | `∅` | `1128s` cold (`0` USB resets) | `13.87 GiB` (combined RSS sample) | `29.0 GiB` (4TB) / `53.1 GiB` (SSD) |
 
 ## Phase 1A Milestone Plan (Scalar Compressible Euler 1D, Architecture B)
 
@@ -516,14 +518,14 @@ triangles, performance and real meshes, the owner wrote “Io farei 2F prima di 
 “I confronti prestazionali con altri codici possono arrivare anche più in là”
 and “Poi continuiamo come concordato con le implementazioni”. This resumes
 work after the stop recorded for Phase 2C. The agreed order is 2D, 2F, 2E.
-The owner also authorised the read-only Claude reviews for 2D. Work on this
+The owner authorised the read-only Claude reviews for 2D and 2F. Work on this
 host uses the shared CPU launcher with at most two workers. Use of CFDHub is
 still under discussion.
 
 | Phase | Scope |
 |---|---|
 | 2D | Gas on triangles. Check all three reconstructed states at each stage. If any fails, use the cell average on all three sides. The counterexample, proofs, numerical cases and whole program share [D2-1](../reviews/D2-1.md). |
-| 2F | Reduce repeated reconstruction and work in the solver. Use the 2D rules as a bitwise reference and retain the proofs. Defer performance comparisons with other codes. |
+| 2F | [F2-1](../reviews/F2-1.md) prepares three guarded side states once per triangle and stage. Both solver paths share the face loop. [Results and limits](PHASE2F_REPORT.md) include the four pending four-thread runs. Comparisons with other codes remain deferred. |
 | 2E | Read real meshes and their boundaries. |
 
 ## Phase 2C Draft Plan (Second Order on Triangles)
