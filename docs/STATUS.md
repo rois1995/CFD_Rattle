@@ -537,6 +537,13 @@ connectivity, validation and its proofs, first order on a mixed mesh
 guard, followed by importing meshes and their boundary markers. Keep the
 side count independent of the dimension. The two-core local limit stands.
 
+**E2-1 accepted and cold-replayed** at `a70b571`. The solver takes the
+number of sides from each cell. The [mesh laws and first-order tests](../reviews/E2-1.md)
+cover triangles and quadrilaterals in the same grid. The mixed gas step
+matches all twelve reference values with one and four SIMD lanes. The
+cold build and run took 965 s with zero axioms. The D1-1 replay
+covered contracts and negative proofs only.
+
 ## Phase 2C Draft Plan (Second Order on Triangles)
 
 **Owner decision 2026-12-29:** option 1 after Phase 1D: "Secondo ordine (MUSCL) sui triangoli", with the same rules as in Phase 1D; at most two cores. The owner answered "1". The work stops after `docs/PHASE2C_REPORT.md`.
