@@ -45,7 +45,7 @@ mod _ {c d : ℕ} {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux
     {face : (a l r : List Float) → State} {size ratio error : ℕ → ℚ} {goal : State → Type 0} {keep : ℝ}
     (model : ModelContract K Cone flux) (law : FluxNear c d Cone flux central good face_ieee speed_ieee face size ratio error)
     (room : Lands c Cone good goal keep size ratio error) (keep0 : 𝟘 ≤ keep)
-    (s : Shape) (mesh : MeshContract s) (few : s.sides ≤ℕ 8) (area : ℕ → List Float) (area_is : (f : ℕ) → s.area f ≡ exact (area f))
+    (s : Shape) (mesh : MeshContract s) (few : (i : ℕ) → s.sides i ≤ℕ 8) (area : ℕ → List Float) (area_is : (f : ℕ) → s.area f ≡ exact (area f))
     (area_ok : (f : ℕ) → AreaOk d (area f)) (new : Float → ℕ → (u out : Float) → Float) (update : UpdateNear s new)
     (measure : ℕ → Float) (measure_is : MeasureIs s measure) (dt : Float) (dt_in : Size 1024 dt) (dt0 : 𝟘 ≤ real dt)
     (U H V : List (List Float)) (S : List Float) (left right : ℕ → List Float)
@@ -89,7 +89,7 @@ mod _ {c d : ℕ} {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux
           (sym speed_is) (law.neighbor (area f) (left f) (right f) (area_ok f) gl gr h));
   }
 
-  hit : (i j : ℕ) → i <ℕ s.cells → j <ℕ s.sides → s.face_at i j <ℕ s.faces
+  hit : (i j : ℕ) → i <ℕ s.cells → j <ℕ s.sides i → s.face_at i j <ℕ s.faces
   hit i j i_in j_in = (mesh.hit i j i_in j_in).0
 
   -- ---- One cell
@@ -98,10 +98,10 @@ mod _ {c d : ℕ} {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux
     m = s.measure i
 
     abbrev W : ℝ
-    W = total s.sides (λ j. above (real (at S (s.face_at i j))))
+    W = total (s.sides i) (λ j. above (real (at S (s.face_at i j))))
 
     abbrev A : ℝ
-    A = total s.sides (λ j. span d (s.area (s.face_at i j)))
+    A = total (s.sides i) (λ j. span d (s.area (s.face_at i j)))
 
     m_low : rat (1 // (2 ^ 40)) ≤ m
     m_low = let (_, is, low) = measure_is i i_in in subst (λ z. rat (1 // (2 ^ 40)) ≤ z) is low
@@ -150,7 +150,7 @@ mod _ {c d : ℕ} {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux
       abbrev a : ℕ → ℝ
       a j = span d (s.area (s.face_at i j))
 
-      side : (j : ℕ) → j <ℕ s.sides
+      side : (j : ℕ) → j <ℕ s.sides i
           → Inside (P j - X j) (e * a j + rat (1 // (2 ^ 49)) * (r * w j) + rat (nat 4096) * tiny) × Inside (X j) (r * w j) × (𝟘 ≤ w j)
       side j j_in =
           let f = s.face_at i j in
@@ -184,28 +184,28 @@ mod _ {c d : ℕ} {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux
           × Inside (m * real z_f - (m * real u_f - real dt * leaves s (λ f k. real (at (row H f) k)) i k)) (m * (rat (1 // (2 ^ 44)) * (q + r)))
       value =
           let (q0, r1, e0, e2) = bounds in
-          let near = λ (j : ℕ) (j_in : j <ℕ s.sides). (side j j_in).0 in
-          let low = λ (j : ℕ) (j_in : j <ℕ s.sides). (side j j_in).1 in
+          let near = λ (j : ℕ) (j_in : j <ℕ s.sides i). (side j j_in).0 in
+          let low = λ (j : ℕ) (j_in : j <ℕ s.sides i). (side j j_in).1 in
           let (d_in, x_in, t_in, w0, a0) =
-                facts e r e0 r_low (s.away i) P X w a s.sides near low (λ j j_in. (side j j_in).2) (λ j _. span_low d _) s.sides (omega tt) in
-          let each_in = each e r e0 r_low (s.away i) P X w a s.sides near low (λ j j_in. (side j j_in).2) (λ j _. span_low d _) in
-          let flux_in = λ (j : ℕ) (j_in : j <ℕ s.sides). (let (_, _, flux_is, _, _) = holds (s.face_at i j) (hit i j i_in j_in) in (flux_is k k_in).0) in
-          let (g_in, g_near) = sum_near (s.away i) flux_f top s.sides few flux_in each_in in
-          let out_fair = sum_fair (s.away i) flux_f top s.sides few flux_in each_in in
-          let out_is : out ≡ sum_ieee (s.away i) flux_f s.sides = same_sum (s.face_at i) (s.away i) H k s.sides in
-          let g_near' = subst (λ z. Inside (real z - leaves s (λ f k. real (at (row H f) k)) i k) (rat (1 // (2 ^ 49)) * total s.sides top + rat (1 // (2 ^ 1000)))) (sym out_is) g_near in
+                facts e r e0 r_low (s.away i) P X w a (s.sides i) near low (λ j j_in. (side j j_in).2) (λ j _. span_low d _) (s.sides i) (omega tt) in
+          let each_in = each e r e0 r_low (s.away i) P X w a (s.sides i) near low (λ j j_in. (side j j_in).2) (λ j _. span_low d _) in
+          let flux_in = λ (j : ℕ) (j_in : j <ℕ s.sides i). (let (_, _, flux_is, _, _) = holds (s.face_at i j) (hit i j i_in j_in) in (flux_is k k_in).0) in
+          let (g_in, g_near) = sum_near (s.away i) flux_f top (s.sides i) (few i) flux_in each_in in
+          let out_fair = sum_fair (s.away i) flux_f top (s.sides i) (few i) flux_in each_in in
+          let out_is : out ≡ sum_ieee (s.away i) flux_f (s.sides i) = same_sum (s.face_at i) (s.away i) H k (s.sides i) in
+          let g_near' = subst (λ z. Inside (real z - leaves s (λ f k. real (at (row H f) k)) i k) (rat (1 // (2 ^ 49)) * total (s.sides i) top + rat (1 // (2 ^ 1000)))) (sym out_is) g_near in
           let (fast, wide) = fits i i_in in
-          let n8 : rat (nat s.sides) ≤ rat (nat 8) = rat_mono _ _ (nat_mono s.sides 8 few) in
+          let n8 : rat (nat (s.sides i)) ≤ rat (nat 8) = rat_mono _ _ (nat_mono (s.sides i) 8 (few i)) in
           let dw : 𝟘 ≤ real dt * W = RS.lin (dt0 ✕ w0) (reify RS.atom) unfold RS.follows in tt in
           let half_c : 𝟘 ≤ central - half = RS.lin law.weight.0 (reify RS.atom) unfold RS.follows in tt in
           let fast2 : real dt * W ≤ rat (nat 2) * m = RS.lin (fast & dw ✕ half_c & keep0 ✕ m0) (reify RS.atom) unfold RS.follows in tt in
           let (_, z_is) = step i i_in k k_in in
           let new_near = inside _ _ (update dt i u_f out i_in dt_in dt0 (small_cell i k i_in k_in) (subst (Size (2 ^ 76)) (sym out_is) out_fair)) in
           let new_near' = subst (λ z. Inside (m * real z - (m * real u_f - real dt * real out)) (rat (1 // (2 ^ 50)) * (m * Real.abs (real u_f) + real dt * Real.abs (real out)) + tiny)) (sym z_is) new_near in
-          let size_in : Real.abs (real out) ≤ total s.sides top * (𝟙 + rat (1 // (2 ^ 49))) + rat (1 // (2 ^ 1000)) =
+          let size_in : Real.abs (real out) ≤ total (s.sides i) top * (𝟙 + rat (1 // (2 ^ 49))) + rat (1 // (2 ^ 1000)) =
                 small _ _ (RS.lin (g_near'.0 & g_in.0) (reify RS.atom) unfold RS.follows in tt, RS.lin (g_near'.1 & g_in.1) (reify RS.atom) unfold RS.follows in tt) in
           all m (real dt) (real u_f) (real z_f) (Real.abs (real u_f)) (Real.abs (real out)) (real out)
-            (leaves s (λ f k. real (at (row H f) k)) i k) (leaves s exact_face i k) (total s.sides top) W A q r e (next k)
+            (leaves s (λ f k. real (at (row H f) k)) i k) (leaves s exact_face i k) (total (s.sides i) top) W A q r e (next k)
             m_low dt0 (RS.lin dt_in.2 (reify RS.atom) unfold RS.follows in tt) q0 r1 e0 e2 w0 a0 fast2 wide (inside _ _ (RS.lin tt (reify RS.atom) unfold RS.follows in tt)) (law.sizes _ (old i i_in) k k_in)
             new_near' size_in g_near'
             (RS.lin (d_in.0 & n8) (reify RS.atom) unfold RS.follows in tt, RS.lin (d_in.1 & n8) (reify RS.atom) unfold RS.follows in tt) (RS.lin (t_in & n8) (reify RS.atom) unfold RS.follows in tt) x_in (next_is k)
@@ -220,8 +220,8 @@ mod _ {c d : ℕ} {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux
         let j = inv m (inr m_pos) in
         let j0 : 𝟘 ≤ j = ≤_of_< _ _ (inv-pos m (inr m_pos) m_pos) in
         let one = RS.of_≡ (mul-inv m (inr m_pos)) in
-        let rates = total_times s.sides central (λ j. above (real (at S (s.face_at i j)))) in
-        let cfl : real dt * total s.sides (λ j. central * speed (s.face_at i j)) ≤ m - keep * m =
+        let rates = total_times (s.sides i) central (λ j. above (real (at S (s.face_at i j)))) in
+        let cfl : real dt * total (s.sides i) (λ j. central * speed (s.face_at i j)) ≤ m - keep * m =
               RS.lin ((fits i i_in).0 & RS.multiple (real dt) (RS.of_≡ rates)) (reify RS.atom) unfold RS.follows in tt in
         let part = step_part model s mesh outside (real dt) u exact_face (λ f. central * speed f) dt0 keeps i i_in (safe _ (old i i_in)) next
               next_is (keep * m) cfl in

@@ -163,7 +163,7 @@ impl<O: Order> Mesh<2> for Grid<O> {
     }
 
     #[total]
-    fn sides(&self) -> usize {
+    fn sides(&self, c: usize) -> usize {
         4
     }
 

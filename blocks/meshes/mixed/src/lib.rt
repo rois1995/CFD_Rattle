@@ -1,0 +1,385 @@
+//! Phase 2E. Triangles and quadrilaterals share one face list. Coordinates use units of 2^-20.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_interfaces::{Mesh, NearMesh, Side};
+use blocks_line::{Equal, Sizes};
+use blocks_triangles::{area_of, close, gap, length_of};
+
+/// Slot 4*c+j starts at corner[4*c+j]. A triangle repeats its first vertex and uses an out-of-range face in slot 3.
+/// For every face, owner and other refer to slots. An out-of-range other marks a boundary.
+#[derive(Clone, Copy)]
+pub struct Mixed<'a> {
+    /// The points, in units.
+    pub x: &'a [usize],
+    pub y: &'a [usize],
+    /// For each side: its first corner, and its face.
+    pub corner: &'a [usize],
+    pub face: &'a [usize],
+    /// For each face: the side of its owner, and the side of its neighbour.
+    pub owner: &'a [usize],
+    pub other: &'a [usize],
+}
+
+#[total]
+pub fn after(s: usize) -> usize
+    requires { s < 2 ^ 42 }
+    ensures { result ≡ specs.after s }
+{
+    if s % 4 == 3 { s - 3 } else { s + 1 }
+}
+
+/// The diagonal is internal to the area calculation. A repeated first point makes the second determinant zero.
+#[total]
+fn pieces(p: (usize, usize), q: (usize, usize), r: (usize, usize), t: (usize, usize)) -> (f64, f64, f64)
+    requires { specs.Corners p.0 p.1 q.0 q.1 r.0 r.1 × specs.Corners p.0 p.1 r.0 r.1 t.0 t.1 }
+    ensures {
+        (result.0 ≡ specs.add_ieee result.1 result.2)
+          × (result.1 ≡ specs.area_ieee p.0 p.1 q.0 q.1 r.0 r.1) × (result.2 ≡ specs.area_ieee p.0 p.1 r.0 r.1 t.0 t.1)
+    }
+{
+    let a = area_of(p, q, r);
+    let b = area_of(p, r, t);
+    (a + b, a, b)
+}
+
+impl<'a> Mixed<'a> {
+    /// The lengths of the lists fit together.
+    #[total]
+    pub fn sizes(&self) -> bool
+        ensures { result ≡ true → specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now }
+    {
+        let m = self.corner.len();
+        if self.y.len() != self.x.len() {
+            return false;
+        }
+        if m % 4 != 0 {
+            return false;
+        }
+        if self.face.len() != m {
+            return false;
+        }
+        if self.other.len() != self.owner.len() {
+            return false;
+        }
+        if m < 1 {
+            return false;
+        }
+        if m >= 4398046511104 {
+            return false;
+        }
+        self.owner.len() < 4398046511104
+    }
+
+    /// The two ends of side s are points of the mesh, and they are close.
+    #[total]
+    pub fn side_drawn(&self, s: usize) -> bool
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (s < length self.now.corner.now)
+        }
+        ensures { result ≡ true → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s }
+    {
+        let a = self.corner[s];
+        let b = self.corner[after(s)];
+        if a >= self.x.len() {
+            return false;
+        }
+        if b >= self.x.len() {
+            return false;
+        }
+        let xa = self.x[a];
+        let ya = self.y[a];
+        let xb = self.x[b];
+        let yb = self.y[b];
+        if xa > 1099511627776 {
+            return false;
+        }
+        if ya > 1099511627776 {
+            return false;
+        }
+        if xb > 1099511627776 {
+            return false;
+        }
+        if yb > 1099511627776 {
+            return false;
+        }
+        if !close(xa, xb) {
+            return false;
+        }
+        close(ya, yb)
+    }
+
+    /// A slot has a reciprocal face or closes a triangle.
+    #[total]
+    pub fn side_known(&self, s: usize) -> bool
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (s < length self.now.corner.now)
+        }
+        ensures { result ≡ true → specs.Slot self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now s }
+    {
+        let f = self.face[s];
+        if f >= self.owner.len() {
+            if s % 4 != 3 {
+                return false;
+            }
+            return self.corner[s] == self.corner[s - 3];
+        }
+        if self.owner[f] == s {
+            return true;
+        }
+        self.other[f] == s
+    }
+
+    /// Face f knows its sides, and the neighbour goes along it the other way round.
+    #[total]
+    pub fn face_joined(&self, f: usize) -> bool
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (f < length self.now.owner.now)
+        }
+        ensures { result ≡ true → specs.Joined self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now f }
+    {
+        let m = self.corner.len();
+        let s = self.owner[f];
+        let t = self.other[f];
+        if s >= m {
+            return false;
+        }
+        if self.face[s] != f {
+            return false;
+        }
+        if t == s {
+            return false;
+        }
+        if t >= m {
+            return true;
+        }
+        if self.face[t] != f {
+            return false;
+        }
+        if self.corner[t] != self.corner[after(s)] {
+            return false;
+        }
+        self.corner[after(t)] == self.corner[s]
+    }
+
+    /// All sides and all faces pass their tests.
+    #[total]
+    pub fn lists(&self) -> bool
+        requires { specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now }
+        ensures {
+            result ≡ true
+              → ((s : ℕ) → s < length self.now.corner.now → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s)
+                × ((s : ℕ) → s < length self.now.corner.now → specs.Slot self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now s)
+                × ((f : ℕ) → f < length self.now.owner.now
+                    → specs.Joined self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now f)
+        }
+    {
+        for s in 0..self.corner.len() {
+            if !self.side_drawn(s) {
+                return false;
+            }
+            if !self.side_known(s) {
+                return false;
+            }
+        }
+        for f in 0..self.owner.len() {
+            if !self.face_joined(f) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// The first corner of side s.
+    #[total]
+    pub fn point(&self, s: usize) -> (usize, usize)
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (s < length self.now.corner.now) × specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s
+        }
+        ensures {
+            (result.0 ≡ specs.first_of self.now.x.now self.now.corner.now s) × (result.1 ≡ specs.first_of self.now.y.now self.now.corner.now s)
+        }
+    {
+        let p = self.corner[s];
+        (self.x[p], self.y[p])
+    }
+
+    /// The two ends of face f, as the owner sees them.
+    #[total]
+    pub fn ends(&self, f: usize) -> ((usize, usize), (usize, usize))
+        requires {
+            specs.MeshOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (f < length self.now.owner.now)
+        }
+        ensures {
+            (result.0.0 ≡ specs.first_of self.now.x.now self.now.corner.now (specs.entry self.now.owner.now f))
+              × (result.0.1 ≡ specs.first_of self.now.y.now self.now.corner.now (specs.entry self.now.owner.now f))
+              × (result.1.0 ≡ specs.last_of self.now.x.now self.now.corner.now (specs.entry self.now.owner.now f))
+              × (result.1.1 ≡ specs.last_of self.now.y.now self.now.corner.now (specs.entry self.now.owner.now f))
+        }
+    {
+        let s = self.owner[f];
+        (self.point(s), self.point(after(s)))
+    }
+
+    #[total]
+    fn count(&self, c: usize) -> usize
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (c < specs.cells_in self.now.corner.now)
+        }
+        ensures { result ≡ specs.arity self.now.face.now self.now.owner.now c }
+    {
+        if self.face[4 * c + 3] < self.owner.len() { 4 } else { 3 }
+    }
+
+    #[total]
+    fn diagonal(&self, c: usize) -> bool
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × ((s : ℕ) → s < length self.now.corner.now → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s)
+              × (c < specs.cells_in self.now.corner.now)
+        }
+        ensures { result ≡ true → specs.Diagonal self.now.x.now self.now.y.now self.now.corner.now c }
+    {
+        let p = self.point(4 * c);
+        let r = self.point(4 * c + 2);
+        if !close(p.0, r.0) {
+            return false;
+        }
+        close(p.1, r.1)
+    }
+
+    #[total]
+    fn size(&self, c: usize) -> (f64, f64, f64)
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × ((s : ℕ) → s < length self.now.corner.now → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s)
+              × (c < specs.cells_in self.now.corner.now)
+              × specs.Diagonal self.now.x.now self.now.y.now self.now.corner.now c
+        }
+        ensures {
+            (result.0 ≡ specs.measure_of self.now.x.now self.now.y.now self.now.corner.now c)
+              × (result.1 ≡ specs.piece self.now.x.now self.now.y.now self.now.corner.now (4 * c) 1 2)
+              × (result.2 ≡ specs.piece self.now.x.now self.now.y.now self.now.corner.now (4 * c) 2 3)
+        }
+    {
+        let s = 4 * c;
+        pieces(self.point(s), self.point(s + 1), self.point(s + 2), self.point(s + 3))
+    }
+
+    #[total]
+    pub fn all_wide(&self) -> bool
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × ((s : ℕ) → s < length self.now.corner.now → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s)
+        }
+        ensures {
+            result ≡ true → (c : ℕ) → c < specs.cells_in self.now.corner.now
+              → specs.Diagonal self.now.x.now self.now.y.now self.now.corner.now c
+                × specs.WidthOk (specs.measure_of self.now.x.now self.now.y.now self.now.corner.now c)
+        }
+    {
+        for c in 0..self.corner.len() / 4 {
+            if !self.diagonal(c) {
+                return false;
+            }
+            let v = self.size(c);
+            if !(0.0 < v.1) {
+                return false;
+            }
+            if self.count(c) == 4 && !(0.0 < v.2) {
+                return false;
+            }
+            if !(Equal { width: v.0 }.check(1)) {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+impl<'a> Mesh<2> for Mixed<'a> {
+    ghost valid = { λ it. specs.MeshOk it.x.now it.y.now it.corner.now it.face.now it.owner.now it.other.now };
+    ghost shape = { λ it. specs.mixed it.x.now it.y.now it.corner.now it.face.now it.owner.now it.other.now };
+    ghost area_ieee = { λ it f. specs.area_side it.x.now it.y.now it.corner.now (specs.entry it.owner.now f) };
+    ghost new_ieee = { λ it dt c u out. specs.quotient_ieee (specs.measure_of it.x.now it.y.now it.corner.now c) dt u out };
+
+    #[total]
+    fn check(&self) -> bool {
+        if !self.sizes() {
+            return false;
+        }
+        if !self.lists() {
+            return false;
+        }
+        self.all_wide()
+    }
+
+    #[total]
+    fn cells(&self) -> usize {
+        self.corner.len() / 4
+    }
+
+    #[total]
+    fn faces(&self) -> usize {
+        self.owner.len()
+    }
+
+    #[total]
+    fn sides(&self, c: usize) -> usize {
+        self.count(c)
+    }
+
+    #[total]
+    fn owner(&self, f: usize) -> usize {
+        self.owner[f] / 4
+    }
+
+    #[total]
+    fn neighbor(&self, f: usize) -> Option<usize> {
+        let t = self.other[f];
+        if t < self.corner.len() { Some(t / 4) } else { None }
+    }
+
+    /// The side turned by a right angle, out of the owner.
+    #[total]
+    fn area(&self, f: usize) -> [f64; 2] {
+        let (p, q) = self.ends(f);
+        [length_of(p.1, q.1), length_of(q.0, p.0)]
+    }
+
+    #[total]
+    fn side(&self, c: usize, j: usize) -> Side {
+        let s = 4 * c + j;
+        let f = self.face[s];
+        Side { face: f, away: self.owner[f] == s }
+    }
+
+    #[total]
+    fn advance(&self, dt: f64, c: usize, u: f64, out: f64) -> f64 {
+        Equal { width: self.size(c).0 }.advance(1, dt, 0, u, out)
+    }
+}
+
+impl<'a> NearMesh<2> for Mixed<'a> {
+    ghost measure_ieee = { λ it c. specs.measure_of it.x.now it.y.now it.corner.now c };
+    ghost span_ieee = { λ it f. specs.span_of it.x.now it.y.now it.corner.now (specs.entry it.owner.now f) };
+
+    #[total]
+    fn measure(&self, c: usize) -> f64 {
+        self.size(c).0
+    }
+
+    /// The sum of the sizes of the two parts of the area, with no error.
+    #[total]
+    fn span(&self, f: usize) -> f64 {
+        let (p, q) = self.ends(f);
+        (gap(p.0, q.0) + gap(p.1, q.1)) as i64 as f64 * 0.00000095367431640625
+    }
+}

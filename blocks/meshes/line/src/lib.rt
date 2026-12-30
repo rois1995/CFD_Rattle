@@ -126,7 +126,7 @@ impl<S: Sizes> Mesh<1> for Line<S> {
     }
 
     #[total]
-    fn sides(&self) -> usize {
+    fn sides(&self, c: usize) -> usize {
         2
     }
 

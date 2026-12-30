@@ -12,7 +12,7 @@ from Rattle.blocks_interfaces.specs.Exact.Sum use State, total
 -- `weight c j` is the share of cell c for side j. `inner c j k` is the area of the face inside the cell between the part of side j
 -- and the part of side k, seen from part j. Each part is closed.
 pub record SplitContract (s : Shape) (weight : ℕ → ℕ → ℝ) (inner : ℕ → ℕ → ℕ → State) : Type 1 where
-  pub weight_nonneg : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → 𝟘 ≤ weight c j
-  pub weights : (c : ℕ) → c <ℕ s.cells → total s.sides (weight c) ≡ 𝟙
-  pub turned : (c j k i : ℕ) → c <ℕ s.cells → j <ℕ s.sides → k <ℕ s.sides → inner c j k i ≡ 𝟘 - inner c k j i
-  pub closed : (c j i : ℕ) → c <ℕ s.cells → j <ℕ s.sides → out_area s c j i + total s.sides (λ k. inner c j k i) ≡ 𝟘
+  pub weight_nonneg : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → 𝟘 ≤ weight c j
+  pub weights : (c : ℕ) → c <ℕ s.cells → total (s.sides c) (weight c) ≡ 𝟙
+  pub turned : (c j k i : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → k <ℕ s.sides c → inner c j k i ≡ 𝟘 - inner c k j i
+  pub closed : (c j i : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → out_area s c j i + total (s.sides c) (λ k. inner c j k i) ≡ 𝟘

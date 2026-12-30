@@ -12,11 +12,11 @@ from Rattle.blocks_interfaces.specs.Exact.Pairs use out_area
 from Rattle.blocks_interfaces.specs.Exact.Sum use State, total
 from Rattle.blocks_splits.specs.Exact.Law use SplitContract
 
-abbrev pub even_weight : (share : ℝ) → ℕ → ℕ → ℝ
-even_weight share c j = share
+abbrev pub even_weight : (share : ℕ → ℝ) → ℕ → ℕ → ℝ
+even_weight share c j = share c
 
-abbrev pub even_inner : (s : Shape) (share : ℝ) → (c j k : ℕ) → State
-even_inner s share c j k i = (out_area s c k i - out_area s c j i) * share
+abbrev pub even_inner : (s : Shape) (share : ℕ → ℝ) → (c j k : ℕ) → State
+even_inner s share c j k i = (out_area s c k i - out_area s c j i) * share c
 
 even_sum : (n : ℕ) (a : ℕ → ℝ) (here share : ℝ)
     → total n (λ k. (a k - here) * share) ≡ total n a * share - here * total n (λ _. share)
@@ -26,15 +26,16 @@ even_sum (suc n) a here share =
     ap (λ z. z + (a n - here) * share) (even_sum n a here share) ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
 
 -- The law holds for every mesh with its laws: no pairs of sides, and no word about the number of sides
-pub even_split : (s : Shape) → MeshContract s → (share : ℝ) → 𝟘 ≤ share → total s.sides (λ _. share) ≡ 𝟙
+pub even_split : (s : Shape) → MeshContract s → (share : ℕ → ℝ)
+    → ((c : ℕ) → 𝟘 ≤ share c) → ((c : ℕ) → c <ℕ s.cells → total (s.sides c) (λ _. share c) ≡ 𝟙)
     → SplitContract s (even_weight share) (even_inner s share)
 even_split s mesh share low whole = record {
-  weight_nonneg = λ c j _ _. low;
-  weights = λ c _. whole;
+  weight_nonneg = λ c j _ _. low c;
+  weights = whole;
   turned = λ c j k i _ _ _. RS.ring (reify RS.atom) unfold RS.alike in tt;
   closed = λ c j i c_in _.
     RS.to_≡ (RS.lin
-      (RS.of_≡ (even_sum s.sides (λ k. out_area s c k i) (out_area s c j i) share)
-        & RS.multiple share (RS.of_≡ (mesh.closed c i c_in)) & RS.multiple (out_area s c j i) (RS.of_≡ whole))
+      (RS.of_≡ (even_sum (s.sides c) (λ k. out_area s c k i) (out_area s c j i) (share c))
+        & RS.multiple (share c) (RS.of_≡ (mesh.closed c i c_in)) & RS.multiple (out_area s c j i) (RS.of_≡ (whole c c_in)))
       (reify RS.atom) unfold RS.follows in tt);
 }

@@ -9,7 +9,7 @@ abbrev pub sums : (generics : _) → given.sums-given generics
 sums generics = record {
   loop-j = λ now.
       let shape = generics.G-Mesh.shape now.mesh.now in
-      (now.j ≤ sides_of shape)
+      (now.j ≤ sides_of shape now.c)
         × (now.speed ≡ sum_ieee (λ _. true) (λ j. at now.s.now (face_at_of shape now.c j)) now.j) × Size (grow now.j) now.speed
         × (now.area ≡ sum_ieee (λ _. true) (λ j. generics.G-NearMesh.span_ieee now.mesh.now (face_at_of shape now.c j)) now.j)
         × Size (grow now.j) now.area;

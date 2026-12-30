@@ -9,12 +9,12 @@ from std.Option use Option, none, some
 from std.Path use ◌≡◌
 from Rattle.blocks_interfaces.specs.Exact.Sum use State, total
 
--- The data of a mesh. Cell c has `sides` sides; side j is the face `face_at c j`, and `away c j` is true if c is its owner,
+-- The data of a mesh. Cell c has `sides c` sides; side j is the face `face_at c j`, and `away c j` is true if c is its owner,
 -- so that the area points out of c. A face with no neighbour is on the boundary.
 pub record Shape : Type 1 where
   pub cells : ℕ
   pub faces : ℕ
-  pub sides : ℕ
+  pub sides : ℕ → ℕ
   pub owner : ℕ → ℕ
   pub neighbor : ℕ → Option ℕ
   pub area : ℕ → State
@@ -32,10 +32,10 @@ Touches s false c f = s.neighbor f ≡ some c
 
 pub record MeshContract (s : Shape) : Type 1 where
   pub positive : (c : ℕ) → c <ℕ s.cells → 𝟘 < s.measure c
-  pub closed : (c d : ℕ) → c <ℕ s.cells → total s.sides (λ j. orient (s.away c j) (s.area (s.face_at c j) d)) ≡ 𝟘
+  pub closed : (c d : ℕ) → c <ℕ s.cells → total (s.sides c) (λ j. orient (s.away c j) (s.area (s.face_at c j) d)) ≡ 𝟘
   pub owner_in : (f : ℕ) → f <ℕ s.faces → s.owner f <ℕ s.cells
   pub neighbor_in : (f c : ℕ) → f <ℕ s.faces → s.neighbor f ≡ some c → c <ℕ s.cells
-  pub hit : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides
+  pub hit : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides c
       → (s.face_at c j <ℕ s.faces) × Touches s (s.away c j) c (s.face_at c j)
 
 -- A state of K gives an outside state of K
@@ -63,4 +63,4 @@ scatter s c x = total s.faces (λ f. only (same (s.owner f) c) (x f) - only (is_
 
 -- The sides of a cell are its faces in this sense, each one once
 pub record SidesCount (s : Shape) : Type 1 where
-  pub counted : (c : ℕ) (x : ℕ → ℝ) → c <ℕ s.cells → total s.sides (λ j. orient (s.away c j) (x (s.face_at c j))) ≡ scatter s c x
+  pub counted : (c : ℕ) (x : ℕ → ℝ) → c <ℕ s.cells → total (s.sides c) (λ j. orient (s.away c j) (x (s.face_at c j))) ≡ scatter s c x

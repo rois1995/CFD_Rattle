@@ -55,8 +55,8 @@ pub sides_are : (s : Shape) → MeshContract s → (pairs : ℕ) (way : ℕ → 
     → SidesAre s pairs w (left_at s way ahead w) (right_at s way ahead outside u w)
 unfolding flip Touches other
 sides_are s mesh pairs way ahead two outside u w c d c_in d_in =
-    let in1 = subst (λ z. first d <ℕ z) (sym two.sides) (first_in d pairs d_in) in
-    let in2 = subst (λ z. second d <ℕ z) (sym two.sides) (second_in d pairs d_in) in
+    let in1 = subst (λ z. first d <ℕ z) (sym (two.sides c)) (first_in d pairs d_in) in
+    let in2 = subst (λ z. second d <ℕ z) (sym (two.sides c)) (second_in d pairs d_in) in
     let (w1, a1) = two.at_first c d c_in d_in in
     let (w2, a2) = two.at_second c d c_in d_in in
     ( one _ (s.away c (first d)) true w1 (a1 ∙ same_way _) (mesh.hit c _ c_in in1).1,
@@ -230,8 +230,8 @@ mod _ {shift : (back fwd a b c : ℝ) → ℝ} (law : SlopeContract shift) (back
       → (c d : ℕ) (b : Bool) → c <ℕ s.cells → d <ℕ pairs → Inside (sample shift back fwd outside s u c d b)
   unfolding moves
   samples_between pairs way ahead two factors old out c d b c_in d_in =
-      let in1 = subst (λ z. first d <ℕ z) (sym two.sides) (first_in d pairs d_in) in
-      let in2 = subst (λ z. second d <ℕ z) (sym two.sides) (second_in d pairs d_in) in
+      let in1 = subst (λ z. first d <ℕ z) (sym (two.sides c)) (first_in d pairs d_in) in
+      let in2 = subst (λ z. second d <ℕ z) (sym (two.sides c)) (second_in d pairs d_in) in
       let (k1, k2) = factors c d c_in d_in in
       let it = law.inside (back c d) (fwd c d) _ (u c k) _ lo hi k1 k2
             (beyond_in old out c _ (s.away c (second d)) c_in (mesh.hit c _ c_in in2).0) (old c c_in)

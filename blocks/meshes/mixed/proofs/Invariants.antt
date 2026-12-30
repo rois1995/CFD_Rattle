@@ -1,0 +1,25 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from native.List use length
+use Rattle.blocks_mixed.crate.given {𝓁} as given
+from Rattle.blocks_mixed.specs use Drawn, Joined, Slot, Diagonal, WidthOk, measure_of
+
+abbrev pub impl-Mixed-a-lists : given.impl-Mixed-a-lists-given
+impl-Mixed-a-lists = record {
+  loop-s = λ now.
+    (now.s ≤ length now.self.now.corner.now)
+    × ((s : ℕ) → s < now.s → Drawn now.self.now.x.now now.self.now.y.now now.self.now.corner.now s)
+    × ((s : ℕ) → s < now.s → Slot now.self.now.corner.now now.self.now.face.now now.self.now.owner.now now.self.now.other.now s);
+  loop-f = λ now.
+    (now.f ≤ length now.self.now.owner.now)
+    × ((s : ℕ) → s < length now.self.now.corner.now → Drawn now.self.now.x.now now.self.now.y.now now.self.now.corner.now s)
+    × ((s : ℕ) → s < length now.self.now.corner.now → Slot now.self.now.corner.now now.self.now.face.now now.self.now.owner.now now.self.now.other.now s)
+    × ((f : ℕ) → f < now.f → Joined now.self.now.corner.now now.self.now.face.now now.self.now.owner.now now.self.now.other.now f);
+}
+
+abbrev pub impl-Mixed-a-all_wide : given.impl-Mixed-a-all_wide-given
+impl-Mixed-a-all_wide = record {
+  loop-c = λ now. (c : ℕ) → c < now.c → Diagonal now.self.now.x.now now.self.now.y.now now.self.now.corner.now c
+    × WidthOk (measure_of now.self.now.x.now now.self.now.y.now now.self.now.corner.now c);
+}

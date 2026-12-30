@@ -1,0 +1,171 @@
+//! First-order regressions for the mixed mesh validator and the cell-based solver.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+use blocks1d_lanes::Roots;
+use blocks_boundaries::{Constant, Outflow};
+use blocks_burgers2::Burgers2;
+use blocks_clocks::{Cfl, Fixed};
+use blocks_gas2::GasPlane;
+use blocks_interfaces::{Mesh, NearMesh};
+use blocks_march::{March, go, reaches, same_rows};
+use blocks_methods::ForwardEuler;
+use blocks_mixed::Mixed;
+use blocks_rates::CellRates;
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+
+fn burgers(mesh: Mixed<'_>) -> bool {
+    if !mesh.check() {
+        return false;
+    }
+    let scheme = Scheme { flux: Rusanov { model: Burgers2 { low: 0.75, high: 1.25 } }, traces: Constant { edge: Outflow {} }, mesh };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.0625 };
+    let mut u = vec![[1.0; 1]; mesh.cells()];
+    if u.len() > 1 {
+        u[0] = [0.875];
+    }
+    let done = go::<1, 2, 4, Simd<f64, 4>, Rusanov<Burgers2>, Constant<Outflow>, Mixed<'_>, ForwardEuler, Cfl<CellRates>>(
+        &March { scheme, method: ForwardEuler {}, clock }, 0.0, &mut u, 32,
+    );
+    done.ok && done.steps > 0 && done.t == 0.0625
+}
+
+fn gas<const W: usize, V: Roots<W>>(mesh: Mixed<'_>, u: &mut [[f64; 4]], end: &[[f64; 4]]) -> bool {
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma: 2.0 } }, traces: Constant { edge: Outflow {} }, mesh };
+    let clock = Fixed { dt: 0.0625, end: 0.0625 };
+    reaches::<4, 2, W, V, Rusanov<GasPlane>, Constant<Outflow>, Mixed<'_>, ForwardEuler, Fixed>(
+        &March { scheme, method: ForwardEuler {}, clock }, u, 1, 0.0625, end,
+    )
+}
+
+fn patch(mesh: Mixed<'_>) -> bool {
+    if !mesh.check() {
+        return false;
+    }
+    if mesh.cells() != 3 {
+        return false;
+    }
+    if mesh.faces() != 8 {
+        return false;
+    }
+    if mesh.sides(0) != 4 || mesh.sides(1) != 3 || mesh.sides(2) != 3 {
+        return false;
+    }
+    if mesh.measure(0) != 1.0 || mesh.measure(1) != 0.5 || mesh.measure(2) != 0.5 {
+        return false;
+    }
+    let shared = mesh.side(0, 3);
+    let next = mesh.side(1, 0);
+    if shared.face != 3 || !shared.away || next.face != 3 || next.away || mesh.owner(3) != 0 {
+        return false;
+    }
+    let Some(c) = mesh.neighbor(3) else { return false; };
+    if c != 1 || !burgers(mesh) {
+        return false;
+    }
+    let uniform = [[1.0, 0.0, 0.0, 2.0]; 3];
+    let mut steady = uniform;
+    if !gas::<1, f64>(mesh, &mut steady, &uniform) {
+        return false;
+    }
+    // Only the fourth edge of the square transports mass. The flux from the square is -3.
+    let start = [[1.0, 0.0, 0.0, 2.0], [4.0, 0.0, 0.0, 2.0], [4.0, 0.0, 0.0, 2.0]];
+    let end = [[1.1875, 0.0, 0.0, 2.0], [3.625, 0.0, 0.0, 2.0], [4.0, 0.0, 0.0, 2.0]];
+    let mut a = start;
+    let mut b = start;
+    gas::<1, f64>(mesh, &mut a, &end) && gas::<4, Simd<f64, 4>>(mesh, &mut b, &end)
+        && !same_rows::<4>(&a, &start) && same_rows::<4>(&a, &b)
+}
+
+fn main() -> u8 {
+    let mesh = Mixed {
+        x: &[0, 1048576, 2097152, 0, 1048576, 2097152],
+        y: &[0, 0, 0, 1048576, 1048576, 1048576],
+        corner: &[4, 3, 0, 1, 4, 1, 5, 4, 5, 1, 2, 5],
+        face: &[0, 1, 2, 3, 3, 4, 5, 8, 4, 6, 7, 8],
+        owner: &[0, 1, 2, 3, 5, 6, 9, 10],
+        other: &[12, 12, 12, 4, 8, 12, 12, 12],
+    };
+    if !patch(mesh) {
+        return 1;
+    }
+    let quad = Mixed {
+        x: mesh.x, y: mesh.y, corner: &[4, 3, 0, 1], face: &[0, 1, 2, 3], owner: &[0, 1, 2, 3], other: &[4; 4],
+    };
+    let tri = Mixed {
+        x: mesh.x, y: mesh.y, corner: &[4, 3, 0, 4], face: &[0, 1, 2, 3], owner: &[0, 1, 2], other: &[4; 3],
+    };
+    if !burgers(quad) || !burgers(tri) {
+        return 2;
+    }
+    let mut bad = tri;
+    bad.face = &[0, 1, 2];
+    if bad.check() {
+        return 3;
+    }
+    bad = tri;
+    bad.corner = &[4, 6, 0, 4];
+    if bad.check() {
+        return 4;
+    }
+    bad.corner = &[4, 0, 3, 4];
+    if bad.check() {
+        return 5;
+    }
+    bad.x = &[0, 524288, 1048576];
+    bad.y = &[0; 3];
+    bad.corner = &[0, 1, 2, 0];
+    if bad.check() {
+        return 6;
+    }
+    // Both ways in which the two triangle markers can disagree.
+    bad = quad;
+    bad.corner = tri.corner;
+    if bad.check() {
+        return 7;
+    }
+    bad = tri;
+    bad.corner = quad.corner;
+    if bad.check() {
+        return 8;
+    }
+    bad = mesh;
+    bad.other = &[12, 12, 12, 8, 4, 12, 12, 12];
+    if bad.check() {
+        return 9;
+    }
+    bad.other = &[7, 12, 12, 4, 8, 12, 12, 12];
+    if bad.check() {
+        return 10;
+    }
+    bad = mesh;
+    bad.owner = &[0, 1, 7, 3, 5, 6, 9, 10];
+    if bad.check() {
+        return 11;
+    }
+    // Same physical edge with a different endpoint index on the neighbour.
+    bad = mesh;
+    bad.x = &[0, 1048576, 2097152, 0, 1048576, 2097152, 1048576];
+    bad.y = &[0, 0, 0, 1048576, 1048576, 1048576, 1048576];
+    bad.corner = &[4, 3, 0, 1, 6, 1, 5, 6, 5, 1, 2, 5];
+    if bad.check() {
+        return 12;
+    }
+    // Each edge fits, but the diagonal is too long.
+    bad = quad;
+    bad.corner = &[0, 1, 5, 4];
+    if bad.check() {
+        return 13;
+    }
+    // The total area is positive despite a negative second piece.
+    bad.x = &[0, 1048576, 1048576, 786432];
+    bad.y = &[0, 0, 1048576, 524288];
+    bad.corner = &[0, 1, 2, 3];
+    if bad.check() {
+        return 14;
+    }
+    0
+}

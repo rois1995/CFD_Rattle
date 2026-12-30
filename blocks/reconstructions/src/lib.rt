@@ -50,7 +50,7 @@ pub struct Sloped<S, E> {
 pub fn beyond<const C: usize, const D: usize, G: Pairs<D>, E: Boundary<C, D>>(edge: &E, mesh: &G, u: &[[f64; C]], c: usize, j: usize) -> [f64; C]
     requires {
         G-Mesh.valid mesh.now × (length u.now ≡ specs.cells_of (G-Mesh.shape mesh.now))
-          × (c < specs.cells_of (G-Mesh.shape mesh.now)) × (j < specs.sides_of (G-Mesh.shape mesh.now))
+          × (c < specs.cells_of (G-Mesh.shape mesh.now)) × (j < specs.sides_of (G-Mesh.shape mesh.now) c)
     }
     ensures { result ≡ specs.beyond_ieee (E-Boundary.outside_ieee edge.now) (G-Mesh.area_ieee mesh.now) (G-Mesh.shape mesh.now) u.now c j }
 {

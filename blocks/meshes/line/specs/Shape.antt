@@ -39,7 +39,7 @@ abbrev pub line : (n : ℕ) → (ring : Bool) → (width : ℕ → Float) → Sh
 line n ring width = record {
   cells = n;
   faces = cond ring n (suc n);
-  sides = 2;
+  sides = λ _. 2;
   owner = λ f. cond (same f n) 0 f;
   neighbor = line_next n ring;
   area = λ f. exact (line_area n f);

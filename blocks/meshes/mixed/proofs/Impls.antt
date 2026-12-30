@@ -1,0 +1,48 @@
+-- The laws of the mixed mesh.
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌≤◌
+from std.Path use refl, ◌≡◌
+from Rattle.blocks_interfaces.specs use AreaOk, MeasureIs, MeshContract, Shape, SidesCount, SpanIs, UpdateNear, area_of, exact
+from Rattle.blocks_line.specs.Update use quotient_near, width_fine
+from Rattle.blocks_mixed.specs use MeshOk, area_side, entry, measure_of, quotient_ieee, span_of, mixed
+from Rattle.blocks_mixed.specs.Count use mixed_count
+from Rattle.blocks_mixed.specs.Laws use owner_there, side_small, mixed_mesh
+from Rattle.blocks_triangles.specs.Spans use covers
+from Rattle.blocks_mixed.specs.Shape use arity, at_most
+from Rattle.blocks_mixed.types use Mixed
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abbrev Ok : Mixed → Type 0
+Ok it = MeshOk it.x.now it.y.now it.corner.now it.face.now it.owner.now it.other.now
+
+abbrev shape_of : Mixed → Shape
+shape_of it = mixed it.x.now it.y.now it.corner.now it.face.now it.owner.now it.other.now
+
+pub impl-Mesh-2-for-Mixed-a-mesh : (it : Mixed) → Ok it → MeshContract (shape_of it)
+impl-Mesh-2-for-Mixed-a-mesh it ok = mixed_mesh _ _ _ _ _ _ ok
+
+pub impl-Mesh-2-for-Mixed-a-count : (it : Mixed) → Ok it → SidesCount (shape_of it)
+impl-Mesh-2-for-Mixed-a-count it ok = mixed_count _ _ _ _ _ _ ok
+
+pub impl-Mesh-2-for-Mixed-a-few : (it : Mixed) → Ok it → (c : ℕ) → arity it.face.now it.owner.now c ≤ 8
+impl-Mesh-2-for-Mixed-a-few it _ c = omega (at_most it.face.now it.owner.now c)
+
+pub impl-Mesh-2-for-Mixed-a-area_is : (it : Mixed) (f : ℕ) → area_of (shape_of it) f ≡ exact (area_side it.x.now it.y.now it.corner.now (entry it.owner.now f))
+impl-Mesh-2-for-Mixed-a-area_is it f = refl
+
+pub impl-Mesh-2-for-Mixed-a-area_ok : (it : Mixed) (f : ℕ) → Ok it → AreaOk 2 (area_side it.x.now it.y.now it.corner.now (entry it.owner.now f))
+impl-Mesh-2-for-Mixed-a-area_ok it f ok = side_small _ _ _ _ (ok.drawn _ (owner_there _ _ _ _ _ _ ok f))
+
+pub impl-NearMesh-2-for-Mixed-a-near : (it : Mixed) → Ok it
+    → UpdateNear (shape_of it) (λ dt c u out. quotient_ieee (measure_of it.x.now it.y.now it.corner.now c) dt u out)
+impl-NearMesh-2-for-Mixed-a-near it ok dt c u out c_in = quotient_near _ (ok.wide c c_in).1 dt u out
+
+pub impl-NearMesh-2-for-Mixed-a-measure_is : (it : Mixed) → Ok it → MeasureIs (shape_of it) (λ c. measure_of it.x.now it.y.now it.corner.now c)
+impl-NearMesh-2-for-Mixed-a-measure_is it ok c c_in =
+    let (size, low) = width_fine _ (ok.wide c c_in).1 in (size, refl, low)
+
+pub impl-NearMesh-2-for-Mixed-a-span_is : (it : Mixed) → Ok it
+    → SpanIs 2 (shape_of it) (λ f. span_of it.x.now it.y.now it.corner.now (entry it.owner.now f))
+impl-NearMesh-2-for-Mixed-a-span_is it ok f f_in =
+    let side = ok.drawn _ (ok.joined f f_in).owner_in in covers _ _ _ _ side.near_x side.near_y

@@ -23,7 +23,7 @@ unfoldable pub no_cell : Option ℕ → Bool
 no_cell none = true
 no_cell (some a) = false
 
-total_swap : (n m : ℕ) (x : ℕ → ℕ → ℝ) → total n (λ i. total m (λ j. x i j)) ≡ total m (λ j. total n (λ i. x i j))
+pub total_swap : (n m : ℕ) (x : ℕ → ℕ → ℝ) → total n (λ i. total m (λ j. x i j)) ≡ total m (λ j. total n (λ i. x i j))
 unfolding total
 total_swap zero m x = sym (total_zero m)
 total_swap (suc n) m x = ap₂ ◌+◌ (total_swap n m x) refl ∙ sym (total_add m _ _)
@@ -46,7 +46,7 @@ one_face cells a (some b) x a_in o_in =
     ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
 
 pub all_leave : (s : Shape) → MeshContract s → SidesCount s → (x : ℕ → ℝ)
-    → total s.cells (λ c. total s.sides (λ j. orient (s.away c j) (x (s.face_at c j)))) ≡ net s x
+    → total s.cells (λ c. total (s.sides c) (λ j. orient (s.away c j) (x (s.face_at c j)))) ≡ net s x
 all_leave s mesh count x =
     total_same s.cells _ _ (λ c inside. count.counted c x inside)
     ∙ total_swap s.cells s.faces _
@@ -89,7 +89,7 @@ constant_stays {K} {flux} {face} model transfer s mesh outside dt u v g q hq all
       ( new c k inside
         ∙ ap₂ ◌-◌ (ap (λ z. s.measure c * z k) (all c inside))
             (ap (λ z. dt * z)
-              (total_same s.sides _ _ (λ j side. ap (orient (s.away c j)) (one k (s.face_at c j) (mesh.hit c j inside side).0))
+              (total_same (s.sides c) _ _ (λ j side. ap (orient (s.away c j)) (one k (s.face_at c j) (mesh.hit c j inside side).0))
                 ∙ nothing_leaves model s mesh c inside q hq k))
         ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt) )
   where

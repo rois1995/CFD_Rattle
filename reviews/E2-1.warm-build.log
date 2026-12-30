@@ -1,0 +1,26 @@
+BUILD_BAZEL_OK=PASS (75 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/mixed_run:blocks_mixed_run (3 packages loaded, 2 targets configured)
+Analyzing: target //blocks/programs/mixed_run:blocks_mixed_run (3 packages loaded, 2 targets configured)
+
+Analyzing: target //blocks/programs/mixed_run:blocks_mixed_run (105 packages loaded, 4874 targets configured)
+
+INFO: Analyzed target //blocks/programs/mixed_run:blocks_mixed_run (118 packages loaded, 6171 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/mixed_run:blocks_mixed_run up-to-date:
+  bazel-bin/blocks/programs/mixed_run/blocks_mixed_run
+INFO: Elapsed time: 2.666s, Critical Path: 0.21s
+INFO: 1 process: 207 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/mixed_run:blocks_mixed_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=3s peak_combined_rss_kb=671900
+NEGATIVE_TEST[meshes/mixed:blocks_mixed.bad_turn]=PASS (rc=1, proof impl-Mixed-a-face_joined-returns, meshes/mixed/proofs/Code.antt:121-144)
+error: as printed, the two types differ only where one has `eqb` (expected), at the start, and the other has `leb` (found)
+   --> blocks/meshes/mixed/proofs/Code.antt:140:130
+found 1 error
+S1_DISK: free_4tb_start=27914547200 free_4tb_end=27914547200 free_ssd_start=52357033984 free_ssd_end=52340375552
+S1_STATUS[E2-1]=PASS

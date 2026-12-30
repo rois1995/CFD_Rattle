@@ -66,7 +66,7 @@ right_of s outside u f = other (outside f (u (s.owner f))) u (s.neighbor f)
 
 @@ theory/specs/Exact/Step.antt | leaves
 abbrev pub leaves : (s : Shape) → (ℕ → State) → (c k : ℕ) → ℝ
-leaves s g c k = total s.sides (λ j. orient (s.away c j) (g (s.face_at c j) k))
+leaves s g c k = total (s.sides c) (λ j. orient (s.away c j) (g (s.face_at c j) k))
 
 @@ theory/specs/Exact/Step.antt | StepOf
 abbrev pub StepOf : (s : Shape) → (dt : ℝ) → (g u v : ℕ → State) → Type 1
@@ -74,7 +74,7 @@ StepOf s dt g u v = (c k : ℕ) → c <ℕ s.cells → s.measure c * v c k ≡ s
 
 @@ theory/specs/Exact/Step.antt | CflOf
 abbrev pub CflOf : (s : Shape) → (dt : ℝ) → (r : ℕ → ℝ) → Type 0
-CflOf s dt r = (c : ℕ) → c <ℕ s.cells → dt * total s.sides (λ j. r (s.face_at c j)) ≤ s.measure c
+CflOf s dt r = (c : ℕ) → c <ℕ s.cells → dt * total (s.sides c) (λ j. r (s.face_at c j)) ≤ s.measure c
 
 @@ theory/specs/Exact/Step.antt | FacesKeep
   pub record FacesKeep (central : ℝ) (s : Shape) (outside : ℕ → State → State) (u g : ℕ → State) (r : ℕ → ℝ) : Type 1 where
@@ -87,7 +87,7 @@ CflOf s dt r = (c : ℕ) → c <ℕ s.cells → dt * total s.sides (λ j. r (s.f
   pub step_part : {central : ℝ} (s : Shape) → MeshContract s → (outside : ℕ → State → State) (dt : ℝ) (u g : ℕ → State) (r : ℕ → ℝ)
       → 𝟘 ≤ dt → FacesKeep central s outside u g r
       → (c : ℕ) → c <ℕ s.cells → K (u c) → (v : State) → ((k : ℕ) → s.measure c * v k ≡ s.measure c * u c k - dt * leaves s g c k)
-      → (keep : ℝ) → dt * total s.sides (λ j. r (s.face_at c j)) ≤ s.measure c - keep
+      → (keep : ℝ) → dt * total (s.sides c) (λ j. r (s.face_at c j)) ≤ s.measure c - keep
       → Cone (s.measure c - keep) (λ k. s.measure c * v k - keep * u c k)
 
 @@ theory/specs/Exact/Step.antt | faces_keep

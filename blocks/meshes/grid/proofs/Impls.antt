@@ -41,8 +41,8 @@ mod _ (O : Type 0) (O-Order : Order-Members O) where
       crossed_count _ _ _ _ _ _ _ _ _ _ _ (row_laws it.nx it.ny it.ring_x some_x)
         (column_laws it.nx (it.nx * it.ny) it.ring_y some_x (fits it.nx it.ny some_y))
 
-  pub impl-Mesh-2-for-Grid-O-few : (it : Grid O) → Ok it → 4 ≤ 8
-  impl-Mesh-2-for-Grid-O-few it _ = omega tt
+  pub impl-Mesh-2-for-Grid-O-few : (it : Grid O) → Ok it → (c : ℕ) → 4 ≤ 8
+  impl-Mesh-2-for-Grid-O-few it _ _ = omega tt
 
   pub impl-Mesh-2-for-Grid-O-area_is : (it : Grid O) (f : ℕ)
       → area_of (shape_of it) f ≡ exact (grid_area it.nx it.ny it.ring_x it.hx it.hy f)

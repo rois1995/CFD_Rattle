@@ -82,7 +82,7 @@ abbrev pub triangles : (x y corner face owner other : List ℕ) → Shape
 triangles x y corner face owner other = record {
   cells = cells_in corner;
   faces = length owner;
-  sides = 3;
+  sides = λ _. 3;
   owner = λ f. entry owner f / 3;
   neighbor = λ f. beyond (length corner) (entry other f);
   area = λ f. exact (area_side x y corner (entry owner f));
@@ -468,7 +468,7 @@ impl<'a> Mesh<2> for Triangles<'a> {
     }
 
     #[total]
-    fn sides(&self) -> usize {
+    fn sides(&self, c: usize) -> usize {
         3
     }
 
@@ -542,7 +542,7 @@ pub impl-Mesh-2-for-Triangles-a-mesh : (it : Triangles) → Ok it → MeshContra
 pub impl-Mesh-2-for-Triangles-a-count : (it : Triangles) → Ok it → SidesCount (shape_of it)
 
 @@ meshes/triangles/proofs/Impls.antt | impl-Mesh-2-for-Triangles-a-few
-pub impl-Mesh-2-for-Triangles-a-few : (it : Triangles) → Ok it → 3 ≤ 8
+pub impl-Mesh-2-for-Triangles-a-few : (it : Triangles) → Ok it → (c : ℕ) → 3 ≤ 8
 
 @@ meshes/triangles/proofs/Impls.antt | impl-Mesh-2-for-Triangles-a-area_is
 pub impl-Mesh-2-for-Triangles-a-area_is : (it : Triangles) (f : ℕ) → area_of (shape_of it) f ≡ exact (area_side it.x.now it.y.now it.corner.now (entry it.owner.now f))

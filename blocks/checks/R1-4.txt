@@ -212,8 +212,8 @@ face_of face area left right f = face (area f) (left f) (right f)
 @@ near/specs/Facts.antt | CellFits
 abbrev pub CellFits : (d : ℕ) (s : Shape) (central keep dt : ℝ) (S : List Float) (i : ℕ) → Type 0
 CellFits d s central keep dt S i =
-    (dt * (central * total s.sides (λ j. above (real (at S (s.face_at i j))))) ≤ (𝟙 - keep) * s.measure i)
-      × (dt * total s.sides (λ j. span d (s.area (s.face_at i j))) ≤ rat most_step * s.measure i)
+    (dt * (central * total (s.sides i) (λ j. above (real (at S (s.face_at i j))))) ≤ (𝟙 - keep) * s.measure i)
+      × (dt * total (s.sides i) (λ j. span d (s.area (s.face_at i j))) ≤ rat most_step * s.measure i)
 
 @@ near/specs/Facts.antt | CellsFit
 abbrev pub CellsFit : (d : ℕ) (s : Shape) (central keep dt : ℝ) (S : List Float) → Type 0
@@ -254,11 +254,11 @@ WeightOk central = (half ≤ central) × (central ≤ 𝟙)
 
 @@ near/specs/Facts.antt | speeds_ieee
 abbrev pub speeds_ieee : (s : Shape) (speed : List Float) (c : ℕ) → Float
-speeds_ieee s speed c = sum_ieee (λ _. true) (λ j. at speed (s.face_at c j)) s.sides
+speeds_ieee s speed c = sum_ieee (λ _. true) (λ j. at speed (s.face_at c j)) (s.sides c)
 
 @@ near/specs/Facts.antt | areas_ieee
 abbrev pub areas_ieee : (s : Shape) (most : ℕ → Float) (c : ℕ) → Float
-areas_ieee s most c = sum_ieee (λ _. true) (λ j. most (s.face_at c j)) s.sides
+areas_ieee s most c = sum_ieee (λ _. true) (λ j. most (s.face_at c j)) (s.sides c)
 
 @@ near/specs/Facts.antt | KeepOk
 abbrev pub KeepOk : ℝ → Type 0
@@ -285,7 +285,7 @@ pub fn sums<const D: usize, G: NearMesh<D>>(mesh: &G, s: &[f64], c: usize) -> (f
 {
     let mut speed = 0.0;
     let mut area = 0.0;
-    for j in 0..mesh.sides() {
+    for j in 0..mesh.sides(c) {
         let f = mesh.side(c, j).face;
         speed = add(j, speed, s[f]);
         area = add(j, area, mesh.span(f));

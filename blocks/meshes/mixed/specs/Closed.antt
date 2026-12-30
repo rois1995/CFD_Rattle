@@ -1,0 +1,108 @@
+-- An inactive fourth slot returns to the first vertex without adding an edge.
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌-◌ as ◌-ℕ◌, ◌+◌ as ◌+ℕ◌, ◌*◌ as ◌*ℕ◌, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+from native.List use length
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌+◌
+from std.Bool use cond, false, true
+from std.List use List
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs use exact
+from Rattle.blocks_interfaces.specs.Exact.Mesh use orient, same
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_refl
+from Rattle.blocks_interfaces.specs.Exact.Sum use total, total_same
+from Rattle.blocks_mixed.specs.Shape use Drawn, MeshOk, active, after, area_side, arity, at_most, cases, cells_in, repeated
+from Rattle.blocks_triangles.specs.Shape use Known, entry
+from Rattle.blocks_triangles.specs.Closed use around, place, turn_back, turned_side, width_real, zero_real
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+mod _ (x y corner : List ℕ) where
+  -- Point p of the mesh, in lengths
+  abbrev px : ℕ → ℝ
+  px p = place (entry x p)
+
+  abbrev py : ℕ → ℝ
+  py p = place (entry y p)
+
+  pub side_real : (s d : ℕ) → Drawn x y corner s
+      → exact (area_side x y corner s) d
+        ≡ turned_side (px (entry corner s)) (py (entry corner s)) (px (entry corner (after s))) (py (entry corner (after s))) d
+  unfolding turned_side
+  side_real s zero it = width_real _ _ it.near_y.0 it.near_y.1
+  side_real s (suc zero) it = width_real _ _ it.near_x.1 it.near_x.0
+  side_real s (suc (suc d)) it = zero_real
+
+pub around4 : (ax ay bx by cx cy dx dy : ℝ) (d : ℕ)
+    → 𝟘 + turned_side ax ay bx by d + turned_side bx by cx cy d + turned_side cx cy dx dy d + turned_side dx dy ax ay d ≡ 𝟘
+unfolding turned_side
+around4 ax ay bx by cx cy dx dy zero = RS.ring (reify RS.atom) unfold RS.alike in tt
+around4 ax ay bx by cx cy dx dy (suc zero) = RS.ring (reify RS.atom) unfold RS.alike in tt
+around4 ax ay bx by cx cy dx dy (suc (suc d)) = RS.ring (reify RS.atom) unfold RS.alike in tt
+
+pub last_after : (s : ℕ) → s % 4 ≡ 3 → after s ≡ s -ℕ 3
+unfolding same
+last_after s is = ap (λ b. cond b (s -ℕ 3) (s +ℕ 1)) (ap (λ r. same r 3) is)
+
+pub next_after : (s : ℕ) → ¬ (s % 4 ≡ 3) → after s ≡ s +ℕ 1
+next_after s apart = ap (λ b. cond b (s -ℕ 3) (s +ℕ 1)) (differ (s % 4) 3 apart)
+
+mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owner other) where
+  -- The area through side s of its cell, out of the cell
+  abbrev out : ℕ → ℕ → ℝ
+  out s d =
+      turned_side (px x y corner (entry corner s)) (py x y corner (entry corner s)) (px x y corner (entry corner (after s)))
+        (py x y corner (entry corner (after s))) d
+
+  -- The area of the face of side s, seen from the cell of s
+  pub seen : (s d : ℕ) → s <ℕ length corner → Known face owner other s
+      → orient (same (entry owner (entry face s)) s) (exact (area_side x y corner (entry owner (entry face s))) d) ≡ out s d
+  unfolding orient
+  seen s d s_in (f_in, which) =
+      let f = entry face s in
+      let o = entry owner f in
+      let j = ok.joined f f_in in
+      let real_is = side_real x y corner o d (ok.drawn o j.owner_in) in
+      elim which [
+      | inl own ↦
+          ap (λ b. orient b (exact (area_side x y corner o) d)) (ap (λ z. same z s) own ∙ same_refl s)
+          ∙ real_is ∙ ap (λ z. out z d) own
+      | inr oth ↦
+          let t_in : entry other f <ℕ length corner = subst (λ z. z <ℕ length corner) (sym oth) s_in in
+          let (first, last) = j.turned t_in in
+          let first' : entry corner (after o) ≡ entry corner s = sym first ∙ ap (entry corner) oth in
+          let last' : entry corner o ≡ entry corner (after s) = sym last ∙ ap (λ z. entry corner (after z)) oth in
+          ap (λ b. orient b (exact (area_side x y corner o) d)) (differ o s (λ e. j.two (oth ∙ sym e)))
+          ∙ ap (λ z. Real.◌-◌ 𝟘 z)
+              (real_is
+              ∙ ap₂ (λ p q. turned_side (px x y corner p) (py x y corner p) (px x y corner q) (py x y corner q) d) last' first')
+          ∙ turn_back _ _ _ _ d
+      ]
+
+  pub closed : (c d : ℕ) → c <ℕ cells_in corner
+      → total (arity face owner c) (λ j. orient (same (entry owner (entry face (4 *ℕ c +ℕ j))) (4 *ℕ c +ℕ j))
+          (exact (area_side x y corner (entry owner (entry face (4 *ℕ c +ℕ j)))) d)) ≡ 𝟘
+  unfolding total
+  closed c d c_in =
+      let s = λ (j : ℕ). 4 *ℕ c +ℕ j in
+      let p = λ (j : ℕ). entry corner (s j) in
+      let edge = λ (a b : ℕ). turned_side (px x y corner a) (py x y corner a) (px x y corner b) (py x y corner b) d in
+      let end : (j k : ℕ) → after (s j) ≡ s k → out (s j) d ≡ edge (p j) (p k) =
+            λ j k e. ap (λ z. edge (p j) (entry corner z)) e in
+      let first = ap₂ ◌+◌ (ap₂ ◌+◌ (refl {a = 𝟘}) (end 0 1 (next_after (s 0) (omega tt) ∙ omega tt)))
+            (end 1 2 (next_after (s 1) (omega tt) ∙ omega tt)) in
+      let third = end 2 3 (next_after (s 2) (omega tt) ∙ omega tt) in
+      total_same (arity face owner c) _ (λ j. out (s j) d)
+        (λ j j_in. seen (s j) d (omega (c_in, j_in, at_most face owner c)) (active _ _ _ _ _ _ ok c j c_in j_in))
+      ∙ elim (cases face owner c) [
+        | inl (_, four) ↦
+            ap (λ n. total n (λ j. out (s j) d)) four
+            ∙ ap₂ ◌+◌ (ap₂ ◌+◌ first third) (end 3 0 (last_after (s 3) (omega tt) ∙ omega tt))
+            ∙ around4 _ _ _ _ _ _ _ _ d
+        | inr (far, three) ↦
+            ap (λ n. total n (λ j. out (s j) d)) three
+            ∙ ap₂ ◌+◌ first (third ∙ ap (edge (p 2)) (repeated _ _ _ _ _ _ ok c c_in far))
+            ∙ around _ _ _ _ _ _ d
+        ]

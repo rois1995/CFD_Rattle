@@ -19,7 +19,7 @@ pub fn cell_rate<const D: usize, G: NearMesh<D>>(mesh: &G, s: &[f64], c: usize) 
     ensures { result ≡ specs.rate_ieee (G-Mesh.shape mesh.now) (G-NearMesh.measure_ieee mesh.now) s.now c }
 {
     let mut sum = 0.0;
-    for j in 0..mesh.sides() {
+    for j in 0..mesh.sides(c) {
         sum += s[mesh.side(c, j).face];
     }
     sum / (2.0 * mesh.measure(c))

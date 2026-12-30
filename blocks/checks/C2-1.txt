@@ -2,24 +2,24 @@
 
 @@ splits/specs/Exact/Law.antt | SplitContract
 pub record SplitContract (s : Shape) (weight : ℕ → ℕ → ℝ) (inner : ℕ → ℕ → ℕ → State) : Type 1 where
-  pub weight_nonneg : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → 𝟘 ≤ weight c j
-  pub weights : (c : ℕ) → c <ℕ s.cells → total s.sides (weight c) ≡ 𝟙
-  pub turned : (c j k i : ℕ) → c <ℕ s.cells → j <ℕ s.sides → k <ℕ s.sides → inner c j k i ≡ 𝟘 - inner c k j i
-  pub closed : (c j i : ℕ) → c <ℕ s.cells → j <ℕ s.sides → out_area s c j i + total s.sides (λ k. inner c j k i) ≡ 𝟘
+  pub weight_nonneg : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → 𝟘 ≤ weight c j
+  pub weights : (c : ℕ) → c <ℕ s.cells → total (s.sides c) (weight c) ≡ 𝟙
+  pub turned : (c j k i : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → k <ℕ s.sides c → inner c j k i ≡ 𝟘 - inner c k j i
+  pub closed : (c j i : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → out_area s c j i + total (s.sides c) (λ k. inner c j k i) ≡ 𝟘
 
 @@ splits/specs/Exact/Stay.antt | SidesAre
 abbrev pub SidesAre : (s : Shape) (w : ℕ → ℕ → State) (l r : ℕ → State) → Type 1
-SidesAre s w l r = (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → picks (s.away c j) (l (s.face_at c j)) (r (s.face_at c j)) ≡ w c j
+SidesAre s w l r = (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → picks (s.away c j) (l (s.face_at c j)) (r (s.face_at c j)) ≡ w c j
 
 @@ splits/specs/Exact/Stay.antt | MeanIs
 abbrev pub MeanIs : (s : Shape) (weight : ℕ → ℕ → ℝ) (u : ℕ → State) (w : ℕ → ℕ → State) → Type 1
-MeanIs s weight u w = (c k : ℕ) → c <ℕ s.cells → total s.sides (λ j. weight c j * w c j k) ≡ u c k
+MeanIs s weight u w = (c k : ℕ) → c <ℕ s.cells → total (s.sides c) (λ j. weight c j * w c j k) ≡ u c k
 
 @@ splits/specs/Exact/Stay.antt | InnerRates
 abbrev pub InnerRates : {K : State → Type 0} (rate_of : RateOf K) (s : Shape) (area : ℕ → ℕ → ℕ → State) (w : ℕ → ℕ → State)
     (inner : ℕ → ℕ → ℕ → ℝ) → Type 0
 InnerRates {K} rate_of s area w inner =
-    (c j k : ℕ) → c <ℕ s.cells → j <ℕ s.sides → k <ℕ s.sides
+    (c j k : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → k <ℕ s.sides c
       → (𝟘 ≤ inner c j k)
         × ((j ≡ k → ⊥) → (hj : K (w c j)) (hk : K (w c k))
             → (rate_of (area c j k) (w c j) (w c k) hj hk ≤ inner c j k) × (rate_of (area c k j) (w c k) (w c j) hk hj ≤ inner c j k))
@@ -28,22 +28,23 @@ InnerRates {K} rate_of s area w inner =
   pub split_stays : (s : Shape) → MeshContract s → (weight : ℕ → ℕ → ℝ) (area : ℕ → ℕ → ℕ → State) → SplitContract s weight area
       → (dt : ℝ) (u v : ℕ → State) (w : ℕ → ℕ → State) (l r g : ℕ → State) (rate : ℕ → ℝ) (inner : ℕ → ℕ → ℕ → ℝ)
       → 𝟘 ≤ dt → SidesAre s w l r → MeanIs s weight u w
-      → ((c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → K (w c j))
+      → ((c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → K (w c j))
       → FacesTake model transfer s l r g rate → InnerRates rate_of s area w inner
-      → ((c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → dt * (rate (s.face_at c j) + total s.sides (inner c j)) ≤ weight c j * s.measure c)
+      → ((c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → dt * (rate (s.face_at c j) + total (s.sides c) (inner c j)) ≤ weight c j * s.measure c)
       → ((c k : ℕ) → c <ℕ s.cells → s.measure c * v c k ≡ s.measure c * u c k - dt * leaves s g c k)
       → (c : ℕ) → c <ℕ s.cells → K (v c)
 
 @@ splits/specs/Exact/Even.antt | even_weight
-abbrev pub even_weight : (share : ℝ) → ℕ → ℕ → ℝ
-even_weight share c j = share
+abbrev pub even_weight : (share : ℕ → ℝ) → ℕ → ℕ → ℝ
+even_weight share c j = share c
 
 @@ splits/specs/Exact/Even.antt | even_inner
-abbrev pub even_inner : (s : Shape) (share : ℝ) → (c j k : ℕ) → State
-even_inner s share c j k i = (out_area s c k i - out_area s c j i) * share
+abbrev pub even_inner : (s : Shape) (share : ℕ → ℝ) → (c j k : ℕ) → State
+even_inner s share c j k i = (out_area s c k i - out_area s c j i) * share c
 
 @@ splits/specs/Exact/Even.antt | even_split
-pub even_split : (s : Shape) → MeshContract s → (share : ℝ) → 𝟘 ≤ share → total s.sides (λ _. share) ≡ 𝟙
+pub even_split : (s : Shape) → MeshContract s → (share : ℕ → ℝ)
+    → ((c : ℕ) → 𝟘 ≤ share c) → ((c : ℕ) → c <ℕ s.cells → total (s.sides c) (λ _. share c) ≡ 𝟙)
     → SplitContract s (even_weight share) (even_inner s share)
 
 @@ splits/specs/Exact/Step.antt | side_state
@@ -53,22 +54,22 @@ side_state s l r c j = picks (s.away c j) (l (s.face_at c j)) (r (s.face_at c j)
 @@ splits/specs/Exact/Step.antt | SplitStep
 pub record SplitStep {K : State → Type 0} (face : FaceOf K) (rate_of : RateOf K) (s : Shape) (outside : ℕ → State → State) (dt : ℝ)
     (u v : ℕ → State) : Type 1 where
-  pub share : ℝ
+  pub share : ℕ → ℝ
   pub l : ℕ → State
   pub r : ℕ → State
   pub g : ℕ → State
   pub rate : ℕ → ℝ
   pub inner : ℕ → ℕ → ℕ → ℝ
-  pub share_low : 𝟘 ≤ share
-  pub whole : total s.sides (λ _. share) ≡ 𝟙
-  pub mean : (c k : ℕ) → c <ℕ s.cells → total s.sides (λ j. share * side_state s l r c j k) ≡ u c k
+  pub share_low : (c : ℕ) → 𝟘 ≤ share c
+  pub whole : (c : ℕ) → c <ℕ s.cells → total (s.sides c) (λ _. share c) ≡ 𝟙
+  pub mean : (c k : ℕ) → c <ℕ s.cells → total (s.sides c) (λ j. share c * side_state s l r c j k) ≡ u c k
   pub left_in : (f : ℕ) → f <ℕ s.faces → K (l f)
   pub right_in : (f c : ℕ) → f <ℕ s.faces → s.neighbor f ≡ some c → K (r f)
   pub edge : (f : ℕ) → f <ℕ s.faces → s.neighbor f ≡ none → r f ≡ outside f (u (s.owner f))
   pub faces : (f k : ℕ) → f <ℕ s.faces → (hl : K (l f)) (hr : K (r f)) → g f k ≡ face (s.area f) (l f) (r f) hl hr k
   pub rates : (f : ℕ) → f <ℕ s.faces → (hl : K (l f)) (hr : K (r f)) → rate_of (s.area f) (l f) (r f) hl hr ≤ rate f
   pub inside : InnerRates rate_of s (even_inner s share) (side_state s l r) inner
-  pub cfl : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → dt * (rate (s.face_at c j) + total s.sides (inner c j)) ≤ share * s.measure c
+  pub cfl : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → dt * (rate (s.face_at c j) + total (s.sides c) (inner c j)) ≤ share c * s.measure c
   pub new : StepOf s dt g u v
 
 @@ splits/specs/Exact/Step.antt | split_step_stays
@@ -124,7 +125,7 @@ pub record TiltStep {K : State → Type 0} (face : FaceOf K) (rate_of : RateOf K
   pub rates : (f : ℕ) → f <ℕ length owner → (hl : K (tilt_left x y corner owner other grad factor u f)) (hr : K (tilt_right x y corner owner other outside grad factor u f))
       → rate_of ((triangles x y corner faces_of owner other).area f) (tilt_left x y corner owner other grad factor u f)
           (tilt_right x y corner owner other outside grad factor u f) hl hr ≤ rate f
-  pub inside : InnerRates rate_of (triangles x y corner faces_of owner other) (even_inner (triangles x y corner faces_of owner other) third)
+  pub inside : InnerRates rate_of (triangles x y corner faces_of owner other) (even_inner (triangles x y corner faces_of owner other) (λ _. third))
       (side_state (triangles x y corner faces_of owner other) (tilt_left x y corner owner other grad factor u) (tilt_right x y corner owner other outside grad factor u)) inner
   pub cfl : (c j : ℕ) → c <ℕ cells_in corner → j <ℕ 3
       → dt * (rate (entry faces_of (N.◌+◌ (N.◌*◌ 3 c) j)) + total 3 (inner c j)) ≤ third * (triangles x y corner faces_of owner other).measure c
@@ -211,9 +212,9 @@ pub record BarthLaw (x y corner face owner other : List ℕ) (outside : ℕ → 
 @@ splits/specs/Exact/Fields.antt | CellLimits
 pub record CellLimits (s : Shape) (outside : ℕ → State → State) (u : ℕ → State) (k : ℕ) (low high : ℕ → ℝ) : Type 1 where
   pub here : (c : ℕ) → c <ℕ s.cells → Between (low c) (high c) (u c k)
-  pub around : (c i : ℕ) → c <ℕ s.cells → i <ℕ s.sides → Between (low c) (high c) (across outside s u c i k)
-  pub largest : (c : ℕ) (hi : ℝ) → c <ℕ s.cells → u c k ≤ hi → ((i : ℕ) → i <ℕ s.sides → across outside s u c i k ≤ hi) → high c ≤ hi
-  pub smallest : (c : ℕ) (lo : ℝ) → c <ℕ s.cells → lo ≤ u c k → ((i : ℕ) → i <ℕ s.sides → lo ≤ across outside s u c i k) → lo ≤ low c
+  pub around : (c i : ℕ) → c <ℕ s.cells → i <ℕ s.sides c → Between (low c) (high c) (across outside s u c i k)
+  pub largest : (c : ℕ) (hi : ℝ) → c <ℕ s.cells → u c k ≤ hi → ((i : ℕ) → i <ℕ s.sides c → across outside s u c i k ≤ hi) → high c ≤ hi
+  pub smallest : (c : ℕ) (lo : ℝ) → c <ℕ s.cells → lo ≤ u c k → ((i : ℕ) → i <ℕ s.sides c → lo ≤ across outside s u c i k) → lo ≤ low c
 
 @@ splits/specs/Exact/Fields.antt | BarthFactor
 pub record BarthFactor (x y corner face owner other : List ℕ) (outside : ℕ → State → State) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ)

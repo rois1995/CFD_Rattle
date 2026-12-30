@@ -17,7 +17,7 @@ side_sum face_at s zero = zero_f
 side_sum face_at s (suc j) = add_ieee (side_sum face_at s j) (at s (face_at j))
 
 abbrev pub rate_ieee : (mesh : Shape) → (measure : ℕ → Float) → (s : List Float) → (c : ℕ) → Float
-rate_ieee mesh measure s c = div_ieee (side_sum (face_at_of mesh c) s (sides_of mesh)) (mul_ieee two_f (measure c))
+rate_ieee mesh measure s c = div_ieee (side_sum (face_at_of mesh c) s (sides_of mesh c)) (mul_ieee two_f (measure c))
 
 -- The largest of 0 and the first n rates, compared one after the other
 unfoldable pub top : (rate : ℕ → Float) → (n : ℕ) → Float

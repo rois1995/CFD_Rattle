@@ -63,7 +63,7 @@ width_real a b a_in b_in =
 
 -- ---- The area through a side
 
-zero_real : real zero_f ≡ 𝟘
+pub zero_real : real zero_f ≡ 𝟘
 unfolding val
 zero_real = ap rat zero_val
   where
@@ -92,14 +92,14 @@ mod _ (x y corner : List ℕ) where
   side_real s (suc zero) it = width_real _ _ it.near_x.1 it.near_x.0
   side_real s (suc (suc d)) it = zero_real
 
-turn_back : (ax ay bx by : ℝ) (d : ℕ) → Real.◌-◌ 𝟘 (turned_side bx by ax ay d) ≡ turned_side ax ay bx by d
+pub turn_back : (ax ay bx by : ℝ) (d : ℕ) → Real.◌-◌ 𝟘 (turned_side bx by ax ay d) ≡ turned_side ax ay bx by d
 unfolding turned_side
 turn_back ax ay bx by zero = RS.ring (reify RS.atom) unfold RS.alike in tt
 turn_back ax ay bx by (suc zero) = RS.ring (reify RS.atom) unfold RS.alike in tt
 turn_back ax ay bx by (suc (suc d)) = RS.ring (reify RS.atom) unfold RS.alike in tt
 
 -- Around a triangle the sides add to zero
-around : (ax ay bx by cx cy : ℝ) (d : ℕ)
+pub around : (ax ay bx by cx cy : ℝ) (d : ℕ)
     → Real.◌+◌ (Real.◌+◌ (Real.◌+◌ 𝟘 (turned_side ax ay bx by d)) (turned_side bx by cx cy d)) (turned_side cx cy ax ay d) ≡ 𝟘
 unfolding turned_side
 around ax ay bx by cx cy zero = RS.ring (reify RS.atom) unfold RS.alike in tt

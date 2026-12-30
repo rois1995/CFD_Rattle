@@ -1,0 +1,138 @@
+-- The methods of the mixed mesh return what its shape says.
+from RattleGenerated.Prelude use ThisTarget
+mod Methods {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌/◌, ◌<◌
+from native.Bool use eqb, ltb
+from native.List use get_elem?, length
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Option use none, some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Mesh use same
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_refl
+from Rattle.blocks_mixed.crate.needs {𝓁} use
+    impl-Mixed-a-ends-after-requires-goal, impl-Mesh-2-for-Mixed-a-area-length_of-2-requires-goal,
+    impl-Mesh-2-for-Mixed-a-area-length_of-requires-goal, impl-Mixed-a-ends-point-requires-goal,
+    impl-Mixed-a-ends-point-2-requires-goal, impl-Mixed-a-ends-returns-goal, impl-Mesh-2-for-Mixed-a-area-returns-goal,
+    impl-Mesh-2-for-Mixed-a-neighbor-returns-goal, impl-Mesh-2-for-Mixed-a-owner-returns-goal,
+    impl-Mesh-2-for-Mixed-a-side-in_bounds-self-owner-goal, impl-Mesh-2-for-Mixed-a-side-returns-goal
+from Rattle.blocks_mixed.crate.proofs.Code {𝓁} use at_value, eqb_is, got
+from Rattle.blocks_mixed.specs use Drawn, MeshOk, after, entry, length_ieee
+from Rattle.blocks_triangles.specs.Count use below
+from Rattle.blocks_mixed.specs.Shape use after_in, beyond, active, at_most
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+side_face : (xs : List ℕ) (i j : ℕ) {f : ℕ} → get_elem? xs i ≡ some f → j < length xs → i ≡ j → entry xs j ≡ f
+side_face xs i j is inside e = at_value xs i j is (omega (inside, e)) (sym e)
+
+beyond_near : (m t u : ℕ) → t ≡ u → u < m → beyond m t ≡ some (u / 4)
+beyond_near m t u e lt = elim (below t m) [
+  | inl (_, is) ↦ ap (λ b. cond b (some (t / 4)) none) is ∙ ap (λ z. some (z / 4)) e
+  | inr (far, _) ↦ absurd (far (omega (e, lt)))
+]
+
+beyond_far : (m t u : ℕ) → t ≡ u → ¬ (u < m) → beyond m t ≡ none
+beyond_far m t u e far = elim (below t m) [
+  | inl (near, _) ↦ absurd (far (omega (e, near)))
+  | inr (_, is) ↦ ap (λ b. cond b (some (t / 4)) none) is
+]
+
+not_eqb : (a b : ℕ) → eqb a b ≡ false → ¬ (a ≡ b)
+not_eqb a b e it = grind (e, it)
+
+eqb_same : (a b : ℕ) → eqb a b ≡ same a b
+eqb_same a b = go (eqb a b) refl
+  where
+    go : (t : Bool) → eqb a b ≡ t → eqb a b ≡ same a b
+    go true e = e ∙ sym (same_refl b) ∙ ap (λ z. same z b) (sym (eqb_is a b e))
+    go false e = e ∙ sym (differ a b (λ (it : a ≡ b). not_eqb a b e it))
+
+pub impl-Mesh-2-for-Mixed-a-owner-returns : impl-Mesh-2-for-Mixed-a-owner-returns-goal
+impl-Mesh-2-for-Mixed-a-owner-returns known =
+    ap (λ z. z / 4) (sym (got known.args.self.now.owner.now known.args.f known.element-self-owner.is known.requires.1))
+
+pub impl-Mesh-2-for-Mixed-a-neighbor-returns : impl-Mesh-2-for-Mixed-a-neighbor-returns-goal
+impl-Mesh-2-for-Mixed-a-neighbor-returns known =
+    let now = known.args.self.now in
+    let t_is = got now.other.now known.args.f known.element-self-other.is (omega (known.requires.1, known.requires.0.sizes.same_faces)) in
+    let m = known.len.ensures.value in
+    elim known.if-t-len.branch [
+    | inl w ↦ w.value-is ∙ sym (beyond_near _ _ _ t_is (omega (w.if-t-len.is, m)))
+    | inr w ↦ w.value-is ∙ sym (beyond_far _ _ _ t_is (omega (w.if-t-len.is, m)))
+    ]
+
+pub impl-Mixed-a-ends-point-requires : impl-Mixed-a-ends-point-requires-goal
+impl-Mixed-a-ends-point-requires known =
+    let ok = known.requires.0 in
+    let j = ok.joined _ known.requires.1 in
+    let s_is = got known.args.self.now.owner.now known.args.f known.element-self-owner.is known.requires.1 in
+    let s_in = subst (λ z. z < length known.args.self.now.corner.now) s_is j.owner_in in
+    (ok.sizes, s_in, ok.drawn _ s_in)
+
+pub impl-Mixed-a-ends-after-requires : impl-Mixed-a-ends-after-requires-goal
+impl-Mixed-a-ends-after-requires known =
+    let ok = known.requires.0 in
+    let j = ok.joined _ known.requires.1 in
+    let s_is = got known.args.self.now.owner.now known.args.f known.element-self-owner.is known.requires.1 in
+    omega (j.owner_in, s_is, ok.sizes.few_sides)
+
+pub impl-Mixed-a-ends-point-2-requires : impl-Mixed-a-ends-point-2-requires-goal
+impl-Mixed-a-ends-point-2-requires known =
+    let ok = known.requires.0 in
+    let j = ok.joined _ known.requires.1 in
+    let s_is = got known.args.self.now.owner.now known.args.f known.element-self-owner.is known.requires.1 in
+    let t_in =
+          subst (λ z. z < length known.args.self.now.corner.now) (sym known.after.ensures.value)
+            (after_in _ _ ok.sizes.fours (subst (λ z. z < length known.args.self.now.corner.now) s_is j.owner_in)) in
+    (ok.sizes, t_in, ok.drawn _ t_in)
+
+pub impl-Mixed-a-ends-returns : impl-Mixed-a-ends-returns-goal
+impl-Mixed-a-ends-returns known =
+    let now = known.args.self.now in
+    let s_is = got now.owner.now known.args.f known.element-self-owner.is known.requires.1 in
+    let first = λ (xs : List ℕ). ap (λ z. entry xs (entry now.corner.now z)) (sym s_is) in
+    let last = λ (xs : List ℕ). ap (λ z. entry xs (entry now.corner.now z)) (known.after.ensures.value ∙ ap after (sym s_is)) in
+    ( known.point.ensures.value.0 ∙ first now.x.now, known.point.ensures.value.1 ∙ first now.y.now,
+      known.point-2.ensures.value.0 ∙ last now.x.now, known.point-2.ensures.value.1 ∙ last now.y.now )
+
+-- The owner side of a face is drawn
+side_of : (x y corner face owner other : List ℕ) (f : ℕ) → MeshOk x y corner face owner other → f < length owner → Drawn x y corner (entry owner f)
+side_of _ _ _ _ _ _ f ok f_in = ok.drawn _ (ok.joined f f_in).owner_in
+
+pub impl-Mesh-2-for-Mixed-a-area-length_of-requires : impl-Mesh-2-for-Mixed-a-area-length_of-requires-goal
+impl-Mesh-2-for-Mixed-a-area-length_of-requires known =
+    let it = side_of _ _ _ _ _ _ _ known.requires.0 known.requires.1 in
+    let e = known.ends-p.ensures.value in
+    (omega (e.1, it.near_y.0), omega (e.3, it.near_y.1))
+
+pub impl-Mesh-2-for-Mixed-a-area-length_of-2-requires : impl-Mesh-2-for-Mixed-a-area-length_of-2-requires-goal
+impl-Mesh-2-for-Mixed-a-area-length_of-2-requires known =
+    let it = side_of _ _ _ _ _ _ _ known.requires.0 known.requires.1 in
+    let e = known.ends-p.ensures.value in
+    (omega (e.2, it.near_x.1), omega (e.0, it.near_x.0))
+
+pub impl-Mesh-2-for-Mixed-a-area-returns : impl-Mesh-2-for-Mixed-a-area-returns-goal
+impl-Mesh-2-for-Mixed-a-area-returns known =
+    let e = known.ends-p.ensures.value in
+    ap₂ (λ a b. a ∷ b ∷ []) (known.length_of.ensures.value ∙ ap₂ length_ieee e.1 e.3) (known.length_of-2.ensures.value ∙ ap₂ length_ieee e.2 e.0)
+
+pub impl-Mesh-2-for-Mixed-a-side-in_bounds-self-owner : impl-Mesh-2-for-Mixed-a-side-in_bounds-self-owner-goal
+impl-Mesh-2-for-Mixed-a-side-in_bounds-self-owner known =
+    let ok = known.requires.0 in
+    let s = 4 * known.args.c + known.args.j in
+    let now = known.args.self.now in
+    let s_in : s < length now.corner.now = omega (known.requires.1, known.requires.2, at_most now.face.now now.owner.now known.args.c) in
+    let f_is = side_face known.args.self.now.face.now _ s known.element-self-face.is (omega (s_in, ok.sizes.same_sides)) (omega known.s.is) in
+    subst (λ z. z < length known.args.self.now.owner.now) f_is (active _ _ _ _ _ _ ok known.args.c known.args.j known.requires.1 known.requires.2).0
+
+pub impl-Mesh-2-for-Mixed-a-side-returns : impl-Mesh-2-for-Mixed-a-side-returns-goal
+impl-Mesh-2-for-Mixed-a-side-returns known =
+    let ok = known.requires.0 in
+    let now = known.args.self.now in
+    let s = 4 * known.args.c + known.args.j in
+    let s_in : s < length now.corner.now = omega (known.requires.1, known.requires.2, at_most now.face.now now.owner.now known.args.c) in
+    let s_is : known.s.result ≡ s = omega known.s.is in
+    let f_is = side_face now.face.now _ s known.element-self-face.is (omega (s_in, ok.sizes.same_sides)) s_is in
+    let o_is = at_value now.owner.now _ _ known.element-self-owner.is (impl-Mesh-2-for-Mixed-a-side-in_bounds-self-owner known.at-in_bounds-self-owner) f_is in
+    (sym f_is, eqb_same _ _ ∙ ap₂ same (sym o_is) s_is)

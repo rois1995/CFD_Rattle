@@ -72,7 +72,7 @@ out_area s c j i = orient (s.away c j) (s.area (s.face_at c j) i)
 
 @@ interfaces/specs/Exact/Pairs.antt | PairsContract
 pub record PairsContract (s : Shape) (pairs : ℕ) (way : ℕ → ℕ) (ahead : ℕ → Bool) : Type 1 where
-  pub sides : s.sides ≡ double pairs
+  pub sides : (c : ℕ) → s.sides c ≡ double pairs
   pub opposite : (c d i : ℕ) → c <ℕ s.cells → d <ℕ pairs → out_area s c (second d) i ≡ 𝟘 - out_area s c (first d) i
   pub at_first : (c d : ℕ) → c <ℕ s.cells → d <ℕ pairs
       → (way (s.face_at c (first d)) ≡ d) × (ahead (s.face_at c (first d)) ≡ s.away c (first d))
@@ -477,7 +477,7 @@ pub struct Sloped<S, E> {
 pub fn beyond<const C: usize, const D: usize, G: Pairs<D>, E: Boundary<C, D>>(edge: &E, mesh: &G, u: &[[f64; C]], c: usize, j: usize) -> [f64; C]
     requires {
         G-Mesh.valid mesh.now × (length u.now ≡ specs.cells_of (G-Mesh.shape mesh.now))
-          × (c < specs.cells_of (G-Mesh.shape mesh.now)) × (j < specs.sides_of (G-Mesh.shape mesh.now))
+          × (c < specs.cells_of (G-Mesh.shape mesh.now)) × (j < specs.sides_of (G-Mesh.shape mesh.now) c)
     }
     ensures { result ≡ specs.beyond_ieee (E-Boundary.outside_ieee edge.now) (G-Mesh.area_ieee mesh.now) (G-Mesh.shape mesh.now) u.now c j }
 {

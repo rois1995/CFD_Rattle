@@ -1,0 +1,252 @@
+-- The validator and the areas: proofs of the code.
+from RattleGenerated.Prelude use ThisTarget
+mod Code {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌%◌, ◌/◌
+from native.Bool use eqb
+from native.List use get_elem?, get_elem?-eq-get_or, length
+from std.Bool use cond, true
+from std.List use List
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, upto
+from RattleLanguage.Target use address_space
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use not_nan_T
+from Rattle.blocks_mixed.crate.needs {𝓁} use
+    impl-Mixed-a-side_known-returns-then-f-len-goal, impl-Mixed-a-count-returns-goal,
+    impl-Mixed-a-size-pieces-requires-goal, impl-Mixed-a-all_wide-loop-c-preserved-goal,
+    impl-Mixed-a-point-in_bounds-self-x-goal, impl-Mixed-a-point-in_bounds-self-y-goal, impl-Mixed-a-point-returns-goal,
+    after-returns-goal, pieces-not_nan_add-result-goal, impl-Mixed-a-face_joined-in_bounds-self-corner-2-goal,
+    impl-Mixed-a-face_joined-in_bounds-self-corner-3-goal, impl-Mixed-a-face_joined-returns-goal,
+    impl-Mixed-a-face_joined-returns-then-t-m-goal, impl-Mixed-a-side_drawn-in_bounds-self-corner-2-goal,
+    impl-Mixed-a-side_drawn-returns-goal, impl-Mixed-a-side_known-returns-goal, impl-Mixed-a-side_known-returns-then-owner-s-goal
+from Rattle.blocks_mixed.specs use Close, Corners, Diagonal, WidthOk, after, entry, first_of, measure_of
+from Rattle.blocks_triangles.specs.Area use area_sized
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use add_sized, Sized
+from RattleFloats.Solve.Rat use atom, follows, lin
+from reals.Field.RatField use ℚ_field
+from reals.Rational.Rat use nat
+from Rattle.blocks_mixed.specs.Closed use last_after, next_after
+from Rattle.blocks_mixed.specs.Shape use after_in, cases
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub eqb_is : (a b : ℕ) → eqb a b ≡ true → a ≡ b
+eqb_is a b e = grind e
+
+pub got : (xs : List ℕ) (i : ℕ) {x : ℕ} → get_elem? xs i ≡ some x → i < length xs → entry xs i ≡ x
+got xs i is inside = cc (get_elem?-eq-get_or xs 0 inside)
+
+pub after-returns : after-returns-goal
+after-returns known = elim known.if-s-eq3.branch [
+  | inl w ↦ w.value-is ∙ sym (last_after _ w.if-s-eq3.is)
+  | inr w ↦ w.value-is ∙ sym (next_after _ w.if-s-eq3.is)
+]
+
+pub impl-Mixed-a-side_drawn-in_bounds-self-corner-2 : impl-Mixed-a-side_drawn-in_bounds-self-corner-2-goal
+impl-Mixed-a-side_drawn-in_bounds-self-corner-2 known =
+    subst (λ z. z < length known.args.self.now.corner.now) (sym known.after.ensures.value) (after_in _ _ known.requires.0.fours known.requires.1)
+
+-- Number i of xs, known as a run-time value
+pub at_value : (xs : List ℕ) (i j : ℕ) {x : ℕ} → get_elem? xs i ≡ some x → i < length xs → j ≡ i → entry xs j ≡ x
+at_value xs i j is inside same_place = ap (entry xs) same_place ∙ got xs i is inside
+
+pub impl-Mixed-a-side_drawn-returns : impl-Mixed-a-side_drawn-returns-goal
+impl-Mixed-a-side_drawn-returns known passed =
+    let sizes = known.requires.0 in
+    let s_in = known.requires.1 in
+    let xs = known.args.self.now.x.now in
+    let ys = known.args.self.now.y.now in
+    let corner = known.args.self.now.corner.now in
+    let t_in : known.after.result < length corner = subst (λ z. z < length corner) (sym known.after.ensures.value) (after_in _ _ sizes.fours s_in) in
+    let a_is = got corner _ known.element-self-corner.is s_in in
+    let b_is = at_value corner _ _ known.element-self-corner-2.is t_in (sym known.after.ensures.value) in
+    let a_in : known.element-self-corner.value < length xs = omega (known.if-a-len.is, known.len.ensures.value) in
+    let b_in : known.element-self-corner-2.value < length xs = omega (known.if-b-len.is, known.len-2.ensures.value) in
+    let xa = at_value xs _ _ known.element-self-x.is a_in a_is in
+    let xb = at_value xs _ _ known.element-self-x-2.is b_in b_is in
+    let ya = at_value ys _ _ known.element-self-y.is (omega (a_in, sizes.same_points)) a_is in
+    let yb = at_value ys _ _ known.element-self-y-2.is (omega (b_in, sizes.same_points)) b_is in
+    let near_x = known.close.ensures.value known.if-not-close.is in
+    let near_y = known.close-2.ensures.value passed in
+    record {
+      first_in = subst (λ z. z < length xs) (sym a_is) a_in;
+      last_in = subst (λ z. z < length xs) (sym b_is) b_in;
+      near_x = (omega (xa, known.if-xa-gt1099511627776.is), omega (xb, known.if-xb-gt1099511627776.is), (omega (xa, xb, near_x.0), omega (xa, xb, near_x.1)));
+      near_y = (omega (ya, known.if-ya-gt1099511627776.is), omega (yb, known.if-yb-gt1099511627776.is), (omega (ya, yb, near_y.0), omega (ya, yb, near_y.1)));
+    }
+
+pub impl-Mixed-a-side_known-returns-then-owner-s : impl-Mixed-a-side_known-returns-then-owner-s-goal
+impl-Mixed-a-side_known-returns-then-owner-s known _ =
+    let owner = known.args.self.now.owner.now in
+    let f_is = got known.args.self.now.face.now known.args.s known.element-self-face.is (omega (known.requires.1, known.requires.0.same_sides)) in
+    let f_in : known.element-self-face.value < length owner = omega (known.if-f-len.is, known.len.ensures.value) in
+    inl ( subst (λ z. z < length owner) (sym f_is) f_in,
+      inl (at_value owner _ _ known.element-self-owner.is f_in f_is ∙ known.if-owner-s.is) )
+
+pub impl-Mixed-a-side_known-returns : impl-Mixed-a-side_known-returns-goal
+impl-Mixed-a-side_known-returns known passed =
+    let owner = known.args.self.now.owner.now in
+    let f_is = got known.args.self.now.face.now known.args.s known.element-self-face.is (omega (known.requires.1, known.requires.0.same_sides)) in
+    let f_in : known.element-self-face.value < length owner = omega (known.if-f-len.is, known.len.ensures.value) in
+    inl ( subst (λ z. z < length owner) (sym f_is) f_in,
+      inr (at_value known.args.self.now.other.now _ _ known.element-self-other.is (omega (f_in, known.requires.0.same_faces)) f_is ∙ eqb_is _ _ passed) )
+
+pub impl-Mixed-a-face_joined-in_bounds-self-corner-2 : impl-Mixed-a-face_joined-in_bounds-self-corner-2-goal
+impl-Mixed-a-face_joined-in_bounds-self-corner-2 known =
+    subst (λ z. z < length known.args.self.now.corner.now) (sym known.after.ensures.value)
+      (after_in _ _ known.requires.0.fours (omega (known.if-s-m.is, known.len-m.ensures.value)))
+
+pub impl-Mixed-a-face_joined-in_bounds-self-corner-3 : impl-Mixed-a-face_joined-in_bounds-self-corner-3-goal
+impl-Mixed-a-face_joined-in_bounds-self-corner-3 known =
+    subst (λ z. z < length known.args.self.now.corner.now) (sym known.after-2.ensures.value)
+      (after_in _ _ known.requires.0.fours (omega (known.if-t-m.is, known.len-m.ensures.value)))
+
+pub impl-Mixed-a-face_joined-returns-then-t-m : impl-Mixed-a-face_joined-returns-then-t-m-goal
+impl-Mixed-a-face_joined-returns-then-t-m known _ =
+    let sizes = known.requires.0 in
+    let f_in = known.requires.1 in
+    let m = known.len-m.ensures.value in
+    let s_is = got _ _ known.element-self-owner.is f_in in
+    let t_is = got known.args.self.now.other.now known.args.f known.element-self-other.is (omega (f_in, sizes.same_faces)) in
+    let s_in : known.element-self-owner.value < length known.args.self.now.corner.now = omega (known.if-s-m.is, m) in
+    let far : ¬ (entry known.args.self.now.other.now known.args.f < length known.args.self.now.corner.now) = λ lt. omega (lt, t_is, known.if-t-m.is, m) in
+    record {
+      owner_in = subst (λ z. z < length known.args.self.now.corner.now) (sym s_is) s_in;
+      owner_back = at_value known.args.self.now.face.now _ _ known.element-self-face.is (omega (s_in, sizes.same_sides)) s_is ∙ omega known.if-face-f.is;
+      other_back = λ lt. absurd (far lt);
+      turned = λ lt. absurd (far lt);
+      two = λ e. known.if-t-s.is (sym t_is ∙ e ∙ s_is);
+    }
+
+pub impl-Mixed-a-face_joined-returns : impl-Mixed-a-face_joined-returns-goal
+impl-Mixed-a-face_joined-returns known passed =
+    let sizes = known.requires.0 in
+    let f_in = known.requires.1 in
+    let m = known.len-m.ensures.value in
+    let corner = known.args.self.now.corner.now in
+    let s_is = got _ _ known.element-self-owner.is f_in in
+    let t_is = got known.args.self.now.other.now known.args.f known.element-self-other.is (omega (f_in, sizes.same_faces)) in
+    let s_in : known.element-self-owner.value < length corner = omega (known.if-s-m.is, m) in
+    let t_in : known.element-self-other.value < length corner = omega (known.if-t-m.is, m) in
+    let a_in : known.after.result < length corner = subst (λ z. z < length corner) (sym known.after.ensures.value) (after_in _ _ sizes.fours s_in) in
+    let b_in : known.after-2.result < length corner = subst (λ z. z < length corner) (sym known.after-2.ensures.value) (after_in _ _ sizes.fours t_in) in
+    record {
+      owner_in = subst (λ z. z < length corner) (sym s_is) s_in;
+      owner_back = at_value known.args.self.now.face.now _ _ known.element-self-face.is (omega (s_in, sizes.same_sides)) s_is ∙ omega known.if-face-f.is;
+      other_back = λ _. at_value known.args.self.now.face.now _ _ known.element-self-face-2.is (omega (t_in, sizes.same_sides)) t_is ∙ omega known.if-face-f-2.is;
+      turned = λ _.
+        ( at_value corner _ _ known.element-self-corner.is t_in t_is ∙ omega known.if-corner-corner.is
+          ∙ sym (at_value corner _ _ known.element-self-corner-2.is a_in (ap after s_is ∙ sym known.after.ensures.value)),
+          at_value corner _ _ known.element-self-corner-3.is b_in (ap after t_is ∙ sym known.after-2.ensures.value) ∙ eqb_is _ _ passed
+          ∙ sym (at_value corner _ _ known.element-self-corner-4.is s_in s_is) );
+      two = λ e. known.if-t-s.is (sym t_is ∙ e ∙ s_is);
+    }
+
+pub impl-Mixed-a-point-in_bounds-self-x : impl-Mixed-a-point-in_bounds-self-x-goal
+impl-Mixed-a-point-in_bounds-self-x known =
+    subst (λ z. z < length known.args.self.now.x.now) (got known.args.self.now.corner.now known.args.s known.element-self-corner.is known.requires.1)
+      known.requires.2.first_in
+
+pub impl-Mixed-a-point-in_bounds-self-y : impl-Mixed-a-point-in_bounds-self-y-goal
+impl-Mixed-a-point-in_bounds-self-y known =
+    let p_is = got known.args.self.now.corner.now known.args.s known.element-self-corner.is known.requires.1 in
+    omega (known.requires.2.first_in, p_is, known.requires.0.same_points)
+
+pub impl-Mixed-a-point-returns : impl-Mixed-a-point-returns-goal
+impl-Mixed-a-point-returns known =
+    let p_is = got known.args.self.now.corner.now known.args.s known.element-self-corner.is known.requires.1 in
+    let in_x : known.element-self-corner.value < length known.args.self.now.x.now = omega (known.requires.2.first_in, p_is) in
+    ( sym (at_value known.args.self.now.x.now _ _ known.element-self-x.is in_x p_is),
+      sym (at_value known.args.self.now.y.now _ _ known.element-self-y.is (omega (in_x, known.requires.0.same_points)) p_is) )
+
+
+pub pieces-not_nan_add-result : pieces-not_nan_add-result-goal
+pieces-not_nan_add-result known =
+    let (a, b) = known.requires in
+    let left = area_sized _ _ _ _ _ _ a.p_in.0 a.p_in.1 a.q_in.0 a.q_in.1 a.r_in.0 a.r_in.1 a.near_q.0 a.near_q.1 a.near_r.0 a.near_r.1 in
+    let right = area_sized _ _ _ _ _ _ b.p_in.0 b.p_in.1 b.q_in.0 b.q_in.1 b.r_in.0 b.r_in.1 b.near_q.0 b.near_q.1 b.near_r.0 b.near_r.1 in
+    not_nan_T _ (add_sized _ _ (nat 2048) (nat 2048)
+      (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+      (subst (λ z. Sized z (nat 2048)) (sym known.area_of-a.ensures.value) left)
+      (subst (λ z. Sized z (nat 2048)) (sym known.area_of-b.ensures.value) right)).0
+
+pub impl-Mixed-a-side_known-returns-then-f-len : impl-Mixed-a-side_known-returns-then-f-len-goal
+impl-Mixed-a-side_known-returns-then-f-len known passed =
+    let it = known.args.self.now in
+    let s_in = known.requires.1 in
+    let f = got it.face.now _ known.element-self-face.is (omega (s_in, known.requires.0.same_sides)) in
+    inr (omega (f, known.len.ensures.value, known.if-f-len.is), known.if-s-ne3.is,
+      got it.corner.now _ known.element-self-corner.is s_in ∙ eqb_is _ _ passed
+      ∙ sym (got it.corner.now _ known.element-self-corner-2.is (omega s_in)))
+
+pub impl-Mixed-a-count-returns : impl-Mixed-a-count-returns-goal
+impl-Mixed-a-count-returns known =
+    let it = known.args.self.now in
+    let f = got it.face.now _ known.element-self-face.is (omega (known.requires.1, known.requires.0.same_sides)) in
+    let n = known.len.ensures.value in
+    elim (cases it.face.now it.owner.now known.args.c) [
+    | inl (lt, four) ↦ elim known.if-face-len.branch [
+        | inl w ↦ w.value-is ∙ sym four
+        | inr w ↦ absurd (omega (lt, f, n, w.if-face-len.is)) ]
+    | inr (far, three) ↦ elim known.if-face-len.branch [
+        | inl w ↦ absurd (far (omega (f, n, w.if-face-len.is)))
+        | inr w ↦ w.value-is ∙ sym three ]
+    ]
+
+-- Move the two coordinate bounds from list entries to the values read by the code.
+close_at : {a b x y : ℕ} → a ≡ x → b ≡ y → Close a b → Close x y
+close_at ax by near = subst (λ u. Close u _) ax (subst (Close _) by near)
+
+pub impl-Mixed-a-size-pieces-requires : impl-Mixed-a-size-pieces-requires-goal
+impl-Mixed-a-size-pieces-requires known =
+    let (sizes, drawn, c_in, diag) = known.requires in
+    let c = known.args.c in
+    let s = 4 * c in
+    let corner = known.args.self.now.corner.now in
+    let x = known.args.self.now.x.now in
+    let y = known.args.self.now.y.now in
+    let a = drawn s (omega c_in) in
+    let b = drawn (s + 1) (omega c_in) in
+    let r = drawn (s + 2) (omega c_in) in
+    let t = drawn (s + 3) (omega c_in) in
+    let at_s : (xs : List ℕ) (j u : ℕ) → u ≡ first_of xs corner (known.s.result + j) → first_of xs corner (s + j) ≡ u =
+          λ xs j u e. ap (λ z. first_of xs corner (z + j)) (sym known.s.is) ∙ sym e in
+    let ax = ap (first_of x corner) (sym known.s.is) ∙ sym known.point.ensures.value.0 in
+    let ay = ap (first_of y corner) (sym known.s.is) ∙ sym known.point.ensures.value.1 in
+    let bx = at_s x 1 _ known.point-2.ensures.value.0 in
+    let by = at_s y 1 _ known.point-2.ensures.value.1 in
+    let rx = at_s x 2 _ known.point-3.ensures.value.0 in
+    let ry = at_s y 2 _ known.point-3.ensures.value.1 in
+    let tx = at_s x 3 _ known.point-4.ensures.value.0 in
+    let ty = at_s y 3 _ known.point-4.ensures.value.1 in
+    let ahead = next_after s (omega tt) in
+    let back : after (s + 3) ≡ s = last_after _ (omega tt) ∙ omega tt in
+    let along : Close known.point.result.0 known.point-2.result.0 × Close known.point.result.1 known.point-2.result.1 =
+          (close_at ax (ap (first_of x corner) ahead ∙ bx) a.near_x.2,
+                 close_at ay (ap (first_of y corner) ahead ∙ by) a.near_y.2) in
+    let across : Close known.point.result.0 known.point-3.result.0 × Close known.point.result.1 known.point-3.result.1 =
+          (close_at ax rx diag.0, close_at ay ry diag.1) in
+    let last : Close known.point.result.0 known.point-4.result.0 × Close known.point.result.1 known.point-4.result.1 =
+          (close_at (ap (first_of x corner) back ∙ ax) tx (t.near_x.2.1, t.near_x.2.0),
+                close_at (ap (first_of y corner) back ∙ ay) ty (t.near_y.2.1, t.near_y.2.0)) in
+    ( record {
+        p_in = (omega (a.near_x.0, ax), omega (a.near_y.0, ay));
+        q_in = (omega (b.near_x.0, bx), omega (b.near_y.0, by));
+        r_in = (omega (r.near_x.0, rx), omega (r.near_y.0, ry));
+        near_q = along; near_r = across;
+      },
+      record {
+        p_in = (omega (a.near_x.0, ax), omega (a.near_y.0, ay));
+        q_in = (omega (r.near_x.0, rx), omega (r.near_y.0, ry));
+        r_in = (omega (t.near_x.0, tx), omega (t.near_y.0, ty));
+        near_q = across; near_r = last;
+      } )
+
+pub impl-Mixed-a-all_wide-loop-c-preserved : impl-Mixed-a-all_wide-loop-c-preserved-goal
+impl-Mixed-a-all_wide-loop-c-preserved known j lt =
+    let it = known.args.self.now in
+    let c = known.loop-c.c in
+    let next = count_up c (known.len.result / 4) (address_space known.target) known.loop-c-test.is (omega known.len.range) in
+    let wide = subst WidthOk known.size-v.ensures.value.0 (known.check.ensures.value known.if-not-check.is) in
+    upto (λ k. Diagonal it.x.now it.y.now it.corner.now k × WidthOk (measure_of it.x.now it.y.now it.corner.now k)) c
+      (known.diagonal.ensures.value known.if-not-diagonal.is, wide) known.loop-c.invariant j (omega (lt, next))

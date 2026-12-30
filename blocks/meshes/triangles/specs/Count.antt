@@ -31,7 +31,7 @@ at_one : (s t : ℕ) (v : ℝ) → s ≡ t → only (same s t) v ≡ v
 unfolding only
 at_one s t v is = ap (λ b. only b v) (ap (same s) (sym is) ∙ same_refl s)
 
-at_none : (s t : ℕ) (v : ℝ) → ¬ (s ≡ t) → only (same s t) v ≡ 𝟘
+pub at_none : (s t : ℕ) (v : ℝ) → ¬ (s ≡ t) → only (same s t) v ≡ 𝟘
 unfolding only
 at_none s t v apart = ap (λ b. only b v) (differ s t apart)
 
@@ -72,6 +72,42 @@ three m o x c =
     total_same m _ _ (λ f _. one_of (o f) c (x f))
     ∙ total_add m _ _ ∙ ap₂ ◌+◌ (total_add m _ _) refl
 
+-- A reciprocal reference contributes once with its own sign, independently of cell layout.
+mod _ (face owner other : List ℕ) (sides : ℕ)
+    (mine_back : (g : ℕ) → g <ℕ length owner → entry face (entry owner g) ≡ g)
+    (their_back : (g : ℕ) → g <ℕ length owner → entry other g <ℕ sides → entry face (entry other g) ≡ g)
+    (distinct : (g : ℕ) → g <ℕ length owner → ¬ (entry other g ≡ entry owner g)) where
+  abbrev n_faces : ℕ
+  n_faces = length owner
+
+  pub incident : (z : ℕ → ℝ) (s : ℕ) → s <ℕ sides → Known face owner other s
+      → total n_faces (met n_faces (entry owner) z s) - total n_faces (met n_faces (entry other) z s)
+        ≡ orient (same (entry owner (entry face s)) s) (z (entry face s))
+  unfolding orient
+  incident z s s_in (f_in, which) =
+      let f = entry face s in
+      let mine : (g : ℕ) → g <ℕ n_faces → same (entry owner g) s ≡ true → g ≡ f =
+            λ g g_in t. sym (mine_back g g_in) ∙ ap (entry face) (same_is _ _ t) in
+      let theirs : (g : ℕ) → g <ℕ n_faces → same (entry other g) s ≡ true → g ≡ f =
+            λ g g_in t.
+              let is = same_is _ _ t in
+              sym (their_back g g_in (subst (λ z. z <ℕ sides) (sym is) s_in)) ∙ ap (entry face) is in
+      elim which [
+      | inl own ↦
+          let hit : same (entry owner f) s ≡ true = ap (λ z. same z s) own ∙ same_refl s in
+          let miss : (g : ℕ) → g <ℕ n_faces → same (entry other g) s ≡ false = λ g g_in. not_true _ λ t.
+                distinct f f_in (ap (entry other) (sym (theirs g g_in t)) ∙ same_is _ _ t ∙ sym own) in
+          ap₂ ◌-◌ (total_pick n_faces f (λ g. same (entry owner g) s) z f_in hit mine) (total_none n_faces (λ g. same (entry other g) s) z miss)
+          ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+          ∙ ap (λ b. orient b (z f)) (sym hit)
+      | inr oth ↦
+          let hit : same (entry other f) s ≡ true = ap (λ z. same z s) oth ∙ same_refl s in
+          let miss : (g : ℕ) → g <ℕ n_faces → same (entry owner g) s ≡ false = λ g g_in. not_true _ λ t.
+                distinct f f_in (oth ∙ sym (same_is _ _ t) ∙ ap (entry owner) (mine g g_in t)) in
+          ap₂ ◌-◌ (total_none n_faces (λ g. same (entry owner g) s) z miss) (total_pick n_faces f (λ g. same (entry other g) s) z f_in hit theirs)
+          ∙ ap (λ b. orient b (z f)) (sym (miss f f_in))
+      ]
+
 mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owner other) where
   abbrev sides : ℕ
   sides = length corner
@@ -93,31 +129,9 @@ mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owne
   side_sum : (z : ℕ → ℝ) (s : ℕ) → s <ℕ sides
       → total faces (met faces (entry owner) z s) - total faces (met faces (entry other) z s)
         ≡ orient (same (entry owner (entry face s)) s) (z (entry face s))
-  unfolding orient
-  side_sum z s s_in =
-      let (f_in, which) = ok.known s s_in in
-      let f = entry face s in
-      let mine : (g : ℕ) → g <ℕ faces → same (entry owner g) s ≡ true → g ≡ f =
-            λ g g_in t. sym ((ok.joined g g_in).owner_back) ∙ ap (entry face) (same_is _ _ t) in
-      let theirs : (g : ℕ) → g <ℕ faces → same (entry other g) s ≡ true → g ≡ f =
-            λ g g_in t.
-              let is = same_is _ _ t in
-              sym ((ok.joined g g_in).other_back (subst (λ z. z <ℕ sides) (sym is) s_in)) ∙ ap (entry face) is in
-      elim which [
-      | inl own ↦
-          let hit : same (entry owner f) s ≡ true = ap (λ z. same z s) own ∙ same_refl s in
-          let miss : (g : ℕ) → g <ℕ faces → same (entry other g) s ≡ false = λ g g_in. not_true _ λ t.
-                (ok.joined f f_in).two (ap (entry other) (sym (theirs g g_in t)) ∙ same_is _ _ t ∙ sym own) in
-          ap₂ ◌-◌ (total_pick faces f (λ g. same (entry owner g) s) z f_in hit mine) (total_none faces (λ g. same (entry other g) s) z miss)
-          ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
-          ∙ ap (λ b. orient b (z f)) (sym hit)
-      | inr oth ↦
-          let hit : same (entry other f) s ≡ true = ap (λ z. same z s) oth ∙ same_refl s in
-          let miss : (g : ℕ) → g <ℕ faces → same (entry owner g) s ≡ false = λ g g_in. not_true _ λ t.
-                (ok.joined f f_in).two (oth ∙ sym (same_is _ _ t) ∙ ap (entry owner) (mine g g_in t)) in
-          ap₂ ◌-◌ (total_none faces (λ g. same (entry owner g) s) z miss) (total_pick faces f (λ g. same (entry other g) s) z f_in hit theirs)
-          ∙ ap (λ b. orient b (z f)) (sym (miss f f_in))
-      ]
+  side_sum z s s_in = incident face owner other sides
+    (λ f f_in. (ok.joined f f_in).owner_back) (λ f f_in. (ok.joined f f_in).other_back) (λ f f_in. (ok.joined f f_in).two)
+    z s s_in (ok.known s s_in)
 
   pub triangles_count : SidesCount (triangles x y corner face owner other)
   unfolding total

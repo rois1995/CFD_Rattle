@@ -9,7 +9,7 @@ total (suc n) q = total n q + q n
 pub record Shape : Type 1 where
   pub cells : ℕ
   pub faces : ℕ
-  pub sides : ℕ
+  pub sides : ℕ → ℕ
   pub owner : ℕ → ℕ
   pub neighbor : ℕ → Option ℕ
   pub area : ℕ → State
@@ -30,10 +30,10 @@ Touches s false c f = s.neighbor f ≡ some c
 @@ interfaces/specs/Exact/Mesh.antt | MeshContract
 pub record MeshContract (s : Shape) : Type 1 where
   pub positive : (c : ℕ) → c <ℕ s.cells → 𝟘 < s.measure c
-  pub closed : (c d : ℕ) → c <ℕ s.cells → total s.sides (λ j. orient (s.away c j) (s.area (s.face_at c j) d)) ≡ 𝟘
+  pub closed : (c d : ℕ) → c <ℕ s.cells → total (s.sides c) (λ j. orient (s.away c j) (s.area (s.face_at c j) d)) ≡ 𝟘
   pub owner_in : (f : ℕ) → f <ℕ s.faces → s.owner f <ℕ s.cells
   pub neighbor_in : (f c : ℕ) → f <ℕ s.faces → s.neighbor f ≡ some c → c <ℕ s.cells
-  pub hit : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides
+  pub hit : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides c
       → (s.face_at c j <ℕ s.faces) × Touches s (s.away c j) c (s.face_at c j)
 
 @@ interfaces/specs/Exact/Mesh.antt | BoundaryContract
@@ -63,7 +63,7 @@ scatter s c x = total s.faces (λ f. only (same (s.owner f) c) (x f) - only (is_
 
 @@ interfaces/specs/Exact/Mesh.antt | SidesCount
 pub record SidesCount (s : Shape) : Type 1 where
-  pub counted : (c : ℕ) (x : ℕ → ℝ) → c <ℕ s.cells → total s.sides (λ j. orient (s.away c j) (x (s.face_at c j))) ≡ scatter s c x
+  pub counted : (c : ℕ) (x : ℕ → ℝ) → c <ℕ s.cells → total (s.sides c) (λ j. orient (s.away c j) (x (s.face_at c j))) ≡ scatter s c x
 
 @@ interfaces/specs/Blocks.antt | grow
 unfoldable pub grow : ℕ → ℕ
@@ -97,7 +97,7 @@ pub trait Mesh<const D: usize> {
     ghost shape: { Self → specs.Shape };
     ghost mesh: { (self : Self) → valid self → specs.MeshContract (shape self) };
     ghost count: { (self : Self) → valid self → specs.SidesCount (shape self) };
-    ghost few: { (self : Self) → valid self → specs.sides_of (shape self) ≤ 8 };
+    ghost few: { (self : Self) → valid self → (c : specs.ℕ) → specs.sides_of (shape self) c ≤ 8 };
 
     ghost area_ieee: { Self → specs.ℕ → specs.List specs.Float };
     ghost area_is: { (self : Self) (f : specs.ℕ) → specs.area_of (shape self) f ≡ specs.exact (area_ieee self f) };
@@ -115,9 +115,9 @@ pub trait Mesh<const D: usize> {
         requires { valid self.now }
         ensures { (result ≡ specs.faces_of (shape self.now)) × (result ≤ 2 ^ 60) };
 
-    fn sides(&self) -> usize
-        requires { valid self.now }
-        ensures { result ≡ specs.sides_of (shape self.now) };
+    fn sides(&self, c: usize) -> usize
+        requires { valid self.now × (c < specs.cells_of (shape self.now)) }
+        ensures { result ≡ specs.sides_of (shape self.now) c };
 
     fn owner(&self, f: usize) -> usize
         requires { valid self.now × (f < specs.faces_of (shape self.now)) }
@@ -132,7 +132,7 @@ pub trait Mesh<const D: usize> {
         ensures { result ≡ area_ieee self.now f };
 
     fn side(&self, c: usize, j: usize) -> Side
-        requires { valid self.now × (c < specs.cells_of (shape self.now)) × (j < specs.sides_of (shape self.now)) }
+        requires { valid self.now × (c < specs.cells_of (shape self.now)) × (j < specs.sides_of (shape self.now) c) }
         ensures { (result.face ≡ specs.face_at_of (shape self.now) c j) × (result.away ≡ specs.away_of (shape self.now) c j) };
 
     fn advance(&self, dt: f64, c: usize, u: f64, out: f64) -> f64
@@ -244,7 +244,7 @@ abbrev pub line : (n : ℕ) → (ring : Bool) → (width : ℕ → Float) → Sh
 line n ring width = record {
   cells = n;
   faces = cond ring n (suc n);
-  sides = 2;
+  sides = λ _. 2;
   owner = λ f. cond (same f n) 0 f;
   neighbor = line_next n ring;
   area = λ f. exact (line_area n f);
@@ -386,7 +386,7 @@ impl<S: Sizes> Mesh<1> for Line<S> {
     }
 
     #[total]
-    fn sides(&self) -> usize {
+    fn sides(&self, c: usize) -> usize {
         2
     }
 
@@ -497,7 +497,7 @@ FacesHold c faces good face speed area l r g s = (f : ℕ) → f <ℕ faces → 
 
 @@ solver/specs/Lib.antt | leaves_of
 abbrev pub leaves_of : (s : Shape) → (g : List (List Float)) → (c k : ℕ) → Float
-leaves_of s g c k = leaves_ieee (s.face_at c) (s.away c) g k s.sides
+leaves_of s g c k = leaves_ieee (s.face_at c) (s.away c) g k (s.sides c)
 
 @@ solver/specs/Lib.antt | StepIs
 abbrev pub StepIs : (c : ℕ) → (s : Shape) → (new : (cell : ℕ) → (u out : Float) → Float) → (u g v : List (List Float)) → Type 0
@@ -610,7 +610,7 @@ pub fn leaves<const C: usize, const D: usize, G: Mesh<D>>(mesh: &G, g: &[[f64; C
     ensures { specs.EachIs (2 ^ 76) C (specs.leaves_of (G-Mesh.shape mesh.now) g.now c) result }
 {
     let mut out = [0.0; C];
-    for j in 0..mesh.sides() {
+    for j in 0..mesh.sides(c) {
         let side = mesh.side(c, j);
         out = add_side::<C>(side.away, j, &out, &g[side.face]);
     }

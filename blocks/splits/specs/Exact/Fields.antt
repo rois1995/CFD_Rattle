@@ -63,9 +63,9 @@ pub record BarthLaw (x y corner face owner other : List ℕ) (outside : ℕ → 
 -- The limits of Barth and Jespersen: low c and high c are the smallest and the largest value of the cell and of what is behind its sides
 pub record CellLimits (s : Shape) (outside : ℕ → State → State) (u : ℕ → State) (k : ℕ) (low high : ℕ → ℝ) : Type 1 where
   pub here : (c : ℕ) → c <ℕ s.cells → Between (low c) (high c) (u c k)
-  pub around : (c i : ℕ) → c <ℕ s.cells → i <ℕ s.sides → Between (low c) (high c) (across outside s u c i k)
-  pub largest : (c : ℕ) (hi : ℝ) → c <ℕ s.cells → u c k ≤ hi → ((i : ℕ) → i <ℕ s.sides → across outside s u c i k ≤ hi) → high c ≤ hi
-  pub smallest : (c : ℕ) (lo : ℝ) → c <ℕ s.cells → lo ≤ u c k → ((i : ℕ) → i <ℕ s.sides → lo ≤ across outside s u c i k) → lo ≤ low c
+  pub around : (c i : ℕ) → c <ℕ s.cells → i <ℕ s.sides c → Between (low c) (high c) (across outside s u c i k)
+  pub largest : (c : ℕ) (hi : ℝ) → c <ℕ s.cells → u c k ≤ hi → ((i : ℕ) → i <ℕ s.sides c → across outside s u c i k ≤ hi) → high c ≤ hi
+  pub smallest : (c : ℕ) (lo : ℝ) → c <ℕ s.cells → lo ≤ u c k → ((i : ℕ) → i <ℕ s.sides c → lo ≤ across outside s u c i k) → lo ≤ low c
 
 -- The factor of Barth and Jespersen: the smallest one of the numbers m c 0, m c 1 and m c 2 of the three sides
 pub record BarthFactor (x y corner face owner other : List ℕ) (outside : ℕ → State → State) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ)

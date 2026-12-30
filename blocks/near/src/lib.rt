@@ -32,7 +32,7 @@ pub fn sums<const D: usize, G: NearMesh<D>>(mesh: &G, s: &[f64], c: usize) -> (f
 {
     let mut speed = 0.0;
     let mut area = 0.0;
-    for j in 0..mesh.sides() {
+    for j in 0..mesh.sides(c) {
         let f = mesh.side(c, j).face;
         speed = add(j, speed, s[f]);
         area = add(j, area, mesh.span(f));

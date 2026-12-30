@@ -35,14 +35,14 @@ mod _ {K : State → Type 0} (s : Shape) (outside : ℕ → State → State) (u 
         → rate (s.area f) (u (s.owner f)) (right_of s outside u f) hl hr ≤ r f
 
 abbrev pub leaves : (s : Shape) → (ℕ → State) → (c k : ℕ) → ℝ
-leaves s g c k = total s.sides (λ j. orient (s.away c j) (g (s.face_at c j) k))
+leaves s g c k = total (s.sides c) (λ j. orient (s.away c j) (g (s.face_at c j) k))
 
 -- v is the state after one forward Euler step of size dt
 abbrev pub StepOf : (s : Shape) → (dt : ℝ) → (g u v : ℕ → State) → Type 1
 StepOf s dt g u v = (c k : ℕ) → c <ℕ s.cells → s.measure c * v c k ≡ s.measure c * u c k - dt * leaves s g c k
 
 abbrev pub CflOf : (s : Shape) → (dt : ℝ) → (r : ℕ → ℝ) → Type 0
-CflOf s dt r = (c : ℕ) → c <ℕ s.cells → dt * total s.sides (λ j. r (s.face_at c j)) ≤ s.measure c
+CflOf s dt r = (c : ℕ) → c <ℕ s.cells → dt * total (s.sides c) (λ j. r (s.face_at c j)) ≤ s.measure c
 
 mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} (model : ModelContract K Cone flux) where
   flux_zero : (u : State) (h : K u) (k : ℕ) → flux (λ _. 𝟘) u h k ≡ 𝟘
@@ -70,9 +70,9 @@ mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K}
       ap₂ ◌+◌ (flux_sum n away a u h k) (sym (flux_turn (away n) (a n) u h k)) ∙ sym (model.flux_add _ _ u h k)
 
   pub nothing_leaves : (s : Shape) → MeshContract s → (c : ℕ) → c <ℕ s.cells → (u : State) (h : K u) (k : ℕ)
-      → total s.sides (λ j. orient (s.away c j) (flux (s.area (s.face_at c j)) u h k)) ≡ 𝟘
+      → total (s.sides c) (λ j. orient (s.away c j) (flux (s.area (s.face_at c j)) u h k)) ≡ 𝟘
   nothing_leaves s mesh c inside u h k =
-      flux_sum s.sides (s.away c) (λ j. s.area (s.face_at c j)) u h k
+      flux_sum (s.sides c) (s.away c) (λ j. s.area (s.face_at c j)) u h k
       ∙ ap (λ a. flux a u h k) (ext λ d. mesh.closed c d inside) ∙ flux_zero u h k
 
   other_in : (out : State) (u : ℕ → State) (o : Option ℕ) → K out → ((c : ℕ) → o ≡ some c → K (u c)) → K (other out u o)
@@ -117,20 +117,20 @@ mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K}
   pub step_part : {central : ℝ} (s : Shape) → MeshContract s → (outside : ℕ → State → State) (dt : ℝ) (u g : ℕ → State) (r : ℕ → ℝ)
       → 𝟘 ≤ dt → FacesKeep central s outside u g r
       → (c : ℕ) → c <ℕ s.cells → K (u c) → (v : State) → ((k : ℕ) → s.measure c * v k ≡ s.measure c * u c k - dt * leaves s g c k)
-      → (keep : ℝ) → dt * total s.sides (λ j. r (s.face_at c j)) ≤ s.measure c - keep
+      → (keep : ℝ) → dt * total (s.sides c) (λ j. r (s.face_at c j)) ≤ s.measure c - keep
       → Cone (s.measure c - keep) (λ k. s.measure c * v k - keep * u c k)
   step_part {central} s mesh outside dt u g r dt0 sides c inside hc v new keep cfl =
       let part = λ (j k : ℕ). central * orient (s.away c j) (flux (s.area (s.face_at c j)) (u c) hc k) in
       let out = λ (j k : ℕ). orient (s.away c j) (g (s.face_at c j) k) in
       let rj = λ (j : ℕ). r (s.face_at c j) in
-      cell_part model.safe s.sides (s.measure c) keep dt (u c) v rj out part
+      cell_part model.safe (s.sides c) (s.measure c) keep dt (u c) v rj out part
         (λ j k. part j k + rj j * u c k - out j k)
         dt0 hc cfl
         (λ j side.
           let (f_in, touch) = mesh.hit c j inside side in
           side_cone s outside u g r sides c (s.face_at c j) (s.away c j) f_in touch hc)
         (λ j k side. RS.ring (reify RS.atom) unfold RS.alike in tt)
-        (λ k. total_times s.sides central _ ∙ ap (λ z. central * z) (nothing_leaves s mesh c inside (u c) hc k)
+        (λ k. total_times (s.sides c) central _ ∙ ap (λ z. central * z) (nothing_leaves s mesh c inside (u c) hc k)
           ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt))
         new
 

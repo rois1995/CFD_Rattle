@@ -2,7 +2,9 @@
 use Prim.Native.Nat as N
 from Prim.Native.Nat use ℕ, ◌+◌, ◌^◌
 from native.List use length
-from RattleFloats.Ieee use binary64
+from RattleFloats.Ieee use Float, binary64, of_int
+use RattleIeee.Arithmetic as Ieee
+from RattleIntegers.Integer use pos
 from RattleFloats.Proofs.Real use rat-add, rat_mono
 from RattleFloats.Rounds use real
 from RattleFloats.Solve.Rat use alike, atom, follows, lin, multiple, ring, ◌&◌
@@ -15,14 +17,14 @@ from reals.Field.RatField use ℚ_field
 use reals.Rational.Rat as Q
 from reals.Rational.Rat use nat, ◌//◌
 from reals.Rational.RatLaws use nat-add, nat_mono
-from std.List use List
+from std.List use List, [], ◌∷◌
 from std.Path use ap, ap₂, subst, sym, ◌∙◌, ◌≡◌
 from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of
 from Rattle.blocks_interfaces.specs use Size, exact, span
 from Rattle.blocks_interfaces.specs.Exact.Sum use total
 from Rattle.blocks_interfaces.specs.Rounding use small
 from Rattle.blocks_triangles.specs.Closed use place, unit_is, width_real
-from Rattle.blocks_triangles.specs.Shape use Close, Drawn, area_side, first_of, gap, last_of, span_of, unit_f
+from Rattle.blocks_triangles.specs.Shape use Close, Drawn, area_side, first_of, gap, last_of, span_of, unit_f, length_ieee
 from Rattle.blocks_triangles.specs.Whole use cast_holds, scaled, units_step
 from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
@@ -39,23 +41,34 @@ near a b =
     let low' = subst (λ z. Real.◌≤◌ (place a) z) (rat-add _ _) low in
     small _ _ (RS.lin low' (reify RS.atom) unfold RS.follows in tt, RS.lin high' (reify RS.atom) unfold RS.follows in tt)
 
-pub span_covers : (x y corner : List ℕ) (s : ℕ) → Drawn x y corner s
-    → Size 1024 (span_of x y corner s) × (Real.◌≤◌ (span 2 (exact (area_side x y corner s))) (real (span_of x y corner s)))
+-- This bound uses only the endpoints and works with either cell layout.
+abbrev pub span_between : (ax ay bx by : ℕ) → Float
+span_between ax ay bx by = Ieee.mul binary64 (of_int binary64 (pos (gap ax bx + gap ay by))) unit_f
+
+pub covers : (ax ay bx by : ℕ)
+    → (N.◌≤◌ ax (2 ^ 40)) × (N.◌≤◌ bx (2 ^ 40)) × Close ax bx
+    → (N.◌≤◌ ay (2 ^ 40)) × (N.◌≤◌ by (2 ^ 40)) × Close ay by
+    → Size 1024 (span_between ax ay bx by)
+      × (Real.◌≤◌ (span 2 (exact (length_ieee ay by ∷ length_ieee bx ax ∷ []))) (real (span_between ax ay bx by)))
 unfolding total
-span_covers x y corner s it =
-    let gx = gap (first_of x corner s) (last_of x corner s) in
-    let gy = gap (first_of y corner s) (last_of y corner s) in
-    let few : N.◌≤◌ (gx + gy) (2 ^ 21) = omega (it.near_x.2, it.near_y.2) in
+covers ax ay bx by nx ny =
+    let gx = gap ax bx in
+    let gy = gap ay by in
+    let few : N.◌≤◌ (gx + gy) (2 ^ 21) = omega (nx.2, ny.2) in
     let (fin, is) =
           scaled _ unit_f _ 1054 (gx + gy) 0 units_step unit_is (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt)
             (cast_holds (gx + gy) (omega few)) (omega few) (omega tt) in
     let most = nat_mono _ _ few in
     let least = nat_mono 0 (gx + gy) (omega tt) in
-    let sum : real (span_of x y corner s) ≡ Real.◌+◌ (place gx) (place gy) =
+    let sum : real (span_between ax ay bx by) ≡ Real.◌+◌ (place gx) (place gy) =
           ap rat (lin (is & nat-add gx gy) (reify atom) unfold follows in tt) ∙ rat-add _ _ in
-    let one = subst (λ z. Real.◌≤◌ (Real.abs z) (place gy)) (sym (width_real _ _ it.near_y.0 it.near_y.1)) (near _ _) in
-    let two = subst (λ z. Real.◌≤◌ (Real.abs z) (place (gap (last_of x corner s) (first_of x corner s)))) (sym (width_real _ _ it.near_x.1 it.near_x.0)) (near _ _) in
-    let turn : place (gap (last_of x corner s) (first_of x corner s)) ≡ place gx = ap place (omega tt) in
+    let one = subst (λ z. Real.◌≤◌ (Real.abs z) (place gy)) (sym (width_real _ _ ny.0 ny.1)) (near _ _) in
+    let two = subst (λ z. Real.◌≤◌ (Real.abs z) (place (gap bx ax))) (sym (width_real _ _ nx.1 nx.0)) (near _ _) in
+    let turn : place (gap bx ax) ≡ place gx = ap place (omega tt) in
     ( size_of 1024 _
         (fin, lin (is & least) (reify atom) unfold follows in tt, lin (is & most) (reify atom) unfold follows in tt),
       RS.lin (RS.◌&◌ (RS.◌&◌ (RS.◌&◌ one two) (RS.of_≡ turn)) (RS.of_≡ sum)) (reify RS.atom) unfold RS.follows in tt )
+
+pub span_covers : (x y corner : List ℕ) (s : ℕ) → Drawn x y corner s
+    → Size 1024 (span_of x y corner s) × (Real.◌≤◌ (span 2 (exact (area_side x y corner s))) (real (span_of x y corner s)))
+span_covers x y corner s it = covers _ _ _ _ it.near_x it.near_y

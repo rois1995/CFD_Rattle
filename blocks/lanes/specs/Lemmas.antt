@@ -34,7 +34,7 @@ pub cells_same : (c : ℕ) (s : Shape) → MeshContract s → (new : (cell : ℕ
     → SameRows c s.faces g h → StepIs c s new u g v → StepIs c s new u h w → SameRows c s.cells v w
 cells_same c s mesh new u g h v w same one two i k i_in k_in =
     (one i i_in k k_in).1
-    ∙ ap₂ new_at (refl {a = at (row u i) k}) (leaves_same (s.face_at i) (s.away i) g h k s.sides λ j j_in. same _ k (mesh.hit i j i_in j_in).0 k_in)
+    ∙ ap₂ new_at (refl {a = at (row u i) k}) (leaves_same (s.face_at i) (s.away i) g h k (s.sides i) λ j j_in. same _ k (mesh.hit i j i_in j_in).0 k_in)
     ∙ sym (two i i_in k k_in).1
   where
     new_at : Float → Float → Float

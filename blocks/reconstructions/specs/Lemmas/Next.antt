@@ -33,7 +33,7 @@ mod _ (C : ℕ) (outside : (a u : List Float) → List Float) (small : (a u : Li
       next_small (outside (area f) (row u c)) (s.neighbor f) (small (area f) (row u c) (cell_small c c_in)) (λ q is. mesh.neighbor_in f q f_in is)
   side_small c f false c_in f_in = cell_small (s.owner f) (mesh.owner_in f f_in)
 
-  pub beyond_small : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → EachSize 1024 C (beyond_ieee outside area s u c j)
+  pub beyond_small : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → EachSize 1024 C (beyond_ieee outside area s u c j)
   beyond_small c j c_in j_in = side_small c (s.face_at c j) (s.away c j) c_in (mesh.hit c j c_in j_in).0
 
 pub inside_seen : {V : Type 0} (xs : List V) (i : ℕ) {x : V} → get_elem? xs i ≡ some x → i <ℕ length xs

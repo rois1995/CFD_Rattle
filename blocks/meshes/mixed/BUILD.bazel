@@ -1,0 +1,43 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_mixed",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/theory:blocks_theory",
+        "//blocks/meshes/line:blocks_line",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_mixed.bad_turn",
+    proofs = [
+        "proofs/Code.antt",
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Methods.antt",
+    ],
+    root = "bad_turn/lib.rt",
+    specs = [
+        "specs/Closed.antt",
+        "specs/Count.antt",
+        "specs/Laws.antt",
+        "specs/Lib.antt",
+        "specs/Shape.antt",
+    ],
+    srcs = ["bad_turn/lib.rt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/theory:blocks_theory",
+        "//blocks/meshes/line:blocks_line",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/scheme:blocks1d_scheme",
+        "@rattle//library/std",
+    ],
+)

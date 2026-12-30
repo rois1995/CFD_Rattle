@@ -66,32 +66,32 @@ pub sample-overflow_mul-next : sample-overflow_mul-next-goal
 sample-overflow_mul-next generics known =
     let (valid, _, _, d_in, _) = known.requires in
     let mesh = known.args.mesh.now in
-    let two = two_sides _ _ known.args.d (generics.G-Pairs.paired mesh valid).sides d_in in
-    omega (two.0, generics.G-Mesh.few mesh valid, known.wide_words.address_space)
+    let two = two_sides _ _ known.args.d ((generics.G-Pairs.paired mesh valid).sides known.args.c) d_in in
+    omega (two.0, generics.G-Mesh.few mesh valid known.args.c, known.wide_words.address_space)
 
 pub sample-overflow_mul-last : sample-overflow_mul-last-goal
 sample-overflow_mul-last generics known =
     let (valid, _, _, d_in, _) = known.requires in
     let mesh = known.args.mesh.now in
-    let two = two_sides _ _ known.args.d (generics.G-Pairs.paired mesh valid).sides d_in in
-    omega (two.0, generics.G-Mesh.few mesh valid, known.wide_words.address_space)
+    let two = two_sides _ _ known.args.d ((generics.G-Pairs.paired mesh valid).sides known.args.c) d_in in
+    omega (two.0, generics.G-Mesh.few mesh valid known.args.c, known.wide_words.address_space)
 
 pub sample-overflow_add-last : sample-overflow_add-last-goal
 sample-overflow_add-last generics known =
     let (valid, _, _, d_in, _) = known.requires in
     let mesh = known.args.mesh.now in
-    let two = two_sides _ _ known.args.d (generics.G-Pairs.paired mesh valid).sides d_in in
-    omega (two.1, generics.G-Mesh.few mesh valid, known.wide_words.address_space)
+    let two = two_sides _ _ known.args.d ((generics.G-Pairs.paired mesh valid).sides known.args.c) d_in in
+    omega (two.1, generics.G-Mesh.few mesh valid known.args.c, known.wide_words.address_space)
 
 pub sample-beyond-next-requires : sample-beyond-next-requires-goal
 sample-beyond-next-requires generics known =
     let (valid, long, c_in, d_in, _) = known.requires in
-    (valid, long, c_in, (two_sides _ _ known.args.d (generics.G-Pairs.paired known.args.mesh.now valid).sides d_in).0)
+    (valid, long, c_in, (two_sides _ _ known.args.d ((generics.G-Pairs.paired known.args.mesh.now valid).sides known.args.c) d_in).0)
 
 pub sample-beyond-last-requires : sample-beyond-last-requires-goal
 sample-beyond-last-requires generics known =
     let (valid, long, c_in, d_in, _) = known.requires in
-    (valid, long, c_in, (two_sides _ _ known.args.d (generics.G-Pairs.paired known.args.mesh.now valid).sides d_in).1)
+    (valid, long, c_in, (two_sides _ _ known.args.d ((generics.G-Pairs.paired known.args.mesh.now valid).sides known.args.c) d_in).1)
 
 got : (n c k : ℕ) (xs ys : List Float) {x : Float} → xs ≡ ys → get_elem? xs k ≡ some x → k <ℕ c → EachSize n c ys → Size n x
 got n c k xs ys same is k_in all = subst (Size n) (sym (ap (λ z. at z k) same) ∙ at_seen xs k is) (all k k_in)
@@ -104,7 +104,7 @@ sample-shift-s-requires generics known =
     let k_in = known.loop-k-test.is in
     let small = beyond_small generics.C (generics.E-Boundary.outside_ieee edge) (generics.E-SmallEdge.small edge) (generics.G-Mesh.area_ieee mesh)
           (generics.G-Mesh.shape mesh) (generics.G-Mesh.mesh mesh valid) known.args.u.now long all known.args.c in
-    let two = two_sides _ _ known.args.d (generics.G-Pairs.paired mesh valid).sides d_in in
+    let two = two_sides _ _ known.args.d ((generics.G-Pairs.paired mesh valid).sides known.args.c) d_in in
     let (back_ok, fwd_ok) = generics.G-Pairs.factors_ok mesh known.args.c known.args.d valid c_in d_in in
     let (back_is, fwd_is) = known.factors-back.ensures.value in
     ( subst FactorOk (sym back_is) back_ok, subst FactorOk (sym fwd_is) fwd_ok,

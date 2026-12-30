@@ -1,0 +1,733 @@
+# E2-1. The arity, mesh laws, validator and mixed patch.
+
+@@ meshes/mixed/specs/Shape.antt | Slots and input conditions
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleFloats.Ieee use Float, binary64, of_int
+from RattleFloats.Rounds use real
+use RattleIeee.Arithmetic as Ieee
+from RattleIntegers.Integer use pos
+from native.Bool use ltb
+from native.List use length
+from std.Bool use Bool, cond, false, true, true≢false
+from std.Logic use inl, inr, ◌⊎◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_scheme.specs use WidthOk
+from Rattle.blocks_interfaces.specs use exact
+from Rattle.blocks_interfaces.specs.Exact.Mesh use Shape, same
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+from Rattle.blocks_triangles.specs.Shape use Close, Known, area_ieee, entry, first_of, gap, length_ieee, unit_f
+from Rattle.blocks_triangles.specs.Count use below
+
+abbrev pub after : ℕ → ℕ
+after s = cond (same (s % 4) 3) (s - 3) (s + 1)
+
+abbrev pub last_of : (x corner : List ℕ) → ℕ → ℕ
+last_of x corner s = first_of x corner (after s)
+
+pub record Drawn (x y corner : List ℕ) (s : ℕ) : Type 0 where
+  pub first_in : entry corner s < length x
+  pub last_in : entry corner (after s) < length x
+  pub near_x : (first_of x corner s ≤ 2 ^ 40) × (last_of x corner s ≤ 2 ^ 40) × Close (first_of x corner s) (last_of x corner s)
+  pub near_y : (first_of y corner s ≤ 2 ^ 40) × (last_of y corner s ≤ 2 ^ 40) × Close (first_of y corner s) (last_of y corner s)
+
+abbrev pub cells_in : List ℕ → ℕ
+cells_in corner = length corner / 4
+
+abbrev pub arity : (face owner : List ℕ) → ℕ → ℕ
+arity face owner c = cond (ltb (entry face (4 * c + 3)) (length owner)) 4 3
+
+pub cases : (face owner : List ℕ) (c : ℕ)
+    → (entry face (4 * c + 3) < length owner) × (arity face owner c ≡ 4)
+      ⊎ ¬ (entry face (4 * c + 3) < length owner) × (arity face owner c ≡ 3)
+cases face owner c = elim (below (entry face (4 * c + 3)) (length owner)) [
+  | inl (lt, e) ↦ inl (lt, ap (λ b. cond b 4 3) e)
+  | inr (far, e) ↦ inr (far, ap (λ b. cond b 4 3) e)
+]
+
+pub at_most : (face owner : List ℕ) (c : ℕ) → arity face owner c ≤ 4
+at_most face owner c = elim (cases face owner c) [ inl (_, e) ↦ omega e | inr (_, e) ↦ omega e ]
+
+abbrev pub area_side : (x y corner : List ℕ) → ℕ → List Float
+area_side x y corner s =
+    length_ieee (first_of y corner s) (last_of y corner s) ∷ length_ieee (last_of x corner s) (first_of x corner s) ∷ []
+
+abbrev pub piece : (x y corner : List ℕ) → (s j k : ℕ) → Float
+piece x y corner s j k = area_ieee (first_of x corner s) (first_of y corner s)
+    (first_of x corner (s + j)) (first_of y corner (s + j)) (first_of x corner (s + k)) (first_of y corner (s + k))
+
+abbrev pub measure_of : (x y corner : List ℕ) → ℕ → Float
+measure_of x y corner c = Ieee.add binary64 (piece x y corner (4 * c) 1 2) (piece x y corner (4 * c) 2 3)
+
+abbrev pub Diagonal : (x y corner : List ℕ) → ℕ → Type 0
+Diagonal x y corner c =
+    Close (first_of x corner (4 * c)) (first_of x corner (4 * c + 2))
+      × Close (first_of y corner (4 * c)) (first_of y corner (4 * c + 2))
+
+abbrev pub beyond : (sides : ℕ) → ℕ → Option ℕ
+beyond sides s = cond (ltb s sides) (some (s / 4)) none
+
+abbrev pub mixed : (x y corner face owner other : List ℕ) → Shape
+mixed x y corner face owner other = record {
+  cells = cells_in corner;
+  faces = length owner;
+  sides = arity face owner;
+  owner = λ f. entry owner f / 4;
+  neighbor = λ f. beyond (length corner) (entry other f);
+  area = λ f. exact (area_side x y corner (entry owner f));
+  measure = λ c. real (measure_of x y corner c);
+  face_at = λ c j. entry face (4 * c + j);
+  away = λ c j. same (entry owner (entry face (4 * c + j))) (4 * c + j);
+}
+
+abbrev pub Slot : (corner face owner other : List ℕ) → ℕ → Type 0
+Slot corner face owner other s =
+    Known face owner other s ⊎ (length owner ≤ entry face s) × (s % 4 ≡ 3) × (entry corner s ≡ entry corner (s - 3))
+
+pub record Joined (corner face owner other : List ℕ) (f : ℕ) : Type 0 where
+  pub owner_in : entry owner f < length corner
+  pub owner_back : entry face (entry owner f) ≡ f
+  pub other_back : entry other f < length corner → entry face (entry other f) ≡ f
+  pub turned : entry other f < length corner
+      → (entry corner (entry other f) ≡ entry corner (after (entry owner f)))
+        × (entry corner (after (entry other f)) ≡ entry corner (entry owner f))
+  pub two : ¬ (entry other f ≡ entry owner f)
+
+pub record SizesOk (x y corner face owner other : List ℕ) : Type 0 where
+  pub same_points : length y ≡ length x
+  pub fours : length corner % 4 ≡ 0
+  pub same_sides : length face ≡ length corner
+  pub same_faces : length other ≡ length owner
+  pub some_cells : 1 ≤ length corner
+  pub few_sides : length corner < 2 ^ 42
+  pub few_faces : length owner < 2 ^ 42
+
+pub record MeshOk (x y corner face owner other : List ℕ) : Type 0 where
+  pub sizes : SizesOk x y corner face owner other
+  pub drawn : (s : ℕ) → s < length corner → Drawn x y corner s
+  pub known : (s : ℕ) → s < length corner → Slot corner face owner other s
+  pub joined : (f : ℕ) → f < length owner → Joined corner face owner other f
+  pub wide : (c : ℕ) → c < cells_in corner → Diagonal x y corner c × WidthOk (measure_of x y corner c)
+
+abbrev pub span_of : (x y corner : List ℕ) → ℕ → Float
+span_of x y corner s =
+    Ieee.mul binary64
+      (of_int binary64 (pos (gap (first_of x corner s) (last_of x corner s) + gap (first_of y corner s) (last_of y corner s)))) unit_f
+
+pub after_in : (m s : ℕ) → m % 4 ≡ 0 → s < m → after s < m
+unfolding same
+after_in m s fours s_in = go (same (s % 4) 3) refl
+  where
+    go : (b : Bool) → same (s % 4) 3 ≡ b → cond b (s - 3) (s + 1) < m
+    go true _ = omega s_in
+    go false e = omega (fours, s_in, λ (is : s % 4 ≡ 3). true≢false (sym (ap (λ r. same r 3) is) ∙ e))
+
+mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owner other) where
+  pub active : (c j : ℕ) → c < cells_in corner → j < arity face owner c → Known face owner other (4 * c + j)
+  active c j c_in j_in = elim (ok.known (4 * c + j) (omega (c_in, j_in, at_most face owner c))) [
+    | inl k ↦ k
+    | inr (far, last, _) ↦ absurd (elim (cases face owner c) [
+        | inl (lt, four) ↦
+            let e : 4 * c + j ≡ 4 * c + 3 = omega (last, j_in, four) in
+            omega (far, lt, ap (entry face) e)
+        | inr (_, three) ↦ omega (last, j_in, three)
+      ])
+    ]
+
+  pub repeated : (c : ℕ) → c < cells_in corner → ¬ (entry face (4 * c + 3) < length owner)
+      → entry corner (4 * c + 3) ≡ entry corner (4 * c + 0)
+  repeated c c_in far = elim (ok.known (4 * c + 3) (omega c_in)) [
+    | inl k ↦ absurd (far k.0)
+    | inr (_, _, is) ↦ is ∙ ap (entry corner) (omega tt)
+    ]
+
+@@ meshes/mixed/proofs/Impls.antt | Mesh and NearMesh laws
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌≤◌
+from std.Path use refl, ◌≡◌
+from Rattle.blocks_interfaces.specs use AreaOk, MeasureIs, MeshContract, Shape, SidesCount, SpanIs, UpdateNear, area_of, exact
+from Rattle.blocks_line.specs.Update use quotient_near, width_fine
+from Rattle.blocks_mixed.specs use MeshOk, area_side, entry, measure_of, quotient_ieee, span_of, mixed
+from Rattle.blocks_mixed.specs.Count use mixed_count
+from Rattle.blocks_mixed.specs.Laws use owner_there, side_small, mixed_mesh
+from Rattle.blocks_triangles.specs.Spans use covers
+from Rattle.blocks_mixed.specs.Shape use arity, at_most
+from Rattle.blocks_mixed.types use Mixed
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abbrev Ok : Mixed → Type 0
+Ok it = MeshOk it.x.now it.y.now it.corner.now it.face.now it.owner.now it.other.now
+
+abbrev shape_of : Mixed → Shape
+shape_of it = mixed it.x.now it.y.now it.corner.now it.face.now it.owner.now it.other.now
+
+pub impl-Mesh-2-for-Mixed-a-mesh : (it : Mixed) → Ok it → MeshContract (shape_of it)
+impl-Mesh-2-for-Mixed-a-mesh it ok = mixed_mesh _ _ _ _ _ _ ok
+
+pub impl-Mesh-2-for-Mixed-a-count : (it : Mixed) → Ok it → SidesCount (shape_of it)
+impl-Mesh-2-for-Mixed-a-count it ok = mixed_count _ _ _ _ _ _ ok
+
+pub impl-Mesh-2-for-Mixed-a-few : (it : Mixed) → Ok it → (c : ℕ) → arity it.face.now it.owner.now c ≤ 8
+impl-Mesh-2-for-Mixed-a-few it _ c = omega (at_most it.face.now it.owner.now c)
+
+pub impl-Mesh-2-for-Mixed-a-area_is : (it : Mixed) (f : ℕ) → area_of (shape_of it) f ≡ exact (area_side it.x.now it.y.now it.corner.now (entry it.owner.now f))
+impl-Mesh-2-for-Mixed-a-area_is it f = refl
+
+pub impl-Mesh-2-for-Mixed-a-area_ok : (it : Mixed) (f : ℕ) → Ok it → AreaOk 2 (area_side it.x.now it.y.now it.corner.now (entry it.owner.now f))
+impl-Mesh-2-for-Mixed-a-area_ok it f ok = side_small _ _ _ _ (ok.drawn _ (owner_there _ _ _ _ _ _ ok f))
+
+pub impl-NearMesh-2-for-Mixed-a-near : (it : Mixed) → Ok it
+    → UpdateNear (shape_of it) (λ dt c u out. quotient_ieee (measure_of it.x.now it.y.now it.corner.now c) dt u out)
+impl-NearMesh-2-for-Mixed-a-near it ok dt c u out c_in = quotient_near _ (ok.wide c c_in).1 dt u out
+
+pub impl-NearMesh-2-for-Mixed-a-measure_is : (it : Mixed) → Ok it → MeasureIs (shape_of it) (λ c. measure_of it.x.now it.y.now it.corner.now c)
+impl-NearMesh-2-for-Mixed-a-measure_is it ok c c_in =
+    let (size, low) = width_fine _ (ok.wide c c_in).1 in (size, refl, low)
+
+pub impl-NearMesh-2-for-Mixed-a-span_is : (it : Mixed) → Ok it
+    → SpanIs 2 (shape_of it) (λ f. span_of it.x.now it.y.now it.corner.now (entry it.owner.now f))
+impl-NearMesh-2-for-Mixed-a-span_is it ok f f_in =
+    let side = ok.drawn _ (ok.joined f f_in).owner_in in covers _ _ _ _ side.near_x side.near_y
+
+@@ meshes/mixed/src/lib.rt | Mixed
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_interfaces::{Mesh, NearMesh, Side};
+use blocks_line::{Equal, Sizes};
+use blocks_triangles::{area_of, close, gap, length_of};
+
+#[derive(Clone, Copy)]
+pub struct Mixed<'a> {
+    pub x: &'a [usize],
+    pub y: &'a [usize],
+    pub corner: &'a [usize],
+    pub face: &'a [usize],
+    pub owner: &'a [usize],
+    pub other: &'a [usize],
+}
+
+#[total]
+pub fn after(s: usize) -> usize
+    requires { s < 2 ^ 42 }
+    ensures { result ≡ specs.after s }
+{
+    if s % 4 == 3 { s - 3 } else { s + 1 }
+}
+
+#[total]
+fn pieces(p: (usize, usize), q: (usize, usize), r: (usize, usize), t: (usize, usize)) -> (f64, f64, f64)
+    requires { specs.Corners p.0 p.1 q.0 q.1 r.0 r.1 × specs.Corners p.0 p.1 r.0 r.1 t.0 t.1 }
+    ensures {
+        (result.0 ≡ specs.add_ieee result.1 result.2)
+          × (result.1 ≡ specs.area_ieee p.0 p.1 q.0 q.1 r.0 r.1) × (result.2 ≡ specs.area_ieee p.0 p.1 r.0 r.1 t.0 t.1)
+    }
+{
+    let a = area_of(p, q, r);
+    let b = area_of(p, r, t);
+    (a + b, a, b)
+}
+
+impl<'a> Mixed<'a> {
+    #[total]
+    pub fn sizes(&self) -> bool
+        ensures { result ≡ true → specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now }
+    {
+        let m = self.corner.len();
+        if self.y.len() != self.x.len() {
+            return false;
+        }
+        if m % 4 != 0 {
+            return false;
+        }
+        if self.face.len() != m {
+            return false;
+        }
+        if self.other.len() != self.owner.len() {
+            return false;
+        }
+        if m < 1 {
+            return false;
+        }
+        if m >= 4398046511104 {
+            return false;
+        }
+        self.owner.len() < 4398046511104
+    }
+
+    #[total]
+    pub fn side_drawn(&self, s: usize) -> bool
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (s < length self.now.corner.now)
+        }
+        ensures { result ≡ true → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s }
+    {
+        let a = self.corner[s];
+        let b = self.corner[after(s)];
+        if a >= self.x.len() {
+            return false;
+        }
+        if b >= self.x.len() {
+            return false;
+        }
+        let xa = self.x[a];
+        let ya = self.y[a];
+        let xb = self.x[b];
+        let yb = self.y[b];
+        if xa > 1099511627776 {
+            return false;
+        }
+        if ya > 1099511627776 {
+            return false;
+        }
+        if xb > 1099511627776 {
+            return false;
+        }
+        if yb > 1099511627776 {
+            return false;
+        }
+        if !close(xa, xb) {
+            return false;
+        }
+        close(ya, yb)
+    }
+
+    #[total]
+    pub fn side_known(&self, s: usize) -> bool
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (s < length self.now.corner.now)
+        }
+        ensures { result ≡ true → specs.Slot self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now s }
+    {
+        let f = self.face[s];
+        if f >= self.owner.len() {
+            if s % 4 != 3 {
+                return false;
+            }
+            return self.corner[s] == self.corner[s - 3];
+        }
+        if self.owner[f] == s {
+            return true;
+        }
+        self.other[f] == s
+    }
+
+    #[total]
+    pub fn face_joined(&self, f: usize) -> bool
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (f < length self.now.owner.now)
+        }
+        ensures { result ≡ true → specs.Joined self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now f }
+    {
+        let m = self.corner.len();
+        let s = self.owner[f];
+        let t = self.other[f];
+        if s >= m {
+            return false;
+        }
+        if self.face[s] != f {
+            return false;
+        }
+        if t == s {
+            return false;
+        }
+        if t >= m {
+            return true;
+        }
+        if self.face[t] != f {
+            return false;
+        }
+        if self.corner[t] != self.corner[after(s)] {
+            return false;
+        }
+        self.corner[after(t)] == self.corner[s]
+    }
+
+    #[total]
+    pub fn lists(&self) -> bool
+        requires { specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now }
+        ensures {
+            result ≡ true
+              → ((s : ℕ) → s < length self.now.corner.now → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s)
+                × ((s : ℕ) → s < length self.now.corner.now → specs.Slot self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now s)
+                × ((f : ℕ) → f < length self.now.owner.now
+                    → specs.Joined self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now f)
+        }
+    {
+        for s in 0..self.corner.len() {
+            if !self.side_drawn(s) {
+                return false;
+            }
+            if !self.side_known(s) {
+                return false;
+            }
+        }
+        for f in 0..self.owner.len() {
+            if !self.face_joined(f) {
+                return false;
+            }
+        }
+        true
+    }
+
+    #[total]
+    pub fn point(&self, s: usize) -> (usize, usize)
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (s < length self.now.corner.now) × specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s
+        }
+        ensures {
+            (result.0 ≡ specs.first_of self.now.x.now self.now.corner.now s) × (result.1 ≡ specs.first_of self.now.y.now self.now.corner.now s)
+        }
+    {
+        let p = self.corner[s];
+        (self.x[p], self.y[p])
+    }
+
+    #[total]
+    pub fn ends(&self, f: usize) -> ((usize, usize), (usize, usize))
+        requires {
+            specs.MeshOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (f < length self.now.owner.now)
+        }
+        ensures {
+            (result.0.0 ≡ specs.first_of self.now.x.now self.now.corner.now (specs.entry self.now.owner.now f))
+              × (result.0.1 ≡ specs.first_of self.now.y.now self.now.corner.now (specs.entry self.now.owner.now f))
+              × (result.1.0 ≡ specs.last_of self.now.x.now self.now.corner.now (specs.entry self.now.owner.now f))
+              × (result.1.1 ≡ specs.last_of self.now.y.now self.now.corner.now (specs.entry self.now.owner.now f))
+        }
+    {
+        let s = self.owner[f];
+        (self.point(s), self.point(after(s)))
+    }
+
+    #[total]
+    fn count(&self, c: usize) -> usize
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × (c < specs.cells_in self.now.corner.now)
+        }
+        ensures { result ≡ specs.arity self.now.face.now self.now.owner.now c }
+    {
+        if self.face[4 * c + 3] < self.owner.len() { 4 } else { 3 }
+    }
+
+    #[total]
+    fn diagonal(&self, c: usize) -> bool
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × ((s : ℕ) → s < length self.now.corner.now → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s)
+              × (c < specs.cells_in self.now.corner.now)
+        }
+        ensures { result ≡ true → specs.Diagonal self.now.x.now self.now.y.now self.now.corner.now c }
+    {
+        let p = self.point(4 * c);
+        let r = self.point(4 * c + 2);
+        if !close(p.0, r.0) {
+            return false;
+        }
+        close(p.1, r.1)
+    }
+
+    #[total]
+    fn size(&self, c: usize) -> (f64, f64, f64)
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × ((s : ℕ) → s < length self.now.corner.now → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s)
+              × (c < specs.cells_in self.now.corner.now)
+              × specs.Diagonal self.now.x.now self.now.y.now self.now.corner.now c
+        }
+        ensures {
+            (result.0 ≡ specs.measure_of self.now.x.now self.now.y.now self.now.corner.now c)
+              × (result.1 ≡ specs.piece self.now.x.now self.now.y.now self.now.corner.now (4 * c) 1 2)
+              × (result.2 ≡ specs.piece self.now.x.now self.now.y.now self.now.corner.now (4 * c) 2 3)
+        }
+    {
+        let s = 4 * c;
+        pieces(self.point(s), self.point(s + 1), self.point(s + 2), self.point(s + 3))
+    }
+
+    #[total]
+    pub fn all_wide(&self) -> bool
+        requires {
+            specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
+              × ((s : ℕ) → s < length self.now.corner.now → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s)
+        }
+        ensures {
+            result ≡ true → (c : ℕ) → c < specs.cells_in self.now.corner.now
+              → specs.Diagonal self.now.x.now self.now.y.now self.now.corner.now c
+                × specs.WidthOk (specs.measure_of self.now.x.now self.now.y.now self.now.corner.now c)
+        }
+    {
+        for c in 0..self.corner.len() / 4 {
+            if !self.diagonal(c) {
+                return false;
+            }
+            let v = self.size(c);
+            if !(0.0 < v.1) {
+                return false;
+            }
+            if self.count(c) == 4 && !(0.0 < v.2) {
+                return false;
+            }
+            if !(Equal { width: v.0 }.check(1)) {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+impl<'a> Mesh<2> for Mixed<'a> {
+    ghost valid = { λ it. specs.MeshOk it.x.now it.y.now it.corner.now it.face.now it.owner.now it.other.now };
+    ghost shape = { λ it. specs.mixed it.x.now it.y.now it.corner.now it.face.now it.owner.now it.other.now };
+    ghost area_ieee = { λ it f. specs.area_side it.x.now it.y.now it.corner.now (specs.entry it.owner.now f) };
+    ghost new_ieee = { λ it dt c u out. specs.quotient_ieee (specs.measure_of it.x.now it.y.now it.corner.now c) dt u out };
+
+    #[total]
+    fn check(&self) -> bool {
+        if !self.sizes() {
+            return false;
+        }
+        if !self.lists() {
+            return false;
+        }
+        self.all_wide()
+    }
+
+    #[total]
+    fn cells(&self) -> usize {
+        self.corner.len() / 4
+    }
+
+    #[total]
+    fn faces(&self) -> usize {
+        self.owner.len()
+    }
+
+    #[total]
+    fn sides(&self, c: usize) -> usize {
+        self.count(c)
+    }
+
+    #[total]
+    fn owner(&self, f: usize) -> usize {
+        self.owner[f] / 4
+    }
+
+    #[total]
+    fn neighbor(&self, f: usize) -> Option<usize> {
+        let t = self.other[f];
+        if t < self.corner.len() { Some(t / 4) } else { None }
+    }
+
+    #[total]
+    fn area(&self, f: usize) -> [f64; 2] {
+        let (p, q) = self.ends(f);
+        [length_of(p.1, q.1), length_of(q.0, p.0)]
+    }
+
+    #[total]
+    fn side(&self, c: usize, j: usize) -> Side {
+        let s = 4 * c + j;
+        let f = self.face[s];
+        Side { face: f, away: self.owner[f] == s }
+    }
+
+    #[total]
+    fn advance(&self, dt: f64, c: usize, u: f64, out: f64) -> f64 {
+        Equal { width: self.size(c).0 }.advance(1, dt, 0, u, out)
+    }
+}
+
+impl<'a> NearMesh<2> for Mixed<'a> {
+    ghost measure_ieee = { λ it c. specs.measure_of it.x.now it.y.now it.corner.now c };
+    ghost span_ieee = { λ it f. specs.span_of it.x.now it.y.now it.corner.now (specs.entry it.owner.now f) };
+
+    #[total]
+    fn measure(&self, c: usize) -> f64 {
+        self.size(c).0
+    }
+
+    #[total]
+    fn span(&self, f: usize) -> f64 {
+        let (p, q) = self.ends(f);
+        (gap(p.0, q.0) + gap(p.1, q.1)) as i64 as f64 * 0.00000095367431640625
+    }
+}
+
+@@ programs/mixed_run/src/main.rt | Mixed tests
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+use blocks1d_lanes::Roots;
+use blocks_boundaries::{Constant, Outflow};
+use blocks_burgers2::Burgers2;
+use blocks_clocks::{Cfl, Fixed};
+use blocks_gas2::GasPlane;
+use blocks_interfaces::{Mesh, NearMesh};
+use blocks_march::{March, go, reaches, same_rows};
+use blocks_methods::ForwardEuler;
+use blocks_mixed::Mixed;
+use blocks_rates::CellRates;
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+
+fn burgers(mesh: Mixed<'_>) -> bool {
+    if !mesh.check() {
+        return false;
+    }
+    let scheme = Scheme { flux: Rusanov { model: Burgers2 { low: 0.75, high: 1.25 } }, traces: Constant { edge: Outflow {} }, mesh };
+    let clock = Cfl { pace: CellRates {}, length: 1.0, cfl: 0.25, end: 0.0625 };
+    let mut u = vec![[1.0; 1]; mesh.cells()];
+    if u.len() > 1 {
+        u[0] = [0.875];
+    }
+    let done = go::<1, 2, 4, Simd<f64, 4>, Rusanov<Burgers2>, Constant<Outflow>, Mixed<'_>, ForwardEuler, Cfl<CellRates>>(
+        &March { scheme, method: ForwardEuler {}, clock }, 0.0, &mut u, 32,
+    );
+    done.ok && done.steps > 0 && done.t == 0.0625
+}
+
+fn gas<const W: usize, V: Roots<W>>(mesh: Mixed<'_>, u: &mut [[f64; 4]], end: &[[f64; 4]]) -> bool {
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma: 2.0 } }, traces: Constant { edge: Outflow {} }, mesh };
+    let clock = Fixed { dt: 0.0625, end: 0.0625 };
+    reaches::<4, 2, W, V, Rusanov<GasPlane>, Constant<Outflow>, Mixed<'_>, ForwardEuler, Fixed>(
+        &March { scheme, method: ForwardEuler {}, clock }, u, 1, 0.0625, end,
+    )
+}
+
+fn patch(mesh: Mixed<'_>) -> bool {
+    if !mesh.check() {
+        return false;
+    }
+    if mesh.cells() != 3 {
+        return false;
+    }
+    if mesh.faces() != 8 {
+        return false;
+    }
+    if mesh.sides(0) != 4 || mesh.sides(1) != 3 || mesh.sides(2) != 3 {
+        return false;
+    }
+    if mesh.measure(0) != 1.0 || mesh.measure(1) != 0.5 || mesh.measure(2) != 0.5 {
+        return false;
+    }
+    let shared = mesh.side(0, 3);
+    let next = mesh.side(1, 0);
+    if shared.face != 3 || !shared.away || next.face != 3 || next.away || mesh.owner(3) != 0 {
+        return false;
+    }
+    let Some(c) = mesh.neighbor(3) else { return false; };
+    if c != 1 || !burgers(mesh) {
+        return false;
+    }
+    let uniform = [[1.0, 0.0, 0.0, 2.0]; 3];
+    let mut steady = uniform;
+    if !gas::<1, f64>(mesh, &mut steady, &uniform) {
+        return false;
+    }
+    let start = [[1.0, 0.0, 0.0, 2.0], [4.0, 0.0, 0.0, 2.0], [4.0, 0.0, 0.0, 2.0]];
+    let end = [[1.1875, 0.0, 0.0, 2.0], [3.625, 0.0, 0.0, 2.0], [4.0, 0.0, 0.0, 2.0]];
+    let mut a = start;
+    let mut b = start;
+    gas::<1, f64>(mesh, &mut a, &end) && gas::<4, Simd<f64, 4>>(mesh, &mut b, &end)
+        && !same_rows::<4>(&a, &start) && same_rows::<4>(&a, &b)
+}
+
+fn main() -> u8 {
+    let mesh = Mixed {
+        x: &[0, 1048576, 2097152, 0, 1048576, 2097152],
+        y: &[0, 0, 0, 1048576, 1048576, 1048576],
+        corner: &[4, 3, 0, 1, 4, 1, 5, 4, 5, 1, 2, 5],
+        face: &[0, 1, 2, 3, 3, 4, 5, 8, 4, 6, 7, 8],
+        owner: &[0, 1, 2, 3, 5, 6, 9, 10],
+        other: &[12, 12, 12, 4, 8, 12, 12, 12],
+    };
+    if !patch(mesh) {
+        return 1;
+    }
+    let quad = Mixed {
+        x: mesh.x, y: mesh.y, corner: &[4, 3, 0, 1], face: &[0, 1, 2, 3], owner: &[0, 1, 2, 3], other: &[4; 4],
+    };
+    let tri = Mixed {
+        x: mesh.x, y: mesh.y, corner: &[4, 3, 0, 4], face: &[0, 1, 2, 3], owner: &[0, 1, 2], other: &[4; 3],
+    };
+    if !burgers(quad) || !burgers(tri) {
+        return 2;
+    }
+    let mut bad = tri;
+    bad.face = &[0, 1, 2];
+    if bad.check() {
+        return 3;
+    }
+    bad = tri;
+    bad.corner = &[4, 6, 0, 4];
+    if bad.check() {
+        return 4;
+    }
+    bad.corner = &[4, 0, 3, 4];
+    if bad.check() {
+        return 5;
+    }
+    bad.x = &[0, 524288, 1048576];
+    bad.y = &[0; 3];
+    bad.corner = &[0, 1, 2, 0];
+    if bad.check() {
+        return 6;
+    }
+    bad = quad;
+    bad.corner = tri.corner;
+    if bad.check() {
+        return 7;
+    }
+    bad = tri;
+    bad.corner = quad.corner;
+    if bad.check() {
+        return 8;
+    }
+    bad = mesh;
+    bad.other = &[12, 12, 12, 8, 4, 12, 12, 12];
+    if bad.check() {
+        return 9;
+    }
+    bad.other = &[7, 12, 12, 4, 8, 12, 12, 12];
+    if bad.check() {
+        return 10;
+    }
+    bad = mesh;
+    bad.owner = &[0, 1, 7, 3, 5, 6, 9, 10];
+    if bad.check() {
+        return 11;
+    }
+    bad = mesh;
+    bad.x = &[0, 1048576, 2097152, 0, 1048576, 2097152, 1048576];
+    bad.y = &[0, 0, 0, 1048576, 1048576, 1048576, 1048576];
+    bad.corner = &[4, 3, 0, 1, 6, 1, 5, 6, 5, 1, 2, 5];
+    if bad.check() {
+        return 12;
+    }
+    bad = quad;
+    bad.corner = &[0, 1, 5, 4];
+    if bad.check() {
+        return 13;
+    }
+    bad.x = &[0, 1048576, 1048576, 786432];
+    bad.y = &[0, 0, 1048576, 524288];
+    bad.corner = &[0, 1, 2, 3];
+    if bad.check() {
+        return 14;
+    }
+    0
+}
+
+@@bin programs/mixed_run:blocks_mixed_run
+
+@@neg meshes/mixed:blocks_mixed.bad_turn | meshes/mixed/bad_turn/lib.rt | meshes/mixed/src/lib.rt | self.corner[after(t)] == self.corner[s] | self.corner[after(t)] <= self.corner[s] | meshes/mixed/proofs/Code.antt | impl-Mixed-a-face_joined-returns

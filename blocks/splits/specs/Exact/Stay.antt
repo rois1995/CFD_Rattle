@@ -22,17 +22,17 @@ from Rattle.blocks_theory.specs.Exact.Step use flux_turn, leaves
 
 -- The state w c j of cell c at its side j is the state l or r of the face
 abbrev pub SidesAre : (s : Shape) (w : ℕ → ℕ → State) (l r : ℕ → State) → Type 1
-SidesAre s w l r = (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → picks (s.away c j) (l (s.face_at c j)) (r (s.face_at c j)) ≡ w c j
+SidesAre s w l r = (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → picks (s.away c j) (l (s.face_at c j)) (r (s.face_at c j)) ≡ w c j
 
 -- The mean of the states of a cell, with the weights of the mesh, is the cell
 abbrev pub MeanIs : (s : Shape) (weight : ℕ → ℕ → ℝ) (u : ℕ → State) (w : ℕ → ℕ → State) → Type 1
-MeanIs s weight u w = (c k : ℕ) → c <ℕ s.cells → total s.sides (λ j. weight c j * w c j k) ≡ u c k
+MeanIs s weight u w = (c k : ℕ) → c <ℕ s.cells → total (s.sides c) (λ j. weight c j * w c j k) ≡ u c k
 
 -- `inner c j k` is at least the two rates of the face inside cell c between the parts of the sides j and k. There is no such face for j = k.
 abbrev pub InnerRates : {K : State → Type 0} (rate_of : RateOf K) (s : Shape) (area : ℕ → ℕ → ℕ → State) (w : ℕ → ℕ → State)
     (inner : ℕ → ℕ → ℕ → ℝ) → Type 0
 InnerRates {K} rate_of s area w inner =
-    (c j k : ℕ) → c <ℕ s.cells → j <ℕ s.sides → k <ℕ s.sides
+    (c j k : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → k <ℕ s.sides c
       → (𝟘 ≤ inner c j k)
         × ((j ≡ k → ⊥) → (hj : K (w c j)) (hk : K (w c k))
             → (rate_of (area c j k) (w c j) (w c k) hj hk ≤ inner c j k) × (rate_of (area c k j) (w c k) (w c j) hk hj ≤ inner c j k))
@@ -175,26 +175,26 @@ mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K}
   pub split_stays : (s : Shape) → MeshContract s → (weight : ℕ → ℕ → ℝ) (area : ℕ → ℕ → ℕ → State) → SplitContract s weight area
       → (dt : ℝ) (u v : ℕ → State) (w : ℕ → ℕ → State) (l r g : ℕ → State) (rate : ℕ → ℝ) (inner : ℕ → ℕ → ℕ → ℝ)
       → 𝟘 ≤ dt → SidesAre s w l r → MeanIs s weight u w
-      → ((c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → K (w c j))
+      → ((c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → K (w c j))
       → FacesTake model transfer s l r g rate → InnerRates rate_of s area w inner
-      → ((c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → dt * (rate (s.face_at c j) + total s.sides (inner c j)) ≤ weight c j * s.measure c)
+      → ((c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → dt * (rate (s.face_at c j) + total (s.sides c) (inner c j)) ≤ weight c j * s.measure c)
       → ((c k : ℕ) → c <ℕ s.cells → s.measure c * v c k ≡ s.measure c * u c k - dt * leaves s g c k)
       → (c : ℕ) → c <ℕ s.cells → K (v c)
   split_stays s mesh weight area split dt u v w l r g rate inner dt0 sides mean in_K take rates cfl new c c_in =
       let m = s.measure c in
-      let go = goes s.sides (w c) (λ j j_in. in_K c j c_in j_in) (area c) (inner c) (λ j k i j_in k_in. split.turned c j k i c_in j_in k_in) in
-      let turn = goes_turned s.sides (w c) (λ j j_in. in_K c j c_in j_in) (area c) (inner c) (λ j k i j_in k_in. split.turned c j k i c_in j_in k_in) in
+      let go = goes (s.sides c) (w c) (λ j j_in. in_K c j c_in j_in) (area c) (inner c) (λ j k i j_in k_in. split.turned c j k i c_in j_in k_in) in
+      let turn = goes_turned (s.sides c) (w c) (λ j j_in. in_K c j c_in j_in) (area c) (inner c) (λ j k i j_in k_in. split.turned c j k i c_in j_in k_in) in
       let out = λ (j k : ℕ). orient (s.away c j) (g (s.face_at c j) k) in
-      let each = λ (j : ℕ) (j_in : j <ℕ s.sides).
-            part_cone s.sides (w c) (λ j j_in. in_K c j c_in j_in) (area c) (inner c) (λ j k i j_in k_in. split.turned c j k i c_in j_in k_in)
+      let each = λ (j : ℕ) (j_in : j <ℕ s.sides c).
+            part_cone (s.sides c) (w c) (λ j j_in. in_K c j c_in j_in) (area c) (inner c) (λ j k i j_in k_in. split.turned c j k i c_in j_in k_in)
               (λ j k j_in k_in. rates c j k c_in j_in k_in) j j_in (in_K c j c_in j_in) (out_area s c j) (out j) (rate (s.face_at c j)) dt
               (weight c j * m) dt0 (λ i. split.closed c j i c_in j_in) (cfl c j c_in j_in)
               (one_side s l r g rate take (s.face_at c j) (s.away c j) (mesh.hit c j c_in j_in).0 (w c j) (sides c j c_in j_in) (in_K c j c_in j_in)) in
       model.safe.back m (v c) (mesh.positive c c_in)
         (moved model.safe _ _ _ _
-          (sum_shares s.sides m (weight c) ∙ RS.to_≡ (RS.lin (RS.multiple m (RS.of_≡ (split.weights c c_in))) (reify RS.atom) unfold RS.follows in tt))
-          (λ k. sum_parts s.sides m dt (weight c) (λ j. w c j k) (λ j. out j k) (λ j. total s.sides (λ i. go j i k))
+          (sum_shares (s.sides c) m (weight c) ∙ RS.to_≡ (RS.lin (RS.multiple m (RS.of_≡ (split.weights c c_in))) (reify RS.atom) unfold RS.follows in tt))
+          (λ k. sum_parts (s.sides c) m dt (weight c) (λ j. w c j k) (λ j. out j k) (λ j. total (s.sides c) (λ i. go j i k))
             ∙ RS.to_≡ (RS.lin
-                (RS.multiple m (RS.of_≡ (mean c k c_in)) & RS.multiple dt (RS.of_≡ (total_turned s.sides (λ j i. go j i k) (λ j i _ _. turn j i k)))
+                (RS.multiple m (RS.of_≡ (mean c k c_in)) & RS.multiple dt (RS.of_≡ (total_turned (s.sides c) (λ j i. go j i k) (λ j i _ _. turn j i k)))
                   & RS.of_≡ (new c k c_in)) (reify RS.atom) unfold RS.follows in tt))
-          (cones s.sides (λ j. weight c j * m) _ each))
+          (cones (s.sides c) (λ j. weight c j * m) _ each))

@@ -10,7 +10,7 @@ abbrev pub cell_rate : (generics : _) → given.cell_rate-given generics
 cell_rate generics = record {
   loop-j = λ now.
       let shape = generics.G-Mesh.shape now.mesh.now in
-      (now.j ≤ sides_of shape) × Size (grow now.j) now.sum × (now.sum ≡ side_sum (face_at_of shape now.c) now.s.now now.j);
+      (now.j ≤ sides_of shape now.c) × Size (grow now.j) now.sum × (now.sum ≡ side_sum (face_at_of shape now.c) now.s.now now.j);
 }
 
 abbrev pub impl-Pace-D-G-for-CellRates-pace : (generics : _) → given.impl-Pace-D-G-for-CellRates-pace-given generics

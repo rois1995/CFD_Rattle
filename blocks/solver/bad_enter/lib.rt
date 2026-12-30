@@ -194,7 +194,7 @@ pub fn leaves<const C: usize, const D: usize, G: Mesh<D>>(mesh: &G, g: &[[f64; C
     ensures { specs.EachIs (2 ^ 76) C (specs.leaves_of (G-Mesh.shape mesh.now) g.now c) result }
 {
     let mut out = [0.0; C];
-    for j in 0..mesh.sides() {
+    for j in 0..mesh.sides(c) {
         let side = mesh.side(c, j);
         out = add_side::<C>(true, j, &out, &g[side.face]);
     }

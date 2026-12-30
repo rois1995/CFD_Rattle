@@ -1,0 +1,90 @@
+-- Each side of a cell is one face, and each face counts once for its owner and once for its neighbour.
+from Prim.Native.Nat use ℕ, ◌-◌ as ◌-ℕ◌, ◌*◌, ◌+◌ as ◌+ℕ◌, ◌/◌, ◌<◌ as ◌<ℕ◌
+from native.List use length
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌+◌, ◌-◌
+from std.Bool use Bool, cond, false, true, true≢false
+from std.List use List
+from std.Logic use inl, inr
+from std.Option use Option, none, some
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Mesh use SidesCount, is_cell, only, orient, same, scatter
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_is, same_refl, total_minus, total_none, total_pick
+from Rattle.blocks_interfaces.specs.Exact.Sum use total, total_same
+from Rattle.blocks_mixed.specs.Shape use MeshOk, active, arity, at_most, beyond, cases, cells_in, mixed
+from Rattle.blocks_triangles.specs.Shape use Known, entry
+from Rattle.blocks_triangles.specs.Count use at_none, below, incident, met
+from Rattle.blocks_theory.specs.Exact.Balance use total_swap
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owner other) where
+  abbrev sides : ℕ
+  sides = length corner
+
+  abbrev faces : ℕ
+  faces = length owner
+
+  -- A side that is no side of the list does not count
+  other_is : (f c : ℕ) (v : ℝ) → c <ℕ cells_in corner → only (is_cell (beyond sides (entry other f)) c) v ≡ only (same (entry other f / 4) c) v
+  unfolding is_cell only
+  other_is f c v c_in = elim (below (entry other f) sides) [
+    | inl (_, is) ↦ ap (λ b. only (is_cell (cond b (some (entry other f / 4)) none) c) v) is
+    | inr (far, is) ↦
+        ap (λ b. only (is_cell (cond b (some (entry other f / 4)) none) c) v) is
+        ∙ sym (at_none _ _ v (λ e. far (omega (e, c_in, ok.sizes.fours))))
+    ]
+
+  -- A slot referenced by a face occurs exactly once in the local sum of its cell.
+  occurs : (s c : ℕ) (v : ℝ) → (s ≡ 4 * c +ℕ 3 → entry face s <ℕ faces)
+      → total (arity face owner c) (λ j. only (same s (4 * c +ℕ j)) v) ≡ only (same (s / 4) c) v
+  unfolding only
+  occurs s c v real_slot = go (same (s / 4) c) refl
+    where
+      go : (b : Bool) → same (s / 4) c ≡ b
+          → total (arity face owner c) (λ j. only (same s (4 * c +ℕ j)) v) ≡ only b v
+      go true e =
+          let cell = same_is _ _ e in
+          let small : s -ℕ 4 * c <ℕ arity face owner c = elim (cases face owner c) [
+                | inl (_, four) ↦ omega (cell, four)
+                | inr (far, three) ↦
+                    let miss : ¬ (s ≡ 4 * c +ℕ 3) = λ z. far (subst (λ t. entry face t <ℕ faces) z (real_slot z)) in
+                    omega (cell, three, miss)
+                ] in
+          let slot : s ≡ 4 * c +ℕ (s -ℕ 4 * c) = omega cell in
+          total_pick _ (s -ℕ 4 * c) (λ j. same s (4 * c +ℕ j)) (λ _. v) small (sym (ap (same s) slot) ∙ same_refl s)
+            (λ j _ t. omega (same_is _ _ t))
+      go false e =
+          let apart : ¬ (s / 4 ≡ c) = λ z. true≢false (sym (same_refl c) ∙ ap (λ i. same i c) (sym z) ∙ e) in
+          total_none _ (λ j. same s (4 * c +ℕ j)) (λ _. v)
+            (λ j j_in. differ _ _ (λ z. apart (omega (z, j_in, at_most face owner c))))
+
+  by_cell : (o : ℕ → ℕ) (c : ℕ) (z : ℕ → ℝ)
+      → ((f : ℕ) → f <ℕ faces → o f ≡ 4 * c +ℕ 3 → entry face (o f) <ℕ faces)
+      → total (arity face owner c) (λ j. total faces (met faces o z (4 * c +ℕ j)))
+        ≡ total faces (λ f. only (same (o f / 4) c) (z f))
+  by_cell o c z real_slot =
+      total_swap _ _ (λ j. met faces o z (4 * c +ℕ j))
+      ∙ total_same faces _ _ (λ f f_in. occurs (o f) c (z f) (real_slot f f_in))
+
+  side_sum : (z : ℕ → ℝ) (s : ℕ) → s <ℕ sides → Known face owner other s
+      → total faces (met faces (entry owner) z s) - total faces (met faces (entry other) z s)
+        ≡ orient (same (entry owner (entry face s)) s) (z (entry face s))
+  side_sum = incident face owner other sides
+    (λ f f_in. (ok.joined f f_in).owner_back) (λ f f_in. (ok.joined f f_in).other_back) (λ f f_in. (ok.joined f f_in).two)
+
+  pub mixed_count : SidesCount (mixed x y corner face owner other)
+  mixed_count = record { counted = count; }
+    where
+      count : (c : ℕ) (z : ℕ → ℝ) → c <ℕ cells_in corner
+          → total (arity face owner c) (λ j. orient (same (entry owner (entry face (4 * c +ℕ j))) (4 * c +ℕ j)) (z (entry face (4 * c +ℕ j))))
+              ≡ scatter (mixed x y corner face owner other) c z
+      count c z c_in =
+          let mine = by_cell (entry owner) c z (λ f f_in _. omega (f_in, (ok.joined f f_in).owner_back)) in
+          let theirs = by_cell (entry other) c z (λ f f_in e. omega (f_in, (ok.joined f f_in).other_back (omega (e, c_in)))) in
+          total_same (arity face owner c) _ _
+            (λ j j_in. sym (side_sum z (4 * c +ℕ j) (omega (j_in, c_in, at_most face owner c)) (active _ _ _ _ _ _ ok c j c_in j_in)))
+          ∙ total_minus (arity face owner c) _ _
+          ∙ ap₂ ◌-◌ mine (theirs ∙ sym (total_same faces _ _ (λ f _. other_is f c (z f) c_in)))
+          ∙ sym (total_minus faces _ _)

@@ -129,7 +129,7 @@ pub trait Mesh<const D: usize> {
     ghost shape: { Self → specs.Shape };
     ghost mesh: { (self : Self) → valid self → specs.MeshContract (shape self) };
     ghost count: { (self : Self) → valid self → specs.SidesCount (shape self) };
-    ghost few: { (self : Self) → valid self → specs.sides_of (shape self) ≤ 8 };
+    ghost few: { (self : Self) → valid self → (c : specs.ℕ) → specs.sides_of (shape self) c ≤ 8 };
 
     ghost area_ieee: { Self → specs.ℕ → specs.List specs.Float };
     ghost area_is: { (self : Self) (f : specs.ℕ) → specs.area_of (shape self) f ≡ specs.exact (area_ieee self f) };
@@ -148,9 +148,9 @@ pub trait Mesh<const D: usize> {
         requires { valid self.now }
         ensures { (result ≡ specs.faces_of (shape self.now)) × (result ≤ 2 ^ 60) };
 
-    fn sides(&self) -> usize
-        requires { valid self.now }
-        ensures { result ≡ specs.sides_of (shape self.now) };
+    fn sides(&self, c: usize) -> usize
+        requires { valid self.now × (c < specs.cells_of (shape self.now)) }
+        ensures { result ≡ specs.sides_of (shape self.now) c };
 
     fn owner(&self, f: usize) -> usize
         requires { valid self.now × (f < specs.faces_of (shape self.now)) }
@@ -165,7 +165,7 @@ pub trait Mesh<const D: usize> {
         ensures { result ≡ area_ieee self.now f };
 
     fn side(&self, c: usize, j: usize) -> Side
-        requires { valid self.now × (c < specs.cells_of (shape self.now)) × (j < specs.sides_of (shape self.now)) }
+        requires { valid self.now × (c < specs.cells_of (shape self.now)) × (j < specs.sides_of (shape self.now) c) }
         ensures { (result.face ≡ specs.face_at_of (shape self.now) c j) × (result.away ≡ specs.away_of (shape self.now) c j) };
 
     fn advance(&self, dt: f64, c: usize, u: f64, out: f64) -> f64

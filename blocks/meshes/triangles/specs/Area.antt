@@ -8,9 +8,10 @@ from RattleFloats.Value use IsFinite, val
 use RattleIeee.Arithmetic as Ieee
 use reals.Rational.Rat as Q
 from reals.Rational.Rat use nat, ◌//◌
-from reals.Rational.RatLaws use nat-add, nat-mul
+from reals.Rational.RatLaws use nat-add, nat-mul, nat_mono
 from std.List use List
 from std.Path use ap, ap₂, subst, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use Sized
 from Rattle.blocks_triangles.specs.Closed use apart_holds, last_after, next_after, small_is
 from Rattle.blocks_triangles.specs.Shape use Close, Corners, Drawn, after, apart_ieee, area_ieee, entry, first_of, last_of, small_f
 from Rattle.blocks_triangles.specs.Whole use Holds, areas_step, mul_holds, scaled, sub_holds
@@ -101,6 +102,15 @@ mod _ (px py qx qy rx ry : ℕ) (px_in : px ≤ 2 ^ 40) (py_in : py ≤ 2 ^ 40) 
   area_holds =
       scaled _ small_f _ 1033 _ _ areas_step small_is (lin tt (reify atom) unfold follows in tt) (lin tt (reify atom) unfold follows in tt)
         twice_holds up_in down_in
+
+  pub area_sized : Sized (area_ieee px py qx qy rx ry) (nat 2048)
+  area_sized =
+      let a = nat_mono _ _ up_in in
+      let b = nat_mono _ _ down_in in
+      let low = nat_mono 0 (up1 + down2) (omega tt) in
+      let high = nat_mono 0 (down1 + up2) (omega tt) in
+      (area_holds.0, lin (area_holds.1 & low & b) (reify atom) unfold follows in tt,
+        lin (area_holds.1 & a & high) (reify atom) unfold follows in tt)
 
   -- The f64 area is the exact one: half the cross product of the two sides at p, in lengths
   pub area_exact : val (area_ieee px py qx qy rx ry)

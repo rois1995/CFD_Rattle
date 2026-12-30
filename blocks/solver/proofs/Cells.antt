@@ -98,7 +98,7 @@ leaves-add_side-out-requires generics known =
     let mesh = known.args.mesh.now in
     let g = known.args.g.now in
     let f = known.side-side.result.face in
-    let few = generics.G-Mesh.few mesh valid in
+    let few = generics.G-Mesh.few mesh valid known.args.c in
     let inside = inside_of g f known.element-g.is in
     ( omega (known.loop-j-test.is, known.sides.ensures.value, few),
       λ k k_in. (known.loop-j.invariant.1 k k_in).0,
@@ -130,8 +130,8 @@ leaves-returns generics known k k_in =
     let (valid, _, _, _) = known.requires in
     let shape = generics.G-Mesh.shape known.args.mesh.now in
     let c = known.args.c in
-    let few = generics.G-Mesh.few known.args.mesh.now valid in
-    let end : known.loop-j.j ≡ shape.sides = omega (known.loop-j-test.is, known.loop-j.is-between, known.sides.ensures.value) in
+    let few = generics.G-Mesh.few known.args.mesh.now valid known.args.c in
+    let end : known.loop-j.j ≡ (shape.sides known.args.c) = omega (known.loop-j-test.is, known.loop-j.is-between, known.sides.ensures.value) in
     let (small, is) = known.loop-j.invariant.1 k k_in in
     ( size_up (grow known.loop-j.j) (2 ^ 76) _ (grow_high known.loop-j.j (omega (end, few))) small,
       is ∙ ap (leaves_ieee (face_at_of shape c) (away_of shape c) known.args.g.now k) end )

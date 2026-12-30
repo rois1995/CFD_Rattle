@@ -74,7 +74,7 @@ mod _ (n m k : ℕ) (x y : Way) (ax ay ex ey : List Float) (measure : ℝ)
 
     pub crossed_pairs : PairsContract s 2 (grid_way n m) (grid_ahead n m)
     unfolding double
-    crossed_pairs = record { sides = refl; opposite = opposite; at_first = first_side; at_second = second_side; }
+    crossed_pairs = record { sides = λ _. refl; opposite = opposite; at_first = first_side; at_second = second_side; }
 
 pub way_below : (n m f : ℕ) → grid_way n m f <ℕ 2
 way_below n m f = go _ _ _

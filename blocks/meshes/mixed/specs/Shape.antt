@@ -1,0 +1,149 @@
+-- Four slots per cell. The fourth slot of a triangle closes its third side and has no face.
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleFloats.Ieee use Float, binary64, of_int
+from RattleFloats.Rounds use real
+use RattleIeee.Arithmetic as Ieee
+from RattleIntegers.Integer use pos
+from native.Bool use ltb
+from native.List use length
+from std.Bool use Bool, cond, false, true, true≢false
+from std.Logic use inl, inr, ◌⊎◌
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_scheme.specs use WidthOk
+from Rattle.blocks_interfaces.specs use exact
+from Rattle.blocks_interfaces.specs.Exact.Mesh use Shape, same
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+from Rattle.blocks_triangles.specs.Shape use Close, Known, area_ieee, entry, first_of, gap, length_ieee, unit_f
+from Rattle.blocks_triangles.specs.Count use below
+
+abbrev pub after : ℕ → ℕ
+after s = cond (same (s % 4) 3) (s - 3) (s + 1)
+
+abbrev pub last_of : (x corner : List ℕ) → ℕ → ℕ
+last_of x corner s = first_of x corner (after s)
+
+-- Both ends of side s are points, not too far away, and close
+pub record Drawn (x y corner : List ℕ) (s : ℕ) : Type 0 where
+  pub first_in : entry corner s < length x
+  pub last_in : entry corner (after s) < length x
+  pub near_x : (first_of x corner s ≤ 2 ^ 40) × (last_of x corner s ≤ 2 ^ 40) × Close (first_of x corner s) (last_of x corner s)
+  pub near_y : (first_of y corner s ≤ 2 ^ 40) × (last_of y corner s ≤ 2 ^ 40) × Close (first_of y corner s) (last_of y corner s)
+
+abbrev pub cells_in : List ℕ → ℕ
+cells_in corner = length corner / 4
+
+abbrev pub arity : (face owner : List ℕ) → ℕ → ℕ
+arity face owner c = cond (ltb (entry face (4 * c + 3)) (length owner)) 4 3
+
+pub cases : (face owner : List ℕ) (c : ℕ)
+    → (entry face (4 * c + 3) < length owner) × (arity face owner c ≡ 4)
+      ⊎ ¬ (entry face (4 * c + 3) < length owner) × (arity face owner c ≡ 3)
+cases face owner c = elim (below (entry face (4 * c + 3)) (length owner)) [
+  | inl (lt, e) ↦ inl (lt, ap (λ b. cond b 4 3) e)
+  | inr (far, e) ↦ inr (far, ap (λ b. cond b 4 3) e)
+]
+
+pub at_most : (face owner : List ℕ) (c : ℕ) → arity face owner c ≤ 4
+at_most face owner c = elim (cases face owner c) [ inl (_, e) ↦ omega e | inr (_, e) ↦ omega e ]
+
+-- The area through side s, out of its cell: the side turned by a right angle
+abbrev pub area_side : (x y corner : List ℕ) → ℕ → List Float
+area_side x y corner s =
+    length_ieee (first_of y corner s) (last_of y corner s) ∷ length_ieee (last_of x corner s) (first_of x corner s) ∷ []
+
+abbrev pub piece : (x y corner : List ℕ) → (s j k : ℕ) → Float
+piece x y corner s j k = area_ieee (first_of x corner s) (first_of y corner s)
+    (first_of x corner (s + j)) (first_of y corner (s + j)) (first_of x corner (s + k)) (first_of y corner (s + k))
+
+abbrev pub measure_of : (x y corner : List ℕ) → ℕ → Float
+measure_of x y corner c = Ieee.add binary64 (piece x y corner (4 * c) 1 2) (piece x y corner (4 * c) 2 3)
+
+abbrev pub Diagonal : (x y corner : List ℕ) → ℕ → Type 0
+Diagonal x y corner c =
+    Close (first_of x corner (4 * c)) (first_of x corner (4 * c + 2))
+      × Close (first_of y corner (4 * c)) (first_of y corner (4 * c + 2))
+
+-- The cell on the other side of a face, if `other` is a side
+abbrev pub beyond : (sides : ℕ) → ℕ → Option ℕ
+beyond sides s = cond (ltb s sides) (some (s / 4)) none
+
+abbrev pub mixed : (x y corner face owner other : List ℕ) → Shape
+mixed x y corner face owner other = record {
+  cells = cells_in corner;
+  faces = length owner;
+  sides = arity face owner;
+  owner = λ f. entry owner f / 4;
+  neighbor = λ f. beyond (length corner) (entry other f);
+  area = λ f. exact (area_side x y corner (entry owner f));
+  measure = λ c. real (measure_of x y corner c);
+  face_at = λ c j. entry face (4 * c + j);
+  away = λ c j. same (entry owner (entry face (4 * c + j))) (4 * c + j);
+}
+
+-- An unused slot must be last, have no face and repeat the first vertex.
+abbrev pub Slot : (corner face owner other : List ℕ) → ℕ → Type 0
+Slot corner face owner other s =
+    Known face owner other s ⊎ (length owner ≤ entry face s) × (s % 4 ≡ 3) × (entry corner s ≡ entry corner (s - 3))
+
+-- Face f knows its sides. A neighbour goes along the face the other way round.
+pub record Joined (corner face owner other : List ℕ) (f : ℕ) : Type 0 where
+  pub owner_in : entry owner f < length corner
+  pub owner_back : entry face (entry owner f) ≡ f
+  pub other_back : entry other f < length corner → entry face (entry other f) ≡ f
+  pub turned : entry other f < length corner
+      → (entry corner (entry other f) ≡ entry corner (after (entry owner f)))
+        × (entry corner (after (entry other f)) ≡ entry corner (entry owner f))
+  pub two : ¬ (entry other f ≡ entry owner f)
+
+-- The lengths of the lists: four slots for each cell, and no list is too long
+pub record SizesOk (x y corner face owner other : List ℕ) : Type 0 where
+  pub same_points : length y ≡ length x
+  pub fours : length corner % 4 ≡ 0
+  pub same_sides : length face ≡ length corner
+  pub same_faces : length other ≡ length owner
+  pub some_cells : 1 ≤ length corner
+  pub few_sides : length corner < 2 ^ 42
+  pub few_faces : length owner < 2 ^ 42
+
+pub record MeshOk (x y corner face owner other : List ℕ) : Type 0 where
+  pub sizes : SizesOk x y corner face owner other
+  pub drawn : (s : ℕ) → s < length corner → Drawn x y corner s
+  pub known : (s : ℕ) → s < length corner → Slot corner face owner other s
+  pub joined : (f : ℕ) → f < length owner → Joined corner face owner other f
+  pub wide : (c : ℕ) → c < cells_in corner → Diagonal x y corner c × WidthOk (measure_of x y corner c)
+
+abbrev pub span_of : (x y corner : List ℕ) → ℕ → Float
+span_of x y corner s =
+    Ieee.mul binary64
+      (of_int binary64 (pos (gap (first_of x corner s) (last_of x corner s) + gap (first_of y corner s) (last_of y corner s)))) unit_f
+
+-- The next side is in the list too
+pub after_in : (m s : ℕ) → m % 4 ≡ 0 → s < m → after s < m
+unfolding same
+after_in m s fours s_in = go (same (s % 4) 3) refl
+  where
+    go : (b : Bool) → same (s % 4) 3 ≡ b → cond b (s - 3) (s + 1) < m
+    go true _ = omega s_in
+    go false e = omega (fours, s_in, λ (is : s % 4 ≡ 3). true≢false (sym (ap (λ r. same r 3) is) ∙ e))
+
+mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owner other) where
+  pub active : (c j : ℕ) → c < cells_in corner → j < arity face owner c → Known face owner other (4 * c + j)
+  active c j c_in j_in = elim (ok.known (4 * c + j) (omega (c_in, j_in, at_most face owner c))) [
+    | inl k ↦ k
+    | inr (far, last, _) ↦ absurd (elim (cases face owner c) [
+        | inl (lt, four) ↦
+            let e : 4 * c + j ≡ 4 * c + 3 = omega (last, j_in, four) in
+            omega (far, lt, ap (entry face) e)
+        | inr (_, three) ↦ omega (last, j_in, three)
+      ])
+    ]
+
+  pub repeated : (c : ℕ) → c < cells_in corner → ¬ (entry face (4 * c + 3) < length owner)
+      → entry corner (4 * c + 3) ≡ entry corner (4 * c + 0)
+  repeated c c_in far = elim (ok.known (4 * c + 3) (omega c_in)) [
+    | inl k ↦ absurd (far k.0)
+    | inr (_, _, is) ↦ is ∙ ap (entry corner) (omega tt)
+    ]

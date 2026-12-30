@@ -54,7 +54,7 @@ cells_of s = s.cells
 abbrev pub faces_of : Shape → ℕ
 faces_of s = s.faces
 
-abbrev pub sides_of : Shape → ℕ
+abbrev pub sides_of : Shape → ℕ → ℕ
 sides_of s = s.sides
 
 abbrev pub owner_of : Shape → ℕ → ℕ

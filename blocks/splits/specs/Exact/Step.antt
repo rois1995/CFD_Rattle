@@ -21,7 +21,7 @@ from Rattle.blocks_theory.specs.Exact.Step use StepOf
 abbrev pub side_state : (s : Shape) (l r : ℕ → State) → ℕ → ℕ → State
 side_state s l r c j = picks (s.away c j) (l (s.face_at c j)) (r (s.face_at c j))
 
--- v is one Euler step from u with the states l and r at the faces. `share` is one over the number of sides.
+-- v is one Euler step from u with the states l and r at the faces. `share` is one over the number of sides of each cell.
 --   mean:   the states of a cell at its sides have the cell as mean
 --   in_K:   they are in K
 --   edge:   behind an open face there is the state outside
@@ -29,22 +29,22 @@ side_state s l r c j = picks (s.away c j) (l (s.face_at c j)) (r (s.face_at c j)
 --   cfl:    dt times (the rate of the face + the rates of the faces inside, at this part) is at most the share of the measure
 pub record SplitStep {K : State → Type 0} (face : FaceOf K) (rate_of : RateOf K) (s : Shape) (outside : ℕ → State → State) (dt : ℝ)
     (u v : ℕ → State) : Type 1 where
-  pub share : ℝ
+  pub share : ℕ → ℝ
   pub l : ℕ → State
   pub r : ℕ → State
   pub g : ℕ → State
   pub rate : ℕ → ℝ
   pub inner : ℕ → ℕ → ℕ → ℝ
-  pub share_low : 𝟘 ≤ share
-  pub whole : total s.sides (λ _. share) ≡ 𝟙
-  pub mean : (c k : ℕ) → c <ℕ s.cells → total s.sides (λ j. share * side_state s l r c j k) ≡ u c k
+  pub share_low : (c : ℕ) → 𝟘 ≤ share c
+  pub whole : (c : ℕ) → c <ℕ s.cells → total (s.sides c) (λ _. share c) ≡ 𝟙
+  pub mean : (c k : ℕ) → c <ℕ s.cells → total (s.sides c) (λ j. share c * side_state s l r c j k) ≡ u c k
   pub left_in : (f : ℕ) → f <ℕ s.faces → K (l f)
   pub right_in : (f c : ℕ) → f <ℕ s.faces → s.neighbor f ≡ some c → K (r f)
   pub edge : (f : ℕ) → f <ℕ s.faces → s.neighbor f ≡ none → r f ≡ outside f (u (s.owner f))
   pub faces : (f k : ℕ) → f <ℕ s.faces → (hl : K (l f)) (hr : K (r f)) → g f k ≡ face (s.area f) (l f) (r f) hl hr k
   pub rates : (f : ℕ) → f <ℕ s.faces → (hl : K (l f)) (hr : K (r f)) → rate_of (s.area f) (l f) (r f) hl hr ≤ rate f
   pub inside : InnerRates rate_of s (even_inner s share) (side_state s l r) inner
-  pub cfl : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides → dt * (rate (s.face_at c j) + total s.sides (inner c j)) ≤ share * s.measure c
+  pub cfl : (c j : ℕ) → c <ℕ s.cells → j <ℕ s.sides c → dt * (rate (s.face_at c j) + total (s.sides c) (inner c j)) ≤ share c * s.measure c
   pub new : StepOf s dt g u v
 
 mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} {face : FaceOf K} {rate_of : RateOf K} {central : ℝ}

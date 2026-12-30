@@ -40,7 +40,7 @@ Held c good face speed a l r g s = good l × good r × EachIs (2 ^ 60) c (face a
 
 -- What leaves cell c, component k
 abbrev pub leaves_of : (s : Shape) → (g : List (List Float)) → (c k : ℕ) → Float
-leaves_of s g c k = leaves_ieee (s.face_at c) (s.away c) g k s.sides
+leaves_of s g c k = leaves_ieee (s.face_at c) (s.away c) g k (s.sides c)
 
 -- v is u after one f64 step with the fluxes g
 abbrev pub StepIs : (c : ℕ) → (s : Shape) → (new : (cell : ℕ) → (u out : Float) → Float) → (u g v : List (List Float)) → Type 0

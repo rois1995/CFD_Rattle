@@ -68,7 +68,7 @@ abbrev pub leaves : (generics : _) → given.leaves-given generics
 leaves generics = record {
   loop-j = λ now.
       let shape = generics.G-Mesh.shape now.mesh.now in
-      (now.j ≤ sides_of shape)
+      (now.j ≤ sides_of shape now.c)
         × EachIs (grow now.j) generics.C (λ k. leaves_ieee (face_at_of shape now.c) (away_of shape now.c) now.g.now k now.j) now.out;
 }
 

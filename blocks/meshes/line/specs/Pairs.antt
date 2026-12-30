@@ -37,7 +37,7 @@ ahead_out n = ap (λ b. cond b false true) (same_refl n)
 pub line_pairs : (n : ℕ) (ring : Bool) (width : ℕ → Float) → PairsContract (line n ring width) 1 (λ _. 0) (line_ahead n)
 unfolding double line_face line_away flip orient
 line_pairs n ring width = record {
-  sides = refl;
+  sides = λ _. refl;
   opposite = opposite;
   at_first = λ c d c_in d_in. first_side c d c_in d_in;
   at_second = λ c d c_in d_in. second_side c d c_in d_in;

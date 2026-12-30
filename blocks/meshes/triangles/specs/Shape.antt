@@ -93,7 +93,7 @@ abbrev pub triangles : (x y corner face owner other : List ℕ) → Shape
 triangles x y corner face owner other = record {
   cells = cells_in corner;
   faces = length owner;
-  sides = 3;
+  sides = λ _. 3;
   owner = λ f. entry owner f / 3;
   neighbor = λ f. beyond (length corner) (entry other f);
   area = λ f. exact (area_side x y corner (entry owner f));

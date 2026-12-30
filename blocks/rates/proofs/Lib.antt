@@ -64,7 +64,7 @@ next_in s f x small lt is = subst (Size (2 ^ 60)) is (size_up (2 ^ 42) (2 ^ 60) 
 pub cell_rate-not_nan_add-sum : cell_rate-not_nan_add-sum-goal
 cell_rate-not_nan_add-sum generics known =
     let (valid, _, small, _) = known.requires in
-    let few = generics.G-Mesh.few known.args.mesh.now valid in
+    let few = generics.G-Mesh.few known.args.mesh.now valid known.args.c in
     let s = known.args.s.now in
     let f = known.side.result.face in
     let inside = inside_of s f known.element-s.is in
@@ -75,7 +75,7 @@ pub cell_rate-loop-j-preserved : cell_rate-loop-j-preserved-goal
 unfolding side_sum grow
 cell_rate-loop-j-preserved generics known =
     let (valid, _, small, _) = known.requires in
-    let few = generics.G-Mesh.few known.args.mesh.now valid in
+    let few = generics.G-Mesh.few known.args.mesh.now valid known.args.c in
     let s = known.args.s.now in
     let f = known.side.result.face in
     let j = known.loop-j.j in
@@ -98,7 +98,7 @@ pub cell_rate-not_nan_div-result : cell_rate-not_nan_div-result-goal
 cell_rate-not_nan_div-result generics known =
     let (valid, _, _, c_in) = known.requires in
     let mesh = known.args.mesh.now in
-    let few = generics.G-Mesh.few mesh valid in
+    let few = generics.G-Mesh.few mesh valid known.args.c in
     let (m_in, _, m_low) = generics.G-NearMesh.measure_is mesh valid known.args.c c_in in
     let m_is = sym known.measure.ensures.value in
     let (d_in, d_low) = twice _ (subst (Size 1024) m_is m_in) (subst (λ z. rat (1 // (2 ^ 40)) ≤ real z) m_is m_low) in

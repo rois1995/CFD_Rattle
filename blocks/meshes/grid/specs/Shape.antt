@@ -51,7 +51,7 @@ abbrev pub crossed : (n m k : ℕ) (x y : Way) (ax ay ex ey : List Float) (measu
 crossed n m k x y ax ay ex ey measure swap = record {
   cells = n;
   faces = n +ℕ n +ℕ m +ℕ k;
-  sides = 4;
+  sides = λ _. 4;
   owner = pick n m (λ i. i) (λ i. i) x.start y.start;
   neighbor = pick n m x.next y.next (λ _. none) (λ _. none);
   area = λ f. exact (pick n m (λ _. ax) (λ _. ay) (λ _. ex) (λ _. ey) f);

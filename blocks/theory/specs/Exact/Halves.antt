@@ -122,8 +122,8 @@ mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K}
       → ((c k : ℕ) → c <ℕ s.cells → s.measure c * v c k ≡ s.measure c * u c k - dt * leaves s g c k)
       → (c : ℕ) → c <ℕ s.cells → K (v c)
   halves_stay s mesh pairs way ahead two dt u v w l r g rate part inner dt0 sides mean in_K take parts room cfl1 cfl2 new c c_in =
-      let in1 : (d : ℕ) → d <ℕ pairs → first d <ℕ s.sides = λ d lt. subst (λ z. first d <ℕ z) (sym two.sides) (first_in d pairs lt) in
-      let in2 : (d : ℕ) → d <ℕ pairs → second d <ℕ s.sides = λ d lt. subst (λ z. second d <ℕ z) (sym two.sides) (second_in d pairs lt) in
+      let in1 : (d : ℕ) → d <ℕ pairs → first d <ℕ s.sides c = λ d lt. subst (λ z. first d <ℕ z) (sym (two.sides c)) (first_in d pairs lt) in
+      let in2 : (d : ℕ) → d <ℕ pairs → second d <ℕ s.sides c = λ d lt. subst (λ z. second d <ℕ z) (sym (two.sides c)) (second_in d pairs lt) in
       let out = λ (j k : ℕ). orient (s.away c j) (g (s.face_at c j) k) in
       let each = λ (d : ℕ) (d_in : d <ℕ pairs).
             pair_cone (out_area s c (first d)) (out_area s c (second d)) (w c d true) (w c d false) (out (first d)) (out (second d))
@@ -142,4 +142,4 @@ mod _ {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K}
       sum_is k =
           sum_pairs pairs (part c) dt (u c k) (λ d. w c d true k) (λ d. w c d false k) _ (λ d lt. mean c d k c_in lt)
           ∙ ap₂ (λ a b. a * u c k - dt * b) (parts c c_in)
-              (sym (total_double pairs (λ j. orient (s.away c j) (g (s.face_at c j) k))) ∙ ap (λ n. total n (λ j. orient (s.away c j) (g (s.face_at c j) k))) (sym two.sides))
+              (sym (total_double pairs (λ j. orient (s.away c j) (g (s.face_at c j) k))) ∙ ap (λ n. total n (λ j. orient (s.away c j) (g (s.face_at c j) k))) (sym (two.sides c)))
