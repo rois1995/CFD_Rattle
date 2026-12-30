@@ -526,7 +526,16 @@ still under discussion.
 |---|---|
 | 2D | Gas on triangles. Check all three reconstructed states at each stage. If any fails, use the cell average on all three sides. The counterexample, proofs, numerical cases and whole program share [D2-1](../reviews/D2-1.md). |
 | 2F | [F2-1](../reviews/F2-1.md) prepares three guarded side states once per triangle and stage. Both solver paths share the face loop. [Results and limits](PHASE2F_REPORT.md) include the four pending four-thread runs. Comparisons with other codes remain deferred. |
-| 2E | Read real meshes and their boundaries. |
+| 2E | Mixed triangles and quadrilaterals, then real meshes and their boundaries. |
+
+**Phase 2E decision recorded 2026-12-30.** The owner asked “Il codice gira
+su griglie con elementi sia triangolari che quadrilateri?” and accepted
+the proposed extension with “Vai pure”. The owner also authorised the
+read-only Claude reviews and replays for 2E. The agreed order is per-cell
+connectivity, validation and its proofs, first order on a mixed mesh
+([E2-1](../reviews/E2-1.md)), then MUSCL with its limiter and staged gas
+guard, followed by importing meshes and their boundary markers. Keep the
+side count independent of the dimension. The two-core local limit stands.
 
 ## Phase 2C Draft Plan (Second Order on Triangles)
 
