@@ -1,0 +1,31 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_guard",
+    deps = [
+        "//blocks/boundaries:blocks_boundaries",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks/tilts:blocks_tilts",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_guard.bad_third",
+    proofs = ["proofs/Lib.antt"],
+    root = "bad_third/lib.rt",
+    specs = ["specs/Lib.antt"],
+    srcs = ["bad_third/lib.rt"],
+    deps = [
+        "//blocks/boundaries:blocks_boundaries",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks/tilts:blocks_tilts",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)

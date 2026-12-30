@@ -1,0 +1,52 @@
+-- Phase 2D: proofs for blocks/programs/guard_run. The contract of `go` with the blocks of this program is the text of the specs.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ
+from std.List use List
+from std.Path use subst, ◌≡◌
+from Rattle.blocks_cases.specs.Rules use num
+from Rattle.blocks_guard_run.crate.needs {𝓁} use faces-pair-raw-requires-goal, faces-pair-guarded-requires-goal, main-returns-goal, run_ok-returns-goal, uneven_ok-returns-goal
+from Rattle.blocks_guard_run.specs use GuardedRun, uneven, uneven_corner, uneven_face, uneven_other, uneven_owner, uneven_x, uneven_y
+from Rattle.blocks_triangles.types use Triangles
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub run_ok-returns : run_ok-returns-goal
+run_ok-returns known _ = (known.check.ensures.value known.if-not-check.is, grind (known.go-done.ensures.value known.if-not-ok.is, default_tactic))
+
+abbrev lists : (x y corner face owner other : List ℕ) → Triangles
+lists x y corner face owner other = record {
+  x = record { now = x; };
+  y = record { now = y; };
+  corner = record { now = corner; };
+  face = record { now = face; };
+  owner = record { now = owner; };
+  other = record { now = other; };
+}
+
+same_lists : {x y corner face owner other x' y' corner' face' owner' other' : List ℕ} → x ≡ x' → y ≡ y' → corner ≡ corner' → face ≡ face'
+    → owner ≡ owner' → other ≡ other' → lists x y corner face owner other ≡ lists x' y' corner' face' owner' other'
+same_lists a b c d e f = cc (a, b, c, d, e, f)
+
+pub uneven_ok-returns : uneven_ok-returns-goal
+uneven_ok-returns known passed first =
+    let mesh_is = same_lists known.uneven_x.ensures.value known.uneven_y.ensures.value known.uneven_corner.ensures.value known.uneven_face.ensures.value
+          known.uneven_owner.ensures.value known.uneven_other.ensures.value in
+    let gamma = num 4608983858650965606 in
+    let dt = num 4571153621781053440 in
+    let stop = num 4593671619917905920 in
+    ( known.args.u.new,
+      subst (λ z. GuardedRun uneven gamma dt stop 32 z known.args.u.new) first
+        (subst (λ m. GuardedRun m gamma dt stop 32 known.args.u.old known.args.u.new) mesh_is (known.run_ok.ensures.value passed)) )
+
+pub main-returns : main-returns-goal
+main-returns known zero = known.uneven_ok.ensures.value known.if-not-uneven_ok.is known.uneven_first-a.ensures.value
+
+pub faces-pair-raw-requires : faces-pair-raw-requires-goal
+faces-pair-raw-requires generics known =
+    let good = known.all_ok.ensures.value known.if-not-all_ok.is in
+    (known.check.ensures.value known.if-not-check.is, grind_qf, grind_qf, λ i i_in. generics.F-Flux.small known.args.flux.now _ (good i i_in))
+
+pub faces-pair-guarded-requires : faces-pair-guarded-requires-goal
+faces-pair-guarded-requires generics known =
+    let good = known.all_ok.ensures.value known.if-not-all_ok.is in
+    (known.check.ensures.value known.if-not-check.is, grind_qf, grind_qf, λ i i_in. generics.F-Flux.small known.args.flux.now _ (good i i_in))

@@ -1,0 +1,85 @@
+//! A single decision for the three MUSCL states of a triangle. Free outflow.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_boundaries::Outflow;
+use blocks_gas2::pressure;
+use blocks_interfaces::{Pair, Traces};
+use blocks_tilts::tilt;
+use blocks_triangles::Triangles;
+
+#[derive(Clone, Copy)]
+pub struct Guarded {
+    pub gamma: f64,
+}
+
+// The gas model's tests only specify what success implies. Traces also needs the exact decision.
+#[total]
+fn box_ok(g: f64, r: f64, m: f64, n: f64, e: f64) -> bool
+    ensures { result ≡ specs.box g r m n e }
+{
+    (1.0 < g) & (g <= 16.0) & ((0.0625 <= r) & (r <= 16.0))
+        & ((-64.0 <= m) & (m <= 64.0)) & ((-64.0 <= n) & (n <= 64.0)) & ((0.0 <= e) & (e <= 1024.0))
+}
+
+#[total]
+fn passes(g: f64, u: &[f64; 4]) -> bool
+    ensures { result ≡ specs.passes g u.now }
+{
+    let r = u[0];
+    let m = u[1];
+    let n = u[2];
+    let e = u[3];
+    if box_ok(g, r, m, n, e) {
+        let p = pressure::<1, f64>(g, r, m, n, e);
+        (0.0009765625 <= p) & (p <= 65536.0)
+    } else {
+        false
+    }
+}
+
+#[total]
+fn choose(g: f64, v: [f64; 4], a: [f64; 4], b: [f64; 4], c: [f64; 4], j: usize) -> [f64; 4]
+    ensures {
+        (result ≡ specs.choose g v a b c j) × (specs.plane_good g v → specs.plane_good g result)
+    }
+{
+    if passes(g, &a) & passes(g, &b) & passes(g, &c) {
+        if j == 0 { a } else if j == 1 { b } else { c }
+    } else {
+        v
+    }
+}
+
+#[total]
+fn side(g: f64, mesh: &Triangles<'_>, u: &[[f64; 4]], s: usize) -> [f64; 4]
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now) × (s < length mesh.now.corner.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 4) u.now
+    }
+    ensures {
+        (result ≡ specs.side g mesh.now u.now s)
+          × (specs.plane_good g (specs.row u.now (s / 3)) → specs.Gas2 (specs.exact result))
+    }
+{
+    let i = 3 * (s / 3);
+    let a = tilt::<4, Outflow>(&Outflow {}, mesh, u, i);
+    let b = tilt::<4, Outflow>(&Outflow {}, mesh, u, i + 1);
+    let c = tilt::<4, Outflow>(&Outflow {}, mesh, u, i + 2);
+    choose(g, u[s / 3], a, b, c, s % 3)
+}
+
+impl<'a> Traces<4, 2, Triangles<'a>> for Guarded {
+    ghost left_ieee = { λ it mesh u f. specs.side it.gamma mesh u (specs.entry mesh.owner.now f) };
+    ghost right_ieee = { λ it mesh u f. specs.right it.gamma mesh u f };
+
+    #[total]
+    fn pair(&self, mesh: &Triangles<'a>, u: &[[f64; 4]], f: usize) -> Pair<4> {
+        let s = mesh.owner[f];
+        let t = mesh.other[f];
+        let left = side(self.gamma, mesh, u, s);
+        let right = if t < mesh.corner.len() { side(self.gamma, mesh, u, t) } else { u[s / 3] };
+        Pair { left, right }
+    }
+}

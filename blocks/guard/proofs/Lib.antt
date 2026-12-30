@@ -1,0 +1,124 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, ltb, ltb-eq-true_iff, ltb-eq-false_iff
+from native.List use length
+from std.Bool use Bool, cond, true, false, ◌&&◌
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_lanes.specs.Lemmas.Gas use gamma_tested
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use at_seen, row_seen
+from Rattle.blocks_gas2.specs use GammaDomain, PlaneBox, PlaneState, press2
+from Rattle.blocks_gas2.specs.Lemmas.Plane use plane_safe, plane_tested, press_tested
+from Rattle.blocks_guard.crate.needs {𝓁} use
+    passes-pressure-p-requires-goal, passes-returns-goal, choose-returns-goal, side-returns-goal,
+    impl-Traces-4-2-Triangles-a-for-Guarded-pair-in_bounds-u-goal,
+    impl-Traces-4-2-Triangles-a-for-Guarded-pair-returns-goal, impl-Traces-4-2-Triangles-a-for-Guarded-pair-side-left-requires-goal
+from Rattle.blocks_guard.specs use Float, List, accepts, at, box, choose, entry, keep, passes, pick3, plane_good, row, side, tilt_ieee
+from Rattle.blocks_tilts.specs.Places use got
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+box_safe : (g r m n e : Float) → box g r m n e ≡ true → GammaDomain g × PlaneBox r m n e
+box_safe g r m n e ok =
+    (gamma_tested g grind_qf grind_qf, plane_tested r m n e grind_qf grind_qf grind_qf grind_qf)
+
+pub passes-pressure-p-requires : passes-pressure-p-requires-goal
+passes-pressure-p-requires known k lt = box_safe _ _ _ _ _ (sym known.box_ok.ensures.value ∙ known.if-box_ok.is)
+
+same_test : (g r m n e r' m' n' e' : Float) → r ≡ r' → m ≡ m' → n ≡ n' → e ≡ e' → accepts g r m n e ≡ accepts g r' m' n' e'
+same_test g r m n e r' m' n' e' a b c d = cc (a, b, c, d)
+
+pub passes-returns : passes-returns-goal
+passes-returns known =
+    let u = known.args.u.now in
+    let rows = same_test known.args.g _ _ _ _ _ _ _ _ (at_seen u 0 known.element-u.is) (at_seen u 1 known.element-u-2.is)
+          (at_seen u 2 known.element-u-3.is) (at_seen u 3 known.element-u-4.is) in
+    let same = sym known.box_ok.ensures.value in
+    elim known.if-box_ok.branch [
+    | inl w ↦
+        let p = w.pressure-p.ensures.value 0 omega in
+        let yes = same ∙ w.if-box_ok.is in
+        grind_qf (w.value-is, p, yes, rows)
+    | inr w ↦ grind_qf (w.value-is, same ∙ w.if-box_ok.is, rows)
+    ]
+
+accepted : (g r m n e : Float) → accepts g r m n e ≡ true → GammaDomain g × PlaneState g r m n e
+accepted g r m n e ok =
+    let (gamma, inside) = box_safe g r m n e grind_qf in
+    (gamma, (inside, press_tested _ (press2 g r m n e) refl grind_qf))
+
+kept : (g : Float) (a b c : List Float) (j : ℕ) → keep g a b c ≡ true → plane_good g (pick3 j a b c)
+kept g a b c j ok =
+    let good : (v : List Float) → passes g v ≡ true → plane_good g v = λ v. accepted g (at v 0) (at v 1) (at v 2) (at v 3) in
+    select (eqb j 0) (eqb j 1) (good a grind_qf) (good b grind_qf) (good c grind_qf)
+  where
+    select : (x y : Bool) → plane_good g a → plane_good g b → plane_good g c → plane_good g (cond x a (cond y b c))
+    select true _ ga _ _ = ga
+    select false true _ gb _ = gb
+    select false false _ _ gc = gc
+
+safe : (g : Float) (v a b c : List Float) (j : ℕ) → plane_good g v → plane_good g (choose g v a b c j)
+safe g v a b c j good = decide (keep g a b c) refl
+  where
+    decide : (b' : Bool) → keep g a b c ≡ b' → plane_good g (cond b' (pick3 j a b c) v)
+    decide true ok = kept g a b c j ok
+    decide false _ = good
+
+pub choose-returns : choose-returns-goal
+choose-returns known =
+    let w = known.args in
+    let agree : ((known.passes.result && known.passes-2.result) && known.passes-3.result) ≡ keep w.g w.a w.b w.c =
+          ap₂ ◌&&◌ (ap₂ ◌&&◌ known.passes.ensures.value known.passes-2.ensures.value) known.passes-3.ensures.value in
+    let same : known.if-passes-passes.value ≡ choose w.g w.v w.a w.b w.c w.j = grind_qf agree in
+    (same, λ good. subst (plane_good w.g) (sym same) (safe w.g w.v w.a w.b w.c w.j good))
+
+same_choice : (g : Float) (j : ℕ) (v a b c v' a' b' c' : List Float) → v ≡ v' → a ≡ a' → b ≡ b' → c ≡ c'
+    → choose g v a b c j ≡ choose g v' a' b' c' j
+same_choice g j v a b c v' a' b' c' p q r s = cc (p, q, r, s)
+
+pub side-returns : side-returns-goal
+side-returns known =
+    let u = known.args.u.now in
+    let t = tilt_ieee 4 (λ _ v. v) known.args.mesh.now u in
+    let v_is = row_seen u _ known.element-u.is in
+    ( known.choose.ensures.value.0 ∙ same_choice known.args.g (known.args.s % 3) _ _ _ _ _ _ _ _
+      (sym v_is) (known.tilt-a.ensures.value ∙ ap t known.i.is)
+      (known.tilt-b.ensures.value ∙ ap (λ i. t (i + 1)) known.i.is)
+      (known.tilt-c.ensures.value ∙ ap (λ i. t (i + 2)) known.i.is),
+      λ good. plane_safe known.args.g known.choose.result (known.choose.ensures.value.1 (subst (plane_good known.args.g) v_is good)) )
+
+pub impl-Traces-4-2-Triangles-a-for-Guarded-pair-side-left-requires : impl-Traces-4-2-Triangles-a-for-Guarded-pair-side-left-requires-goal
+impl-Traces-4-2-Triangles-a-for-Guarded-pair-side-left-requires known =
+    let (ok, long, f_in, all) = known.requires in
+    let mesh = known.args.mesh.now in
+    let s_is = got mesh.owner.now _ known.element-mesh-owner.is f_in in
+    (ok, long, subst (λ z. z < length mesh.corner.now) s_is (ok.joined _ f_in).owner_in, all)
+
+pub impl-Traces-4-2-Triangles-a-for-Guarded-pair-in_bounds-u : impl-Traces-4-2-Triangles-a-for-Guarded-pair-in_bounds-u-goal
+impl-Traces-4-2-Triangles-a-for-Guarded-pair-in_bounds-u known =
+    let (ok, long, f_in, _) = known.requires in
+    let mesh = known.args.mesh.now in
+    let s_is = got mesh.owner.now _ known.element-mesh-owner.is f_in in
+    omega (subst (λ z. z < length mesh.corner.now) s_is (ok.joined _ f_in).owner_in, long, ok.sizes.threes)
+
+pub impl-Traces-4-2-Triangles-a-for-Guarded-pair-returns : impl-Traces-4-2-Triangles-a-for-Guarded-pair-returns-goal
+impl-Traces-4-2-Triangles-a-for-Guarded-pair-returns known =
+    let (ok, _, f_in, _) = known.requires in
+    let mesh = known.args.mesh.now in
+    let u = known.args.u.now in
+    let f = known.args.f in
+    let s = entry mesh.owner.now f in
+    let t = entry mesh.other.now f in
+    let m = length mesh.corner.now in
+    let state = side known.args.self.now.gamma mesh u in
+    let s_is = got mesh.owner.now f known.element-mesh-owner.is f_in in
+    let t_is = got mesh.other.now f known.element-mesh-other.is (omega (f_in, ok.sizes.same_faces)) in
+    let m_is = known.len.ensures.value in
+    let branch = λ (b : Bool). cond b (state t) (row u (s / 3)) in
+    ( known.side-left.ensures.value.0 ∙ ap state (sym s_is),
+      elim known.if-t-len.branch [
+      | inl w ↦ w.right-is ∙ w.side-right.ensures.value.0 ∙ ap state (sym t_is)
+          ∙ sym (ap branch ((ltb-eq-true_iff t m).1 (omega (w.if-t-len.is, t_is, m_is))))
+      | inr w ↦ w.right-is ∙ sym (row_seen u _ w.element-u.is) ∙ ap (λ z. row u (z / 3)) (sym s_is)
+          ∙ sym (ap branch ((ltb-eq-false_iff t m).1 (omega (w.if-t-len.is, t_is, m_is))))
+      ] )

@@ -1,0 +1,209 @@
+//! Guarded gas reconstruction on triangles. Code 0 implies the uneven-mesh run and checks the 18-cell examples at run time.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use std::simd::Simd;
+
+use blocks1d_unlimited::same_f64;
+use blocks_boundaries::Outflow;
+use blocks_cases2_triangles::{uneven_corner, uneven_face, uneven_first, uneven_other, uneven_owner, uneven_x, uneven_y};
+use blocks_clocks::Fixed;
+use blocks_gas2::GasPlane;
+use blocks_guard::Guarded;
+use blocks_interfaces::{FluxCode, Mesh, Traces};
+use blocks_march::go as serial;
+use blocks_solver::all_ok;
+use blocks_squares::{centre, cut};
+use blocks_march::{March, same_rows};
+use blocks_march_teams::go;
+use blocks_methods::SspRk2;
+use blocks_rusanov::Rusanov;
+use blocks_solver::Scheme;
+use blocks_tilts::Tilted;
+use blocks_triangles::Triangles;
+
+/// `true` only if the validator accepts the mesh, and exactly `steps` steps lead from the cells u to the time `stop`. The cells of the end
+/// are then in u.
+pub fn run_ok(mesh: Triangles<'_>, gamma: f64, dt: f64, stop: f64, steps: u32, u: &mut [[f64; 4]], depth: u32) -> bool
+    ensures { result ≡ true → specs.GuardedRun mesh gamma dt stop steps u.old u.new }
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    if !mesh.check() {
+        return false;
+    }
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma } }, traces: Guarded { gamma }, mesh };
+    let done = go::<4, 2, 4, Simd<f64, 4>, Rusanov<GasPlane>, Guarded, Triangles<'_>, SspRk2, Fixed>(
+        &March { scheme, method: SspRk2 {}, clock: Fixed { dt, end: stop } }, 0.0, u, steps, depth,
+    );
+    if !done.ok {
+        return false;
+    }
+    if done.steps != steps {
+        return false;
+    }
+    if !same_f64(done.t, stop) {
+        return false;
+    }
+    true
+}
+
+/// The run on the 32 uneven triangles with 2^depth threads. The cells of the end are in u.
+pub fn uneven_ok(u: &mut [[f64; 4]; 32], depth: u32) -> bool
+    ensures { result ≡ true → u.old ≡ specs.uneven_first → specs.UnevenGuarded }
+    total_if { 2 + depth < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let mesh = Triangles {
+        x: &uneven_x(),
+        y: &uneven_y(),
+        corner: &uneven_corner(),
+        face: &uneven_face(),
+        owner: &uneven_owner(),
+        other: &uneven_other(),
+    };
+    run_ok(mesh, 1.4, 0.00390625, 0.125, 32, u, depth)
+}
+
+// Failure 0 denotes the affine case. Compare every face, including the neighbour of a rejected side.
+#[total]
+fn expected(s: usize, failure: usize, v: [f64; 4], raw: [f64; 4], guarded: [f64; 4]) -> bool {
+    if failure != 0 && 24 <= s && s < 27 {
+        let m = if s == failure { 2.0 } else { 0.5 };
+        return same_rows::<4>(&[raw], &[[1.0, m, 0.0, 1.0]]) && same_rows::<4>(&[guarded], &[v]);
+    }
+    if failure == 0 && s == 24 && same_rows::<4>(&[raw], &[v]) {
+        return false;
+    }
+    same_rows::<4>(&[raw], &[guarded])
+}
+
+#[total]
+fn faces<F: FluxCode<4, 2, 1, f64>>(flux: &F, mesh: Triangles<'_>, u: &[[f64; 4]; 18], failure: usize) -> bool {
+    if !mesh.check() || u.len() != mesh.cells() || !all_ok::<4, 2, 1, f64, F>(flux, u) {
+        return false;
+    }
+    let mut seen = 0usize;
+    for f in 0..mesh.faces() {
+        if f >= mesh.owner.len() || f >= mesh.other.len() {
+            return false;
+        }
+        let s = mesh.owner[f];
+        let t = mesh.other[f];
+        let raw = Tilted { edge: Outflow {} }.pair(&mesh, u, f);
+        let guarded = Guarded { gamma: 2.0 }.pair(&mesh, u, f);
+        if !expected(s, failure, u[8], raw.left, guarded.left) || !expected(t, failure, u[8], raw.right, guarded.right) {
+            return false;
+        }
+        if (24 <= s && s < 27) || (24 <= t && t < 27) {
+            seen = seen.wrapping_add(1);
+        }
+    }
+    seen == 3
+}
+
+#[total]
+fn scalar(mesh: Triangles<'_>, guarded: bool, u: &mut [[f64; 4]], reject: bool) -> bool {
+    let flux = Rusanov { model: GasPlane { gamma: 2.0 } };
+    let clock = Fixed { dt: 0.0000152587890625, end: 0.0001220703125 };
+    let done = if guarded {
+        let scheme = Scheme { flux, traces: Guarded { gamma: 2.0 }, mesh };
+        serial::<4, 2, 1, f64, Rusanov<GasPlane>, Guarded, Triangles<'_>, SspRk2, Fixed>(
+            &March { scheme, method: SspRk2 {}, clock }, 0.0, u, 8,
+        )
+    } else {
+        let scheme = Scheme { flux, traces: Tilted { edge: Outflow {} }, mesh };
+        serial::<4, 2, 1, f64, Rusanov<GasPlane>, Tilted<Outflow>, Triangles<'_>, SspRk2, Fixed>(
+            &March { scheme, method: SspRk2 {}, clock }, 0.0, u, 8,
+        )
+    };
+    if reject {
+        !done.ok && done.steps == 0 && same_f64(done.t, 0.0)
+    } else {
+        done.ok && done.steps == 8 && same_f64(done.t, 0.0001220703125)
+    }
+}
+
+fn compare(mesh: Triangles<'_>, start: [[f64; 4]; 18], affine: bool) -> bool
+    total_if { 3 < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let mut a = start;
+    let mut b = start;
+    let mut c = start;
+    if !scalar(mesh, true, &mut a, false)
+        || !run_ok(mesh, 2.0, 0.0000152587890625, 0.0001220703125, 8, &mut b, 0)
+        || !run_ok(mesh, 2.0, 0.0000152587890625, 0.0001220703125, 8, &mut c, 1) {
+        return false;
+    }
+    if affine {
+        let mut old = start;
+        if !scalar(mesh, false, &mut old, false) || !same_rows::<4>(&a, &old) {
+            return false;
+        }
+    }
+    same_rows::<4>(&a, &b) && same_rows::<4>(&a, &c)
+}
+
+fn examples() -> u8
+    total_if { 3 < this-call.lock_limit }
+    panics_only_if { ⊥ }
+{
+    let lists = cut(3, 3);
+    let mesh = lists.mesh();
+    let flux = Rusanov { model: GasPlane { gamma: 2.0 } };
+    let mut u = [[1.0, 0.0, 0.0, 1.0]; 18];
+    u[8] = [1.0, 1.0, 0.0, 1.0];
+    u[3] = [1.0, 3.0, 0.0, 7.0];
+    if !faces::<Rusanov<GasPlane>>(&flux, mesh, &u, 24) {
+        return 2;
+    }
+    let mut old = u;
+    if !scalar(mesh, false, &mut old, true) || !compare(mesh, u, false) {
+        return 3;
+    }
+    u[11] = u[3];
+    u[3] = [1.0, 0.0, 0.0, 1.0];
+    if !faces::<Rusanov<GasPlane>>(&flux, mesh, &u, 25) {
+        return 4;
+    }
+    u[9] = u[11];
+    u[11] = [1.0, 0.0, 0.0, 1.0];
+    if !faces::<Rusanov<GasPlane>>(&flux, mesh, &u, 26) {
+        return 5;
+    }
+    let mut jump = [[1.0, 0.0, 0.0, 4.0]; 18];
+    for i in 0..18 {
+        let (x, _) = centre(3, i);
+        if x >= 10 {
+            return 6;
+        }
+        u[i] = [1.0 + (x as i64 as f64) * 0.0625, 0.0, 0.0, 1.0];
+        if x >= 4 {
+            jump[i] = [1.0, 0.0, 0.0, 0.001953125];
+        }
+    }
+    if !faces::<Rusanov<GasPlane>>(&flux, mesh, &u, 0) || !compare(mesh, u, true) {
+        return 7;
+    }
+    if !compare(mesh, jump, false) {
+        return 8;
+    }
+    u[8] = [1.0, 2.0, 0.0, 1.0];
+    if !scalar(mesh, true, &mut u, true) {
+        return 9;
+    }
+    0
+}
+
+#[total]
+fn main() -> u8
+    ensures { result ≡ 0 → specs.UnevenGuarded }
+{
+    let mut a = uneven_first();
+    if !uneven_ok(&mut a, 0) {
+        return 1;
+    }
+    examples()
+}

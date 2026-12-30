@@ -1,0 +1,47 @@
+-- What exit code 0 of `guard_run` means. The whole scheme is written out here: the triangles from their lists, the flux of Rusanov,
+-- guarded MUSCL, free outflow, SSP-RK2 with a fixed step.
+from Prim.Native.Nat use ◌+◌
+from RattleFloats.Ieee use binary64
+from std.Bool use true
+pub from std.Path use ◌≡◌
+from Rattle.blocks_cases.specs.Rules use Reaches, fixed, num, ssp2
+pub from Rattle.blocks_cases2_triangles.specs use uneven_corner, uneven_face, uneven_first, uneven_other, uneven_owner, uneven_x, uneven_y
+from Rattle.blocks_gas2.specs use Gas2, plane_flux, plane_good, plane_wave
+from Rattle.blocks_interfaces.specs use Float, List, at, larger_ieee, rusanov_ieee, ℕ
+from Rattle.blocks_line.specs use quotient_ieee
+from Rattle.blocks_march.specs use Cells, Rules, rules_of
+pub from Rattle.blocks_tilts.specs use Good
+from Rattle.blocks_tilts.specs use area_of, entry
+from Rattle.blocks_guard.specs use right, side
+from Rattle.blocks_triangles.specs use measure_of, triangles
+from Rattle.blocks_triangles.types use Triangles
+
+-- The gas on a mesh of triangles; K is positive density and positive internal energy (`Gas2`). Outside there is the cell next to the face.
+abbrev pub guarded_rules : (mesh : Triangles) (gamma dt stop : Float) → Rules
+guarded_rules mesh gamma dt stop =
+    let t = fixed dt stop in
+    rules_of 4 (triangles mesh.x.now mesh.y.now mesh.corner.now mesh.face.now mesh.owner.now mesh.other.now) (λ u. plane_good gamma u) (λ u. Gas2 u)
+      (λ a l r k. rusanov_ieee (larger_ieee (plane_wave gamma a l) (plane_wave gamma a r)) (plane_flux gamma a l k) (plane_flux gamma a r k) (at l k) (at r k))
+      (λ a l r. larger_ieee (plane_wave gamma a l) (plane_wave gamma a r))
+      (area_of mesh) (λ u f. side gamma mesh u (entry mesh.owner.now f)) (right gamma mesh)
+      (λ h c u out. quotient_ieee (measure_of mesh.x.now mesh.y.now mesh.corner.now c) h u out) ssp2.more ssp2.old ssp2.new t.before t.dt t.time
+
+-- The mesh passes the validator's conditions, and `steps` steps of size dt lead from `start` at t = 0 to `end` at t = stop, bit by bit.
+-- Every state is in K, also those of the stages.
+abbrev pub GuardedRun : (mesh : Triangles) (gamma dt stop : Float) (steps : ℕ) (start end : Cells) → Type 0
+GuardedRun mesh gamma dt stop steps start end = Good mesh × Reaches (guarded_rules mesh gamma dt stop) steps stop start end
+
+abbrev pub uneven : Triangles
+uneven = record {
+  x = record { now = uneven_x; };
+  y = record { now = uneven_y; };
+  corner = record { now = uneven_corner; };
+  face = record { now = uneven_face; };
+  owner = record { now = uneven_owner; };
+  other = record { now = uneven_other; };
+}
+
+-- The square of 32 uneven triangles, gamma = 1.4, dt = 0.00390625: 32 steps lead from the first table to some cells at t = 0.125
+abbrev pub UnevenGuarded : Type 0
+UnevenGuarded =
+    (end : Cells) × GuardedRun uneven (num 4608983858650965606) (num 4571153621781053440) (num 4593671619917905920) 32 uneven_first end

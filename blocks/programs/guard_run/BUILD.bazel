@@ -1,0 +1,27 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "blocks_guard_run",
+    fallback = False,
+    o3 = True,
+    deps = [
+        "//blocks/boundaries:blocks_boundaries",
+        "//blocks/cases2_triangles:blocks_cases2_triangles",
+        "//blocks/cases:blocks_cases",
+        "//blocks/clocks:blocks_clocks",
+        "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/march:blocks_march",
+        "//blocks/march_teams:blocks_march_teams",
+        "//blocks/meshes/line:blocks_line",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/methods:blocks_methods",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/unlimited:blocks1d_unlimited",
+        "//blocks/guard:blocks_guard",
+        "//blocks/squares:blocks_squares",
+        "//blocks/tilts:blocks_tilts",
+        "@rattle//library/std",
+    ],
+)
