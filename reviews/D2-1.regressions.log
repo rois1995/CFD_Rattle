@@ -1,0 +1,92 @@
+SHA: 80305725b8680c4206ccf935142ba0465fc7de2d
+START_TS: 2026-12-30 11:19:20 CET
+C2-2 rc=0 S1_STATUS[C2-2]=PASS
+C2-1 rc=0 S1_STATUS[C2-1]=PASS
+B2-5 rc=0 S1_STATUS[B2-5]=PASS
+B2-3 rc=0 S1_STATUS[B2-3]=PASS
+B2-2 rc=0 S1_STATUS[B2-2]=PASS
+B2-1 rc=0 S1_STATUS[B2-1]=PASS
+A2-7 rc=0 S1_STATUS[A2-7]=PASS
+A2-6 rc=0 S1_STATUS[A2-6]=PASS
+A2-5 rc=0 S1_STATUS[A2-5]=PASS
+A2-4 rc=0 S1_STATUS[A2-4]=PASS
+A2-3 rc=0 S1_STATUS[A2-3]=PASS
+A2-2 rc=0 S1_STATUS[A2-2]=PASS
+A2-1 rc=0 S1_STATUS[A2-1]=PASS
+R1-7 rc=0 S1_STATUS[R1-7]=PASS
+R1-6 rc=0 S1_STATUS[R1-6]=PASS
+R1-5 rc=0 S1_STATUS[R1-5]=PASS
+R1-4 rc=0 S1_STATUS[R1-4]=PASS
+R1-3 rc=0 S1_STATUS[R1-3]=PASS
+R1-2 rc=0 S1_STATUS[R1-2]=PASS
+R1-1 rc=0 S1_STATUS[R1-1]=PASS
+S1-1 rc=0 S1_STATUS[S1-1]=PASS
+S1-2 rc=0 S1_STATUS[S1-2]=PASS
+S1-3 rc=0 S1_STATUS[S1-3]=PASS
+S1-4 rc=0 S1_STATUS[S1-4]=PASS
+S1-5 rc=0 S1_STATUS[S1-5]=PASS
+S1-6 rc=0 S1_STATUS[S1-6]=PASS
+P1-1 rc=0 S1_STATUS[P1-1]=PASS
+P1-3 rc=0 S1_STATUS[P1-3]=PASS
+P1-6 rc=0 S1_STATUS[P1-6]=PASS
+P1-7 rc=0 S1_STATUS[P1-7]=PASS
+P1-8 rc=0 S1_STATUS[P1-8]=PASS
+S1-R2 rc=0 S1_STATUS[S1-R2]=PASS
+S1-R3 rc=0 S1_STATUS[S1-R3]=PASS
+P1-R1 rc=0 S1_STATUS[P1-R1]=PASS
+V1-2 rc=0 S1_STATUS[V1-2]=PASS
+V1-4 rc=0 S1_STATUS[V1-4]=PASS
+V1-5 rc=0 S1_STATUS[V1-5]=PASS
+V1-6 rc=0 S1_STATUS[V1-6]=PASS
+END_TS: 2026-12-30 13:13:28 CET
+
+Matched all 38 logs against their text files. Counts include repeated targets.
+PROGRAM=PASS 139
+NEGATIVE_TEST=PASS 129
+TIMING_RATIO=PASS 24
+
+D1-1 D1-2 C2-3 full checks PENDING (four threads required).
+Separate executable verdicts and runs follow.
+VERDICT[programs/teams_plane:blocks_teams_plane]=PASS RUN=PENDING (4 threads)
+VERDICT[programs/run_teams:blocks_run_teams]=PASS RUN=PENDING (4 threads)
+VERDICT[turns_teams:same_bits]=PASS RUN=PENDING (4 threads)
+VERDICT[programs/run_second:blocks_run_second]=PASS RUN=PENDING (4 threads)
+VERDICT[programs/bump_run:blocks_bump_run]=PASS RUN=PASS
+VERDICT[turns_tilts:tri_first_t1]=PASS RUN=PASS
+VERDICT[turns_tilts:tri_first_t2]=PASS RUN=PASS
+VERDICT[turns_tilts:tri_second_t1]=PASS RUN=PASS
+VERDICT[turns_tilts:tri_second_t2]=PASS RUN=PASS
+VERDICT[turns_teams:grid_64_t1]=PASS RUN=PASS
+VERDICT[turns_teams:grid_64_t2]=PASS RUN=PASS
+VERDICT[turns_teams:grid_256_t1]=PASS RUN=PASS
+VERDICT[turns_teams:grid_256_t2]=PASS RUN=PASS
+VERDICT[turns_teams:grid_512_t1]=PASS RUN=PASS
+VERDICT[turns_teams:grid_512_t2]=PASS RUN=PASS
+
+Separate contract and negative checks from scripts/s1_check.sh (lines 64-156 and 188-214).
+CHECKING D1-1
+BUILD_BAZEL_OK=PASS (71 files)
+CONTRACTS_AND_SPECS_OK=PASS (32 blocks)
+NEGATIVE_DIFF_OK=PASS (6 sources)
+NEGATIVE_TEST[crew:blocks_crew.bad_one]=PASS (rc=1, proof split-returns, crew/proofs/Lib.antt:17-37)
+NEGATIVE_TEST[teams:blocks_teams.bad_cell]=PASS (rc=1, proof cells_part-loop-k-preserved, teams/proofs/Cells.antt:27-45)
+NEGATIVE_TEST[teams:blocks_teams.bad_lane]=PASS (rc=1, proof faces_part-loop-k-2-preserved, teams/proofs/Faces.antt:95-148)
+NEGATIVE_TEST[teams:blocks_teams.bad_tests]=PASS (rc=1, proof impl-Work-for-Tests-a-C-D-W-V-F-part-returns, teams/proofs/Works.antt:61-75)
+NEGATIVE_TEST[teams_same:blocks_teams_same.bad_order]=PASS (rc=1, proof step_twice-returns, teams_same/proofs/Lib.antt:15-28)
+NEGATIVE_TEST[programs/teams_plane:blocks_teams_plane.bad_check]=PASS (rc=1, proof ready-returns, programs/teams_plane/proofs/Lib.antt:39-47)
+CHECKING D1-2
+BUILD_BAZEL_OK=PASS (71 files)
+CONTRACTS_AND_SPECS_OK=PASS (26 blocks)
+NEGATIVE_DIFF_OK=PASS (5 sources)
+NEGATIVE_TEST[march_teams:blocks_march_teams.bad_mix]=PASS (rc=1, proof stages-loop-m-preserved, march_teams/proofs/Lib.antt:34-57)
+NEGATIVE_TEST[march_teams:blocks_march_teams.bad_steps]=PASS (rc=1, proof reaches-returns, march_teams/proofs/Lib.antt:130-131)
+NEGATIVE_TEST[march_teams:blocks_march_teams.bad_last]=PASS (rc=1, proof whole_step-returns, march_teams/proofs/Lib.antt:58-86)
+NEGATIVE_TEST[programs/run_teams:blocks_run_teams.bad_check]=PASS (rc=1, proof run_ok-returns, programs/run_teams/proofs/Lib.antt:13-15)
+NEGATIVE_TEST[programs/run_teams:blocks_run_teams.bad_step]=PASS (rc=1, proof uneven_ok-returns, programs/run_teams/proofs/Lib.antt:16-17)
+CHECKING C2-3
+BUILD_BAZEL_OK=PASS (71 files)
+CONTRACTS_AND_SPECS_OK=PASS (29 blocks)
+NEGATIVE_DIFF_OK=PASS (3 sources)
+NEGATIVE_TEST[programs/run_second:blocks_run_second.bad_check]=PASS (rc=1, proof run_ok-returns, programs/run_second/proofs/Lib.antt:13-25)
+NEGATIVE_TEST[programs/run_second:blocks_run_second.bad_count]=PASS (rc=1, proof run_ok-returns, programs/run_second/proofs/Lib.antt:13-25)
+NEGATIVE_TEST[programs/run_second:blocks_run_second.bad_step]=PASS (rc=1, proof uneven_ok-returns, programs/run_second/proofs/Lib.antt:30-40)
