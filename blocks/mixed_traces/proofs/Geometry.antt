@@ -1,0 +1,208 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Geometry {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌≤◌, ◌^◌
+from native.Bool use ltb-eq-true_iff, ltb-eq-false_iff
+from native.List use length
+from std.Bool use Bool, cond
+from std.List use List
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from RattleFloats.Ieee use Float, binary64
+from RattleFloats.Proofs.FloatOps use div_val
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleFloats.Value use val
+use RattleIeee.Arithmetic as Ieee
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use inv, nat
+from reals.Rational.RatFacts use inv-pos
+from reals.Rational.RatLaws use nat-add, nat_mono
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use
+    Bound, Sized, add_sized, half_sized, in_range, mul_sized, not_nan_T, product_within, rounded, size_of, sized_of, sub_sized, wider
+from Rattle.blocks1d_scheme.specs.Lemmas.Widths use wide_of
+from Rattle.blocks_gas.specs.Lemmas.Pressure use inverse_high
+from Rattle.blocks_mixed.specs.Closed use last_after, next_after
+from Rattle.blocks_mixed.specs.Shape use after_in
+from Rattle.blocks_mixed.types use Mixed
+from Rattle.blocks_triangles.specs.Count use below
+from Rattle.blocks_triangles.specs.Whole use cast_holds, sub_holds
+from Rattle.blocks_mixed_traces.crate.needs {𝓁} use
+    weight-not_nan_div-result-goal, weight-returns-goal, part-not_nan_sub-base-goal, part-not_nan_mul-d-goal,
+    part-not_nan_add-result-goal, part-not_nan_sub-result-goal, part-returns-goal,
+    arm-point-b-requires-goal, arm-part-requires-goal, arm-part-2-requires-goal, half_gap-returns-goal, reach-returns-goal
+from Rattle.blocks_mixed_traces.specs use Both, Close, Good, Nearby, Size, WidthOk, after, apart_ieee, arm, first_of, half_gap, part, ratio
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+-- B is bounded by the existing edge and diagonal tests, A+B by the width test.
+weight_in : (b w : Float) → Size 2 b → WidthOk w → Sized (ratio b w) (nat 4096)
+weight_in b w small wide =
+    let (b_fin, b1, b2) = sized_of 2 b small in
+    let (w_fin, low, _) = wide_of w wide in
+    let pos : Q.◌<◌ Q.𝟘 (val w) = lin low (reify atom) unfold follows in tt in
+    let upper = inverse_high (val w) (nat 1024) pos (lin low (reify atom) unfold follows in tt) in
+    let inner = product_within (val b) (inv (val w)) (nat 2) (nat 1024) (b1, b2)
+          (lin (inv-pos (val w) pos) (reify atom) unfold follows in tt, upper) in
+    let bound : Bound (Q.◌*◌ (nat 2) (nat 1024)) = (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) in
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (rounded _ _ _ bound inner (div_val binary64 b w b_fin w_fin (λ z. lin (z & low) (reify atom) unfold follows in tt) (in_range _ _ bound inner)))
+
+pub weight-not_nan_div-result : weight-not_nan_div-result-goal
+weight-not_nan_div-result known = not_nan_T _ (weight_in _ _ known.requires.0 known.requires.1).0
+
+pub weight-returns : weight-returns-goal
+weight-returns known = (size_of 4096 _ (weight_in _ _ known.requires.0 known.requires.1), refl)
+
+-- The subtractions are exact even at large translations of the mesh.
+difference : (a b n : ℕ) → a ≤ 2 ^ 52 → b ≤ 2 ^ 52 → a ≤ b + n → b ≤ a + n → Sized (apart_ieee a b) (nat n)
+difference a b n a_in b_in lo hi =
+    let (fin, is) = sub_holds _ _ b 0 a 0 (cast_holds b (omega b_in)) (cast_holds a (omega a_in)) (omega b_in) (omega a_in) in
+    let equal = is & nat-add b 0 & nat-add 0 a in
+    (fin, lin (equal & nat_mono a (b + n) lo & nat-add b n) (reify atom) unfold follows in tt,
+      lin (equal & nat_mono b (a + n) hi & nat-add a n) (reify atom) unfold follows in tt)
+
+base_in : (p q r t a b : ℕ) → Nearby p q r t a b
+    → Sized (apart_ieee (2 * (p + q + r)) (3 * (a + b))) (nat (2 ^ 24))
+base_in p q r t a b ok = difference (2 * (p + q + r)) (3 * (a + b)) (2 ^ 24) (omega ok) (omega ok) (omega ok) (omega ok)
+
+correction : (p q r t a b : ℕ) (w : Float) → Nearby p q r t a b → Size 4096 w
+    → Sized (Ieee.mul binary64 (apart_ieee q t) w) (nat (2 ^ 34))
+correction p q r t a b w ok w_in =
+    let gap = difference q t (2 ^ 21) (omega ok) (omega ok) (omega ok) (omega ok) in
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) gap (sized_of 4096 w w_in))
+
+twice : (d : Float) → Sized d (nat (2 ^ 34)) → Sized (Ieee.add binary64 d d) (nat (2 ^ 36))
+twice d inside =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (add_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) inside inside)
+
+part_in : (p q r t a b : ℕ) (w : Float) → Nearby p q r t a b → Size 4096 w → Sized (part p q r t a b w) (nat (2 ^ 38))
+part_in p q r t a b w ok w_in =
+    wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+      (sub_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+        (base_in p q r t a b ok) (twice _ (correction p q r t a b w ok w_in)))
+
+pub part-not_nan_sub-base : part-not_nan_sub-base-goal
+part-not_nan_sub-base known = not_nan_T _ (base_in _ _ _ _ _ _ known.requires.0).0
+
+pub part-not_nan_mul-d : part-not_nan_mul-d-goal
+part-not_nan_mul-d known =
+    not_nan_T _ (subst (λ z. Sized (Ieee.mul binary64 z known.args.w) (nat (2 ^ 34))) (sym known.apart.ensures.value)
+      (correction _ _ _ _ _ _ _ known.requires.0 known.requires.1)).0
+
+pub part-not_nan_add-result : part-not_nan_add-result-goal
+part-not_nan_add-result known =
+    let eq = known.d.is ∙ ap (λ z. Ieee.mul binary64 z known.args.w) known.apart.ensures.value in
+    not_nan_T _ (twice _ (subst (λ z. Sized z (nat (2 ^ 34))) (sym eq) (correction _ _ _ _ _ _ _ known.requires.0 known.requires.1))).0
+
+pub part-not_nan_sub-result : part-not_nan_sub-result-goal
+part-not_nan_sub-result known =
+    let a = known.args in
+    let eq : Ieee.sub binary64 known.base.result (Ieee.add binary64 known.d.result known.d.result) ≡ part a.p a.q a.r a.t a.a a.b a.w = grind_qf in
+    not_nan_T _ (subst (λ z. Sized z (nat (2 ^ 38))) (sym eq) (part_in _ _ _ _ _ _ _ known.requires.0 known.requires.1)).0
+
+pub part-returns : part-returns-goal
+part-returns known =
+    let a = known.args in
+    let eq : Ieee.sub binary64 known.base.result (Ieee.add binary64 known.d.result known.d.result) ≡ part a.p a.q a.r a.t a.a a.b a.w = grind_qf in
+    (subst (Size (2 ^ 38)) (sym eq) (size_of (2 ^ 38) _ (part_in _ _ _ _ _ _ _ known.requires.0 known.requires.1)), eq)
+
+pub arm-point-b-requires : arm-point-b-requires-goal
+arm-point-b-requires known =
+    let (ok, s_in) = known.requires in
+    let valid = subst (λ z. z < length known.args.mesh.now.corner.now) (sym known.after.ensures.value) (after_in _ _ ok.sizes.fours s_in) in
+    (ok.sizes, valid, ok.drawn _ valid)
+
+pub half_gap-returns : half_gap-returns-goal
+half_gap-returns known =
+    let d = sub_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (sized_of (2 ^ 38) _ known.requires.0) (sized_of (2 ^ 38) _ known.requires.1) in
+    (size_of (2 ^ 41) _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+        (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) d half_sized)), refl)
+
+pub reach-returns : reach-returns-goal
+reach-returns known =
+    let m = known.args.mesh.now in
+    let t = known.args.t in
+    let e = known.args.e in
+    let n = length m.corner.now in
+    let v = arm m t in
+    let choose = λ (b : Bool). cond b (half_gap e.0 v.0, half_gap e.1 v.1) e in
+    elim known.if-t-len.branch [
+    | inl w ↦
+        let same = w.arm-v.ensures.value.1 in
+        let x = w.half_gap.ensures.value in
+        let y = w.half_gap-then-t-len.ensures.value in
+        (subst (Both (2 ^ 41)) (sym w.value-is) (x.0, y.0),
+          w.value-is ∙ ap₂ (λ r s. (r, s)) x.1 y.1 ∙ ap (λ z. (half_gap e.0 z.0, half_gap e.1 z.1)) same
+          ∙ sym (ap choose ((ltb-eq-true_iff t n).1 (omega (known.len.ensures.value, w.if-t-len.is)))))
+    | inr w ↦
+        let grow = λ (x : Float) (h : Size (2 ^ 38) x). size_of (2 ^ 41) x
+              (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (sized_of (2 ^ 38) x h)) in
+        (subst (Both (2 ^ 41)) (sym w.value-is) (grow _ known.requires.1.0, grow _ known.requires.1.1),
+          w.value-is ∙ sym (ap choose ((ltb-eq-false_iff t n).1 (omega (known.len.ensures.value, w.if-t-len.is)))))
+    ]
+
+-- Every corner is within one coordinate unit of p, including both endpoints of side s.
+move_close : (v : ℕ → ℕ) {i j k : ℕ} → j ≡ k → Close (v i) (v j) → Close (v i) (v k)
+move_close v is = subst (Close _) (ap v is)
+
+all_near : (v : ℕ → ℕ) (i j : ℕ) → Close (v i) (v (i + 1)) → Close (v i) (v (i + 2)) → Close (v i) (v (i + 3))
+    → i ≤ j → j ≤ i + 3 → Close (v i) (v j)
+all_near v i j a b c lo hi = elim (below j (i + 2)) [
+  | inl (lt, _) ↦ elim (below j (i + 1)) [
+    | inl (lt', _) ↦ move_close v {i = i} {j = i} {k = j} (omega (lo, lt')) (omega tt, omega tt)
+    | inr (ge, _) ↦ move_close v {i = i} {j = i + 1} {k = j} (omega (lt, ge)) a ]
+  | inr (ge, _) ↦ elim (below j (i + 3)) [
+    | inl (lt, _) ↦ move_close v {i = i} {j = i + 2} {k = j} (omega (lt, ge)) b
+    | inr (ge', _) ↦ move_close v {i = i} {j = i + 3} {k = j} (omega (hi, ge')) c ]
+]
+
+near_of : {a b x y : ℕ} → x ≡ a → y ≡ b → Close a b → Close x y
+near_of h g ok = subst (λ z. Close z _) (sym h) (subst (Close _) (sym g) ok)
+
+at_corner : (v : ℕ → ℕ) (i s p q r t a b : ℕ) → i ≡ 4 * (s / 4)
+    → (v i ≤ 2 ^ 40) × (v (i + 1) ≤ 2 ^ 40) × (v (i + 3) ≤ 2 ^ 40)
+    → Close (v i) (v (after i)) → Close (v i) (v (i + 2)) → Close (v (i + 3)) (v (after (i + 3)))
+    → p ≡ v i → q ≡ v (i + 1) → r ≡ v (i + 2) → t ≡ v (i + 3) → a ≡ v s → b ≡ v (after s) → Nearby p q r t a b
+at_corner v i s p q r t a b start bounds first diag last p_is q_is r_is t_is a_is b_is =
+    let f = subst (Close (v i)) (ap v (next_after i (omega start))) first in
+    let back : after (i + 3) ≡ i = last_after _ (omega start) ∙ omega tt in
+    let l = subst (λ z. Close z (v (i + 3))) (ap v back) (last.1, last.0) in
+    let close = λ (j : ℕ). all_near v i j f diag l in
+    let a_ok = close s (omega start) (omega start) in
+    let b_ok : Close (v i) (v (after s)) = elim (below (s % 4) 3) [
+        | inl (lt, _) ↦ subst (λ z. Close (v i) (v z)) (sym (next_after s (omega lt))) (close (s + 1) (omega start) (omega (start, lt)))
+        | inr (ge, _) ↦ subst (λ z. Close (v i) (v z)) (sym (last_after s (omega ge))) (close _ (omega (start, ge)) (omega start)) ] in
+    (omega (bounds, p_is), omega (bounds, q_is), omega (bounds, t_is),
+      near_of p_is q_is f, near_of p_is r_is diag, near_of p_is t_is l, near_of p_is a_is a_ok, near_of p_is b_is b_ok)
+
+pub arm-part-requires : arm-part-requires-goal
+arm-part-requires known =
+    let (ok, inside) = known.requires in
+    let i = known.i.result in
+    let v = first_of known.args.mesh.now.x.now known.args.mesh.now.corner.now in
+    let s = known.args.s in
+    let draw = λ (j : ℕ) (lt : j < 4). (ok.drawn (i + j) (omega (inside, lt, known.i.is, ok.sizes.fours))).near_x in
+    let first = (ok.drawn i (omega (inside, known.i.is))).near_x in
+    let last = draw 3 (omega tt) in
+    let diag = (ok.wide (s / 4) (omega (inside, ok.sizes.fours))).0.0 in
+    (at_corner v i s _ _ _ _ _ _ known.i.is (first.0, (draw 1 (omega tt)).0, last.0)
+       first.2 (subst (λ z. Close (v z) (v (z + 2))) (sym known.i.is) diag) last.2
+       known.point-p.ensures.value.0 known.point-q.ensures.value.0 known.point-r.ensures.value.0 known.point-t.ensures.value.0
+       known.point-a.ensures.value.0 (known.point-b.ensures.value.0 ∙ ap v known.after.ensures.value), known.weight-w.ensures.value.0)
+
+pub arm-part-2-requires : arm-part-2-requires-goal
+arm-part-2-requires known =
+    let (ok, inside) = known.requires in
+    let i = known.i.result in
+    let v = first_of known.args.mesh.now.y.now known.args.mesh.now.corner.now in
+    let s = known.args.s in
+    let draw = λ (j : ℕ) (lt : j < 4). (ok.drawn (i + j) (omega (inside, lt, known.i.is, ok.sizes.fours))).near_y in
+    let first = (ok.drawn i (omega (inside, known.i.is))).near_y in
+    let last = draw 3 (omega tt) in
+    let diag = (ok.wide (s / 4) (omega (inside, ok.sizes.fours))).0.1 in
+    (at_corner v i s _ _ _ _ _ _ known.i.is (first.0, (draw 1 (omega tt)).0, last.0)
+       first.2 (subst (λ z. Close (v z) (v (z + 2))) (sym known.i.is) diag) last.2
+       known.point-p.ensures.value.1 known.point-q.ensures.value.1 known.point-r.ensures.value.1 known.point-t.ensures.value.1
+       known.point-a.ensures.value.1 (known.point-b.ensures.value.1 ∙ ap v known.after.ensures.value), known.weight-w.ensures.value.0)

@@ -1,0 +1,26 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌<◌, ◌≤◌, ◌*◌, ◌+◌
+from native.List use length
+use Rattle.blocks_mixed_traces.crate.given {𝓁} as given
+from Rattle.blocks_mixed_traces.specs use at, component, row, side
+from std.Path use ◌≡◌
+
+abbrev pub cell : given.cell-given
+cell = record {
+  loop-k = λ now.
+      let value = component now.mesh.now now.u.now now.i in
+      (now.k ≤ 4)
+        × ((k : _) → k < now.k → at now.x k ≡ value 0 k)
+        × ((k : _) → k < now.k → at now.y k ≡ value 1 k)
+        × ((k : _) → k < now.k → at now.z k ≡ value 2 k)
+        × ((k : _) → k < now.k → at now.w k ≡ value 3 k);
+}
+
+abbrev pub fill : given.fill-given
+fill = record {
+  loop-i = λ now.
+      (now.i ≤ length now.u.now)
+        × (length now.rows.old ≡ length now.mesh.now.corner.now)
+        × ((s : _) → s < 4 * now.i → row now.rows.old s ≡ side now.g now.mesh.now now.u.now s);
+}

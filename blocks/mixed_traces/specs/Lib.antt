@@ -1,0 +1,135 @@
+from Prim.Native.Nat use ◌<◌, ◌%◌, ◌-◌, ◌*◌, ◌+◌, ◌/◌, ◌≤◌, ◌^◌
+from RattleFloats.Ieee use binary64
+use RattleIeee.Arithmetic as Ieee
+from native.Bool use eqb, ltb
+pub from native.List use length
+from std.Bool use cond, ◌||◌, ◌&&◌
+pub from std.Path use ◌≡◌
+pub from Rattle.blocks_interfaces.specs use AllGood, EachSize, Float, List, Size, at, row, ℕ
+pub from Rattle.blocks_mixed.specs use Close, MeshOk, WidthOk, after, cells_in, entry, first_of, measure_of, piece
+from Rattle.blocks1d_scheme.specs use tab
+from Rattle.blocks_guard.specs use keep, passes
+from Rattle.blocks_tilts.specs use down_ieee, factor_ieee, fit_ieee, larger_ieee, rise_ieee, slope_x, slope_y, smaller_ieee, up_ieee, zero_f
+from Rattle.blocks_wall.specs use mirror_ieee
+from Rattle.blocks_mixed.types use Mixed
+pub from Rattle.blocks_tilts.specs use partner, Six, Two, apart_ieee, half_f
+
+abbrev pub Good : Mixed → Type 0
+Good m = MeshOk m.x.now m.y.now m.corner.now m.face.now m.owner.now m.other.now
+
+abbrev pub Both : ℕ → Two → Type 0
+Both n v = Size n v.0 × Size n v.1
+
+abbrev pub Nearby : (p q r t a b : ℕ) → Type 0
+Nearby p q r t a b =
+    (p ≤ 2 ^ 40) × (q ≤ 2 ^ 40) × (t ≤ 2 ^ 40)
+      × Close p q × Close p r × Close p t × Close p a × Close p b
+
+abbrev pub ratio : Float → Float → Float
+ratio = Ieee.div binary64
+
+abbrev pub part : (p q r t a b : ℕ) → Float → Float
+part p q r t a b w =
+    let d = Ieee.mul binary64 (apart_ieee q t) w in
+    Ieee.sub binary64 (apart_ieee (2 * (p + q + r)) (3 * (a + b))) (Ieee.add binary64 d d)
+
+abbrev pub arm : Mixed → ℕ → Two
+arm m s =
+    let i = 4 * (s / 4) in
+    let w = ratio (piece m.x.now m.y.now m.corner.now i 2 3) (measure_of m.x.now m.y.now m.corner.now (s / 4)) in
+    let value = λ (xs : List ℕ).
+          let v = first_of xs m.corner.now in
+          part (v i) (v (i + 1)) (v (i + 2)) (v (i + 3)) (v s) (v (after s)) w in
+    (value m.x.now, value m.y.now)
+
+abbrev pub half_gap : Float → Float → Float
+half_gap a b = Ieee.mul binary64 (Ieee.sub binary64 a b) half_f
+
+abbrev pub reach : Mixed → Two → ℕ → Two
+reach m e t =
+    let v = arm m t in
+    cond (ltb t (length m.corner.now)) (half_gap e.0 v.0, half_gap e.1 v.1) e
+
+abbrev pub slot : Mixed → ℕ → ℕ
+slot m s = cond (ltb (entry m.face.now s) (length m.owner.now)) s (s - 3)
+
+abbrev pub exterior : ℕ → List Float → List Float → List Float
+exterior t inside average =
+    let x = eqb t 4398046511104 in
+    let y = eqb t 4398046511105 in
+    cond (x || y) (mirror_ieee x y inside) average
+
+abbrev pub behind : List (List Float) → ℕ → ℕ → ℕ → List Float
+behind u i t n = cond (ltb t n) (row u (t / 4)) (exterior t (row u i) (row u i))
+
+abbrev pub Sample : Type 0
+Sample = Two × Two × List Float
+
+abbrev pub sample : Mixed → List (List Float) → ℕ → Sample
+sample m u s =
+    let j = slot m s in
+    let t = partner m.face.now m.owner.now m.other.now j in
+    let e = arm m j in
+    (reach m e t, e, behind u (s / 4) t (length m.corner.now))
+
+abbrev pub sub : Float → Float → Float
+sub = Ieee.sub binary64
+
+abbrev pub Four : Type 0
+Four = Two × Two × Two × Two
+
+abbrev pub Range : ℕ → Four → Type 0
+Range n r = Both n r.0 × Both n r.1 × Both n r.2 × Both n r.3
+
+abbrev pub pick : {A : Type 0} (j : ℕ) → (a b c d : A) → A
+pick j a b c d = cond (eqb j 0) a (cond (eqb j 1) b (cond (eqb j 2) c d))
+
+abbrev pub lean : (r e : Four) (v v0 v1 v2 v3 : Float) (j : ℕ) → Float
+lean r e v v0 v1 v2 v3 j =
+    let p : Two = (sub r.2.0 r.0.0, sub r.2.1 r.0.1) in
+    let q : Two = (sub r.3.0 r.1.0, sub r.3.1 r.1.1) in
+    let axes : Six = ((zero_f, zero_f), p, q) in
+    let x = sub v2 v0 in
+    let y = sub v3 v1 in
+    let g : Two = (slope_x axes x y, slope_y axes x y) in
+    let up = larger_ieee (up_ieee v v0 v1 v2) (sub v3 v) in
+    let down = smaller_ieee (down_ieee v v0 v1 v2) (sub v3 v) in
+    let d0 = rise_ieee g e.0 in
+    let d1 = rise_ieee g e.1 in
+    let d2 = rise_ieee g e.2 in
+    let d3 = rise_ieee g e.3 in
+    let factor = smaller_ieee (factor_ieee d0 d1 d2 down up) (fit_ieee d3 down up) in
+    Ieee.add binary64 v (Ieee.mul binary64 factor (pick j d0 d1 d2 d3))
+
+abbrev pub choose : Float → (v a b c d : List Float) → ℕ → List Float
+choose g v a b c d j = cond (keep g a b c && passes g d) (pick j a b c d) v
+
+abbrev pub component : Mixed → List (List Float) → ℕ → ℕ → ℕ → Float
+component m u i j k =
+    let s = 4 * i in
+    let a = sample m u s in
+    let b = sample m u (s + 1) in
+    let c = sample m u (s + 2) in
+    let d = sample m u (s + 3) in
+    lean (a.0, b.0, c.0, d.0) (a.1, b.1, c.1, d.1)
+      (at (row u i) k) (at a.2 k) (at b.2 k) (at c.2 k) (at d.2 k) j
+
+abbrev pub candidate : Mixed → List (List Float) → ℕ → ℕ → List Float
+candidate m u i j = tab 4 (component m u i j)
+
+abbrev pub side : Float → Mixed → List (List Float) → ℕ → List Float
+side g m u s =
+    let i = s / 4 in
+    let v = candidate m u i in
+    choose g (row u i) (v 0) (v 1) (v 2) (v 3) (s % 4)
+
+abbrev pub Ready : Float → Mixed → List (List Float) → List (List Float) → Type 0
+Ready g m u rows =
+    (length rows ≡ length m.corner.now)
+      × ((s : ℕ) → s < length m.corner.now → row rows s ≡ side g m u s)
+
+abbrev pub right : Float → Mixed → List (List Float) → ℕ → List Float
+right g m u f =
+    let s = entry m.owner.now f in
+    let t = entry m.other.now f in
+    cond (ltb t (length m.corner.now)) (side g m u t) (exterior t (side g m u s) (row u (s / 4)))

@@ -1,0 +1,20 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "blocks_mixed_gas",
+    fallback = False,
+    o3 = True,
+    deps = [
+        "//blocks/clocks:blocks_clocks",
+        "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/march:blocks_march",
+        "//blocks/meshes/mixed:blocks_mixed",
+        "//blocks/mixed_traces:blocks_mixed_traces",
+        "//blocks/methods:blocks_methods",
+        "//blocks/solver:blocks_solver",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)

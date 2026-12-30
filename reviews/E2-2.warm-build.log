@@ -1,0 +1,26 @@
+BUILD_BAZEL_OK=PASS (77 files)
+CONTRACTS_AND_SPECS_OK=PASS (3 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/mixed_gas:blocks_mixed_gas (3 packages loaded, 2 targets configured)
+Analyzing: target //blocks/programs/mixed_gas:blocks_mixed_gas (3 packages loaded, 2 targets configured)
+
+Analyzing: target //blocks/programs/mixed_gas:blocks_mixed_gas (92 packages loaded, 3080 targets configured)
+
+INFO: Analyzed target //blocks/programs/mixed_gas:blocks_mixed_gas (123 packages loaded, 6229 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/mixed_gas:blocks_mixed_gas up-to-date:
+  bazel-bin/blocks/programs/mixed_gas/blocks_mixed_gas
+INFO: Elapsed time: 2.802s, Critical Path: 0.14s
+INFO: 1 process: 237 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/mixed_gas:blocks_mixed_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=3s peak_combined_rss_kb=548456
+NEGATIVE_TEST[mixed_traces:blocks_mixed_traces.bad_fourth]=PASS (rc=1, proof cell-loop-k-preserved, mixed_traces/proofs/Lib.antt:60-86)
+error: as printed, the two types differ only where one has `known.four-t.result.2` (expected), right after `at (set known.loop-k.w known.loop-k.k`, and the other has `known.four-t.result.3` (found)
+  --> blocks/mixed_traces/proofs/Lib.antt:84:15
+found 1 error
+S1_DISK: free_4tb_start=27556708352 free_4tb_end=27556704256 free_ssd_start=56886841344 free_ssd_end=56865796096
+S1_STATUS[E2-2]=PASS

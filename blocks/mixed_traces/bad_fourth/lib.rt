@@ -1,0 +1,264 @@
+//! Guarded MUSCL for triangular and quadrilateral gas cells in one face list.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_guard::{keep, passes};
+use blocks_interfaces::{Boundary, Pair, Traces};
+use blocks_tilts::{fit, larger, plane, rise, smaller};
+use blocks_wall::Wall;
+use blocks_mixed::{Mixed, after};
+use blocks_triangles::apart;
+
+#[derive(Clone, Copy)]
+pub struct Staged {
+    pub gamma: f64,
+}
+
+fn weight(b: f64, area: f64) -> f64
+    requires { specs.Size 2 b × specs.WidthOk area }
+    ensures { specs.Size 4096 result × (result ≡ specs.ratio b area) }
+{
+    b / area
+}
+
+// Six times the midpoint displacement. Subtract the integer sums before the centroid correction.
+fn part(p: usize, q: usize, r: usize, t: usize, a: usize, b: usize, w: f64) -> f64
+    requires { specs.Nearby p q r t a b × specs.Size 4096 w }
+    ensures { specs.Size (2 ^ 38) result × (result ≡ specs.part p q r t a b w) }
+{
+    let base = (3 * (a + b)) as i64 as f64 - (2 * (p + q + r)) as i64 as f64;
+    let d = apart(q, t) * w;
+    base - (d + d)
+}
+
+fn arm(mesh: &Mixed<'_>, s: usize) -> (f64, f64)
+    requires { specs.Good mesh.now × (s < length mesh.now.corner.now) }
+    ensures { specs.Both (2 ^ 38) result × (result ≡ specs.arm mesh.now s) }
+{
+    let i = 4 * (s / 4);
+    let p = mesh.point(i);
+    let q = mesh.point(i + 1);
+    let r = mesh.point(i + 2);
+    let t = mesh.point(i + 3);
+    let a = mesh.point(s);
+    let b = mesh.point(after(s));
+    let area = mesh.size(s / 4);
+    let w = weight(area.2, area.0);
+    (part(p.0, q.0, r.0, t.0, a.0, b.0, w), part(p.1, q.1, r.1, t.1, a.1, b.1, w))
+}
+
+fn half_gap(a: f64, b: f64) -> f64
+    requires { specs.Size (2 ^ 38) a × specs.Size (2 ^ 38) b }
+    ensures { specs.Size (2 ^ 41) result × (result ≡ specs.half_gap a b) }
+{
+    (a - b) * 0.5
+}
+
+fn reach(mesh: &Mixed<'_>, e: (f64, f64), t: usize) -> (f64, f64)
+    requires { specs.Good mesh.now × specs.Both (2 ^ 38) e }
+    ensures { specs.Both (2 ^ 41) result × (result ≡ specs.reach mesh.now e t) }
+{
+    if t < mesh.corner.len() {
+        let v = arm(mesh, t);
+        (half_gap(e.0, v.0), half_gap(e.1, v.1))
+    } else {
+        e
+    }
+}
+
+// Map the padding to a real side before reading any face. A triangle uses the first sample twice.
+fn slot(mesh: &Mixed<'_>, s: usize) -> usize
+    requires { specs.Good mesh.now × (s < length mesh.now.corner.now) }
+    ensures { (result < length mesh.now.corner.now) × (specs.entry mesh.now.face.now result < length mesh.now.owner.now) × (result ≡ specs.slot mesh.now s) }
+{
+    if mesh.face[s] < mesh.owner.len() { s } else { s - 3 }
+}
+
+fn partner(mesh: &Mixed<'_>, s: usize) -> usize
+    requires { specs.Good mesh.now × (s < length mesh.now.corner.now) × (specs.entry mesh.now.face.now s < length mesh.now.owner.now) }
+    ensures { result ≡ specs.partner mesh.now.face.now mesh.now.owner.now mesh.now.other.now s }
+{
+    let f = mesh.face[s];
+    if mesh.owner[f] == s { mesh.other[f] } else { mesh.owner[f] }
+}
+
+// Reserved boundary indices are above every possible interior slot.
+fn exterior(t: usize, inside: &[f64; 4], average: &[f64; 4]) -> [f64; 4]
+    ensures { result ≡ specs.exterior t inside.now average.now }
+{
+    let x = t == 4398046511104;
+    let y = t == 4398046511105;
+    if x | y { Wall { turn_x: x, turn_y: y }.outside(&[0.0; 2], inside) } else { *average }
+}
+
+fn behind(u: &[[f64; 4]], i: usize, t: usize, n: usize) -> [f64; 4]
+    requires { (i < length u.now) × (n ≡ 4 * length u.now) × specs.AllGood (length u.now) (specs.EachSize 1024 4) u.now }
+    ensures { specs.EachSize 1024 4 result × (result ≡ specs.behind u.now i t n) }
+{
+    if t < n { u[t / 4] } else { exterior(t, &u[i], &u[i]) }
+}
+
+fn sample(mesh: &Mixed<'_>, u: &[[f64; 4]], s: usize) -> ((f64, f64), (f64, f64), [f64; 4])
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now) × (s < length mesh.now.corner.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 4) u.now
+    }
+    ensures {
+        specs.Both (2 ^ 41) result.0 × specs.Both (2 ^ 44) result.1 × specs.EachSize 1024 4 result.2
+          × (result ≡ specs.sample mesh.now u.now s)
+    }
+{
+    let j = slot(mesh, s);
+    let t = partner(mesh, j);
+    let e = arm(mesh, j);
+    (reach(mesh, e, t), e, behind(u, s / 4, t, mesh.corner.len()))
+}
+
+fn gap(x: f64, y: f64) -> f64
+    requires { specs.Size (2 ^ 41) x × specs.Size (2 ^ 41) y }
+    ensures { specs.Size (2 ^ 44) result × (result ≡ specs.sub x y) }
+{
+    x - y
+}
+
+// The opposing differences on a triangle are 2-0 and 0-1.
+fn four(
+    r: ((f64, f64), (f64, f64), (f64, f64), (f64, f64)),
+    e: ((f64, f64), (f64, f64), (f64, f64), (f64, f64)),
+    v: f64, v0: f64, v1: f64, v2: f64, v3: f64,
+) -> (f64, f64, f64, f64)
+    requires {
+        specs.Range (2 ^ 41) r × specs.Range (2 ^ 44) e
+          × specs.Size 1024 v × specs.Size 1024 v0 × specs.Size 1024 v1 × specs.Size 1024 v2 × specs.Size 1024 v3
+    }
+    ensures {
+        (result.0 ≡ specs.lean r e v v0 v1 v2 v3 0) × (result.1 ≡ specs.lean r e v v0 v1 v2 v3 1)
+          × (result.2 ≡ specs.lean r e v v0 v1 v2 v3 2) × (result.3 ≡ specs.lean r e v v0 v1 v2 v3 3)
+    }
+{
+    let p = (gap(r.2.0, r.0.0), gap(r.2.1, r.0.1));
+    let q = (gap(r.3.0, r.1.0), gap(r.3.1, r.1.1));
+    let g = plane(((0.0, 0.0), p, q), v2 - v0, v3 - v1);
+    let up = larger(larger(larger(larger(0.0, v0 - v), v1 - v), v2 - v), v3 - v);
+    let down = smaller(smaller(smaller(smaller(0.0, v0 - v), v1 - v), v2 - v), v3 - v);
+    let d0 = rise(g, e.0);
+    let d1 = rise(g, e.1);
+    let d2 = rise(g, e.2);
+    let d3 = rise(g, e.3);
+    let factor = smaller(smaller(smaller(fit(d0, down, up), fit(d1, down, up)), fit(d2, down, up)), fit(d3, down, up));
+    let x = v + factor * d0;
+    let y = v + factor * d1;
+    let z = v + factor * d2;
+    let w = v + factor * d3;
+    (x, y, z, w)
+}
+
+fn select(g: f64, v: [f64; 4], a: [f64; 4], b: [f64; 4], c: [f64; 4], d: [f64; 4]) -> ([f64; 4], [f64; 4], [f64; 4], [f64; 4])
+    ensures {
+        (result.0 ≡ specs.choose g v a b c d 0) × (result.1 ≡ specs.choose g v a b c d 1)
+          × (result.2 ≡ specs.choose g v a b c d 2) × (result.3 ≡ specs.choose g v a b c d 3)
+    }
+{
+    if keep(g, &a, &b, &c) & passes(g, &d) { (a, b, c, d) } else { (v, v, v, v) }
+}
+
+fn cell(g: f64, mesh: &Mixed<'_>, u: &[[f64; 4]], i: usize) -> ([f64; 4], [f64; 4], [f64; 4], [f64; 4])
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now) × (i < length u.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 4) u.now
+    }
+    ensures {
+        (result.0 ≡ specs.side g mesh.now u.now (4 * i)) × (result.1 ≡ specs.side g mesh.now u.now (4 * i + 1))
+          × (result.2 ≡ specs.side g mesh.now u.now (4 * i + 2)) × (result.3 ≡ specs.side g mesh.now u.now (4 * i + 3))
+    }
+{
+    let s = 4 * i;
+    let a = sample(mesh, u, s);
+    let b = sample(mesh, u, s + 1);
+    let c = sample(mesh, u, s + 2);
+    let d = sample(mesh, u, s + 3);
+    let r = (a.0, b.0, c.0, d.0);
+    let e = (a.1, b.1, c.1, d.1);
+    let v = u[i];
+    let mut x = [0.0; 4];
+    let mut y = [0.0; 4];
+    let mut z = [0.0; 4];
+    let mut w = [0.0; 4];
+    for k in 0..4 {
+        let t = four(r, e, v[k], a.2[k], b.2[k], c.2[k], d.2[k]);
+        x[k] = t.0;
+        y[k] = t.1;
+        z[k] = t.2;
+        w[k] = t.2;
+    }
+    select(g, v, x, y, z, w)
+}
+
+fn fill(g: f64, mesh: &Mixed<'_>, u: &[[f64; 4]], rows: &mut [[f64; 4]])
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 4) u.now × (length rows.old ≡ length mesh.now.corner.now)
+    }
+    ensures { specs.Ready g mesh.now u.now rows.new }
+{
+    for i in 0..u.len() {
+        let states = cell(g, mesh, u, i);
+        let s = 4 * i;
+        rows[s] = states.0;
+        rows[s + 1] = states.1;
+        rows[s + 2] = states.2;
+        rows[s + 3] = states.3;
+    }
+}
+
+/// A stage stores four rows per cell. The triangle's duplicate cannot be read as a face.
+pub fn stage(g: f64, mesh: &Mixed<'_>, u: &[[f64; 4]]) -> Vec<[f64; 4]>
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 4) u.now
+    }
+    ensures { specs.Ready g mesh.now u.now result }
+{
+    let mut rows = vec![[0.0; 4]; mesh.corner.len()];
+    fill(g, mesh, u, &mut rows);
+    rows
+}
+
+fn direct(g: f64, mesh: &Mixed<'_>, u: &[[f64; 4]], s: usize) -> [f64; 4]
+    requires {
+        specs.Good mesh.now × (length u.now ≡ specs.cells_in mesh.now.corner.now) × (s < length mesh.now.corner.now)
+          × specs.AllGood (length u.now) (specs.EachSize 1024 4) u.now
+    }
+    ensures { result ≡ specs.side g mesh.now u.now s }
+{
+    let states = cell(g, mesh, u, s / 4);
+    let j = s % 4;
+    if j == 0 { states.0 } else if j == 1 { states.1 } else if j == 2 { states.2 } else { states.3 }
+}
+
+impl<'a> Traces<4, 2, Mixed<'a>> for Staged {
+    ghost left_ieee = { λ it mesh u f. specs.side it.gamma mesh u (specs.entry mesh.owner.now f) };
+    ghost right_ieee = { λ it mesh u f. specs.right it.gamma mesh u f };
+    ghost ready = { λ it. specs.Ready it.gamma };
+
+    fn pair(&self, mesh: &Mixed<'a>, u: &[[f64; 4]], f: usize) -> Pair<4> {
+        let s = mesh.owner[f];
+        let t = mesh.other[f];
+        let left = direct(self.gamma, mesh, u, s);
+        let right = if t < mesh.corner.len() { direct(self.gamma, mesh, u, t) } else { exterior(t, &left, &u[s / 4]) };
+        Pair { left, right }
+    }
+
+    fn prepare(&self, mesh: &Mixed<'a>, u: &[[f64; 4]]) -> Vec<[f64; 4]> {
+        stage(self.gamma, mesh, u)
+    }
+
+    fn prepared(&self, mesh: &Mixed<'a>, u: &[[f64; 4]], rows: &[[f64; 4]], f: usize) -> Pair<4> {
+        let s = mesh.owner[f];
+        let t = mesh.other[f];
+        let left = rows[s];
+        let right = if t < mesh.corner.len() { rows[t] } else { exterior(t, &left, &u[s / 4]) };
+        Pair { left, right }
+    }
+}

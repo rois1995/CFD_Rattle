@@ -1,0 +1,21 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Rattle.blocks_mixed_gas.crate.needs {𝓁} use
+    faces-stage-rows-requires-goal, faces-pair-direct-requires-goal, faces-prepared-staged-requires-goal
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub faces-stage-rows-requires : faces-stage-rows-requires-goal
+faces-stage-rows-requires generics known =
+    let good = known.all_ok.ensures.value known.if-not-all_ok.is in
+    (known.check.ensures.value known.if-not-check.is, grind_qf, λ i i_in. generics.F-Flux.small known.args.flux.now _ (good i i_in))
+
+pub faces-pair-direct-requires : faces-pair-direct-requires-goal
+faces-pair-direct-requires generics known =
+    let good = known.all_ok.ensures.value known.if-not-all_ok.is in
+    (known.check.ensures.value known.if-not-check.is, grind_qf, grind_qf, λ i i_in. generics.F-Flux.small known.args.flux.now _ (good i i_in))
+
+pub faces-prepared-staged-requires : faces-prepared-staged-requires-goal
+faces-prepared-staged-requires generics known =
+    let good = known.all_ok.ensures.value known.if-not-all_ok.is in
+    (known.check.ensures.value known.if-not-check.is, grind_qf, grind_qf, λ i i_in. generics.F-Flux.small known.args.flux.now _ (good i i_in),
+      grind (known.stage-rows.ensures.value, default_tactic))

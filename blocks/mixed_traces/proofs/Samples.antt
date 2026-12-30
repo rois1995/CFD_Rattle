@@ -1,0 +1,132 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Samples {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌-◌, ◌%◌, ◌<◌, ◌/◌, ◌≤◌, ◌^◌
+from native.Bool use eqb, ltb-eq-true_iff, ltb-eq-false_iff
+from native.List use length
+from std.Bool use Bool, cond, false, true, ◌||◌
+from std.List use List
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+from RattleFloats.Ieee use Float
+from RattleFloats.Solve.Rat use atom, follows, lin
+from reals.Field.RatField use ℚ_field
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of, sized_of, sub_sized, wider
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use row_seen
+from Rattle.blocks_interfaces.specs.Exact.Mesh use same
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_refl
+from Rattle.blocks_mixed.types use Mixed
+from Rattle.blocks_mixed_traces.crate.needs {𝓁} use
+    slot-overflow_sub-result-goal, slot-returns-goal, partner-in_bounds-mesh-other-goal, partner-in_bounds-mesh-owner-goal,
+    partner-returns-goal, behind-returns-goal, sample-returns-goal, gap-returns-goal
+from Rattle.blocks_mixed_traces.specs use EachSize, Good, Size, entry, exterior, row
+from Rattle.blocks_tilts.specs.Places use got
+from Rattle.blocks_wall.specs use mirror_ieee
+from Rattle.blocks_wall.specs.Lemmas use mirror_small
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+padding : (m : Mixed) (s : ℕ) → Good m → s < length m.corner.now → length m.owner.now ≤ entry m.face.now s
+    → (3 ≤ s) × (entry m.face.now (s - 3) < length m.owner.now)
+padding m s ok inside far = elim (ok.known s inside) [
+  | inl valid ↦ absurd (omega (valid.0, far))
+  | inr (_, last, _) ↦ (omega last, elim (ok.known (s - 3) (omega inside)) [
+      | inl valid ↦ valid.0
+      | inr (_, again, _) ↦ absurd (omega (last, again)) ])
+]
+
+pub slot-overflow_sub-result : slot-overflow_sub-result-goal
+slot-overflow_sub-result known =
+    let (ok, inside) = known.requires in
+    let eq = got known.args.mesh.now.face.now _ known.element-mesh-face.is (omega (inside, ok.sizes.same_sides)) in
+    (padding _ _ ok inside (omega (eq, known.len.ensures.value, known.if-face-len.is))).0
+
+pub slot-returns : slot-returns-goal
+slot-returns known =
+    let (ok, inside) = known.requires in
+    let m = known.args.mesh.now in
+    let s = known.args.s in
+    let f = entry m.face.now s in
+    let n = length m.owner.now in
+    let eq = got m.face.now s known.element-mesh-face.is (omega (inside, ok.sizes.same_sides)) in
+    let choose = λ (b : Bool). cond b s (s - 3) in
+    elim known.if-face-len.branch [
+    | inl w ↦
+        let valid : f < n = omega (eq, known.len.ensures.value, w.if-face-len.is) in
+        (omega (inside, w.value-is), subst (λ z. entry m.face.now z < n) (sym w.value-is) valid,
+          w.value-is ∙ sym (ap choose ((ltb-eq-true_iff f n).1 valid)))
+    | inr w ↦
+        let far : n ≤ f = omega (eq, known.len.ensures.value, w.if-face-len.is) in
+        (omega (inside, w.value-is), subst (λ z. entry m.face.now z < n) (sym w.value-is) (padding m s ok inside far).1,
+          w.value-is ∙ sym (ap choose ((ltb-eq-false_iff f n).1 (omega far))))
+    ]
+
+actual : (a b n : ℕ) → a < n → a ≡ b → b < n
+actual a b n inside is = omega (inside, is)
+
+pub partner-in_bounds-mesh-owner : partner-in_bounds-mesh-owner-goal
+partner-in_bounds-mesh-owner known =
+    let (ok, s_in, inside) = known.requires in
+    let mesh = known.args.mesh.now in
+    actual _ _ _ inside (got mesh.face.now _ known.element-mesh-face.is (omega (s_in, ok.sizes.same_sides)))
+
+pub partner-in_bounds-mesh-other : partner-in_bounds-mesh-other-goal
+partner-in_bounds-mesh-other known =
+    let (ok, s_in, inside) = known.requires in
+    let mesh = known.args.mesh.now in
+    omega (actual _ _ _ inside (got mesh.face.now _ known.element-mesh-face.is (omega (s_in, ok.sizes.same_sides))), ok.sizes.same_faces)
+
+pub partner-returns : partner-returns-goal
+partner-returns known =
+    let (ok, s_in, inside) = known.requires in
+    let mesh = known.args.mesh.now in
+    let s = known.args.s in
+    let f = known.element-mesh-face.value in
+    let f_is = got mesh.face.now s known.element-mesh-face.is (omega (s_in, ok.sizes.same_sides)) in
+    let f_in = actual _ _ _ inside f_is in
+    let o_is = got mesh.owner.now f known.element-mesh-owner.is f_in in
+    let turn = ap (λ z. cond (same (entry mesh.owner.now z) s) (entry mesh.other.now z) (entry mesh.owner.now z)) (sym f_is) in
+    elim known.if-owner-s.branch [
+    | inl w ↦
+        let q_is = got mesh.other.now f w.element-mesh-other.is (omega (f_in, ok.sizes.same_faces)) in
+        w.value-is ∙ sym q_is
+        ∙ ap (λ t. cond t (entry mesh.other.now f) (entry mesh.owner.now f)) (sym (ap (λ z. same z s) (o_is ∙ w.if-owner-s.is) ∙ same_refl s)) ∙ turn
+    | inr w ↦
+        w.value-is ∙ sym o_is
+        ∙ ap (λ t. cond t (entry mesh.other.now f) (entry mesh.owner.now f)) (sym (differ (entry mesh.owner.now f) s (λ e. w.if-owner-s.is (sym o_is ∙ e)))) ∙ turn
+    ]
+
+outside_small : (t : ℕ) (u : List Float) → EachSize 1024 4 u → EachSize 1024 4 (exterior t u u)
+outside_small t u small = go (eqb t 4398046511104 || eqb t 4398046511105)
+  where
+    go : (b : Bool) → EachSize 1024 4 (cond b (mirror_ieee (eqb t 4398046511104) (eqb t 4398046511105) u) u)
+    go true = mirror_small _ _ _ small
+    go false = small
+
+pub behind-returns : behind-returns-goal
+behind-returns known =
+    let (inside, size, small) = known.requires in
+    let u = known.args.u.now in
+    let t = known.args.t in
+    let i = known.args.i in
+    let n = known.args.n in
+    let choose = λ (b : Bool). cond b (row u (t / 4)) (exterior t (row u i) (row u i)) in
+    elim known.if-t-n.branch [
+    | inl w ↦
+        let eq = w.value-is ∙ sym (row_seen u _ w.element-u.is) in
+        (subst (EachSize 1024 4) (sym eq) (small _ (omega (size, w.if-t-n.is))), eq ∙ sym (ap choose ((ltb-eq-true_iff t n).1 w.if-t-n.is)))
+    | inr w ↦
+        let eq = w.value-is ∙ w.exterior.ensures.value ∙ ap (λ z. exterior t z z) (sym (row_seen u _ w.element-u.is)) in
+        (subst (EachSize 1024 4) (sym eq) (outside_small t _ (small i inside)), eq ∙ sym (ap choose ((ltb-eq-false_iff t n).1 (omega w.if-t-n.is))))
+    ]
+
+pub sample-returns : sample-returns-goal
+sample-returns known =
+    let grow = λ (x : Float) (h : Size (2 ^ 38) x). size_of (2 ^ 44) x
+          (wider _ _ _ (lin tt (reify atom) unfold follows in tt) (sized_of (2 ^ 38) x h)) in
+    let e = known.arm-e.ensures.value.0 in
+    (known.reach.ensures.value.0, (grow _ e.0, grow _ e.1), known.behind.ensures.value.0, grind_qf)
+
+pub gap-returns : gap-returns-goal
+gap-returns known =
+    let d = sub_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+          (sized_of (2 ^ 41) _ known.requires.0) (sized_of (2 ^ 41) _ known.requires.1) in
+    (size_of (2 ^ 44) _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt) d), refl)

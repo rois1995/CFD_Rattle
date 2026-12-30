@@ -24,7 +24,7 @@ fn box_ok(g: f64, r: f64, m: f64, n: f64, e: f64) -> bool
 }
 
 #[total]
-fn passes(g: f64, u: &[f64; 4]) -> bool
+pub fn passes(g: f64, u: &[f64; 4]) -> bool
     ensures { result ≡ specs.passes g u.now }
 {
     let r = u[0];

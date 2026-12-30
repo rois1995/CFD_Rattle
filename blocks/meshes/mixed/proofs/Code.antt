@@ -16,13 +16,13 @@ from Rattle.blocks_mixed.crate.needs {𝓁} use
     impl-Mixed-a-side_known-returns-then-f-len-goal, impl-Mixed-a-count-returns-goal,
     impl-Mixed-a-size-pieces-requires-goal, impl-Mixed-a-all_wide-loop-c-preserved-goal,
     impl-Mixed-a-point-in_bounds-self-x-goal, impl-Mixed-a-point-in_bounds-self-y-goal, impl-Mixed-a-point-returns-goal,
-    after-returns-goal, pieces-not_nan_add-result-goal, impl-Mixed-a-face_joined-in_bounds-self-corner-2-goal,
+    after-returns-goal, pieces-not_nan_add-result-goal, pieces-returns-goal, impl-Mixed-a-face_joined-in_bounds-self-corner-2-goal,
     impl-Mixed-a-face_joined-in_bounds-self-corner-3-goal, impl-Mixed-a-face_joined-returns-goal,
     impl-Mixed-a-face_joined-returns-then-t-m-goal, impl-Mixed-a-side_drawn-in_bounds-self-corner-2-goal,
     impl-Mixed-a-side_drawn-returns-goal, impl-Mixed-a-side_known-returns-goal, impl-Mixed-a-side_known-returns-then-owner-s-goal
-from Rattle.blocks_mixed.specs use Close, Corners, Diagonal, WidthOk, after, entry, first_of, measure_of
-from Rattle.blocks_triangles.specs.Area use area_sized
-from Rattle.blocks1d_core.specs.Lemmas.Numbers use add_sized, Sized
+from Rattle.blocks_mixed.specs use Size, Close, Corners, Diagonal, WidthOk, after, entry, first_of, measure_of
+from Rattle.blocks_triangles.specs.Area use area_sized, area_small
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use add_sized, Sized, size_of
 from RattleFloats.Solve.Rat use atom, follows, lin
 from reals.Field.RatField use ℚ_field
 from reals.Rational.Rat use nat
@@ -159,6 +159,12 @@ impl-Mixed-a-point-returns known =
     ( sym (at_value known.args.self.now.x.now _ _ known.element-self-x.is in_x p_is),
       sym (at_value known.args.self.now.y.now _ _ known.element-self-y.is (omega (in_x, known.requires.0.same_points)) p_is) )
 
+
+pub pieces-returns : pieces-returns-goal
+pieces-returns known =
+    let b = known.requires.1 in
+    let small = area_small _ _ _ _ _ _ b.p_in.0 b.p_in.1 b.q_in.0 b.q_in.1 b.r_in.0 b.r_in.1 b.near_q.0 b.near_q.1 b.near_r.0 b.near_r.1 in
+    (grind_qf, grind_qf, grind_qf, subst (Size 2) (sym known.area_of-b.ensures.value) (size_of 2 _ small))
 
 pub pieces-not_nan_add-result : pieces-not_nan_add-result-goal
 pieces-not_nan_add-result known =

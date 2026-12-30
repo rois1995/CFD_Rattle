@@ -1,0 +1,186 @@
+//! Read one mixed gas problem. The packet format and the SU2 conversion are in scripts/su2_mixed.py.
+
+#![targets("x86_64-linux")]
+#![never_panics]
+
+use std::io::{self, Read};
+use std::simd::Simd;
+use blocks1d_lanes::Roots;
+use blocks_clocks::Fixed;
+use blocks_gas2::GasPlane;
+use blocks_interfaces::{FluxCode, Mesh, Traces};
+use blocks_march::{March, go, same_rows};
+use blocks_methods::SspRk2;
+use blocks_mixed::Mixed;
+use blocks_mixed_traces::{Staged, stage};
+use blocks_rusanov::Rusanov;
+use blocks_solver::{Scheme, all_ok};
+
+#[total]
+fn boundaries(mesh: &Mixed<'_>) -> bool {
+    if !mesh.check() {
+        return false;
+    }
+    for f in 0..mesh.faces() {
+        let t = mesh.other[f];
+        if t > mesh.corner.len() {
+            let (a, b) = mesh.ends(f);
+            if t == 4398046511104 {
+                if a.0 != b.0 || a.1 == b.1 {
+                    return false;
+                }
+            } else if t == 4398046511105 {
+                if a.1 != b.1 || a.0 == b.0 {
+                    return false;
+                }
+            } else {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+#[total]
+fn step<const W: usize, V: Roots<W>>(mesh: Mixed<'_>, u: &mut [[f64; 4]]) -> bool {
+    let scheme = Scheme { flux: Rusanov { model: GasPlane { gamma: 2.0 } }, traces: Staged { gamma: 2.0 }, mesh };
+    let dt = 0.0000152587890625;
+    let clock = Fixed { dt, end: dt };
+    let done = go::<4, 2, W, V, Rusanov<GasPlane>, Staged, Mixed<'_>, SspRk2, Fixed>(
+        &March { scheme, method: SspRk2 {}, clock }, 0.0, u, 1,
+    );
+    done.ok && done.steps == 1 && done.t == dt
+}
+
+#[total]
+fn faces<F: FluxCode<4, 2, 1, f64>>(flux: &F, mesh: Mixed<'_>, u: &[[f64; 4]]) -> Option<Vec<[f64; 4]>> {
+    if !mesh.check() || u.len() != mesh.cells() || !all_ok::<4, 2, 1, f64, F>(flux, u) {
+        return None;
+    }
+    let it = Staged { gamma: 2.0 };
+    let rows = stage(2.0, &mesh, u);
+    let mut out = Vec::with_capacity(2 * mesh.faces());
+    for f in 0..mesh.faces() {
+        let direct = it.pair(&mesh, u, f);
+        let staged = it.prepared(&mesh, u, &rows, f);
+        if !same_rows::<4>(&[direct.left, direct.right], &[staged.left, staged.right]) {
+            return None;
+        }
+        out.push(staged.left);
+        out.push(staged.right);
+    }
+    Some(out)
+}
+
+#[total]
+fn checks() -> bool {
+    let mesh = Mixed {
+        x: &[0, 1048576, 2097152, 0, 1048576, 2097152],
+        y: &[0, 0, 0, 1048576, 1048576, 1048576],
+        corner: &[4, 3, 0, 1, 4, 1, 5, 4, 5, 1, 2, 5],
+        face: &[0, 1, 2, 3, 3, 4, 5, 8, 4, 6, 7, 8],
+        owner: &[0, 1, 2, 3, 5, 6, 9, 10],
+        other: &[12, 12, 12, 4, 8, 12, 12, 12],
+    };
+    if !boundaries(&mesh) {
+        return false;
+    }
+    let steady = [[1.0, 0.0, 0.0, 2.0]; 3];
+    let mut u = steady;
+    if !step::<1, f64>(mesh, &mut u) || !same_rows::<4>(&u, &steady) {
+        return false;
+    }
+    let start = [[1.0, 0.0, 0.0, 2.0], [4.0, 0.0, 0.0, 2.0], [4.0, 0.0, 0.0, 2.0]];
+    let mut a = start;
+    let mut b = start;
+    let mut invalid = start;
+    invalid[1] = [1.0, 0.0, 0.0, -1.0];
+    step::<1, f64>(mesh, &mut a) && step::<4, Simd<f64, 4>>(mesh, &mut b)
+        && !same_rows::<4>(&a, &start) && same_rows::<4>(&a, &b) && !step::<1, f64>(mesh, &mut invalid)
+}
+
+#[unconfined]
+fn word() -> Option<usize> {
+    let mut bytes = [0u8; 8];
+    let Ok(()) = io::stdin().read_exact(&mut bytes) else { return None; };
+    Some(usize::from_le_bytes(bytes))
+}
+
+#[unconfined]
+fn numbers(n: usize) -> Option<Vec<usize>> {
+    let mut v = Vec::with_capacity(n);
+    for _i in 0..n {
+        v.push(word()?);
+    }
+    Some(v)
+}
+
+#[unconfined]
+fn problem(diagnostic: bool) -> Option<Vec<[f64; 4]>> {
+    let points = word()?;
+    let cells = word()?;
+    let faces_n = word()?;
+    if points == 0 || points > 262144 || cells == 0 || cells > 262144 || faces_n == 0 || faces_n > 4 * cells {
+        return None;
+    }
+    let x = numbers(points)?;
+    let y = numbers(points)?;
+    let corner = numbers(4 * cells)?;
+    let face = numbers(4 * cells)?;
+    let owner = numbers(faces_n)?;
+    let other = numbers(faces_n)?;
+    let mesh = Mixed { x: &x, y: &y, corner: &corner, face: &face, owner: &owner, other: &other };
+    if !boundaries(&mesh) {
+        return None;
+    }
+    let mut u = Vec::with_capacity(cells);
+    for _i in 0..cells {
+        let mut row = [0.0; 4];
+        for k in 0..4 {
+            let bits = word()?;
+            if (bits >> 52) & 2047 == 2047 {
+                return None;
+            }
+            row[k] = f64::from_bits(bits as u64);
+        }
+        u.push(row);
+    }
+    let Ok(0) = io::stdin().read(&mut [0u8; 1]) else { return None; };
+    if diagnostic {
+        faces::<Rusanov<GasPlane>>(&Rusanov { model: GasPlane { gamma: 2.0 } }, mesh, &u)
+    } else if step::<4, Simd<f64, 4>>(mesh, &mut u) {
+        Some(u)
+    } else {
+        None
+    }
+}
+
+#[unconfined]
+fn output(u: &[[f64; 4]]) -> bool {
+    for i in 0..u.len() {
+        for k in 0..4 {
+            let Ok(()) = io::write_all(1, &u[i][k].to_bits().to_le_bytes()) else { return false; };
+        }
+    }
+    true
+}
+
+#[unconfined]
+#[never_panics]
+fn main() -> u8 {
+    let mut args = std::env::args();
+    let _path = args.next_bytes();
+    let Some(mode) = args.next_bytes() else {
+        return if checks() { 0 } else { 1 };
+    };
+    let diagnostic = match mode {
+        b"run" => false,
+        b"faces" => true,
+        _ => return 2,
+    };
+    if args.next_bytes().is_some() {
+        return 2;
+    }
+    let Some(u) = problem(diagnostic) else { return 2; };
+    if output(&u) { 0 } else { 2 }
+}

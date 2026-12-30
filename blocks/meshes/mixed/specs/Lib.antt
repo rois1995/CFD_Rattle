@@ -4,7 +4,7 @@ pub mod Closed
 pub mod Laws
 pub from native.List use length
 pub from Prim.Native.Nat use ◌%◌, ◌^◌, ◌≤◌, ◌<◌, ◌*◌
-pub from Rattle.blocks_interfaces.specs use add_ieee
+pub from Rattle.blocks_interfaces.specs use Size, add_ieee
 pub from Rattle.blocks_mixed.specs.Shape use
     Diagonal, Drawn, Joined, MeshOk, SizesOk, Slot, after, area_side, arity, beyond, cells_in, last_of, measure_of, mixed, piece, span_of
 pub from Rattle.blocks_triangles.specs.Shape use Close, Corners, Known, area_ieee, entry, first_of, length_ieee

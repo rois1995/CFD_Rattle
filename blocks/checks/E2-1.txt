@@ -223,7 +223,7 @@ fn pieces(p: (usize, usize), q: (usize, usize), r: (usize, usize), t: (usize, us
     requires { specs.Corners p.0 p.1 q.0 q.1 r.0 r.1 × specs.Corners p.0 p.1 r.0 r.1 t.0 t.1 }
     ensures {
         (result.0 ≡ specs.add_ieee result.1 result.2)
-          × (result.1 ≡ specs.area_ieee p.0 p.1 q.0 q.1 r.0 r.1) × (result.2 ≡ specs.area_ieee p.0 p.1 r.0 r.1 t.0 t.1)
+          × (result.1 ≡ specs.area_ieee p.0 p.1 q.0 q.1 r.0 r.1) × (result.2 ≡ specs.area_ieee p.0 p.1 r.0 r.1 t.0 t.1) × specs.Size 2 result.2
     }
 {
     let a = area_of(p, q, r);
@@ -436,7 +436,7 @@ impl<'a> Mixed<'a> {
     }
 
     #[total]
-    fn size(&self, c: usize) -> (f64, f64, f64)
+    pub fn size(&self, c: usize) -> (f64, f64, f64)
         requires {
             specs.SizesOk self.now.x.now self.now.y.now self.now.corner.now self.now.face.now self.now.owner.now self.now.other.now
               × ((s : ℕ) → s < length self.now.corner.now → specs.Drawn self.now.x.now self.now.y.now self.now.corner.now s)
@@ -446,7 +446,7 @@ impl<'a> Mixed<'a> {
         ensures {
             (result.0 ≡ specs.measure_of self.now.x.now self.now.y.now self.now.corner.now c)
               × (result.1 ≡ specs.piece self.now.x.now self.now.y.now self.now.corner.now (4 * c) 1 2)
-              × (result.2 ≡ specs.piece self.now.x.now self.now.y.now self.now.corner.now (4 * c) 2 3)
+              × (result.2 ≡ specs.piece self.now.x.now self.now.y.now self.now.corner.now (4 * c) 2 3) × specs.Size 2 result.2
         }
     {
         let s = 4 * c;
