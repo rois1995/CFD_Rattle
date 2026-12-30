@@ -50,7 +50,7 @@ The gas trait promises an implication on success. A `Traces` instance also
 needs the exact IEEE decision. The guard spells out the scalar comparisons,
 calls the existing `pressure` function and uses the same gas lemmas. Every
 call sees the stage passed by the solver. The three calls for a cell repeat
-work. Phase 2F can address that cost against this bitwise specification.
+work. A later milestone can address that cost against this bitwise specification.
 
 ## What is proved
 

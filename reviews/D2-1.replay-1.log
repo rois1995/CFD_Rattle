@@ -1,0 +1,27 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+@@bin programs/guard_run:blocks_guard_run
+@@neg guard:blocks_guard.bad_third | guard/bad_third/lib.rt | guard/src/lib.rt | passes(g, &c) | passes(g, &b) | guard/proofs/Lib.antt | choose-returns
+BUILD_BAZEL_OK=PASS (71 files)
+CONTRACTS_AND_SPECS_OK=PASS (9 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/guard_run:blocks_guard_run (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/guard_run:blocks_guard_run (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/guard_run:blocks_guard_run (2 packages loaded, 237 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/guard_run:blocks_guard_run up-to-date:
+  bazel-bin/blocks/programs/guard_run/blocks_guard_run
+INFO: Elapsed time: 1.568s, Critical Path: 0.12s
+INFO: 1 process: 249 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/guard_run:blocks_guard_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=472920
+NEGATIVE_TEST[guard:blocks_guard.bad_third]=PASS (rc=1, proof choose-returns, guard/proofs/Lib.antt:67-74)
+error: computed as far as they go, the two types differ only where one has `known.args.c` (expected) and the other has `known.args.b` (found), in 40 places
+  --> blocks/guard/proofs/Lib.antt:71:11
+found 1 error
+S1_DISK: free_4tb_start=35844448256 free_4tb_end=35844448256 free_ssd_start=51840618496 free_ssd_end=51840524288
+S1_STATUS[D2-1]=PASS
