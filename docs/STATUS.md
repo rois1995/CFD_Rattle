@@ -554,6 +554,12 @@ covers 40 full groups and three partial groups under the local two-core
 limit. The [phase report](PHASE2E_REPORT.md) lists the four pending
 executions and gives commands to run the mixed program.
 
+## Phase 2G decision
+
+On 2026-12-31 the owner wrote “Vai con la 2G, partiamo dalla geometria in Float64 senza scalare la mesh. Sempre con 2 core in locale. Autorizzo Claude anche per le revisioni della 2G.”
+
+Start with [G2-1](../reviews/G2-1.md) on the original coordinates of mixed SU2 meshes. Keep the two-core local limit. CFDHub and comparisons with other solvers stay deferred.
+
 ## Phase 2C Draft Plan (Second Order on Triangles)
 
 **Owner decision 2026-12-29:** option 1 after Phase 1D: "Secondo ordine (MUSCL) sui triangoli", with the same rules as in Phase 1D; at most two cores. The owner answered "1". The work stops after `docs/PHASE2C_REPORT.md`.
