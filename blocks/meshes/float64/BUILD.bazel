@@ -1,0 +1,30 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_float64",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_float64.bad_normal",
+    root = "bad_normal/lib.rt",
+    srcs = ["bad_normal/lib.rt"],
+    proofs = [
+        "proofs/Lib.antt",
+    ],
+    specs = [
+        "specs/Error.antt",
+        "specs/Formula.antt",
+        "specs/Lib.antt",
+        "specs/Sizes.antt",
+    ],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)

@@ -1,0 +1,95 @@
+//! Little-endian local cells for scripts/su2_geometry.py.
+#![targets("x86_64-linux")]
+#![never_panics]
+
+use std::io::{self, Read};
+use blocks_float64::{area, coordinate, determinant, normal};
+
+#[total]
+fn cell(p: (f64, f64), q: (f64, f64), r: (f64, f64), t: (f64, f64), quad: bool) -> Option<[f64; 9]> {
+    if !coordinate(p.0) || !coordinate(p.1) || !coordinate(q.0) || !coordinate(q.1)
+        || !coordinate(r.0) || !coordinate(r.1) || !coordinate(t.0) || !coordinate(t.1) {
+        return None;
+    }
+    let d = determinant(p, q, r);
+    let g = determinant(p, r, t);
+    let a = area(d, g);
+    if d <= 0.0 || (quad && g <= 0.0) || a <= 0.0 {
+        return None;
+    }
+    let u = normal(p, q);
+    let v = normal(q, r);
+    let w = normal(r, t);
+    let z = normal(t, p);
+    Some([a, u.0, u.1, v.0, v.1, w.0, w.1, z.0, z.1])
+}
+
+#[total]
+fn checks() -> bool {
+    let p = (-2.0, 1.0);
+    let q = (2.0, 1.0);
+    let r = (1.0, 3.0);
+    let Some(a) = cell(p, q, r, p, false) else { return false; };
+    let Some(b) = cell(p, q, r, (-2.0, 2.0), true) else { return false; };
+    a[0] == 4.0 && a[1] == 0.0 && a[2] == -4.0 && a[5] == -2.0 && a[6] == 3.0
+        && a[7] == 0.0 && a[8] == 0.0 && b[0] == 5.5 && b[5] == -1.0 && b[6] == 3.0
+        && b[7] == -1.0 && b[8] == 0.0 && cell(p, r, q, p, false).is_none()
+}
+
+#[unconfined]
+fn word() -> Option<usize> {
+    let mut bytes = [0u8; 8];
+    let Ok(()) = io::stdin().read_exact(&mut bytes) else { return None; };
+    Some(usize::from_le_bytes(bytes))
+}
+
+#[unconfined]
+fn number() -> Option<f64> {
+    let bits = word()?;
+    if (bits >> 52) & 2047 == 2047 {
+        return None;
+    }
+    Some(f64::from_bits(bits as u64))
+}
+
+#[unconfined]
+fn packet() -> Option<Vec<[f64; 9]>> {
+    let n = word()?;
+    if n == 0 || n > 262144 {
+        return None;
+    }
+    let mut rows = Vec::with_capacity(n);
+    for _i in 0..n {
+        let size = word()?;
+        if size != 3 && size != 4 {
+            return None;
+        }
+        let p = (number()?, number()?);
+        let q = (number()?, number()?);
+        let r = (number()?, number()?);
+        let t = if size == 4 { (number()?, number()?) } else { p };
+        rows.push(cell(p, q, r, t, size == 4)?);
+    }
+    let Ok(0) = io::stdin().read(&mut [0u8; 1]) else { return None; };
+    Some(rows)
+}
+
+#[unconfined]
+#[never_panics]
+fn main() -> u8 {
+    let mut args = std::env::args();
+    let _path = args.next_bytes();
+    let Some(mode) = args.next_bytes() else {
+        return if checks() { 0 } else { 1 };
+    };
+    if mode != b"run" || args.next_bytes().is_some() {
+        return 2;
+    }
+    let Some(rows) = packet() else { return 2; };
+    for i in 0..rows.len() {
+        for k in 0..9 {
+            let Ok(()) = io::write_all(1, &rows[i][k].to_bits().to_le_bytes()) else { return 2; };
+        }
+    }
+    0
+}

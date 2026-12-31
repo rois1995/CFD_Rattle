@@ -1,0 +1,41 @@
+from Prim.Native.Nat use ◌^◌
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, ◌*◌, ◌+◌, ◌-◌
+from reals.Rational.Rat use ◌//◌
+pub from RattleFloats.Value use IsFinite
+pub from Rattle.blocks1d_core.specs use half_f
+pub from Rattle.blocks_interfaces.specs use Float, Inside, Size, add_ieee, mul_ieee, real, sub_ieee, ℝ
+
+abbrev pub Pair : Type 0
+Pair = Float × Float
+
+abbrev pub Coord : Float → Type 0
+Coord = Size (2 ^ 64)
+
+abbrev pub Point : Pair → Type 0
+Point a = Coord a.0 × Coord a.1
+
+abbrev pub diff : Float → Float → Float
+diff = sub_ieee
+
+abbrev pub normal : Pair → Pair → Pair
+normal a b = (diff b.1 a.1, diff a.0 b.0)
+
+abbrev pub product : Float → Float → Float → Float → Float
+product a b c d = mul_ieee (diff a b) (diff c d)
+
+abbrev pub det : Pair → Pair → Pair → Float
+det p q r = sub_ieee (product q.0 p.0 r.1 p.1) (product r.0 p.0 q.1 p.1)
+
+abbrev pub area : Float → Float → Float
+area d g = mul_ieee half_f (add_ieee d g)
+
+abbrev pub roundoff : ℝ → ℝ
+roundoff z = rat (1 // (2 ^ 53)) * Real.abs z + rat (1 // (2 ^ 1075))
+
+abbrev pub Change : Float → Float → Float → Type 0
+Change a b f = IsFinite f × Inside (real f - (real a - real b)) (roundoff (real a - real b))
+
+abbrev pub NormalBound : Pair → Pair → Pair → Type 0
+NormalBound a b f = Change b.1 a.1 f.0 × Change a.0 b.0 f.1

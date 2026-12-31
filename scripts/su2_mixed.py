@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Convert a single SU2 zone and run one mixed gas step. See docs/PHASE2E_REPORT.md."""
 
+from __future__ import annotations
+
 import argparse
 import math
 import re
@@ -56,6 +58,10 @@ def oriented(raw, points, cell, i):
         cell = [cell[0], *reversed(cell[1:])]
     if not all(t > 0 for t in turns(raw, cell)) or not all(t > 0 for t in turns(points, cell)):
         raise ValueError(f"cell {i} must stay strictly convex and retain its orientation after rounding")
+    return cell
+
+
+def check_lattice(points, cell, i):
     # Only the p-r diagonal is used in the two determinants.
     for j in range(len(cell)):
         a, b = points[cell[j - 1]], points[cell[j]]
@@ -66,13 +72,12 @@ def oriented(raw, points, cell, i):
     twice = sum(cross(points[cell[0]], points[cell[j]], points[cell[j + 1]]) for j in range(1, len(cell) - 1))
     if not UNIT ** 2 // 512 <= twice <= 2048 * UNIT ** 2:
         raise ValueError(f"cell {i} has area outside [1/1024, 1024], check scale")
-    return cell
 
 
 @dataclass
 class Mesh:
-    origin: tuple
-    scale: Fraction
+    origin: tuple | None
+    scale: Fraction | None
     points: list
     corner: list
     face: list
@@ -86,6 +91,8 @@ class Mesh:
 
     def packet(self, states):
         """Little-endian u64 counts, six index arrays, then one binary64 gas row per cell."""
+        if self.scale is None:
+            raise ValueError("the gas solver requires a lattice mesh")
         if len(states) != self.cells:
             raise ValueError("expected one state per cell")
         data = bytearray(struct.pack("<3Q", len(self.points), self.cells, len(self.owner)))
@@ -108,6 +115,12 @@ def convert(source, assignments, scale="1"):
         if not tag or tag in rules or rule not in ("outflow", "wall"):
             raise ValueError(f"invalid or repeated assignment {value!r}")
         rules[tag] = rule
+    return read_zone(source, (rules, scale))[0]
+
+
+def read_zone(source, gas=None):
+    """Return a mesh and the original rational coordinates. With no gas rules keep binary64 points."""
+    rules, scale = gas if gas is not None else (None, None)
     data = lines(source)
 
     def field(name):
@@ -137,21 +150,34 @@ def convert(source, assignments, scale="1"):
         if not words or words[0] not in ("5", "9"):
             raise ValueError(f"cell {i} must have type 5 or 9")
         cells.append(list(map(integer, row(words[1:], 3 if words[0] == "5" else 4, i))))
-    raw = []
+    raw, points = [], []
     for i in range(count("NPOIN", LIMIT)):
-        raw.append(tuple(map(decimal, row(next(data, "").split(), 2, i))))
-    origin = tuple(map(min, zip(*raw)))
-    points = [tuple(round((x - base) * scale * UNIT) for x, base in zip(p, origin)) for p in raw]
+        words = row(next(data, "").split(), 2, i)
+        raw.append(tuple(map(decimal, words)))
+        if scale is None:
+            point = tuple(map(float, words))
+            if not all(abs(x) <= 1 << 64 for x in point):
+                raise ValueError(f"point {i} outside Float64 geometry range")
+            points.append(point)
+    origin = None
+    if scale is None:
+        stored = [tuple(map(Fraction, p)) for p in points]
+    else:
+        origin = tuple(map(min, zip(*raw)))
+        points = [tuple(round((x - base) * scale * UNIT) for x, base in zip(p, origin)) for p in raw]
+        if any(max(p) > 1 << 40 for p in points):
+            raise ValueError("mesh exceeds the coordinate range")
+        stored = points
     if len(set(points)) != len(points):
         raise ValueError("duplicate or collapsed vertices")
-    if any(max(p) > 1 << 40 for p in points):
-        raise ValueError("mesh exceeds the coordinate range")
     m = 4 * len(cells)
     mesh = Mesh(origin, scale, points, [], [m] * m, [], [], {})
     edges = {}
     seen = set()
     for i, vertices in enumerate(cells):
-        cell = oriented(raw, points, vertices, i)
+        cell = oriented(raw, stored, vertices, i)
+        if scale is not None:
+            check_lattice(points, cell, i)
         key = frozenset(cell)
         if key in seen:
             raise ValueError(f"duplicate cell {i}")
@@ -172,11 +198,13 @@ def convert(source, assignments, scale="1"):
             mesh.face[s] = f
             edges[a, b] = f
 
+    tags = set()
     for _ in range(count("NMARK", m)):
         tag = field("MARKER_TAG")
-        if tag not in rules:
+        if tag in tags or (rules is not None and tag not in rules):
             raise ValueError(f"unassigned or repeated marker {tag!r}")
-        rule = rules.pop(tag)
+        tags.add(tag)
+        rule = rules.pop(tag) if rules is not None else None
         for _ in range(count("MARKER_ELEMS", m)):
             words = next(data, "").split()
             if len(words) != 3 or words[0] != "3":
@@ -197,7 +225,7 @@ def convert(source, assignments, scale="1"):
         raise ValueError("unused assignment or missing boundary marker")
     if next(data, None) is not None:
         raise ValueError("extra SU2 data")
-    return mesh
+    return mesh, raw, stored
 
 
 def execute(mesh, states, mode="run"):

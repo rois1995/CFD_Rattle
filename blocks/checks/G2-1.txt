@@ -1,0 +1,314 @@
+@@ meshes/float64/specs/Formula.antt | Formula
+from Prim.Native.Nat use ◌^◌
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, ◌*◌, ◌+◌, ◌-◌
+from reals.Rational.Rat use ◌//◌
+pub from RattleFloats.Value use IsFinite
+pub from Rattle.blocks1d_core.specs use half_f
+pub from Rattle.blocks_interfaces.specs use Float, Inside, Size, add_ieee, mul_ieee, real, sub_ieee, ℝ
+
+abbrev pub Pair : Type 0
+Pair = Float × Float
+
+abbrev pub Coord : Float → Type 0
+Coord = Size (2 ^ 64)
+
+abbrev pub Point : Pair → Type 0
+Point a = Coord a.0 × Coord a.1
+
+abbrev pub diff : Float → Float → Float
+diff = sub_ieee
+
+abbrev pub normal : Pair → Pair → Pair
+normal a b = (diff b.1 a.1, diff a.0 b.0)
+
+abbrev pub product : Float → Float → Float → Float → Float
+product a b c d = mul_ieee (diff a b) (diff c d)
+
+abbrev pub det : Pair → Pair → Pair → Float
+det p q r = sub_ieee (product q.0 p.0 r.1 p.1) (product r.0 p.0 q.1 p.1)
+
+abbrev pub area : Float → Float → Float
+area d g = mul_ieee half_f (add_ieee d g)
+
+abbrev pub roundoff : ℝ → ℝ
+roundoff z = rat (1 // (2 ^ 53)) * Real.abs z + rat (1 // (2 ^ 1075))
+
+abbrev pub Change : Float → Float → Float → Type 0
+Change a b f = IsFinite f × Inside (real f - (real a - real b)) (roundoff (real a - real b))
+
+abbrev pub NormalBound : Pair → Pair → Pair → Type 0
+NormalBound a b f = Change b.1 a.1 f.0 × Change a.0 b.0 f.1
+
+@@ meshes/float64/specs/Error.antt | Error
+from Prim.Native.Nat use ◌^◌
+from RattleFloats.Proofs.Real use ≤_refl
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use rat, ◌*◌, ◌+◌, ◌-◌
+from reals.Rational.Rat use ◌//◌
+from std.Path use ap, subst, sym, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use half_sized, size_of
+from Rattle.blocks_interfaces.specs.Products use times
+from Rattle.blocks_interfaces.specs.Rounding use Rounds, add_near, fair, inside, mul_near, sub_near
+from Rattle.blocks_float64.specs.Formula use
+    Change, Coord, Float, Inside, Pair, Point, Size, add_ieee, area, det, diff, half_f, mul_ieee, product, real, roundoff, sub_ieee, ℝ
+from Rattle.blocks_float64.specs.Sizes use gap_in, mul_in, det_in, sum_in, half_value
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+magnitude : (x : ℝ) → Inside x (Real.abs x)
+magnitude x = inside _ _ (≤_refl _)
+
+rounded : (f z : ℝ) → Rounds f z → Inside (f - z) (roundoff z)
+rounded f z h = h _ (magnitude z)
+
+pub diff_error : (a b : Float) → Coord a → Coord b → Change a b (diff a b)
+diff_error a b ha hb =
+    let (fin, h) = sub_near a b (fair _ a omega ha) (fair _ b omega hb) in
+    (fin, rounded _ _ h)
+
+pub closure : (a b c d : Float) → Coord a → Coord b → Coord c → Coord d
+    → Inside (real (diff b a) + real (diff c b) + real (diff d c) + real (diff a d))
+        (roundoff (real b - real a) + roundoff (real c - real b) + roundoff (real d - real c) + roundoff (real a - real d))
+closure a b c d ha hb hc hd =
+    let w = (diff_error b a hb ha).1 in
+    let x = (diff_error c b hc hb).1 in
+    let y = (diff_error d c hd hc).1 in
+    let z = (diff_error a d ha hd).1 in
+    (RS.lin (w.0 & x.0 & y.0 & z.0) (reify RS.atom) unfold RS.follows in tt,
+     RS.lin (w.1 & x.1 & y.1 & z.1) (reify RS.atom) unfold RS.follows in tt)
+
+abbrev prod_bound : (x y X Y : ℝ) → ℝ
+prod_bound x y X Y = Real.abs x * roundoff Y + Real.abs Y * roundoff X + roundoff (x * y)
+
+multiply : (z x y X Y : ℝ) → Rounds z (x * y)
+    → Inside (x - X) (roundoff X) → Inside (y - Y) (roundoff Y)
+    → Inside (z - X * Y) (prod_bound x y X Y)
+multiply z x y X Y h ex ey =
+    let (a, b) = times _ _ _ _ (magnitude x) ey in
+    let (c, d) = times _ _ _ _ (magnitude Y) ex in
+    let (e, f) = rounded _ _ h in
+    (RS.lin (a & c & e) (reify RS.atom) unfold RS.follows in tt,
+     RS.lin (b & d & f) (reify RS.atom) unfold RS.follows in tt)
+
+abbrev exact_prod : (a b c d : Float) → ℝ
+exact_prod a b c d = (real a - real b) * (real c - real d)
+
+abbrev prod_error : (a b c d : Float) → ℝ
+prod_error a b c d = prod_bound (real (diff a b)) (real (diff c d)) (real a - real b) (real c - real d)
+
+product_ok : (a b c d : Float) → Coord a → Coord b → Coord c → Coord d
+    → Size (2 ^ 133) (product a b c d)
+      × Inside (real (product a b c d) - exact_prod a b c d) (prod_error a b c d)
+product_ok a b c d ha hb hc hd =
+    let x = gap_in _ _ ha hb in
+    let y = gap_in _ _ hc hd in
+    (mul_in _ _ x y, multiply _ _ _ _ _ (mul_near _ _ (fair _ _ omega x) (fair _ _ omega y)).1
+      (diff_error _ _ ha hb).1 (diff_error _ _ hc hd).1)
+
+subtract : (z x y X Y a b : ℝ) → Rounds z (x - y) → Inside (x - X) a → Inside (y - Y) b
+    → Inside (z - (X - Y)) (a + b + roundoff (x - y))
+subtract z x y X Y a b h ex ey =
+    let (e, f) = rounded _ _ h in
+    (RS.lin (ex.0 & ey.1 & e) (reify RS.atom) unfold RS.follows in tt,
+     RS.lin (ex.1 & ey.0 & f) (reify RS.atom) unfold RS.follows in tt)
+
+abbrev pub exact_det : Pair → Pair → Pair → ℝ
+exact_det p q r = exact_prod q.0 p.0 r.1 p.1 - exact_prod r.0 p.0 q.1 p.1
+
+abbrev pub det_error : Pair → Pair → Pair → ℝ
+det_error p q r = prod_error q.0 p.0 r.1 p.1 + prod_error r.0 p.0 q.1 p.1
+    + roundoff (real (product q.0 p.0 r.1 p.1) - real (product r.0 p.0 q.1 p.1))
+
+pub det_ok : (p q r : Pair) → Point p → Point q → Point r
+    → Size (2 ^ 135) (det p q r) × Inside (real (det p q r) - exact_det p q r) (det_error p q r)
+det_ok p q r hp hq hr =
+    let (x, ex) = product_ok _ _ _ _ hq.0 hp.0 hr.1 hp.1 in
+    let (y, ey) = product_ok _ _ _ _ hr.0 hp.0 hq.1 hp.1 in
+    (det_in _ _ x y, subtract _ _ _ _ _ _ _ (sub_near _ _ (fair _ _ omega x) (fair _ _ omega y)).1 ex ey)
+
+abbrev half : ℝ
+half = rat (1 // 2)
+
+abbrev total_error : (x y : Float) (a b : ℝ) → ℝ
+total_error x y a b = half * (a + b + roundoff (real x + real y)) + roundoff (half * real (add_ieee x y))
+
+combine : (x y : Float) (X Y a b : ℝ) → Size (2 ^ 135) x → Size (2 ^ 135) y
+    → Inside (real x - X) a → Inside (real y - Y) b
+    → Inside (real (area x y) - half * (X + Y)) (total_error x y a b)
+combine x y X Y a b hx hy ex ey =
+    let (e, f) = rounded _ _ (add_near x y (fair _ _ omega hx) (fair _ _ omega hy)).1 in
+    let s = add_ieee x y in
+    let g = (mul_near half_f s (fair _ _ omega (size_of 1 _ half_sized)) (fair _ _ omega (sum_in x y hx hy))).1 in
+    let eq : real half_f ≡ half = ap rat half_value.1 in
+    let (k, m) = rounded _ _ (subst (λ z. Rounds (real (area x y)) (z * real s)) eq g) in
+    (RS.lin (ex.0 & ey.0 & e & k) (reify RS.atom) unfold RS.follows in tt,
+     RS.lin (ex.1 & ey.1 & f & m) (reify RS.atom) unfold RS.follows in tt)
+
+abbrev pub exact_area : Pair → Pair → Pair → Pair → ℝ
+exact_area p q r t = half * (exact_det p q r + exact_det p r t)
+
+abbrev pub area_bound : Pair → Pair → Pair → Pair → ℝ
+area_bound p q r t = total_error (det p q r) (det p r t) (det_error p q r) (det_error p r t)
+
+pub area_error : (p q r t : Pair) → Point p → Point q → Point r → Point t
+    → Inside (real (area (det p q r) (det p r t)) - exact_area p q r t) (area_bound p q r t)
+area_error p q r t hp hq hr ht =
+    let (d, ed) = det_ok p q r hp hq hr in
+    let (g, eg) = det_ok p r t hp hr ht in
+    combine _ _ _ _ _ _ d g ed eg
+
+@@ meshes/float64/src/lib.rt | lib
+#![targets("x86_64-linux")]
+#![total]
+
+#[total]
+pub fn coordinate(x: f64) -> bool
+    ensures { result ≡ true → specs.Coord x }
+{
+    if !(-18446744073709551616.0 <= x) { return false; }
+    if !(x <= 18446744073709551616.0) { return false; }
+    true
+}
+
+#[total]
+fn delta(a: f64, b: f64) -> f64
+    requires { specs.Coord a × specs.Coord b }
+    ensures { specs.Size (2 ^ 66) result × (result ≡ specs.diff a b) }
+{
+    a - b
+}
+
+#[total]
+pub fn normal(a: (f64, f64), b: (f64, f64)) -> (f64, f64)
+    requires { specs.Point a × specs.Point b }
+    ensures { (result ≡ specs.normal a b) × specs.NormalBound a b result }
+{
+    (delta(b.1, a.1), delta(a.0, b.0))
+}
+
+#[total]
+fn product(a: f64, b: f64, c: f64, d: f64) -> f64
+    requires { specs.Coord a × specs.Coord b × specs.Coord c × specs.Coord d }
+    ensures { specs.Size (2 ^ 133) result × (result ≡ specs.product a b c d) }
+{
+    delta(a, b) * delta(c, d)
+}
+
+#[total]
+pub fn determinant(p: (f64, f64), q: (f64, f64), r: (f64, f64)) -> f64
+    requires { specs.Point p × specs.Point q × specs.Point r }
+    ensures { specs.Size (2 ^ 135) result × (result ≡ specs.det p q r) }
+{
+    product(q.0, p.0, r.1, p.1) - product(r.0, p.0, q.1, p.1)
+}
+
+#[total]
+pub fn area(d: f64, g: f64) -> f64
+    requires { specs.Size (2 ^ 135) d × specs.Size (2 ^ 135) g }
+    ensures { specs.IsFinite result × (result ≡ specs.area d g) }
+{
+    0.5 * (d + g)
+}
+
+@@ programs/geometry/src/main.rt | main
+#![targets("x86_64-linux")]
+#![never_panics]
+
+use std::io::{self, Read};
+use blocks_float64::{area, coordinate, determinant, normal};
+
+#[total]
+fn cell(p: (f64, f64), q: (f64, f64), r: (f64, f64), t: (f64, f64), quad: bool) -> Option<[f64; 9]> {
+    if !coordinate(p.0) || !coordinate(p.1) || !coordinate(q.0) || !coordinate(q.1)
+        || !coordinate(r.0) || !coordinate(r.1) || !coordinate(t.0) || !coordinate(t.1) {
+        return None;
+    }
+    let d = determinant(p, q, r);
+    let g = determinant(p, r, t);
+    let a = area(d, g);
+    if d <= 0.0 || (quad && g <= 0.0) || a <= 0.0 {
+        return None;
+    }
+    let u = normal(p, q);
+    let v = normal(q, r);
+    let w = normal(r, t);
+    let z = normal(t, p);
+    Some([a, u.0, u.1, v.0, v.1, w.0, w.1, z.0, z.1])
+}
+
+#[total]
+fn checks() -> bool {
+    let p = (-2.0, 1.0);
+    let q = (2.0, 1.0);
+    let r = (1.0, 3.0);
+    let Some(a) = cell(p, q, r, p, false) else { return false; };
+    let Some(b) = cell(p, q, r, (-2.0, 2.0), true) else { return false; };
+    a[0] == 4.0 && a[1] == 0.0 && a[2] == -4.0 && a[5] == -2.0 && a[6] == 3.0
+        && a[7] == 0.0 && a[8] == 0.0 && b[0] == 5.5 && b[5] == -1.0 && b[6] == 3.0
+        && b[7] == -1.0 && b[8] == 0.0 && cell(p, r, q, p, false).is_none()
+}
+
+#[unconfined]
+fn word() -> Option<usize> {
+    let mut bytes = [0u8; 8];
+    let Ok(()) = io::stdin().read_exact(&mut bytes) else { return None; };
+    Some(usize::from_le_bytes(bytes))
+}
+
+#[unconfined]
+fn number() -> Option<f64> {
+    let bits = word()?;
+    if (bits >> 52) & 2047 == 2047 {
+        return None;
+    }
+    Some(f64::from_bits(bits as u64))
+}
+
+#[unconfined]
+fn packet() -> Option<Vec<[f64; 9]>> {
+    let n = word()?;
+    if n == 0 || n > 262144 {
+        return None;
+    }
+    let mut rows = Vec::with_capacity(n);
+    for _i in 0..n {
+        let size = word()?;
+        if size != 3 && size != 4 {
+            return None;
+        }
+        let p = (number()?, number()?);
+        let q = (number()?, number()?);
+        let r = (number()?, number()?);
+        let t = if size == 4 { (number()?, number()?) } else { p };
+        rows.push(cell(p, q, r, t, size == 4)?);
+    }
+    let Ok(0) = io::stdin().read(&mut [0u8; 1]) else { return None; };
+    Some(rows)
+}
+
+#[unconfined]
+#[never_panics]
+fn main() -> u8 {
+    let mut args = std::env::args();
+    let _path = args.next_bytes();
+    let Some(mode) = args.next_bytes() else {
+        return if checks() { 0 } else { 1 };
+    };
+    if mode != b"run" || args.next_bytes().is_some() {
+        return 2;
+    }
+    let Some(rows) = packet() else { return 2; };
+    for i in 0..rows.len() {
+        for k in 0..9 {
+            let Ok(()) = io::write_all(1, &rows[i][k].to_bits().to_le_bytes()) else { return 2; };
+        }
+    }
+    0
+}
+
+@@bin programs/geometry:blocks_geometry
+@@neg meshes/float64:blocks_float64.bad_normal | meshes/float64/bad_normal/lib.rt | meshes/float64/src/lib.rt | delta(a.0, b.0) | delta(b.0, a.0) | meshes/float64/proofs/Lib.antt | normal-returns

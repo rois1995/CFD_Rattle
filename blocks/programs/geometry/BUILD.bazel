@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "blocks_geometry",
+    fallback = False,
+    o3 = True,
+    deps = [
+        "//blocks/meshes/float64:blocks_float64",
+        "@rattle//library/std",
+    ],
+)

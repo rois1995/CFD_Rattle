@@ -1,0 +1,40 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from std.Path use ap₂, refl, subst, sym, ◌≡◌
+from Rattle.blocks_float64.crate.needs {𝓁} use
+    coordinate-returns-goal, delta-returns-goal, normal-returns-goal, product-returns-goal, determinant-returns-goal, area-returns-goal
+from Rattle.blocks_float64.specs.Formula use Pair, Float, normal, NormalBound, mul_ieee, sub_ieee
+from Rattle.blocks_float64.specs.Sizes use accepted, gap_in, mul_in, det_in, sum_in, half_in
+from Rattle.blocks_float64.specs.Error use diff_error
+
+pub coordinate-returns : coordinate-returns-goal
+coordinate-returns known _ = accepted _ known.if-not-x.is known.if-not-x-le.is
+
+pub delta-returns : delta-returns-goal
+delta-returns known = (gap_in _ _ known.requires.0 known.requires.1, refl)
+
+abbrev pair : Float → Float → Pair
+pair x y = (x, y)
+
+pub normal-returns : normal-returns-goal
+normal-returns known =
+    let (a, b) = known.requires in
+    let eq : pair known.delta.result known.delta-2.result ≡ normal known.args.a known.args.b =
+          ap₂ pair known.delta.ensures.value.1 known.delta-2.ensures.value.1 in
+    (eq, subst (NormalBound known.args.a known.args.b) (sym eq) (diff_error _ _ b.1 a.1, diff_error _ _ a.0 b.0))
+
+pub product-returns : product-returns-goal
+product-returns known =
+    let a = known.delta.ensures.value in
+    let b = known.delta-2.ensures.value in
+    (mul_in _ _ a.0 b.0, ap₂ mul_ieee a.1 b.1)
+
+pub determinant-returns : determinant-returns-goal
+determinant-returns known =
+    let a = known.product.ensures.value in
+    let b = known.product-2.ensures.value in
+    (det_in _ _ a.0 b.0, ap₂ sub_ieee a.1 b.1)
+
+pub area-returns : area-returns-goal
+area-returns known = (half_in _ (sum_in _ _ known.requires.0 known.requires.1), refl)

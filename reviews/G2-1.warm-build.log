@@ -1,0 +1,28 @@
+BUILD_BAZEL_OK=PASS (79 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/geometry:blocks_geometry (3 packages loaded, 2 targets configured)
+Analyzing: target //blocks/programs/geometry:blocks_geometry (3 packages loaded, 2 targets configured)
+
+Analyzing: target //blocks/programs/geometry:blocks_geometry (45 packages loaded, 2781 targets configured)
+
+Analyzing: target //blocks/programs/geometry:blocks_geometry (103 packages loaded, 5983 targets configured)
+
+INFO: Analyzed target //blocks/programs/geometry:blocks_geometry (103 packages loaded, 6013 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/geometry:blocks_geometry up-to-date:
+  bazel-bin/blocks/programs/geometry/blocks_geometry
+INFO: Elapsed time: 4.011s, Critical Path: 0.18s
+INFO: 1 process: 117 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/geometry:blocks_geometry]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=4s peak_combined_rss_kb=676932
+NEGATIVE_TEST[meshes/float64:blocks_float64.bad_normal]=PASS (rc=1, proof normal-returns, meshes/float64/proofs/Lib.antt:20-26)
+error: as printed, the two types differ only where one has `normal known.args.a known.args.b` (expected), right after `pair known.delta.result known.delta-2.result ≡`
+  --> blocks/meshes/float64/proofs/Lib.antt:24:11
+found 1 error
+S1_DISK: free_4tb_start=14625878016 free_4tb_end=14625869824 free_ssd_start=52765036544 free_ssd_end=52764938240
+S1_STATUS[G2-1]=PASS

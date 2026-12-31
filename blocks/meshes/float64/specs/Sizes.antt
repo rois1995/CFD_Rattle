@@ -1,0 +1,63 @@
+from Prim.Native.Nat use ℕ, ◌^◌
+from RattleFloats.Ieee use binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use HasVal, val
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat, ℚ, ◌//◌
+from std.Bool use true
+from std.Path use subst, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use
+    Sized, add_sized, between, half_sized, mul_sized, rat-neg, size_of, sized_of, sub_sized, wider
+from Rattle.blocks_float64.specs.Formula use Coord, Float, IsFinite, Size, add_ieee, area, diff, half_f, mul_ieee, real, sub_ieee
+
+low : HasVal (Bits.of_bits binary64 14118784831806504960) (Q.neg (nat (2 ^ 64)))
+unfolding val
+low = (tt, lin tt (reify atom) unfold follows in tt)
+
+high : HasVal (Bits.of_bits binary64 4895412794951729152) (nat (2 ^ 64))
+unfolding val
+high = (tt, lin tt (reify atom) unfold follows in tt)
+
+pub accepted : (x : Float)
+    → Compare.le (Bits.of_bits binary64 14118784831806504960) x ≡ true
+    → Compare.le x (Bits.of_bits binary64 4895412794951729152) ≡ true → Coord x
+accepted x above below =
+    let (fin, a, b) = between _ x _ _ _ low high above below in
+    (fin, subst (λ z. Real.◌≤◌ z (real x)) (rat-neg _) a, b)
+
+bounded : (n : ℕ) (x : Float) (q : ℚ) → Sized x q → Q.◌≤◌ q (nat n) → Size n x
+bounded n x q h le = size_of n x (wider x q (nat n) le h)
+
+pub gap_in : (x y : Float) → Size (2 ^ 64) x → Size (2 ^ 64) y → Size (2 ^ 66) (diff x y)
+gap_in x y a b =
+    bounded _ _ _ (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+      (sized_of _ x a) (sized_of _ y b)) (lin tt (reify atom) unfold follows in tt)
+
+pub mul_in : (x y : Float) → Size (2 ^ 66) x → Size (2 ^ 66) y → Size (2 ^ 133) (mul_ieee x y)
+mul_in x y a b =
+    bounded _ _ _ (mul_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+      (sized_of _ x a) (sized_of _ y b)) (lin tt (reify atom) unfold follows in tt)
+
+pub det_in : (x y : Float) → Size (2 ^ 133) x → Size (2 ^ 133) y → Size (2 ^ 135) (sub_ieee x y)
+det_in x y a b =
+    bounded _ _ _ (sub_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+      (sized_of _ x a) (sized_of _ y b)) (lin tt (reify atom) unfold follows in tt)
+
+pub sum_in : (x y : Float) → Size (2 ^ 135) x → Size (2 ^ 135) y → Size (2 ^ 137) (add_ieee x y)
+sum_in x y a b =
+    bounded _ _ _ (add_sized x y _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+      (sized_of _ x a) (sized_of _ y b)) (lin tt (reify atom) unfold follows in tt)
+
+pub half_in : (x : Float) → Size (2 ^ 137) x → IsFinite (mul_ieee half_f x)
+half_in x a =
+    (mul_sized half_f x _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+      half_sized (sized_of _ x a)).0
+
+pub half_value : HasVal half_f (1 // 2)
+unfolding val
+half_value = (tt, lin tt (reify atom) unfold follows in tt)

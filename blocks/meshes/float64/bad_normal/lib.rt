@@ -1,0 +1,52 @@
+//! Geometry in the units of the input file.
+#![targets("x86_64-linux")]
+#![total]
+
+#[total]
+pub fn coordinate(x: f64) -> bool
+    ensures { result ≡ true → specs.Coord x }
+{
+    if !(-18446744073709551616.0 <= x) { return false; }
+    if !(x <= 18446744073709551616.0) { return false; }
+    true
+}
+
+#[total]
+fn delta(a: f64, b: f64) -> f64
+    requires { specs.Coord a × specs.Coord b }
+    ensures { specs.Size (2 ^ 66) result × (result ≡ specs.diff a b) }
+{
+    a - b
+}
+
+#[total]
+pub fn normal(a: (f64, f64), b: (f64, f64)) -> (f64, f64)
+    requires { specs.Point a × specs.Point b }
+    ensures { (result ≡ specs.normal a b) × specs.NormalBound a b result }
+{
+    (delta(b.1, a.1), delta(b.0, a.0))
+}
+
+#[total]
+fn product(a: f64, b: f64, c: f64, d: f64) -> f64
+    requires { specs.Coord a × specs.Coord b × specs.Coord c × specs.Coord d }
+    ensures { specs.Size (2 ^ 133) result × (result ≡ specs.product a b c d) }
+{
+    delta(a, b) * delta(c, d)
+}
+
+#[total]
+pub fn determinant(p: (f64, f64), q: (f64, f64), r: (f64, f64)) -> f64
+    requires { specs.Point p × specs.Point q × specs.Point r }
+    ensures { specs.Size (2 ^ 135) result × (result ≡ specs.det p q r) }
+{
+    product(q.0, p.0, r.1, p.1) - product(r.0, p.0, q.1, p.1)
+}
+
+#[total]
+pub fn area(d: f64, g: f64) -> f64
+    requires { specs.Size (2 ^ 135) d × specs.Size (2 ^ 135) g }
+    ensures { specs.IsFinite result × (result ≡ specs.area d g) }
+{
+    0.5 * (d + g)
+}
