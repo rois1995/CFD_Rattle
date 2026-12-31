@@ -116,6 +116,16 @@ conversion was 3.064e-15 and the maximum arithmetic error was
 5.266e-16 or less. The largest arithmetic bound divided by its
 computed area was 1.102e-15 or less. In 645 cells the vector sum
 had a nonzero component, with maximum magnitude 2.220446049250313e-16.
+
+An independent check summed (ax·by − ay·bx)/2 on each directed
+edge a→b using the exact stored coordinates. The sum over all
+triangles agreed exactly with the sum over the boundary alone.
+The outer boundary contributed 1253.3321924947306 and the profile
+−0.08169250790641326, giving 1253.2504999868243 (values rounded for
+display). The largest relative arithmetic error in an individual
+area was 2.748e-16 or less, at zero-based cell 1158. The sum of
+the computed areas differed from the exact sum by 5.501e-15 or less.
+
 The checkout supplying this example is optional. The
 [portable tests](../scripts/test_su2_geometry.py) build their own
 mixed zone.
