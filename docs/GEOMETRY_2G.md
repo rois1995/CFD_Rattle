@@ -120,6 +120,26 @@ The checkout supplying this example is optional. The
 [portable tests](../scripts/test_su2_geometry.py) build their own
 mixed zone.
 
+### Additional mixed meshes
+
+The two [2E examples](PHASE2E_REPORT.md#local-geometry-trials)
+in the sibling `SU2_Base/TestCases` checkout passed with their input
+coordinates. For each file, check the original and a copy in memory
+with every even-indexed quad (counting from zero) split into triangles
+0–1–2 and 0–2–3. Omit trailing element numbers after splitting and
+update NELEM. Leave all points and boundary markers unchanged.
+
+| Input | Original quads | Triangles after split | Quads after split | Triangle–quad interfaces | Total area |
+|---|---:|---:|---:|---:|---:|
+| `navierstokes/periodic2D/sector.su2` | 1521 | 1522 | 760 | 2964 | 0.07362610100176621 |
+| `fea_topology/quick_start/mesh.su2` | 1600 | 1600 | 800 | 1580 | 0.25 |
+
+For each pair the exact shoelace sums on stored vertices agreed.
+The total areas in the table are shown rounded to binary64. For
+all four meshes the absolute difference between the exact sum of
+the computed areas and the shoelace sum was within the sum of
+the local error bounds. These were geometry checks only.
+
 ## What remains for the solver
 
 The common solver's `Mesh` laws require exact closure of the vectors
