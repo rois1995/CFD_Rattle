@@ -44,9 +44,9 @@ mod _ (O : Type 0) (O-Order : Order-Members O) where
   pub impl-Mesh-2-for-Grid-O-few : (it : Grid O) → Ok it → (c : ℕ) → 4 ≤ 8
   impl-Mesh-2-for-Grid-O-few it _ _ = omega tt
 
-  pub impl-Mesh-2-for-Grid-O-area_is : (it : Grid O) (f : ℕ)
+  pub impl-NearMesh-2-for-Grid-O-area_is : (it : Grid O) (f : ℕ)
       → area_of (shape_of it) f ≡ exact (grid_area it.nx it.ny it.ring_x it.hx it.hy f)
-  impl-Mesh-2-for-Grid-O-area_is it f = refl
+  impl-NearMesh-2-for-Grid-O-area_is it f = refl
 
   pub impl-Mesh-2-for-Grid-O-area_ok : (it : Grid O) (f : ℕ) → Ok it → AreaOk 2 (grid_area it.nx it.ny it.ring_x it.hx it.hy f)
   impl-Mesh-2-for-Grid-O-area_ok it f (_, _, _, _, hx_in, hy_in, _) = areas_ok _ _ it.hx it.hy hx_in hy_in f

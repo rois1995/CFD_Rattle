@@ -1,0 +1,28 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from RattleFloats.Ieee use binary64
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use val
+use RattleIeee.Bits as Bits
+from reals.Field.RatField use ℚ_field
+from Rattle.blocks1d_core.specs use Size
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of
+from Rattle.blocks_physical_gas.crate.needs {𝓁} use evaluate-fluxes-requires-goal, evaluate-advance-requires-goal
+
+one_small : Size 1024 (Bits.of_bits binary64 4607182418800017408)
+unfolding val
+one_small = size_of 1024 (Bits.of_bits binary64 4607182418800017408) (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+pub evaluate-fluxes-requires : evaluate-fluxes-requires-goal
+evaluate-fluxes-requires generics known =
+    let good = known.all_ok.ensures.value known.if-not-all_ok.is in
+    (known.check.ensures.value known.if-not-check.is, grind_qf, grind_qf, grind_qf,
+     λ i inside. generics.F-Flux.small known.args.it.now.flux _ (good i inside))
+
+pub evaluate-advance-requires : evaluate-advance-requires-goal
+evaluate-advance-requires generics known =
+    let good = known.all_ok.ensures.value known.if-not-all_ok.is in
+    (known.check.ensures.value known.if-not-check.is, grind_qf, grind_qf, grind_qf, one_small,
+     (λ i inside. generics.F-Flux.small known.args.it.now.flux _ (good i inside)),
+     known.bounded.ensures.value known.if-not-bounded.is)

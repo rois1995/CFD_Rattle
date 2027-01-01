@@ -2,9 +2,13 @@
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
 from RattleFloats.Ieee use Float, binary64, of_int
 from RattleFloats.Rounds use real
+from reals.Dedekind use ℝ
 use RattleIeee.Arithmetic as Ieee
 from RattleIntegers.Integer use pos
-from native.Bool use ltb
+from native.Bool use ltb, eqb
+from native.List use get_elem?, get_elem?-eq-get_or
+from std.Path use subst
+from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_refl
 from native.List use length
 from std.Bool use Bool, cond, false, true, true≢false
 from std.Logic use inl, inr, ◌⊎◌
@@ -70,18 +74,22 @@ Diagonal x y corner c =
 abbrev pub beyond : (sides : ℕ) → ℕ → Option ℕ
 beyond sides s = cond (ltb s sides) (some (s / 4)) none
 
-abbrev pub mixed : (x y corner face owner other : List ℕ) → Shape
-mixed x y corner face owner other = record {
+abbrev pub shaped : (corner face owner other : List ℕ) → (ℕ → ℕ → ℝ) → (ℕ → ℝ) → Shape
+shaped corner face owner other vector volume = record {
   cells = cells_in corner;
   faces = length owner;
   sides = arity face owner;
   owner = λ f. entry owner f / 4;
   neighbor = λ f. beyond (length corner) (entry other f);
-  area = λ f. exact (area_side x y corner (entry owner f));
-  measure = λ c. real (measure_of x y corner c);
+  area = λ f. vector (entry owner f);
+  measure = volume;
   face_at = λ c j. entry face (4 * c + j);
   away = λ c j. same (entry owner (entry face (4 * c + j))) (4 * c + j);
 }
+
+abbrev pub mixed : (x y corner face owner other : List ℕ) → Shape
+mixed x y corner face owner other =
+    shaped corner face owner other (λ s. exact (area_side x y corner s)) (λ c. real (measure_of x y corner c))
 
 -- An unused slot must be last, have no face and repeat the first vertex.
 abbrev pub Slot : (corner face owner other : List ℕ) → ℕ → Type 0
@@ -120,6 +128,15 @@ span_of x y corner s =
     Ieee.mul binary64
       (of_int binary64 (pos (gap (first_of x corner s) (last_of x corner s) + gap (first_of y corner s) (last_of y corner s)))) unit_f
 
+-- Topology common to lattice and floating-point coordinates.
+pub record Linked (x y corner face owner other : List ℕ) : Type 0 where
+  pub sizes : SizesOk x y corner face owner other
+  pub known : (s : ℕ) → s < length corner → Slot corner face owner other s
+  pub joined : (f : ℕ) → f < length owner → Joined corner face owner other f
+
+abbrev pub links : (x y corner face owner other : List ℕ) → MeshOk x y corner face owner other → Linked x y corner face owner other
+links _ _ _ _ _ _ ok = record { sizes = ok.sizes; known = ok.known; joined = ok.joined; }
+
 -- The next side is in the list too
 pub after_in : (m s : ℕ) → m % 4 ≡ 0 → s < m → after s < m
 unfolding same
@@ -129,7 +146,7 @@ after_in m s fours s_in = go (same (s % 4) 3) refl
     go true _ = omega s_in
     go false e = omega (fours, s_in, λ (is : s % 4 ≡ 3). true≢false (sym (ap (λ r. same r 3) is) ∙ e))
 
-mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owner other) where
+mod _ (x y corner face owner other : List ℕ) (ok : Linked x y corner face owner other) where
   pub active : (c j : ℕ) → c < cells_in corner → j < arity face owner c → Known face owner other (4 * c + j)
   active c j c_in j_in = elim (ok.known (4 * c + j) (omega (c_in, j_in, at_most face owner c))) [
     | inl k ↦ k
@@ -147,3 +164,39 @@ mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owne
     | inl k ↦ absurd (far k.0)
     | inr (_, _, is) ↦ is ∙ ap (entry corner) (omega tt)
     ]
+
+-- Reading the same slot arrays from either representation.
+pub eqb_is : (a b : ℕ) → eqb a b ≡ true → a ≡ b
+eqb_is a b e = grind e
+
+pub got : (xs : List ℕ) (i : ℕ) {x : ℕ} → get_elem? xs i ≡ some x → i < length xs → entry xs i ≡ x
+got xs i is inside = cc (get_elem?-eq-get_or xs 0 inside)
+
+-- Number i of xs, known as a run-time value
+pub at_value : (xs : List ℕ) (i j : ℕ) {x : ℕ} → get_elem? xs i ≡ some x → i < length xs → j ≡ i → entry xs j ≡ x
+at_value xs i j is inside same_place = ap (entry xs) same_place ∙ got xs i is inside
+
+pub side_face : (xs : List ℕ) (i j : ℕ) {f : ℕ} → get_elem? xs i ≡ some f → j < length xs → i ≡ j → entry xs j ≡ f
+side_face xs i j is inside e = at_value xs i j is (omega (inside, e)) (sym e)
+
+pub beyond_near : (m t u : ℕ) → t ≡ u → u < m → beyond m t ≡ some (u / 4)
+beyond_near m t u e lt = elim (below t m) [
+  | inl (_, is) ↦ ap (λ b. cond b (some (t / 4)) none) is ∙ ap (λ z. some (z / 4)) e
+  | inr (far, _) ↦ absurd (far (omega (e, lt)))
+]
+
+pub beyond_far : (m t u : ℕ) → t ≡ u → ¬ (u < m) → beyond m t ≡ none
+beyond_far m t u e far = elim (below t m) [
+  | inl (near, _) ↦ absurd (far (omega (e, near)))
+  | inr (_, is) ↦ ap (λ b. cond b (some (t / 4)) none) is
+]
+
+not_eqb : (a b : ℕ) → eqb a b ≡ false → ¬ (a ≡ b)
+not_eqb a b e it = grind (e, it)
+
+pub eqb_same : (a b : ℕ) → eqb a b ≡ same a b
+eqb_same a b = go (eqb a b) refl
+  where
+    go : (t : Bool) → eqb a b ≡ t → eqb a b ≡ same a b
+    go true e = e ∙ sym (same_refl b) ∙ ap (λ z. same z b) (sym (eqb_is a b e))
+    go false e = e ∙ sym (differ a b (λ (it : a ≡ b). not_eqb a b e it))

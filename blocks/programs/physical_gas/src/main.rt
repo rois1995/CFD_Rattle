@@ -1,0 +1,151 @@
+//! Candidate states and restored wave speeds for scripts/su2_gas.py.
+#![targets("x86_64-linux")]
+#![never_panics]
+
+use std::io::{self, Read};
+use blocks_boundaries::{Constant, Outflow};
+use blocks_float64::coordinate;
+use blocks_gas2::GasPlane;
+use blocks_interfaces::{FluxCode, Mesh};
+use blocks_mixed::Mixed;
+use blocks_physical::{Physical, bounded, restore};
+use blocks_rusanov::Rusanov;
+use blocks_solver::{Scheme, advance, all_ok, fluxes};
+
+#[total]
+fn evaluate<F: FluxCode<4, 2, 1, f64>>(
+    it: &Scheme<F, Constant<Outflow>, Physical<'_>>, weights: &[f64], u: &[[f64; 4]],
+    g: &mut [[f64; 4]], rates: &mut [f64], out: &mut [[f64; 4]],
+) -> bool {
+    if weights.len() != g.len() || weights.len() != rates.len() || u.len() != out.len() { return false; }
+    if !it.mesh.check() || it.mesh.cells() != u.len() || weights.len() != it.mesh.faces() {
+        return false;
+    }
+    if !all_ok::<4, 2, 1, f64, F>(&it.flux, u) { return false; }
+    if !fluxes::<4, 2, 1, f64, F, Physical<'_>, Constant<Outflow>>(it, u, g, rates) {
+        return false;
+    }
+    for f in 0..weights.len() {
+        let w = weights[f];
+        for k in 0..4 {
+            let Some(value) = restore(g[f][k], w) else { return false; };
+            g[f][k] = value;
+        }
+        let Some(rate) = restore(rates[f], w) else { return false; };
+        if !(0.0 <= rate && rate <= 4503599627370496.0) { return false; }
+        rates[f] = rate;
+    }
+    if !bounded::<4>(g, true) { return false; }
+    advance::<4, 2, Physical<'_>>(&it.mesh, 1.0, u, g, out);
+    all_ok::<4, 2, 1, f64, F>(&it.flux, out)
+}
+
+#[total]
+fn run(mesh: Physical<'_>, weights: &[f64], u: &[[f64; 4]]) -> Option<(Vec<[f64; 4]>, Vec<f64>)> {
+    let it = Scheme { mesh, flux: Rusanov { model: GasPlane { gamma: 2.0 } }, traces: Constant { edge: Outflow {} } };
+    let mut rates = vec![0.0; weights.len()];
+    let mut out = vec![[0.0; 4]; u.len()];
+    if !evaluate::<Rusanov<GasPlane>>(&it, weights, u, &mut vec![[0.0; 4]; weights.len()], &mut rates, &mut out) {
+        return None;
+    }
+    Some((out, rates))
+}
+
+#[total]
+fn checks() -> bool {
+    let links = Mixed {
+        x: &[0, 4611686018427387904, 0],
+        y: &[0, 0, 4607182418800017408],
+        corner: &[0, 1, 2, 0], face: &[0, 1, 2, 4], owner: &[0, 1, 2], other: &[4, 4, 4],
+    };
+    let mesh = Physical {
+        links, volumes: &[1.0], ratios: &[0.015625], directions: &[[0.0, -1.0], [0.5, 1.0], [-1.0, 0.0]],
+    };
+    let Some((u, rates)) = run(mesh, &[2.0, 2.0, 1.0], &[[1.0, 0.0, 0.0, 2.0]]) else { return false; };
+    u.len() == 1 && rates.len() == 3 && u[0][0] == 1.0 && u[0][1] == 0.0 && u[0][2] == 0.0 && u[0][3] == 2.0
+        && rates[0] == 4.0 && rates[2] == 2.0
+}
+
+#[unconfined]
+fn word() -> Option<usize> {
+    let mut bytes = [0u8; 8];
+    let Ok(()) = io::stdin().read_exact(&mut bytes) else { return None; };
+    Some(usize::from_le_bytes(bytes))
+}
+
+#[unconfined]
+fn number() -> Option<f64> {
+    let bits = word()?;
+    if (bits >> 52) & 2047 == 2047 { return None; }
+    Some(f64::from_bits(bits as u64))
+}
+
+#[unconfined]
+fn words(n: usize, points: bool) -> Option<Vec<usize>> {
+    let mut v = Vec::with_capacity(n);
+    for _i in 0..n {
+        let x = word()?;
+        if points {
+            if (x >> 52) & 2047 == 2047 || !coordinate(f64::from_bits(x as u64)) { return None; }
+        }
+        v.push(x);
+    }
+    Some(v)
+}
+
+#[unconfined]
+fn packet() -> Option<(Vec<[f64; 4]>, Vec<f64>)> {
+    let points = word()?;
+    let cells = word()?;
+    let faces = word()?;
+    if points == 0 || points > 262144 || cells == 0 || cells > 262144 || faces == 0 || faces > 4 * cells {
+        return None;
+    }
+    let x = words(points, true)?;
+    let y = words(points, true)?;
+    let corner = words(4 * cells, false)?;
+    let face = words(4 * cells, false)?;
+    let owner = words(faces, false)?;
+    let other = words(faces, false)?;
+    let links = Mixed { x: &x, y: &y, corner: &corner, face: &face, owner: &owner, other: &other };
+    let mut directions = Vec::with_capacity(faces);
+    let mut weights = Vec::with_capacity(faces);
+    for _i in 0..faces {
+        directions.push([number()?, number()?]);
+        weights.push(number()?);
+    }
+    let mut volumes = Vec::with_capacity(cells);
+    let mut ratios = Vec::with_capacity(cells);
+    for _j in 0..cells {
+        volumes.push(number()?);
+        ratios.push(number()?);
+    }
+    let mut u = Vec::with_capacity(cells);
+    for _k in 0..cells {
+        u.push([number()?, number()?, number()?, number()?]);
+    }
+    let Ok(0) = io::stdin().read(&mut [0u8; 1]) else { return None; };
+    let mesh = Physical { links, directions: &directions, volumes: &volumes, ratios: &ratios };
+    run(mesh, &weights, &u)
+}
+
+#[unconfined]
+#[never_panics]
+fn main() -> u8 {
+    let mut args = std::env::args();
+    let _path = args.next_bytes();
+    let Some(mode) = args.next_bytes() else {
+        return if checks() { 0 } else { 1 };
+    };
+    if mode != b"run" || args.next_bytes().is_some() { return 2; }
+    let Some((u, rates)) = packet() else { return 2; };
+    for i in 0..u.len() {
+        for k in 0..4 {
+            let Ok(()) = io::write_all(1, &u[i][k].to_bits().to_le_bytes()) else { return 2; };
+        }
+    }
+    for f in 0..rates.len() {
+        let Ok(()) = io::write_all(1, &rates[f].to_bits().to_le_bytes()) else { return 2; };
+    }
+    0
+}

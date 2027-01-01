@@ -172,6 +172,7 @@ pub trait NearFlux<const C: usize, const D: usize>: Flux<C, D> {
 
 @@ interfaces/src/lib.rt | pub trait NearMesh
 pub trait NearMesh<const D: usize>: Mesh<D> {
+    ghost area_is: { (self : Self) (f : specs.ℕ) → specs.area_of (Self-Mesh.shape self) f ≡ specs.exact (Self-Mesh.area_ieee self f) };
     ghost near: { (self : Self) → Self-Mesh.valid self → specs.UpdateNear (Self-Mesh.shape self) (Self-Mesh.new_ieee self) };
 
     ghost measure_ieee: { Self → specs.ℕ → specs.Float };

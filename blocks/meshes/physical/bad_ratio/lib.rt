@@ -1,0 +1,160 @@
+//! Float64 geometry on the four-slot topology. Input columns x,y hold original binary64 words.
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_float64::coordinate;
+use blocks_interfaces::{Mesh, Side};
+use blocks_mixed::Mixed;
+
+#[derive(Clone, Copy)]
+pub struct Physical<'a> {
+    pub links: Mixed<'a>,
+    pub directions: &'a [[f64; 2]],
+    pub volumes: &'a [f64],
+    pub ratios: &'a [f64],
+}
+
+fn positive(v: f64) -> bool
+    ensures { result ≡ true → specs.Positive v }
+{
+    if !coordinate(v) { return false; }
+    if !(0.0 < v) { return false; }
+    true
+}
+
+fn small(x: f64) -> bool
+    ensures { result ≡ true → specs.Size 1024 x }
+{
+    if !(-1024.0 <= x) { return false; }
+    if !(x <= 1024.0) { return false; }
+    true
+}
+
+/// Directions enter the flux kernel. Restored fluxes enter the gather.
+fn component(x: f64, flux: bool) -> bool
+    ensures { result ≡ true → specs.Size (specs.cap flux) x }
+{
+    if flux {
+        if !(-1152921504606846976.0 <= x) { return false; }
+        if !(x <= 1152921504606846976.0) { return false; }
+        return true;
+    }
+    if !(-1.0 <= x) { return false; }
+    if !(x <= 1.0) { return false; }
+    true
+}
+
+fn bounded_row<const C: usize>(xs: &[f64; C], flux: bool) -> bool
+    ensures { result ≡ true → specs.EachSize (specs.cap flux) C xs.now }
+{
+    for k in 0..C {
+        if !component(xs[k], flux) { return false; }
+    }
+    true
+}
+
+pub fn bounded<const C: usize>(rows: &[[f64; C]], flux: bool) -> bool
+    ensures { result ≡ true → specs.AllGood (length rows.now) (specs.EachSize (specs.cap flux) C) rows.now }
+{
+    for i in 0..rows.len() {
+        if !bounded_row::<C>(&rows[i], flux) { return false; }
+    }
+    true
+}
+
+/// The packet supplies a power of two per face. Restore the physical flux or wave speed.
+pub fn restore(x: f64, m: f64) -> Option<f64>
+    ensures { (v : specs.Float) → result ≡ Some v → v ≡ specs.mul_ieee x m }
+{
+    if !component(x, true) || !small(m) || m < 1.0 || (m.to_bits() & 4503599627370495) != 0 {
+        return None;
+    }
+    Some(x * m)
+}
+
+fn update(fraction: f64, ratio: f64, u: f64, out: f64) -> f64
+    requires { specs.Size 1024 fraction × specs.Size 1024 ratio × specs.Size 1024 u × specs.Size (2 ^ 76) out }
+    ensures { specs.Size (2 ^ 100) result × (result ≡ specs.next fraction ratio u out) }
+{
+    u - (fraction * ratio) * out
+}
+
+fn incidence(m: &Mixed<'_>) -> bool
+    ensures { result ≡ true → specs.Topology m.now }
+{
+    if !m.sizes() { return false; }
+    for s in 0..m.corner.len() {
+        if m.corner[s] >= m.x.len() || !m.side_known(s) { return false; }
+        if m.face[s] >= m.owner.len() && m.face[s] != m.corner.len() { return false; }
+    }
+    for f in 0..m.owner.len() {
+        if m.other[f] > m.corner.len() || !m.face_joined(f) { return false; }
+    }
+    true
+}
+
+fn measures(volumes: &[f64], ratios: &[f64]) -> bool
+    ensures { result ≡ true → specs.Measures volumes.now ratios.now }
+{
+    if ratios.len() != volumes.len() { return false; }
+    for c in 0..volumes.len() {
+        if !positive(volumes[c]) || !small(ratios[c]) || !(0.0 < ratios[c]) {
+            return false;
+        }
+    }
+    true
+}
+
+impl<'a> Mesh<2> for Physical<'a> {
+    ghost valid = { λ it. specs.Valid it.links it.directions.now it.volumes.now it.ratios.now };
+    ghost shape = { λ it. specs.reference it.links it.volumes.now };
+    ghost area_ieee = { λ it. specs.row it.directions.now };
+    ghost new_ieee = { λ it dt c. specs.next dt dt };
+
+    fn check(&self) -> bool {
+        if !incidence(&self.links) { return false; }
+        if self.directions.len() != self.links.owner.len() || self.volumes.len() != self.links.corner.len() / 4 {
+            return false;
+        }
+        if !bounded::<2>(self.directions, false) { return false; }
+        for f in 0..self.directions.len() {
+            if self.directions[f][0] == 0.0 && self.directions[f][1] == 0.0 { return false; }
+        }
+        measures(self.volumes, self.ratios)
+    }
+
+    fn cells(&self) -> usize {
+        self.links.corner.len() / 4
+    }
+
+    fn faces(&self) -> usize {
+        self.links.owner.len()
+    }
+
+    fn sides(&self, c: usize) -> usize {
+        if self.links.face[4 * c + 3] < self.links.owner.len() { 4 } else { 3 }
+    }
+
+    fn owner(&self, f: usize) -> usize {
+        self.links.owner[f] / 4
+    }
+
+    fn neighbor(&self, f: usize) -> Option<usize> {
+        let t = self.links.other[f];
+        if t < self.links.corner.len() { Some(t / 4) } else { None }
+    }
+
+    fn area(&self, f: usize) -> [f64; 2] {
+        self.directions[f]
+    }
+
+    fn side(&self, c: usize, j: usize) -> Side {
+        let s = 4 * c + j;
+        let f = self.links.face[s];
+        Side { face: f, away: self.links.owner[f] == s }
+    }
+
+    fn advance(&self, dt: f64, c: usize, u: f64, out: f64) -> f64 {
+        update(dt, self.ratios[c], u, out)
+    }
+}

@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Numbers {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌^◌
+from RattleFloats.Ieee use binary64
+from RattleFloats.Proofs.Bounds use T_of_true
+from RattleFloats.Proofs.Compare use lt_iff
+from RattleFloats.Solve.Rat use atom, follows, lin, ◌&◌
+from RattleFloats.Value use HasVal, val
+use RattleIeee.Bits as Bits
+use RattleIeee.Compare as Compare
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.FieldLaws use rat-pos
+from reals.Field.RatField use ℚ_field
+use reals.Rational.Rat as Q
+from reals.Rational.Rat use nat
+from std.Bool use true
+from std.Path use refl, subst, sym, ◌≡◌
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use between, in_box, mul_sized, not_nan_T, rat-neg, size_of, sized_of, sub_sized, wider
+from Rattle.blocks_interfaces.specs use Float, Size, mul_ieee, real, zero_f
+from Rattle.blocks_physical.specs use cap, next
+from Rattle.blocks_physical.crate.needs {𝓁} use
+    positive-returns-goal, small-returns-goal, component-returns-goal, component-returns-then-flux-goal,
+    update-not_nan_mul-result-2-goal, update-not_nan_sub-result-goal, update-returns-goal
+
+zero_val : val zero_f ≡ nat 0
+unfolding val
+zero_val = lin tt (reify atom) unfold follows in tt
+
+pub positive-returns : positive-returns-goal
+positive-returns known _ =
+    let fin = (known.coordinate.ensures.value known.if-not-coordinate.is).0 in
+    rat-pos ℝ (val known.args.v)
+      (lin (zero_val & (lt_iff zero_f known.args.v tt fin).0 (T_of_true _ known.if-not-v.is)) (reify atom) unfold follows in tt)
+
+pub small-returns : small-returns-goal
+small-returns known _ = in_box _ known.if-not-x.is known.if-not-x-le.is
+
+box : (n : ℕ) (lo x hi : Float)
+    → HasVal lo (Q.neg (nat n)) → HasVal hi (nat n) → Compare.le lo x ≡ true → Compare.le x hi ≡ true → Size n x
+box n lo x hi a b l r =
+    let (fin, low, high) = between _ x _ _ _ a b l r in
+    (fin, subst (λ z. Real.◌≤◌ z (real x)) (rat-neg _) low, high)
+
+pub component-returns-then-flux : component-returns-then-flux-goal
+unfolding val
+component-returns-then-flux known _ = subst (λ b. Size (cap b) known.args.x) (sym known.if-flux.is)
+    (box (2 ^ 60) (Bits.of_bits binary64 14100770433297022976) _ (Bits.of_bits binary64 4877398396442247168)
+      (tt, lin tt (reify atom) unfold follows in tt) (tt, lin tt (reify atom) unfold follows in tt) known.if-not-x.is known.if-not-x-le.is)
+
+pub component-returns : component-returns-goal
+unfolding val
+component-returns known _ = subst (λ b. Size (cap b) known.args.x) (sym known.if-flux.is)
+    (box 1 (Bits.of_bits binary64 13830554455654793216) _ (Bits.of_bits binary64 4607182418800017408)
+      (tt, lin tt (reify atom) unfold follows in tt) (tt, lin tt (reify atom) unfold follows in tt) known.if-not-x-2.is known.if-not-x-le-2.is)
+
+-- The two products have magnitude at most 2^21 and 2^98 respectively.
+first : (x y : Float) → Size 1024 x → Size 1024 y → Size (2 ^ 21) (mul_ieee x y)
+first x y a b = size_of _ _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+    (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt) (sized_of _ x a) (sized_of _ y b)))
+
+second : (x y out : Float) → Size 1024 x → Size 1024 y → Size (2 ^ 76) out → Size (2 ^ 98) (mul_ieee (mul_ieee x y) out)
+second x y out a b c = size_of _ _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+    (mul_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+      (sized_of _ _ (first _ _ a b)) (sized_of _ _ c)))
+
+step_size : (x y u out : Float) → Size 1024 x → Size 1024 y → Size 1024 u → Size (2 ^ 76) out → Size (2 ^ 100) (next x y u out)
+step_size x y u out a b c d = size_of _ _ (wider _ _ _ (lin tt (reify atom) unfold follows in tt)
+    (sub_sized _ _ _ _ (lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+      (sized_of _ _ c) (sized_of _ _ (second _ _ _ a b d))))
+
+pub update-not_nan_mul-result-2 : update-not_nan_mul-result-2-goal
+update-not_nan_mul-result-2 known = not_nan_T _ (second _ _ _ known.requires.0 known.requires.1 known.requires.3).0
+
+pub update-not_nan_sub-result : update-not_nan_sub-result-goal
+update-not_nan_sub-result known = not_nan_T _ (step_size _ _ _ _ known.requires.0 known.requires.1 known.requires.2 known.requires.3).0
+
+pub update-returns : update-returns-goal
+update-returns known = (step_size _ _ _ _ known.requires.0 known.requires.1 known.requires.2 known.requires.3, refl)

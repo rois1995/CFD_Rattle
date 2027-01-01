@@ -1,0 +1,114 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Methods {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌/◌, ◌<◌
+from native.List use length
+from std.Logic use inl, inr
+from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from RattleLanguage.Target use address_space
+from Rattle.blocks1d_core.specs.Lemmas.Arrays use count_up, read, read_row, upto
+from Rattle.blocks_interfaces.specs.Exact.Mesh use same
+from Rattle.blocks_mixed.specs.Shape use active, at_most, cases, got, at_value, side_face, beyond_near, beyond_far, eqb_same
+from Rattle.blocks_physical.specs use EachSize, Positive, Size, at, cap, next, row
+from Rattle.blocks_physical.crate.needs {𝓁} use
+    measures-loop-c-preserved-goal, bounded_row-loop-k-preserved-goal, bounded-loop-i-preserved-goal,
+    impl-Mesh-2-for-Physical-a-area-returns-goal, impl-Mesh-2-for-Physical-a-sides-returns-goal,
+    impl-Mesh-2-for-Physical-a-neighbor-returns-goal, impl-Mesh-2-for-Physical-a-owner-returns-goal,
+    impl-Mesh-2-for-Physical-a-side-in_bounds-self-links-owner-goal, impl-Mesh-2-for-Physical-a-side-returns-goal,
+    impl-Mesh-2-for-Physical-a-advance-update-requires-goal, impl-Mesh-2-for-Physical-a-advance-returns-goal
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub bounded_row-loop-k-preserved : bounded_row-loop-k-preserved-goal
+bounded_row-loop-k-preserved generics known j lt =
+    let k = known.loop-k.k in
+    let more = count_up k generics.C (address_space known.target) known.loop-k-test.is known.ranges.generics-C in
+    let is = read known.args.xs.now k generics.C known.element-xs.is known.loop-k-test.is known.ranges.xs-length in
+    let P = Size (cap known.args.flux) in
+    upto (λ i. P (at known.args.xs.now i)) k
+      (subst P (sym is) (known.component.ensures.value known.if-not-component.is)) known.loop-k.invariant j (omega (lt, more))
+
+pub bounded-loop-i-preserved : bounded-loop-i-preserved-goal
+bounded-loop-i-preserved generics known j lt =
+    let i = known.loop-i.i in
+    let more = count_up i _ (address_space known.target) known.loop-i-test.is known.len.range in
+    let is = read_row known.args.rows.now i known.len.result known.element-rows.is known.loop-i-test.is (sym known.len.ensures.value) in
+    let P = EachSize (cap known.args.flux) generics.C in
+    upto (λ k. P (row known.args.rows.now k)) i
+      (subst P (sym is) (known.bounded_row.ensures.value known.if-not-bounded_row.is)) known.loop-i.invariant j (omega (lt, more))
+
+pub measures-loop-c-preserved : measures-loop-c-preserved-goal
+measures-loop-c-preserved known j lt =
+    let c = known.loop-c.c in
+    let more = count_up c _ (address_space known.target) known.loop-c-test.is known.len-3.range in
+    let vs = known.args.volumes.now in
+    let rs = known.args.ratios.now in
+    let v = read vs c _ known.element-volumes.is known.loop-c-test.is (sym known.len-3.ensures.value) in
+    let r = read rs c _ known.element-ratios.is known.loop-c-test.is
+          (omega (known.len.ensures.value, known.len-2.ensures.value, known.if-len-len.is, known.len-3.ensures.value)) in
+    upto (λ i. Positive (at vs i) × Size 1024 (at rs i)) c
+      (subst Positive (sym v) (known.positive.ensures.value known.if-not-positive.is),
+       subst (Size 1024) (sym r) (known.small.ensures.value known.if-not-small.is)) known.loop-c.invariant j (omega (lt, more))
+
+pub impl-Mesh-2-for-Physical-a-area-returns : impl-Mesh-2-for-Physical-a-area-returns-goal
+impl-Mesh-2-for-Physical-a-area-returns known =
+    sym (read_row known.args.self.now.directions.now _ _ known.element-self-directions.is known.requires.1 known.requires.0.faces)
+
+pub impl-Mesh-2-for-Physical-a-advance-update-requires : impl-Mesh-2-for-Physical-a-advance-update-requires-goal
+impl-Mesh-2-for-Physical-a-advance-update-requires known =
+    let (ok, inside, dt, u, out) = known.requires in
+    let is = read known.args.self.now.ratios.now _ _ known.element-self-ratios.is inside (ok.measures.0 ∙ ok.cells) in
+    (dt, subst (Size 1024) is (ok.measures.1 _ (omega (ok.cells, inside))).1, u, out)
+
+pub impl-Mesh-2-for-Physical-a-advance-returns : impl-Mesh-2-for-Physical-a-advance-returns-goal
+impl-Mesh-2-for-Physical-a-advance-returns known =
+    let ok = known.requires.0 in
+    let is = read known.args.self.now.ratios.now _ _ known.element-self-ratios.is known.requires.1 (ok.measures.0 ∙ ok.cells) in
+    let (size, eq) = known.update.ensures.value in
+    (size, eq ∙ ap (λ r. next known.args.dt r known.args.u known.args.out) (sym is))
+
+pub impl-Mesh-2-for-Physical-a-sides-returns : impl-Mesh-2-for-Physical-a-sides-returns-goal
+impl-Mesh-2-for-Physical-a-sides-returns known =
+    let it = known.args.self.now.links in
+    let f = got it.face.now _ known.element-self-links-face.is (omega (known.requires.1, known.requires.0.topology.sizes.same_sides)) in
+    let n = known.len.ensures.value in
+    elim (cases it.face.now it.owner.now known.args.c) [
+    | inl (lt, four) ↦ elim known.if-face-len.branch [
+        | inl w ↦ w.value-is ∙ sym four
+        | inr w ↦ absurd (omega (lt, f, n, w.if-face-len.is)) ]
+    | inr (far, three) ↦ elim known.if-face-len.branch [
+        | inl w ↦ absurd (far (omega (f, n, w.if-face-len.is)))
+        | inr w ↦ w.value-is ∙ sym three ]
+    ]
+
+pub impl-Mesh-2-for-Physical-a-owner-returns : impl-Mesh-2-for-Physical-a-owner-returns-goal
+impl-Mesh-2-for-Physical-a-owner-returns known =
+    ap (λ z. z / 4) (sym (got known.args.self.now.links.owner.now known.args.f known.element-self-links-owner.is known.requires.1))
+
+pub impl-Mesh-2-for-Physical-a-neighbor-returns : impl-Mesh-2-for-Physical-a-neighbor-returns-goal
+impl-Mesh-2-for-Physical-a-neighbor-returns known =
+    let now = known.args.self.now.links in
+    let t_is = got now.other.now known.args.f known.element-self-links-other.is (omega (known.requires.1, known.requires.0.topology.sizes.same_faces)) in
+    let m = known.len.ensures.value in
+    elim known.if-t-len.branch [
+    | inl w ↦ w.value-is ∙ sym (beyond_near _ _ _ t_is (omega (w.if-t-len.is, m)))
+    | inr w ↦ w.value-is ∙ sym (beyond_far _ _ _ t_is (omega (w.if-t-len.is, m)))
+    ]
+
+pub impl-Mesh-2-for-Physical-a-side-in_bounds-self-links-owner : impl-Mesh-2-for-Physical-a-side-in_bounds-self-links-owner-goal
+impl-Mesh-2-for-Physical-a-side-in_bounds-self-links-owner known =
+    let ok = known.requires.0.topology in
+    let s = 4 * known.args.c + known.args.j in
+    let now = known.args.self.now.links in
+    let s_in : s < length now.corner.now = omega (known.requires.1, known.requires.2, at_most now.face.now now.owner.now known.args.c) in
+    let f_is = side_face known.args.self.now.links.face.now _ s known.element-self-links-face.is (omega (s_in, ok.sizes.same_sides)) (omega known.s.is) in
+    subst (λ z. z < length known.args.self.now.links.owner.now) f_is (active _ _ _ _ _ _ ok known.args.c known.args.j known.requires.1 known.requires.2).0
+
+pub impl-Mesh-2-for-Physical-a-side-returns : impl-Mesh-2-for-Physical-a-side-returns-goal
+impl-Mesh-2-for-Physical-a-side-returns known =
+    let ok = known.requires.0.topology in
+    let now = known.args.self.now.links in
+    let s = 4 * known.args.c + known.args.j in
+    let s_in : s < length now.corner.now = omega (known.requires.1, known.requires.2, at_most now.face.now now.owner.now known.args.c) in
+    let s_is : known.s.result ≡ s = omega known.s.is in
+    let f_is = side_face now.face.now _ s known.element-self-links-face.is (omega (s_in, ok.sizes.same_sides)) s_is in
+    let o_is = at_value now.owner.now _ _ known.element-self-links-owner.is (impl-Mesh-2-for-Physical-a-side-in_bounds-self-links-owner known.at-in_bounds-self-links-owner) f_is in
+    (sym f_is, eqb_same _ _ ∙ ap₂ same (sym o_is) s_is)

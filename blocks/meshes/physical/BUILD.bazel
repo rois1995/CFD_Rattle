@@ -1,0 +1,35 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_physical",
+    deps = [
+        "//blocks/meshes/float64:blocks_float64",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/mixed:blocks_mixed",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_physical.bad_ratio",
+    root = "bad_ratio/lib.rt",
+    srcs = ["bad_ratio/lib.rt"],
+    proofs = [
+        "proofs/Impls.antt",
+        "proofs/Invariants.antt",
+        "proofs/Lib.antt",
+        "proofs/Methods.antt",
+        "proofs/Numbers.antt",
+    ],
+    specs = ["specs/Lib.antt"],
+    deps = [
+        "//blocks/meshes/float64:blocks_float64",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/mixed:blocks_mixed",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks1d/core:blocks1d_core",
+        "@rattle//library/std",
+    ],
+)

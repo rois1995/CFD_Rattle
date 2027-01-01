@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use zero, suc, ℕ, ◌≤◌
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use val
+from reals.Field.RatField use ℚ_field
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+from native.List use length
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of
+from Rattle.blocks_interfaces.specs use AreaOk, MeshContract, Shape, SidesCount, Size, Float, row, zero_f
+from Rattle.blocks_mixed.specs.Count use linked_count
+from Rattle.blocks_mixed.specs.Laws use linked_mesh
+from Rattle.blocks_mixed.specs.Shape use arity, at_most
+from Rattle.blocks_triangles.specs.Count use below
+from Rattle.blocks_physical.specs use Valid, reference, position, at, real
+from Rattle.blocks_mixed.specs.Closed use rotated
+from Rattle.blocks_physical.types use Physical
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abbrev Ok : Physical → Type 0
+Ok it = Valid it.links it.directions.now it.volumes.now it.ratios.now
+
+abbrev shape_of : Physical → Shape
+shape_of it = reference it.links it.volumes.now
+
+pub impl-Mesh-2-for-Physical-a-mesh : (it : Physical) → Ok it → MeshContract (shape_of it)
+impl-Mesh-2-for-Physical-a-mesh it ok =
+    linked_mesh _ _ _ _ _ _ ok.topology (position it.links.x.now) (position it.links.y.now)
+      (rotated (position it.links.x.now) (position it.links.y.now) it.links.corner.now) (λ c. real (at it.volumes.now c))
+      (λ _ _ _. refl) (λ c inside. (ok.measures.1 c (omega (inside, ok.cells))).0)
+
+pub impl-Mesh-2-for-Physical-a-count : (it : Physical) → Ok it → SidesCount (shape_of it)
+impl-Mesh-2-for-Physical-a-count it ok = linked_count _ _ _ _ _ _ ok.topology
+      (rotated (position it.links.x.now) (position it.links.y.now) it.links.corner.now) (λ c. real (at it.volumes.now c))
+
+pub impl-Mesh-2-for-Physical-a-few : (it : Physical) → Ok it → (c : ℕ) → arity it.links.face.now it.links.owner.now c ≤ 8
+impl-Mesh-2-for-Physical-a-few it _ c = omega (at_most it.links.face.now it.links.owner.now c)
+
+zero_in : Size 1 zero_f
+unfolding val
+zero_in = size_of 1 zero_f (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+pub impl-Mesh-2-for-Physical-a-area_ok : (it : Physical) (f : ℕ) → Ok it → AreaOk 2 (row it.directions.now f)
+impl-Mesh-2-for-Physical-a-area_ok it f ok = all it.directions.now f ok.directions
+  where
+    all : (xs : List (List Float)) (i : ℕ) → Rattle.blocks_interfaces.specs.AllGood (length xs) (AreaOk 2) xs → AreaOk 2 (row xs i)
+    all [] i _ = λ _ _. zero_in
+    all (x ∷ xs) zero h = h 0 (omega tt)
+    all (x ∷ xs) (suc i) h = all xs i (λ j lt. h (suc j) (omega lt))

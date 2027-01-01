@@ -157,13 +157,118 @@ all four meshes the absolute difference between the exact sum of
 the computed areas and the shoelace sum was within the sum of
 the local error bounds. These were geometry checks only.
 
-## What remains for the solver
+## G2-2 — One gas step
 
-The common solver's `Mesh` laws require exact closure of the vectors
-represented by `area_ieee`. Its `AreaOk` limits component magnitudes
-to one. The update also needs a bound for division by a small measure.
-The next coupling needs separate exact and rounded geometry, a bound
-on the effect of closure error and scale-aware bounds for fluxes and
-updates. This geometry path supplies no gas state, time step, wall
-condition or aerodynamic coefficients. The [2E gas command](PHASE2E_REPORT.md)
-continues to use its original lattice and physical assumptions.
+[The scalar diagnostic](../scripts/su2_gas.py) takes one forward Euler
+step with the common solver, the 2D ideal gas at gamma 2, constant
+reconstruction and Rusanov flux. **Every boundary copies the owner
+state.** This includes the airfoil if you explicitly select this mode.
+The result tests the numerical coupling. It cannot give lift or drag.
+
+After building `blocks_geometry` above, run these from the root.
+
+```bash
+~/.local/bin/agent-cpu --two env -u JAVA_HOME -u TR_SIGS JOBS=2 timeout --verbose -k 30 43200 bash scripts/blocks_check.sh G2-2 --warm
+~/.local/bin/agent-cpu python3 -B scripts/test_su2_gas.py
+~/.local/bin/agent-cpu python3 -B scripts/su2_gas.py --all-outflow mesh.su2
+```
+
+The optional `--dt` sets the physical time step, default 2^-20.
+The command uses velocity (1/4, −1/8), pressure 2 and density 1 in
+the first trial. In the second trial density alternates between 1
+and 1.25 in file order. Each trial starts from its own initial data.
+To supply other initial states in Python, use the geometry object
+as returned by `geometry`, without modifying its arrays.
+
+```python
+from su2_gas import step
+
+states = [(1., 0., 0., 2.)] * g.mesh.cells
+updated, rates, cfl = step(g, states, 2**-20, all_outflow=True)
+```
+
+A state is density, two momentum components and total energy density.
+The gas test requires density in [1/16, 16], momenta in [−64, 64],
+energy in [0, 1024] and computed pressure in [1/1024, 65536].
+Thus each component has magnitude at most 1024. Both input and
+candidate must pass. An invalid packet or candidate raises a
+subprocess error. The front end raises ValueError on a failed input,
+output or CFL check. No value is clipped and no smaller step is retried.
+
+### What the solver uses
+
+The [new Mesh implementation](../blocks/meshes/physical/src/lib.rt)
+uses the four slots and incidence checks of 2E. Here the two vertex
+columns of `Mixed` contain binary64 words. Only the topology operations
+of `Mixed` apply. Its lattice geometry is never evaluated. Exact
+rotated differences of the stored vertices close by telescoping. The
+reference shape uses supplied positive binary64 areas as measures.
+The [laws](../blocks/meshes/physical/proofs/Impls.antt) cover this
+reference shape and the incidence counts. The G2-1 front end relates
+the numerical data to that mesh. No theorem connects arbitrary
+received packet fields to each other or proves the file parser.
+
+A generic `Mesh` now separates the exact area vector in `shape` from
+the bounded input to the face kernel in `area_ieee`. Only `NearMesh`
+requires equality under real interpretation. Clients that need
+`area_is` must use that trait. The line, grid, triangle and mixed
+lattice meshes retain the law. This new adapter implements `Mesh<2>`
+only. Its input to the first-order traces is appropriate here because
+outflow ignores the normal. It has no general-purpose wall treatment.
+
+For an owner vector a, the front end chooses the least power of two
+m ≥ max(1, |aₓ|, |aᵧ|). It checks that m ≤ 1024 and multiplying
+the binary64 components of b = a/m by m recovers a exactly, up to
+signed zero. This handles long sides and rejects loss of a tiny
+component. Neither vertex coordinates nor cell measures change.
+The [driver](../blocks/programs/physical_gas/src/main.rt) calls
+`blocks_solver::fluxes` with b, restores both the flux and the wave
+speed by multiplication by m and uses the restored fluxes in
+`blocks_solver::advance`. In real arithmetic the Euler flux is
+linear in the vector. The wave speed is a sum of the absolute normal
+velocity and sound speed times length, so it and the Rusanov flux
+are homogeneous for positive m. The floating-point order given here
+defines this step. It can round differently from a direct evaluation
+on a. A bare call to a generic march with this adapter would miss
+the restoration and the time-step check. Use `step` above.
+
+For each cell precompute r = fl(dt/area), with finite dt > 0 and
+0 < r ≤ 1024. The time argument passed to `advance` is the fraction
+1 of the prepared step. Each component becomes
+`u - (1.0 * r) * sum` in side order, with a plus for outgoing and
+a minus for incoming flux in the sum. The Rattle program checks
+nonzero directions with components of magnitude at most 1, m a
+power of two in [1, 1024], and volumes in (0, 2^64]. The volume
+cap is ample for triangles and convex quads with edge components
+bounded by 1024. The driver requires restored speeds in [0, 2^52]
+and restored flux magnitudes at most 2^60. For every cell Python
+checks r times the sum of the restored speeds ≤ 1/2 using exact
+fractions of those binary64 values. The reported CFL is rounded
+for display. These are acceptance tests. The earlier theorem for
+rounding and positivity on NearMesh does not apply here.
+
+### QuickStart gas diagnostic
+
+The [local run](../reviews/G2-2.naca.log) used the same original
+10,216 cells and 15,449 faces with dt = 2^-20. For 14,294 faces m
+was 1, for 964 it was 2 and for 191 it was 4. The maximum dt/area
+was 23.0332. The [independent calculation](../reviews/G2-2.supplement.log)
+matched every candidate component and face speed bit for bit in
+both trials. See [commands](../reviews/G2-2.md#local-quickstart).
+
+| Initial density | Maximum CFL | Cells changed | Largest absolute density change |
+|---|---:|---:|---:|
+| Uniform | 0.046856 | 0 | 0 |
+| Alternating | 0.046260 | 9,137 | 0.005783 |
+
+For uniform data and each Cartesian component pair of physical
+fluxes Fx,Fy, let dx,dy be the signed sums of the rounded normals
+and Ex,Ey the sums of active-side subtraction error bounds. The
+front end checks r |Fx dx + Fy dy| ≤ r (|Fx| Ex + |Fy| Ey) in
+exact arithmetic. Maximum contribution and maximum bound were
+about 1.376e-18 and 3.708e-18. This isolates geometry at fixed
+r. It excludes flux arithmetic, accumulation and final update
+roundoff. Observed uniform drift was zero across all four components.
+This observation gives no general free-stream guarantee. The next
+physical test needs an oblique slip wall and a far-field condition.
+The [2E command](PHASE2E_REPORT.md) still uses the original lattice.

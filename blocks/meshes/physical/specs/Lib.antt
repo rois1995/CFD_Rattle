@@ -1,0 +1,43 @@
+from Prim.Native.Nat use ◌<◌, ◌^◌
+from RattleFloats.Ieee use binary64
+use RattleIeee.Bits as Bits
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from std.Bool use Bool, cond
+from std.Path use ◌≡◌
+pub from native.List use length
+pub from Rattle.blocks_interfaces.specs use AllGood, EachSize, Float, List, Shape, Size, at, mul_ieee, real, row, sub_ieee, ℕ, ℝ
+from Rattle.blocks_mixed.types use Mixed
+from Rattle.blocks_mixed.specs.Shape use Linked, cells_in, shaped
+from Rattle.blocks_mixed.specs.Closed use rotated
+from Rattle.blocks_mixed.specs use entry
+
+abbrev pub position : List ℕ → ℕ → ℝ
+position xs i = real (Bits.of_bits binary64 (entry xs i))
+
+abbrev pub reference : Mixed → List Float → Shape
+reference m volumes =
+    shaped m.corner.now m.face.now m.owner.now m.other.now
+      (rotated (position m.x.now) (position m.y.now) m.corner.now) (λ c. real (at volumes c))
+
+abbrev pub Topology : Mixed → Type 0
+Topology m = Linked m.x.now m.y.now m.corner.now m.face.now m.owner.now m.other.now
+
+abbrev pub Positive : Float → Type 0
+Positive v = Real.◌<◌ Real.𝟘 (real v)
+
+abbrev pub Measures : List Float → List Float → Type 0
+Measures vs rs = (length rs ≡ length vs) × ((c : ℕ) → c < length vs → Positive (at vs c) × Size 1024 (at rs c))
+
+pub record Valid (m : Mixed) (ds : List (List Float)) (vs rs : List Float) : Type 0 where
+  pub topology : Topology m
+  pub faces : length ds ≡ length m.owner.now
+  pub cells : length vs ≡ cells_in m.corner.now
+  pub directions : AllGood (length ds) (EachSize 1 2) ds
+  pub measures : Measures vs rs
+
+abbrev pub cap : Bool → ℕ
+cap flux = cond flux (2 ^ 60) 1
+
+abbrev pub next : Float → Float → Float → Float → Float
+next fraction ratio u out = sub_ieee u (mul_ieee (mul_ieee fraction ratio) out)

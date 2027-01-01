@@ -1,6 +1,8 @@
 -- Each side of a cell is one face, and each face counts once for its owner and once for its neighbour.
 from Prim.Native.Nat use ℕ, ◌-◌ as ◌-ℕ◌, ◌*◌, ◌+◌ as ◌+ℕ◌, ◌/◌, ◌<◌ as ◌<ℕ◌
 from native.List use length
+from Rattle.blocks_interfaces.specs use exact, real
+from Rattle.blocks_mixed.specs.Shape use measure_of, area_side
 from reals.Dedekind use ℝ
 from reals.Dedekind.Real use ℝ_field
 use reals.Field.CompleteField as Real
@@ -13,13 +15,14 @@ from std.Path use ap, ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
 from Rattle.blocks_interfaces.specs.Exact.Mesh use SidesCount, is_cell, only, orient, same, scatter
 from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_is, same_refl, total_minus, total_none, total_pick
 from Rattle.blocks_interfaces.specs.Exact.Sum use total, total_same
-from Rattle.blocks_mixed.specs.Shape use MeshOk, active, arity, at_most, beyond, cases, cells_in, mixed
+from Rattle.blocks_mixed.specs.Shape use MeshOk, Linked, links, shaped, active, arity, at_most, beyond, cases, cells_in, mixed
 from Rattle.blocks_triangles.specs.Shape use Known, entry
 from Rattle.blocks_triangles.specs.Count use at_none, below, incident, met
 from Rattle.blocks_theory.specs.Exact.Balance use total_swap
 from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 
-mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owner other) where
+mod _ (x y corner face owner other : List ℕ) (ok : Linked x y corner face owner other)
+    (vector : ℕ → ℕ → ℝ) (volume : ℕ → ℝ) where
   abbrev sides : ℕ
   sides = length corner
 
@@ -74,12 +77,12 @@ mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owne
   side_sum = incident face owner other sides
     (λ f f_in. (ok.joined f f_in).owner_back) (λ f f_in. (ok.joined f f_in).other_back) (λ f f_in. (ok.joined f f_in).two)
 
-  pub mixed_count : SidesCount (mixed x y corner face owner other)
-  mixed_count = record { counted = count; }
+  pub linked_count : SidesCount (shaped corner face owner other vector volume)
+  linked_count = record { counted = count; }
     where
       count : (c : ℕ) (z : ℕ → ℝ) → c <ℕ cells_in corner
           → total (arity face owner c) (λ j. orient (same (entry owner (entry face (4 * c +ℕ j))) (4 * c +ℕ j)) (z (entry face (4 * c +ℕ j))))
-              ≡ scatter (mixed x y corner face owner other) c z
+              ≡ scatter (shaped corner face owner other vector volume) c z
       count c z c_in =
           let mine = by_cell (entry owner) c z (λ f f_in _. omega (f_in, (ok.joined f f_in).owner_back)) in
           let theirs = by_cell (entry other) c z (λ f f_in e. omega (f_in, (ok.joined f f_in).other_back (omega (e, c_in)))) in
@@ -88,3 +91,7 @@ mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owne
           ∙ total_minus (arity face owner c) _ _
           ∙ ap₂ ◌-◌ mine (theirs ∙ sym (total_same faces _ _ (λ f _. other_is f c (z f) c_in)))
           ∙ sym (total_minus faces _ _)
+
+pub mixed_count : (x y corner face owner other : List ℕ) → MeshOk x y corner face owner other → SidesCount (mixed x y corner face owner other)
+mixed_count x y corner face owner other ok = linked_count _ _ _ _ _ _ (links _ _ _ _ _ _ ok)
+        (λ s. exact (area_side x y corner s)) (λ c. real (measure_of x y corner c))

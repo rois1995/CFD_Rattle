@@ -17,36 +17,11 @@ from Rattle.blocks_mixed.crate.needs {𝓁} use
     impl-Mixed-a-ends-point-2-requires-goal, impl-Mixed-a-ends-returns-goal, impl-Mesh-2-for-Mixed-a-area-returns-goal,
     impl-Mesh-2-for-Mixed-a-neighbor-returns-goal, impl-Mesh-2-for-Mixed-a-owner-returns-goal,
     impl-Mesh-2-for-Mixed-a-side-in_bounds-self-owner-goal, impl-Mesh-2-for-Mixed-a-side-returns-goal
-from Rattle.blocks_mixed.crate.proofs.Code {𝓁} use at_value, eqb_is, got
+from Rattle.blocks_mixed.specs.Shape use at_value, got, side_face, beyond_near, beyond_far, eqb_same
 from Rattle.blocks_mixed.specs use Drawn, MeshOk, after, entry, length_ieee
 from Rattle.blocks_triangles.specs.Count use below
-from Rattle.blocks_mixed.specs.Shape use after_in, beyond, active, at_most
+from Rattle.blocks_mixed.specs.Shape use after_in, beyond, active, links, at_most
 from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
-
-side_face : (xs : List ℕ) (i j : ℕ) {f : ℕ} → get_elem? xs i ≡ some f → j < length xs → i ≡ j → entry xs j ≡ f
-side_face xs i j is inside e = at_value xs i j is (omega (inside, e)) (sym e)
-
-beyond_near : (m t u : ℕ) → t ≡ u → u < m → beyond m t ≡ some (u / 4)
-beyond_near m t u e lt = elim (below t m) [
-  | inl (_, is) ↦ ap (λ b. cond b (some (t / 4)) none) is ∙ ap (λ z. some (z / 4)) e
-  | inr (far, _) ↦ absurd (far (omega (e, lt)))
-]
-
-beyond_far : (m t u : ℕ) → t ≡ u → ¬ (u < m) → beyond m t ≡ none
-beyond_far m t u e far = elim (below t m) [
-  | inl (near, _) ↦ absurd (far (omega (e, near)))
-  | inr (_, is) ↦ ap (λ b. cond b (some (t / 4)) none) is
-]
-
-not_eqb : (a b : ℕ) → eqb a b ≡ false → ¬ (a ≡ b)
-not_eqb a b e it = grind (e, it)
-
-eqb_same : (a b : ℕ) → eqb a b ≡ same a b
-eqb_same a b = go (eqb a b) refl
-  where
-    go : (t : Bool) → eqb a b ≡ t → eqb a b ≡ same a b
-    go true e = e ∙ sym (same_refl b) ∙ ap (λ z. same z b) (sym (eqb_is a b e))
-    go false e = e ∙ sym (differ a b (λ (it : a ≡ b). not_eqb a b e it))
 
 pub impl-Mesh-2-for-Mixed-a-owner-returns : impl-Mesh-2-for-Mixed-a-owner-returns-goal
 impl-Mesh-2-for-Mixed-a-owner-returns known =
@@ -124,7 +99,7 @@ impl-Mesh-2-for-Mixed-a-side-in_bounds-self-owner known =
     let now = known.args.self.now in
     let s_in : s < length now.corner.now = omega (known.requires.1, known.requires.2, at_most now.face.now now.owner.now known.args.c) in
     let f_is = side_face known.args.self.now.face.now _ s known.element-self-face.is (omega (s_in, ok.sizes.same_sides)) (omega known.s.is) in
-    subst (λ z. z < length known.args.self.now.owner.now) f_is (active _ _ _ _ _ _ ok known.args.c known.args.j known.requires.1 known.requires.2).0
+    subst (λ z. z < length known.args.self.now.owner.now) f_is (active _ _ _ _ _ _ (links _ _ _ _ _ _ ok) known.args.c known.args.j known.requires.1 known.requires.2).0
 
 pub impl-Mesh-2-for-Mixed-a-side-returns : impl-Mesh-2-for-Mixed-a-side-returns-goal
 impl-Mesh-2-for-Mixed-a-side-returns known =

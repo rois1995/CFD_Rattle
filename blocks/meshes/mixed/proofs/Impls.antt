@@ -28,8 +28,8 @@ impl-Mesh-2-for-Mixed-a-count it ok = mixed_count _ _ _ _ _ _ ok
 pub impl-Mesh-2-for-Mixed-a-few : (it : Mixed) → Ok it → (c : ℕ) → arity it.face.now it.owner.now c ≤ 8
 impl-Mesh-2-for-Mixed-a-few it _ c = omega (at_most it.face.now it.owner.now c)
 
-pub impl-Mesh-2-for-Mixed-a-area_is : (it : Mixed) (f : ℕ) → area_of (shape_of it) f ≡ exact (area_side it.x.now it.y.now it.corner.now (entry it.owner.now f))
-impl-Mesh-2-for-Mixed-a-area_is it f = refl
+pub impl-NearMesh-2-for-Mixed-a-area_is : (it : Mixed) (f : ℕ) → area_of (shape_of it) f ≡ exact (area_side it.x.now it.y.now it.corner.now (entry it.owner.now f))
+impl-NearMesh-2-for-Mixed-a-area_is it f = refl
 
 pub impl-Mesh-2-for-Mixed-a-area_ok : (it : Mixed) (f : ℕ) → Ok it → AreaOk 2 (area_side it.x.now it.y.now it.corner.now (entry it.owner.now f))
 impl-Mesh-2-for-Mixed-a-area_ok it f ok = side_small _ _ _ _ (ok.drawn _ (owner_there _ _ _ _ _ _ ok f))

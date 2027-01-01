@@ -1,0 +1,33 @@
+BUILD_BAZEL_OK=PASS (81 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (3 packages loaded, 2 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (3 packages loaded, 2 targets configured)
+
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (30 packages loaded, 2885 targets configured)
+
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (33 packages loaded, 2886 targets configured)
+
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (90 packages loaded, 3711 targets configured)
+
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (113 packages loaded, 6004 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (113 packages loaded, 6138 targets configured).
+[1 / 1] no actions running
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 7.635s, Critical Path: 0.26s
+INFO: 1 process: 177 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=7s peak_combined_rss_kb=647932
+NEGATIVE_TEST[meshes/physical:blocks_physical.bad_ratio]=PASS (rc=1, proof impl-Mesh-2-for-Physical-a-advance-returns, meshes/physical/proofs/Methods.antt:61-67)
+error: computed as far as they go, the two types differ only where one has `known.args.dt` (expected) and the other has `(get_or known.args.self.now.ratios.now known.args.c (fin false 0 (pos 0)))` (found)
+  --> blocks/meshes/physical/proofs/Methods.antt:66:12
+found 1 error
+S1_DISK: free_4tb_start=110216302592 free_4tb_end=110216089600 free_ssd_start=56915505152 free_ssd_end=56900923392
+S1_STATUS[G2-2]=PASS

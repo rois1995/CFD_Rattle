@@ -1,0 +1,410 @@
+@@ meshes/physical/specs/Lib.antt | Lib.antt
+from Prim.Native.Nat use ◌<◌, ◌^◌
+from RattleFloats.Ieee use binary64
+use RattleIeee.Bits as Bits
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from std.Bool use Bool, cond
+from std.Path use ◌≡◌
+pub from native.List use length
+pub from Rattle.blocks_interfaces.specs use AllGood, EachSize, Float, List, Shape, Size, at, mul_ieee, real, row, sub_ieee, ℕ, ℝ
+from Rattle.blocks_mixed.types use Mixed
+from Rattle.blocks_mixed.specs.Shape use Linked, cells_in, shaped
+from Rattle.blocks_mixed.specs.Closed use rotated
+from Rattle.blocks_mixed.specs use entry
+
+abbrev pub position : List ℕ → ℕ → ℝ
+position xs i = real (Bits.of_bits binary64 (entry xs i))
+
+abbrev pub reference : Mixed → List Float → Shape
+reference m volumes =
+    shaped m.corner.now m.face.now m.owner.now m.other.now
+      (rotated (position m.x.now) (position m.y.now) m.corner.now) (λ c. real (at volumes c))
+
+abbrev pub Topology : Mixed → Type 0
+Topology m = Linked m.x.now m.y.now m.corner.now m.face.now m.owner.now m.other.now
+
+abbrev pub Positive : Float → Type 0
+Positive v = Real.◌<◌ Real.𝟘 (real v)
+
+abbrev pub Measures : List Float → List Float → Type 0
+Measures vs rs = (length rs ≡ length vs) × ((c : ℕ) → c < length vs → Positive (at vs c) × Size 1024 (at rs c))
+
+pub record Valid (m : Mixed) (ds : List (List Float)) (vs rs : List Float) : Type 0 where
+  pub topology : Topology m
+  pub faces : length ds ≡ length m.owner.now
+  pub cells : length vs ≡ cells_in m.corner.now
+  pub directions : AllGood (length ds) (EachSize 1 2) ds
+  pub measures : Measures vs rs
+
+abbrev pub cap : Bool → ℕ
+cap flux = cond flux (2 ^ 60) 1
+
+abbrev pub next : Float → Float → Float → Float → Float
+next fraction ratio u out = sub_ieee u (mul_ieee (mul_ieee fraction ratio) out)
+
+@@ meshes/physical/proofs/Impls.antt | Impls.antt
+from RattleGenerated.Prelude use ThisTarget
+mod impl_proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use zero, suc, ℕ, ◌≤◌
+from RattleFloats.Solve.Rat use atom, follows, lin
+from RattleFloats.Value use val
+from reals.Field.RatField use ℚ_field
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+from native.List use length
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of
+from Rattle.blocks_interfaces.specs use AreaOk, MeshContract, Shape, SidesCount, Size, Float, row, zero_f
+from Rattle.blocks_mixed.specs.Count use linked_count
+from Rattle.blocks_mixed.specs.Laws use linked_mesh
+from Rattle.blocks_mixed.specs.Shape use arity, at_most
+from Rattle.blocks_triangles.specs.Count use below
+from Rattle.blocks_physical.specs use Valid, reference, position, at, real
+from Rattle.blocks_mixed.specs.Closed use rotated
+from Rattle.blocks_physical.types use Physical
+from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+abbrev Ok : Physical → Type 0
+Ok it = Valid it.links it.directions.now it.volumes.now it.ratios.now
+
+abbrev shape_of : Physical → Shape
+shape_of it = reference it.links it.volumes.now
+
+pub impl-Mesh-2-for-Physical-a-mesh : (it : Physical) → Ok it → MeshContract (shape_of it)
+impl-Mesh-2-for-Physical-a-mesh it ok =
+    linked_mesh _ _ _ _ _ _ ok.topology (position it.links.x.now) (position it.links.y.now)
+      (rotated (position it.links.x.now) (position it.links.y.now) it.links.corner.now) (λ c. real (at it.volumes.now c))
+      (λ _ _ _. refl) (λ c inside. (ok.measures.1 c (omega (inside, ok.cells))).0)
+
+pub impl-Mesh-2-for-Physical-a-count : (it : Physical) → Ok it → SidesCount (shape_of it)
+impl-Mesh-2-for-Physical-a-count it ok = linked_count _ _ _ _ _ _ ok.topology
+      (rotated (position it.links.x.now) (position it.links.y.now) it.links.corner.now) (λ c. real (at it.volumes.now c))
+
+pub impl-Mesh-2-for-Physical-a-few : (it : Physical) → Ok it → (c : ℕ) → arity it.links.face.now it.links.owner.now c ≤ 8
+impl-Mesh-2-for-Physical-a-few it _ c = omega (at_most it.links.face.now it.links.owner.now c)
+
+zero_in : Size 1 zero_f
+unfolding val
+zero_in = size_of 1 zero_f (tt, lin tt (reify atom) unfold follows in tt, lin tt (reify atom) unfold follows in tt)
+
+pub impl-Mesh-2-for-Physical-a-area_ok : (it : Physical) (f : ℕ) → Ok it → AreaOk 2 (row it.directions.now f)
+impl-Mesh-2-for-Physical-a-area_ok it f ok = all it.directions.now f ok.directions
+  where
+    all : (xs : List (List Float)) (i : ℕ) → Rattle.blocks_interfaces.specs.AllGood (length xs) (AreaOk 2) xs → AreaOk 2 (row xs i)
+    all [] i _ = λ _ _. zero_in
+    all (x ∷ xs) zero h = h 0 (omega tt)
+    all (x ∷ xs) (suc i) h = all xs i (λ j lt. h (suc j) (omega lt))
+
+@@ meshes/physical/src/lib.rt | lib.rt
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_float64::coordinate;
+use blocks_interfaces::{Mesh, Side};
+use blocks_mixed::Mixed;
+
+#[derive(Clone, Copy)]
+pub struct Physical<'a> {
+    pub links: Mixed<'a>,
+    pub directions: &'a [[f64; 2]],
+    pub volumes: &'a [f64],
+    pub ratios: &'a [f64],
+}
+
+fn positive(v: f64) -> bool
+    ensures { result ≡ true → specs.Positive v }
+{
+    if !coordinate(v) { return false; }
+    if !(0.0 < v) { return false; }
+    true
+}
+
+fn small(x: f64) -> bool
+    ensures { result ≡ true → specs.Size 1024 x }
+{
+    if !(-1024.0 <= x) { return false; }
+    if !(x <= 1024.0) { return false; }
+    true
+}
+
+fn component(x: f64, flux: bool) -> bool
+    ensures { result ≡ true → specs.Size (specs.cap flux) x }
+{
+    if flux {
+        if !(-1152921504606846976.0 <= x) { return false; }
+        if !(x <= 1152921504606846976.0) { return false; }
+        return true;
+    }
+    if !(-1.0 <= x) { return false; }
+    if !(x <= 1.0) { return false; }
+    true
+}
+
+fn bounded_row<const C: usize>(xs: &[f64; C], flux: bool) -> bool
+    ensures { result ≡ true → specs.EachSize (specs.cap flux) C xs.now }
+{
+    for k in 0..C {
+        if !component(xs[k], flux) { return false; }
+    }
+    true
+}
+
+pub fn bounded<const C: usize>(rows: &[[f64; C]], flux: bool) -> bool
+    ensures { result ≡ true → specs.AllGood (length rows.now) (specs.EachSize (specs.cap flux) C) rows.now }
+{
+    for i in 0..rows.len() {
+        if !bounded_row::<C>(&rows[i], flux) { return false; }
+    }
+    true
+}
+
+pub fn restore(x: f64, m: f64) -> Option<f64>
+    ensures { (v : specs.Float) → result ≡ Some v → v ≡ specs.mul_ieee x m }
+{
+    if !component(x, true) || !small(m) || m < 1.0 || (m.to_bits() & 4503599627370495) != 0 {
+        return None;
+    }
+    Some(x * m)
+}
+
+fn update(fraction: f64, ratio: f64, u: f64, out: f64) -> f64
+    requires { specs.Size 1024 fraction × specs.Size 1024 ratio × specs.Size 1024 u × specs.Size (2 ^ 76) out }
+    ensures { specs.Size (2 ^ 100) result × (result ≡ specs.next fraction ratio u out) }
+{
+    u - (fraction * ratio) * out
+}
+
+fn incidence(m: &Mixed<'_>) -> bool
+    ensures { result ≡ true → specs.Topology m.now }
+{
+    if !m.sizes() { return false; }
+    for s in 0..m.corner.len() {
+        if m.corner[s] >= m.x.len() || !m.side_known(s) { return false; }
+        if m.face[s] >= m.owner.len() && m.face[s] != m.corner.len() { return false; }
+    }
+    for f in 0..m.owner.len() {
+        if m.other[f] > m.corner.len() || !m.face_joined(f) { return false; }
+    }
+    true
+}
+
+fn measures(volumes: &[f64], ratios: &[f64]) -> bool
+    ensures { result ≡ true → specs.Measures volumes.now ratios.now }
+{
+    if ratios.len() != volumes.len() { return false; }
+    for c in 0..volumes.len() {
+        if !positive(volumes[c]) || !small(ratios[c]) || !(0.0 < ratios[c]) {
+            return false;
+        }
+    }
+    true
+}
+
+impl<'a> Mesh<2> for Physical<'a> {
+    ghost valid = { λ it. specs.Valid it.links it.directions.now it.volumes.now it.ratios.now };
+    ghost shape = { λ it. specs.reference it.links it.volumes.now };
+    ghost area_ieee = { λ it. specs.row it.directions.now };
+    ghost new_ieee = { λ it dt c. specs.next dt (specs.at it.ratios.now c) };
+
+    fn check(&self) -> bool {
+        if !incidence(&self.links) { return false; }
+        if self.directions.len() != self.links.owner.len() || self.volumes.len() != self.links.corner.len() / 4 {
+            return false;
+        }
+        if !bounded::<2>(self.directions, false) { return false; }
+        for f in 0..self.directions.len() {
+            if self.directions[f][0] == 0.0 && self.directions[f][1] == 0.0 { return false; }
+        }
+        measures(self.volumes, self.ratios)
+    }
+
+    fn cells(&self) -> usize {
+        self.links.corner.len() / 4
+    }
+
+    fn faces(&self) -> usize {
+        self.links.owner.len()
+    }
+
+    fn sides(&self, c: usize) -> usize {
+        if self.links.face[4 * c + 3] < self.links.owner.len() { 4 } else { 3 }
+    }
+
+    fn owner(&self, f: usize) -> usize {
+        self.links.owner[f] / 4
+    }
+
+    fn neighbor(&self, f: usize) -> Option<usize> {
+        let t = self.links.other[f];
+        if t < self.links.corner.len() { Some(t / 4) } else { None }
+    }
+
+    fn area(&self, f: usize) -> [f64; 2] {
+        self.directions[f]
+    }
+
+    fn side(&self, c: usize, j: usize) -> Side {
+        let s = 4 * c + j;
+        let f = self.links.face[s];
+        Side { face: f, away: self.links.owner[f] == s }
+    }
+
+    fn advance(&self, dt: f64, c: usize, u: f64, out: f64) -> f64 {
+        update(dt, self.ratios[c], u, out)
+    }
+}
+
+@@ programs/physical_gas/src/main.rt | main.rt
+#![targets("x86_64-linux")]
+#![never_panics]
+
+use std::io::{self, Read};
+use blocks_boundaries::{Constant, Outflow};
+use blocks_float64::coordinate;
+use blocks_gas2::GasPlane;
+use blocks_interfaces::{FluxCode, Mesh};
+use blocks_mixed::Mixed;
+use blocks_physical::{Physical, bounded, restore};
+use blocks_rusanov::Rusanov;
+use blocks_solver::{Scheme, advance, all_ok, fluxes};
+
+#[total]
+fn evaluate<F: FluxCode<4, 2, 1, f64>>(
+    it: &Scheme<F, Constant<Outflow>, Physical<'_>>, weights: &[f64], u: &[[f64; 4]],
+    g: &mut [[f64; 4]], rates: &mut [f64], out: &mut [[f64; 4]],
+) -> bool {
+    if weights.len() != g.len() || weights.len() != rates.len() || u.len() != out.len() { return false; }
+    if !it.mesh.check() || it.mesh.cells() != u.len() || weights.len() != it.mesh.faces() {
+        return false;
+    }
+    if !all_ok::<4, 2, 1, f64, F>(&it.flux, u) { return false; }
+    if !fluxes::<4, 2, 1, f64, F, Physical<'_>, Constant<Outflow>>(it, u, g, rates) {
+        return false;
+    }
+    for f in 0..weights.len() {
+        let w = weights[f];
+        for k in 0..4 {
+            let Some(value) = restore(g[f][k], w) else { return false; };
+            g[f][k] = value;
+        }
+        let Some(rate) = restore(rates[f], w) else { return false; };
+        if !(0.0 <= rate && rate <= 4503599627370496.0) { return false; }
+        rates[f] = rate;
+    }
+    if !bounded::<4>(g, true) { return false; }
+    advance::<4, 2, Physical<'_>>(&it.mesh, 1.0, u, g, out);
+    all_ok::<4, 2, 1, f64, F>(&it.flux, out)
+}
+
+#[total]
+fn run(mesh: Physical<'_>, weights: &[f64], u: &[[f64; 4]]) -> Option<(Vec<[f64; 4]>, Vec<f64>)> {
+    let it = Scheme { mesh, flux: Rusanov { model: GasPlane { gamma: 2.0 } }, traces: Constant { edge: Outflow {} } };
+    let mut rates = vec![0.0; weights.len()];
+    let mut out = vec![[0.0; 4]; u.len()];
+    if !evaluate::<Rusanov<GasPlane>>(&it, weights, u, &mut vec![[0.0; 4]; weights.len()], &mut rates, &mut out) {
+        return None;
+    }
+    Some((out, rates))
+}
+
+#[total]
+fn checks() -> bool {
+    let links = Mixed {
+        x: &[0, 4611686018427387904, 0],
+        y: &[0, 0, 4607182418800017408],
+        corner: &[0, 1, 2, 0], face: &[0, 1, 2, 4], owner: &[0, 1, 2], other: &[4, 4, 4],
+    };
+    let mesh = Physical {
+        links, volumes: &[1.0], ratios: &[0.015625], directions: &[[0.0, -1.0], [0.5, 1.0], [-1.0, 0.0]],
+    };
+    let Some((u, rates)) = run(mesh, &[2.0, 2.0, 1.0], &[[1.0, 0.0, 0.0, 2.0]]) else { return false; };
+    u.len() == 1 && rates.len() == 3 && u[0][0] == 1.0 && u[0][1] == 0.0 && u[0][2] == 0.0 && u[0][3] == 2.0
+        && rates[0] == 4.0 && rates[2] == 2.0
+}
+
+#[unconfined]
+fn word() -> Option<usize> {
+    let mut bytes = [0u8; 8];
+    let Ok(()) = io::stdin().read_exact(&mut bytes) else { return None; };
+    Some(usize::from_le_bytes(bytes))
+}
+
+#[unconfined]
+fn number() -> Option<f64> {
+    let bits = word()?;
+    if (bits >> 52) & 2047 == 2047 { return None; }
+    Some(f64::from_bits(bits as u64))
+}
+
+#[unconfined]
+fn words(n: usize, points: bool) -> Option<Vec<usize>> {
+    let mut v = Vec::with_capacity(n);
+    for _i in 0..n {
+        let x = word()?;
+        if points {
+            if (x >> 52) & 2047 == 2047 || !coordinate(f64::from_bits(x as u64)) { return None; }
+        }
+        v.push(x);
+    }
+    Some(v)
+}
+
+#[unconfined]
+fn packet() -> Option<(Vec<[f64; 4]>, Vec<f64>)> {
+    let points = word()?;
+    let cells = word()?;
+    let faces = word()?;
+    if points == 0 || points > 262144 || cells == 0 || cells > 262144 || faces == 0 || faces > 4 * cells {
+        return None;
+    }
+    let x = words(points, true)?;
+    let y = words(points, true)?;
+    let corner = words(4 * cells, false)?;
+    let face = words(4 * cells, false)?;
+    let owner = words(faces, false)?;
+    let other = words(faces, false)?;
+    let links = Mixed { x: &x, y: &y, corner: &corner, face: &face, owner: &owner, other: &other };
+    let mut directions = Vec::with_capacity(faces);
+    let mut weights = Vec::with_capacity(faces);
+    for _i in 0..faces {
+        directions.push([number()?, number()?]);
+        weights.push(number()?);
+    }
+    let mut volumes = Vec::with_capacity(cells);
+    let mut ratios = Vec::with_capacity(cells);
+    for _j in 0..cells {
+        volumes.push(number()?);
+        ratios.push(number()?);
+    }
+    let mut u = Vec::with_capacity(cells);
+    for _k in 0..cells {
+        u.push([number()?, number()?, number()?, number()?]);
+    }
+    let Ok(0) = io::stdin().read(&mut [0u8; 1]) else { return None; };
+    let mesh = Physical { links, directions: &directions, volumes: &volumes, ratios: &ratios };
+    run(mesh, &weights, &u)
+}
+
+#[unconfined]
+#[never_panics]
+fn main() -> u8 {
+    let mut args = std::env::args();
+    let _path = args.next_bytes();
+    let Some(mode) = args.next_bytes() else {
+        return if checks() { 0 } else { 1 };
+    };
+    if mode != b"run" || args.next_bytes().is_some() { return 2; }
+    let Some((u, rates)) = packet() else { return 2; };
+    for i in 0..u.len() {
+        for k in 0..4 {
+            let Ok(()) = io::write_all(1, &u[i][k].to_bits().to_le_bytes()) else { return 2; };
+        }
+    }
+    for f in 0..rates.len() {
+        let Ok(()) = io::write_all(1, &rates[f].to_bits().to_le_bytes()) else { return 2; };
+    }
+    0
+}
+
+@@bin programs/physical_gas:blocks_physical_gas
+@@neg meshes/physical:blocks_physical.bad_ratio | meshes/physical/bad_ratio/lib.rt | meshes/physical/src/lib.rt | specs.next dt (specs.at it.ratios.now c) | specs.next dt dt | meshes/physical/proofs/Methods.antt | impl-Mesh-2-for-Physical-a-advance-returns

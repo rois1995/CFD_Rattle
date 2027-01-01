@@ -43,10 +43,6 @@ mod _ (S : Type 0) (S-Sizes : Sizes-Members S) where
   pub impl-Mesh-1-for-Line-S-few : (it : Line S) → Ok it → (c : ℕ) → 2 ≤ 8
   impl-Mesh-1-for-Line-S-few it _ _ = omega tt
 
-  pub impl-Mesh-1-for-Line-S-area_is : (it : Line S) (f : ℕ)
-      → area_of (line it.n it.ring (S-Sizes.width_ieee it.sizes)) f ≡ exact (line_area it.n f)
-  impl-Mesh-1-for-Line-S-area_is it f = refl
-
   pub impl-Mesh-1-for-Line-S-area_ok : (it : Line S) (f : ℕ) → Ok it → AreaOk 1 (line_area it.n f)
   impl-Mesh-1-for-Line-S-area_ok it f _ = line_area_ok it.n f
 
@@ -61,6 +57,10 @@ pub impl-NearSizes-for-Widths-a-near : (it : Widths) (n i : ℕ)
 impl-NearSizes-for-Widths-a-near it n i good lt = quotient_near (at it.w.now i) (good.1 i lt)
 
 mod _ (S : Type 0) (S-Sizes : Sizes-Members S) (S-NearSizes : NearSizes-Members S S-Sizes) where
+  pub impl-NearMesh-1-for-Line-S-area_is : (it : Line S) (f : ℕ)
+      → area_of (line it.n it.ring (S-Sizes.width_ieee it.sizes)) f ≡ exact (line_area it.n f)
+  impl-NearMesh-1-for-Line-S-area_is it f = refl
+
   pub impl-NearMesh-1-for-Line-S-near : (it : Line S) → Ok S S-Sizes it
       → UpdateNear (line it.n it.ring (S-Sizes.width_ieee it.sizes)) (S-Sizes.new_ieee it.sizes)
   impl-NearMesh-1-for-Line-S-near it (_, _, good) dt c u out c_in = S-NearSizes.near it.sizes it.n c good c_in dt u out

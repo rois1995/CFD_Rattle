@@ -1,6 +1,11 @@
 -- The mesh contract follows from checking both ends of each incidence.
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌/◌, ◌<◌ as ◌<ℕ◌
 from native.List use length
+from Rattle.blocks_interfaces.specs use exact, real
+from Rattle.blocks_mixed.specs.Shape use measure_of
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use 𝟘, ◌<◌
 from std.Bool use Bool, cond, false, true
 from std.List use List, [], ◌∷◌
 from std.Logic use inl, inr
@@ -10,8 +15,9 @@ from Rattle.blocks_interfaces.specs use AreaOk
 from Rattle.blocks_interfaces.specs.Exact.Mesh use MeshContract, Touches, same
 from Rattle.blocks_interfaces.specs.Exact.Pick use differ, same_refl
 from Rattle.blocks_line.specs.Lemmas use width_pos
-from Rattle.blocks_mixed.specs.Closed use closed
-from Rattle.blocks_mixed.specs.Shape use Drawn, MeshOk, active, area_side, arity, at_most, beyond, cells_in, mixed
+from Rattle.blocks_mixed.specs.Closed use closed, rotated, side_real
+from Rattle.blocks_triangles.specs.Closed use place
+from Rattle.blocks_mixed.specs.Shape use Drawn, MeshOk, Linked, links, shaped, active, area_side, arity, at_most, beyond, cells_in, mixed
 from Rattle.blocks_triangles.specs.Count use below
 from Rattle.blocks_triangles.specs.Laws use length_size
 from Rattle.blocks_triangles.specs.Shape use entry
@@ -27,7 +33,10 @@ entry_far [] f _ = refl
 entry_far (_ ∷ xs) zero far = absurd (far (omega tt))
 entry_far (_ ∷ xs) (suc f) far = entry_far xs f (λ lt. far (omega lt))
 
-mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owner other) where
+mod _ (x y corner face owner other : List ℕ) (ok : Linked x y corner face owner other)
+    (X Y : ℕ → ℝ) (vector : ℕ → ℕ → ℝ) (volume : ℕ → ℝ)
+    (is_side : (s d : ℕ) → s <ℕ length corner → vector s d ≡ rotated X Y corner s d)
+    (positive : (c : ℕ) → c <ℕ cells_in corner → 𝟘 < volume c) where
   sides : ℕ
   sides = length corner
 
@@ -49,11 +58,11 @@ mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owne
   fourth : (c j : ℕ) → j <ℕ 4 → (4 * c + j) / 4 ≡ c
   fourth c j j_in = omega j_in
 
-  pub mixed_mesh : MeshContract (mixed x y corner face owner other)
+  pub linked_mesh : MeshContract (shaped corner face owner other vector volume)
   unfolding Touches
-  mixed_mesh = record {
-    positive = λ c c_in. width_pos _ (ok.wide c c_in).1;
-    closed = closed x y corner face owner other ok;
+  linked_mesh = record {
+    positive = positive;
+    closed = closed x y corner face owner other ok X Y vector is_side;
     owner_in = λ f f_in. cell_in _ (ok.joined f f_in).owner_in;
     neighbor_in = λ f c _ e. beyond_in _ c e;
     hit = hit;
@@ -61,7 +70,7 @@ mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owne
     where
       hit : (c j : ℕ) → c <ℕ cells_in corner → j <ℕ arity face owner c
           → (entry face (4 * c + j) <ℕ length owner)
-            × Touches (mixed x y corner face owner other) (same (entry owner (entry face (4 * c + j))) (4 * c + j)) c (entry face (4 * c + j))
+            × Touches (shaped corner face owner other vector volume) (same (entry owner (entry face (4 * c + j))) (4 * c + j)) c (entry face (4 * c + j))
       hit c j c_in j_in =
           let few : j <ℕ 4 = omega (j_in, at_most face owner c) in
           let s = 4 * c + j in
@@ -71,16 +80,23 @@ mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owne
           ( f_in,
             elim which [
             | inl own ↦
-                subst (λ b. Touches (mixed x y corner face owner other) b c f) (sym (ap (λ z. same z s) own ∙ same_refl s))
+                subst (λ b. Touches (shaped corner face owner other vector volume) b c f) (sym (ap (λ z. same z s) own ∙ same_refl s))
                   (ap (λ z. z / 4) own ∙ fourth c j few)
             | inr oth ↦
-                subst (λ b. Touches (mixed x y corner face owner other) b c f)
+                subst (λ b. Touches (shaped corner face owner other vector volume) b c f)
                   (sym (differ (entry owner f) s (λ e. (ok.joined f f_in).two (oth ∙ sym e))))
                   (elim (below (entry other f) (length corner)) [
                   | inl (_, is) ↦ ap (λ b. cond b (some (entry other f / 4)) none) is ∙ ap some (ap (λ z. z / 4) oth ∙ fourth c j few)
                   | inr (far, _) ↦ absurd (far (subst (λ z. z <ℕ length corner) (sym oth) s_in))
                   ])
             ] )
+
+mod _ (x y corner face owner other : List ℕ) (ok : MeshOk x y corner face owner other) where
+  pub mixed_mesh : MeshContract (mixed x y corner face owner other)
+  mixed_mesh =
+      linked_mesh _ _ _ _ _ _ (links _ _ _ _ _ _ ok) (λ p. place (entry x p)) (λ p. place (entry y p))
+        (λ s. exact (area_side x y corner s)) (λ c. real (measure_of x y corner c))
+        (λ s d inside. side_real x y corner s d (ok.drawn s inside)) (λ c c_in. width_pos _ (ok.wide c c_in).1)
 
   -- The owner side of any number f is a side: beyond the list, entry gives side 0
   pub owner_there : (f : ℕ) → entry owner f <ℕ length corner

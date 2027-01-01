@@ -100,7 +100,6 @@ pub trait Mesh<const D: usize> {
     ghost few: { (self : Self) → valid self → (c : specs.ℕ) → specs.sides_of (shape self) c ≤ 8 };
 
     ghost area_ieee: { Self → specs.ℕ → specs.List specs.Float };
-    ghost area_is: { (self : Self) (f : specs.ℕ) → specs.area_of (shape self) f ≡ specs.exact (area_ieee self f) };
     ghost area_ok: { (self : Self) (f : specs.ℕ) → valid self → specs.AreaOk D (area_ieee self f) };
     ghost new_ieee: { Self → (dt : specs.Float) → (c : specs.ℕ) → (u out : specs.Float) → specs.Float };
 

@@ -131,8 +131,8 @@ pub trait Mesh<const D: usize> {
     ghost count: { (self : Self) → valid self → specs.SidesCount (shape self) };
     ghost few: { (self : Self) → valid self → (c : specs.ℕ) → specs.sides_of (shape self) c ≤ 8 };
 
+    /// Numerical input to the face kernel. NearMesh also requires exact representation.
     ghost area_ieee: { Self → specs.ℕ → specs.List specs.Float };
-    ghost area_is: { (self : Self) (f : specs.ℕ) → specs.area_of (shape self) f ≡ specs.exact (area_ieee self f) };
     ghost area_ok: { (self : Self) (f : specs.ℕ) → valid self → specs.AreaOk D (area_ieee self f) };
     /// The new value of cell c, from its old value and the sum of what leaves it.
     ghost new_ieee: { Self → (dt : specs.Float) → (c : specs.ℕ) → (u out : specs.Float) → specs.Float };
@@ -324,6 +324,7 @@ pub trait NearFlux<const C: usize, const D: usize>: Flux<C, D> {
 
 /// What a mesh says about its f64 numbers.
 pub trait NearMesh<const D: usize>: Mesh<D> {
+    ghost area_is: { (self : Self) (f : specs.ℕ) → specs.area_of (Self-Mesh.shape self) f ≡ specs.exact (Self-Mesh.area_ieee self f) };
     ghost near: { (self : Self) → Self-Mesh.valid self → specs.UpdateNear (Self-Mesh.shape self) (Self-Mesh.new_ieee self) };
 
     /// The measure of each cell, with no error, and a number that is not below the size of the area of each face.

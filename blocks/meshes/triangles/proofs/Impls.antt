@@ -27,8 +27,8 @@ impl-Mesh-2-for-Triangles-a-count it ok = triangles_count _ _ _ _ _ _ ok
 pub impl-Mesh-2-for-Triangles-a-few : (it : Triangles) → Ok it → (c : ℕ) → 3 ≤ 8
 impl-Mesh-2-for-Triangles-a-few it _ _ = omega tt
 
-pub impl-Mesh-2-for-Triangles-a-area_is : (it : Triangles) (f : ℕ) → area_of (shape_of it) f ≡ exact (area_side it.x.now it.y.now it.corner.now (entry it.owner.now f))
-impl-Mesh-2-for-Triangles-a-area_is it f = refl
+pub impl-NearMesh-2-for-Triangles-a-area_is : (it : Triangles) (f : ℕ) → area_of (shape_of it) f ≡ exact (area_side it.x.now it.y.now it.corner.now (entry it.owner.now f))
+impl-NearMesh-2-for-Triangles-a-area_is it f = refl
 
 pub impl-Mesh-2-for-Triangles-a-area_ok : (it : Triangles) (f : ℕ) → Ok it → AreaOk 2 (area_side it.x.now it.y.now it.corner.now (entry it.owner.now f))
 impl-Mesh-2-for-Triangles-a-area_ok it f ok = side_small _ _ _ _ (ok.drawn _ (owner_there _ _ _ _ _ _ ok f))

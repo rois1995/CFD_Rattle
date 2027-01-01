@@ -52,17 +52,17 @@ safe_step-returns generics known _ =
     let left = generics.T-Traces.left_ieee it.traces it.mesh u in
     let right = generics.T-Traces.right_ieee it.traces it.mesh u in
     let land = cells_land {safe = flux.good_safe it.flux} (flux.model it.flux flux_ok) (near.near it.flux flux_ok) (near.lands it.flux flux_ok) keep0
-          shape (mesh.mesh it.mesh valid) (mesh.few it.mesh valid) (mesh.area_ieee it.mesh) (mesh.area_is it.mesh) (λ f. mesh.area_ok it.mesh f valid)
+          shape (mesh.mesh it.mesh valid) (mesh.few it.mesh valid) (mesh.area_ieee it.mesh) (near_mesh.area_is it.mesh) (λ f. mesh.area_ok it.mesh f valid)
           (mesh.new_ieee it.mesh) (near_mesh.near it.mesh valid) (near_mesh.measure_ieee it.mesh) (near_mesh.measure_is it.mesh valid) known.args.dt dt_in dt0
           u known.borrow-fluxes-2.new known.borrow-advance.new known.borrow-fluxes.new left right
           (generics.T-FirstOrder.left_is it.traces it.mesh u) (λ f i. generics.T-FirstOrder.right_is it.traces it.mesh u f i) old' small holds made fit in
     let close = cells_near {safe = flux.good_safe it.flux} (flux.model it.flux flux_ok) (near.near it.flux flux_ok) (near.lands it.flux flux_ok) keep0
-          shape (mesh.mesh it.mesh valid) (mesh.few it.mesh valid) (mesh.area_ieee it.mesh) (mesh.area_is it.mesh) (λ f. mesh.area_ok it.mesh f valid)
+          shape (mesh.mesh it.mesh valid) (mesh.few it.mesh valid) (mesh.area_ieee it.mesh) (near_mesh.area_is it.mesh) (λ f. mesh.area_ok it.mesh f valid)
           (mesh.new_ieee it.mesh) (near_mesh.near it.mesh valid) (near_mesh.measure_ieee it.mesh) (near_mesh.measure_is it.mesh valid) known.args.dt dt_in dt0
           u known.borrow-fluxes-2.new known.borrow-advance.new known.borrow-fluxes.new left right
           (generics.T-FirstOrder.left_is it.traces it.mesh u) (λ f i. generics.T-FirstOrder.right_is it.traces it.mesh u f i) old' small holds made fit in
     let totals = totals_near {safe = flux.good_safe it.flux} (flux.model it.flux flux_ok) (near.near it.flux flux_ok) (near.lands it.flux flux_ok) keep0
-          shape (mesh.mesh it.mesh valid) (mesh.few it.mesh valid) (mesh.area_ieee it.mesh) (mesh.area_is it.mesh) (λ f. mesh.area_ok it.mesh f valid)
+          shape (mesh.mesh it.mesh valid) (mesh.few it.mesh valid) (mesh.area_ieee it.mesh) (near_mesh.area_is it.mesh) (λ f. mesh.area_ok it.mesh f valid)
           (mesh.new_ieee it.mesh) (near_mesh.near it.mesh valid) (near_mesh.measure_ieee it.mesh) (near_mesh.measure_is it.mesh valid) known.args.dt dt_in dt0
           u known.borrow-fluxes-2.new known.borrow-advance.new known.borrow-fluxes.new left right
           (generics.T-FirstOrder.left_is it.traces it.mesh u) (λ f i. generics.T-FirstOrder.right_is it.traces it.mesh u f i) old' small holds made fit

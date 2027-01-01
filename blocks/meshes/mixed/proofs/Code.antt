@@ -27,14 +27,8 @@ from RattleFloats.Solve.Rat use atom, follows, lin
 from reals.Field.RatField use ℚ_field
 from reals.Rational.Rat use nat
 from Rattle.blocks_mixed.specs.Closed use last_after, next_after
-from Rattle.blocks_mixed.specs.Shape use after_in, cases
+from Rattle.blocks_mixed.specs.Shape use after_in, cases, eqb_is, got, at_value
 from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
-
-pub eqb_is : (a b : ℕ) → eqb a b ≡ true → a ≡ b
-eqb_is a b e = grind e
-
-pub got : (xs : List ℕ) (i : ℕ) {x : ℕ} → get_elem? xs i ≡ some x → i < length xs → entry xs i ≡ x
-got xs i is inside = cc (get_elem?-eq-get_or xs 0 inside)
 
 pub after-returns : after-returns-goal
 after-returns known = elim known.if-s-eq3.branch [
@@ -45,10 +39,6 @@ after-returns known = elim known.if-s-eq3.branch [
 pub impl-Mixed-a-side_drawn-in_bounds-self-corner-2 : impl-Mixed-a-side_drawn-in_bounds-self-corner-2-goal
 impl-Mixed-a-side_drawn-in_bounds-self-corner-2 known =
     subst (λ z. z < length known.args.self.now.corner.now) (sym known.after.ensures.value) (after_in _ _ known.requires.0.fours known.requires.1)
-
--- Number i of xs, known as a run-time value
-pub at_value : (xs : List ℕ) (i j : ℕ) {x : ℕ} → get_elem? xs i ≡ some x → i < length xs → j ≡ i → entry xs j ≡ x
-at_value xs i j is inside same_place = ap (entry xs) same_place ∙ got xs i is inside
 
 pub impl-Mixed-a-side_drawn-returns : impl-Mixed-a-side_drawn-returns-goal
 impl-Mixed-a-side_drawn-returns known passed =
