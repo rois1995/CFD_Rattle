@@ -1,0 +1,62 @@
+-- One Euler step with a time increment of its own for each cell, in real numbers.
+from Prim.Native.Nat use ℕ, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.FieldLaws use mul-pos, not-lt_of_≤, ≤_of_not-lt
+from reals.Field.Strict use sub-pos
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Contracts use FaceOf, FluxContract, FluxOf, ModelContract, RateOf
+from Rattle.blocks_interfaces.specs.Exact.Mesh use BoundaryContract, MeshContract, Shape
+from Rattle.blocks_interfaces.specs.Exact.Safe use moved
+from Rattle.blocks_interfaces.specs.Exact.Sum use State, total
+from Rattle.blocks_theory.specs.Exact.Step use FacesAre, RatesAre, faces_keep, leaves, step_part
+
+-- v is the state after one Euler step where cell c uses dt c
+abbrev pub LocalStep : (s : Shape) → (dt : ℕ → ℝ) → (g u v : ℕ → State) → Type 1
+LocalStep s dt g u v = (c k : ℕ) → c <ℕ s.cells → s.measure c * v c k ≡ s.measure c * u c k - dt c * leaves s g c k
+
+abbrev pub LocalCfl : (s : Shape) → (dt r : ℕ → ℝ) → Type 0
+LocalCfl s dt r = (c : ℕ) → c <ℕ s.cells → dt c * total (s.sides c) (λ j. r (s.face_at c j)) ≤ s.measure c
+
+-- Each cell needs only its own CFL condition
+pub local_stays : {K : State → Type 0} {Cone : ℝ → State → Type 0} {flux : FluxOf K} {face : FaceOf K} {rate : RateOf K} {central : ℝ}
+    → (model : ModelContract K Cone flux) → FluxContract K Cone flux face rate central
+    → (s : Shape) → MeshContract s → (outside : ℕ → State → State) → BoundaryContract K outside
+    → (dt : ℕ → ℝ) (u v g : ℕ → State) (r : ℕ → ℝ)
+    → ((c : ℕ) → c <ℕ s.cells → 𝟘 ≤ dt c) → ((c : ℕ) → c <ℕ s.cells → K (u c))
+    → FacesAre s outside u face g → RatesAre s outside u rate r → LocalCfl s dt r → LocalStep s dt g u v
+    → (c : ℕ) → c <ℕ s.cells → K (v c)
+local_stays model transfer s mesh outside boundary dt u v g r dt0 old faces rates cfl new c inside =
+    model.safe.back (s.measure c) (v c) (mesh.positive c inside)
+      (moved model.safe _ _ _ _ (RS.ring (reify RS.atom) unfold RS.alike in tt) (λ k. RS.ring (reify RS.atom) unfold RS.alike in tt)
+        (step_part model s mesh outside (dt c) u g r (dt0 c inside) (faces_keep model transfer s mesh outside boundary u g r old faces rates)
+          c inside (old c inside) (v c) (λ k. new c k inside) 𝟘 (RS.lin (cfl c inside) (reify RS.atom) unfold RS.follows in tt)))
+
+cancel : (m x : ℝ) → 𝟘 < m → m * x ≡ 𝟘 → x ≡ 𝟘
+cancel m x m_pos e =
+    let low : 𝟘 ≤ x = ≤_of_not-lt 𝟘 x λ less.
+          not-lt_of_≤ (m * (𝟘 - x)) 𝟘 (RS.lin (RS.of_≡ e) (reify RS.atom) unfold RS.follows in tt)
+            (mul-pos m (𝟘 - x) m_pos (sub-pos x 𝟘 less)) in
+    let high : x ≤ 𝟘 = ≤_of_not-lt x 𝟘 λ more.
+          not-lt_of_≤ (m * x) 𝟘 (RS.lin (RS.of_≡ e) (reify RS.atom) unfold RS.follows in tt) (mul-pos m x m_pos more) in
+    RS.to_≡ (RS.lin (low & high) (reify RS.atom) unfold RS.follows in tt)
+
+-- A cell with no net flux keeps its state for every dt
+pub rest_stays : (s : Shape) → MeshContract s → (dt : ℕ → ℝ) (g u v : ℕ → State) → LocalStep s dt g u v
+    → (c k : ℕ) → c <ℕ s.cells → leaves s g c k ≡ 𝟘 → v c k ≡ u c k
+rest_stays s mesh dt g u v new c k inside none =
+    let still : s.measure c * v c k ≡ s.measure c * u c k - dt c * 𝟘 = new c k inside ∙ ap (λ z. s.measure c * u c k - dt c * z) none in
+    let gap : v c k - u c k ≡ 𝟘 = cancel (s.measure c) _ (mesh.positive c inside)
+          (RS.to_≡ (RS.lin (RS.of_≡ still) (reify RS.atom) unfold RS.follows in tt)) in
+    RS.to_≡ (RS.lin (RS.of_≡ gap) (reify RS.atom) unfold RS.follows in tt)
+
+-- A cell that a step with dt c > 0 does not change has no net flux: the increments do not change the steady states
+pub rest_balances : (s : Shape) (dt : ℕ → ℝ) (g u v : ℕ → State) → LocalStep s dt g u v
+    → (c k : ℕ) → c <ℕ s.cells → 𝟘 < dt c → v c k ≡ u c k → leaves s g c k ≡ 𝟘
+rest_balances s dt g u v new c k inside dt_pos same =
+    let still : s.measure c * u c k ≡ s.measure c * u c k - dt c * leaves s g c k = ap (λ z. s.measure c * z) (sym same) ∙ new c k inside in
+    cancel (dt c) _ dt_pos (RS.to_≡ (RS.lin (RS.of_≡ still) (reify RS.atom) unfold RS.follows in tt))

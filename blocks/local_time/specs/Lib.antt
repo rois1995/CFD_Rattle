@@ -1,0 +1,9 @@
+pub mod Exact
+from RattleIeee.Bits use of_bits
+from RattleIeee.Float use binary64
+pub from std.Bool use Bool, cond
+pub from Rattle.blocks_physical_time.specs use Float, clean, local_dt, ratio, times
+
+-- The increment of one cell: the limit of G2-4 for its own sum of speeds, halved on the retry
+abbrev pub pace : Float → Float → Bool → Float
+pace area q half = cond half (ratio (local_dt area q) (of_bits binary64 4611686018427387904)) (local_dt area q)

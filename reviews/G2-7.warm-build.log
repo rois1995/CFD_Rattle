@@ -1,0 +1,33 @@
+BUILD_BAZEL_OK=PASS (86 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (4 packages loaded, 227 targets configured).
+[177 / 202] Checking the contracts of //blocks/local_time:blocks_local_time; 0s linux-sandbox ... (2 actions, 1 running)
+[195 / 202] [Prepa] Checking the theorem of //blocks/local_time:blocks_local_time
+[195 / 202] Checking the theorem of //blocks/local_time:blocks_local_time; 1s linux-sandbox ... (2 actions running)
+[196 / 202] Checking the theorem of //blocks/programs/physical_gas:blocks_physical_gas; 3s linux-sandbox ... (2 actions, 1 running)
+[197 / 202] Checking the theorem of //blocks/programs/physical_gas:blocks_physical_gas; 4s linux-sandbox ... (2 actions, 1 running)
+[198 / 202] Checking the theorem of //blocks/programs/physical_gas:blocks_physical_gas; 6s linux-sandbox
+[199 / 202] [Prepa] Checking the verdict of //blocks/programs/physical_gas:blocks_physical_gas
+[199 / 202] Checking the verdict of //blocks/programs/physical_gas:blocks_physical_gas; 1s linux-sandbox
+[200 / 202] [Prepa] RattlePublish blocks/programs/physical_gas/blocks_physical_gas
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 19.827s, Critical Path: 18.78s
+INFO: 14 processes: 188 action cache hit, 3 internal, 11 linux-sandbox.
+INFO: Build completed successfully, 14 total actions
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=20s peak_combined_rss_kb=2046608
+NEGATIVE_TEST[local_time:blocks_local_time.bad_half]=PASS (rc=1, proof pace-returns, local_time/proofs/Lib.antt:6-7)
+error: list a hypothesis at its arguments, write the step by hand, or call `grind` — `grind_qf` finds no proof, but the goal may hold
+ --> blocks/local_time/proofs/Lib.antt:7:22
+found 1 error
+S1_DISK: free_4tb_start=109180891136 free_4tb_end=109179265024 free_ssd_start=56319700992 free_ssd_end=56300171264
+S1_STATUS[G2-7]=PASS

@@ -164,8 +164,13 @@ def unpack(data, cells, steps, cfl, *, characteristic=False, reference=None):
     return rows, history
 
 
-def march(g, states, steps, *, wall, farfield, far, cfl=.4, order=1, characteristic=False, chord=1.):
-    """Return states and step history. Characteristic runs also return samples through the endpoint."""
+def march(g, states, steps, *, wall, farfield, far, cfl=.4, order=1, characteristic=False, chord=1.,
+          local=False):
+    """Return states and step history. Characteristic runs also return samples through the endpoint.
+
+    With local=True each cell has its own increment. The states have no common time and each dt is the least of its step."""
+    if local and not characteristic:
+        raise ValueError("local time steps require the characteristic far field")
     if type(order) is not int or order not in (1, 2):
         raise ValueError("expected order 1 or 2")
     if type(steps) is not int or not 1 <= steps <= 1_000_000:
@@ -178,8 +183,10 @@ def march(g, states, steps, *, wall, farfield, far, cfl=.4, order=1, characteris
     if order == 2:
         add_projections(data, g.mesh)
     mode = ("char", "rk2-char") if characteristic else ("march", "rk2")
-    result = subprocess.run([BINARY, mode[order-1]], input=data, stdout=subprocess.PIPE, check=True)
-    return unpack(result.stdout, g.mesh.cells, steps, cfl, characteristic=characteristic, reference=reference)
+    name = mode[order-1] + ("-local" if local else "")
+    ceiling = .5 if local and order == 2 else cfl
+    result = subprocess.run([BINARY, name], input=data, stdout=subprocess.PIPE, check=True)
+    return unpack(result.stdout, g.mesh.cells, steps, ceiling, characteristic=characteristic, reference=reference)
 
 
 def main():
@@ -194,6 +201,7 @@ def main():
     parser.add_argument("--cfl", type=float, default=.4, help="global CFL ceiling up to 0.5")
     parser.add_argument("--history", action="store_true", help="include every dt, CFL bound and residual in JSON")
     parser.add_argument("--characteristic", action="store_true", help="use normal characteristics and report forces")
+    parser.add_argument("--local-time", action="store_true", help="use one increment per cell, for steady flow only")
     parser.add_argument("--chord", type=float, help="reference chord in mesh units (default 1)")
     parser.add_argument("--window", type=int, help="trailing sample count including the endpoint")
     parser.add_argument("--residual-tol", type=float, help="fraction of the initial maximum residual")
@@ -201,8 +209,8 @@ def main():
     args = parser.parse_args()
     criteria = (args.window, args.residual_tol, args.force_tol)
     monitor = any(x is not None for x in criteria)
-    if not args.characteristic and (monitor or args.chord is not None):
-        parser.error("chord and convergence options require --characteristic")
+    if not args.characteristic and (monitor or args.chord is not None or args.local_time):
+        parser.error("chord, convergence and local time options require --characteristic")
     if monitor and None in criteria:
         parser.error("set --window, --residual-tol and --force-tol together")
     chord = 1. if args.chord is None else args.chord
@@ -216,7 +224,7 @@ def main():
             g = geometry(source)
         rows, history, *extra = march(g, [far]*g.mesh.cells, args.steps, wall=args.wall, farfield=args.farfield,
                                       far=far, cfl=args.cfl, order=args.order,
-                                      characteristic=args.characteristic, chord=chord)
+                                      characteristic=args.characteristic, chord=chord, local=args.local_time)
         dt = [h.dt for h in history]
         report = dict(g.report, wall=args.wall, farfield=args.farfield, gamma=GAMMA, mach=args.mach,
                       aoa_degrees=args.aoa, steps=len(history), time=math.fsum(dt), cfl_target=args.cfl,
@@ -224,6 +232,8 @@ def main():
                       initial_residual=history[0].residual, last_pre_step_residual=history[-1].residual,
                       min_density=min(row[0] for row in rows), min_pressure=min(pressure(row, GAMMA) for row in rows),
                       changed_cells=sum(row != far for row in rows))
+        if args.local_time:
+            report.update(local_time=True, time=None)
         if args.order == 2:
             report["order"] = 2
         if args.history:

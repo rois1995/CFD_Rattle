@@ -1,0 +1,48 @@
+//! A time increment for each cell, from its own sum of face speeds. For steady flow only.
+#![targets("x86_64-linux")]
+#![total]
+
+use std::num::MaybeNan;
+use blocks_physical_time::{finite, ieee, local_dt, product, quotient};
+
+fn pace(area: f64, q: f64, half: bool) -> MaybeNan<f64>
+    ensures { result ≡ specs.pace area q half }
+{
+    let dt = local_dt(area, q);
+    if half { dt / ieee(2.0) } else { dt }
+}
+
+/// One upward step after a rounded nonnegative sum or product, including underflow to zero.
+pub fn upper(x: f64) -> Option<f64> {
+    if !(0.0 <= x) { return None; }
+    let y = f64::from_bits(x.abs().to_bits().wrapping_add(1));
+    if !y.is_finite() { return None; }
+    Some(y)
+}
+
+/// The largest upper bound of ratio * sum over the cells.
+pub fn peak(sums: &[f64], ratios: &[f64]) -> Option<f64> {
+    if ratios.len() != sums.len() { return None; }
+    let mut most = 0.0;
+    for c in 0..sums.len() {
+        let bound = upper(finite(product(ratios[c], sums[c]))?)?;
+        if bound > most { most = bound; }
+    }
+    Some(most)
+}
+
+/// Fill ratios with increment / area. Return the least increment.
+pub fn paces(areas: &[f64], sums: &[f64], ratios: &mut [f64], target: f64, half: bool) -> Option<f64> {
+    if ratios.len() != areas.len() || sums.len() != areas.len() { return None; }
+    let mut least = f64::INFINITY;
+    for c in 0..areas.len() {
+        let q = finite(quotient(target, sums[c]))?;
+        let dt = finite(pace(areas[c], q.min(1024.0), half))?;
+        let r = finite(quotient(dt, areas[c]))?;
+        if !(0.0 < dt) || !(0.0 < r && r <= 1024.0) { return None; }
+        least = least.min(dt);
+        ratios[c] = r;
+    }
+    if !least.is_finite() { return None; }
+    Some(least)
+}

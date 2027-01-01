@@ -1,0 +1,25 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_local_time",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/physical_time:blocks_physical_time",
+        "//blocks/theory:blocks_theory",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_local_time.bad_half",
+    root = "bad_half/lib.rt",
+    srcs = ["bad_half/lib.rt"],
+    proofs = ["proofs/Lib.antt"],
+    specs = ["specs/Exact.antt", "specs/Lib.antt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/physical_time:blocks_physical_time",
+        "//blocks/theory:blocks_theory",
+        "@rattle//library/std",
+    ],
+)

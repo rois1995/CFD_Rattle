@@ -724,3 +724,83 @@ The choice of regime and donor, full boundary mapping, reduction,
 history and convergence decisions have numerical tests. The
 whole-program verdict on the executable has no semantic contract
 on `main`.
+
+## G2-7 — Local time steps for steady flow
+
+With `--local-time` each cell uses its own time increment. **Use it
+only for steady flow.** The cells have no common time, and the totals
+are not conserved on the way to the steady state. Build G2-1 first.
+
+```bash
+~/.local/bin/agent-cpu --two env -u JAVA_HOME -u TR_SIGS JOBS=2 timeout --verbose -k 30 43200 bash scripts/blocks_check.sh G2-7 --warm
+~/.local/bin/agent-cpu python3 -B scripts/test_su2_local.py
+~/.local/bin/agent-cpu python3 -B scripts/su2_march.py --wall airfoil --farfield farfield --mach 0.8 --aoa 1.25 --characteristic --chord 1 --local-time --steps 40000 --order 1 --window 1000 --residual-tol 0.000001 --force-tol 0.000001 ../SU2_Base/QuickStart/mesh_NACA0012_inv.su2
+```
+
+The option needs `--characteristic`. In Python pass `local=True` to
+`march`. The program arguments are `char-local` and `rk2-char-local`,
+with the packets and reply layouts of `char` and `rk2-char`.
+
+### Rule
+
+Cell i takes the limit dt_i of the [G2-4 rule](#time-step) for its own
+sum U_i. There is no minimum over the cells.
+
+```text
+r_i = fl(dt_i / V_i)          0 < r_i <= 1024, or the run is rejected
+B_i = nextUp(fl(r_i * U_i))
+```
+
+The cap 1024 on q is the one of G2-4. It can lower the CFL number of a
+cell. Stage one needs B_i ≤ C in every cell. Order two uses the same
+r_i in both stages and measures U_i again at stage two. There the limit
+is 1/2, because every cell starts at the target and a small growth of
+a speed would break C. If stage two breaks 1/2, all dt_i are divided by
+two and both stages are done again, once. A second break rejects the run.
+
+In a record the dt slot holds the least dt_i of the step and the bound
+slot holds the largest B_i of its stages. For order two
+`max_cfl_upper` can be above `cfl_target`, up to 1/2. The JSON has
+`local_time` true and `time` null. `min_dt` and `max_dt` are over the
+least increments.
+
+### What is proved
+
+The [exact theorems](../blocks/local_time/specs/Exact.antt) are for one
+Euler step in real numbers. If each cell meets its own CFL condition,
+every new cell stays in the safe set (`local_stays`). A cell with zero
+net flux keeps its state for every increment (`rest_stays`). If a
+positive increment leaves a cell as it was, its net flux is zero
+(`rest_balances`). So the increments do not change the steady states of
+an Euler step. The [binary64 contract](../blocks/local_time/specs/Lib.antt)
+covers the increment of one cell and its halving.
+
+Not proved: a link between these theorems and a binary64 run, two
+stages, MUSCL, convergence. The characteristic far field has no
+`BoundaryContract`, so `local_stays` has no instance for these modes.
+
+### Original NACA0012
+
+Mach 0.8, incidence 1.25°, 40,000 steps, C = 0.4, one CPU.
+
+| Quantity | Order 1 | Order 2 |
+|---|---:|---:|
+| CL | 0.189970 | 0.3295 |
+| CD | 0.053155 | 0.0219 |
+| Largest residual at the start | 2768.22 | 2768.22 |
+| Largest residual at the end | 6.44e-7 | 8.01 |
+| Window, samples | 1000 | 5000 |
+| CL range in the window | 5.1e-8 | 8.3e-4 |
+| CD range in the window | 1.1e-9 | 1.7e-4 |
+| Residual tolerance, passed | 1e-6, yes | 1e-3, **no** |
+| Force tolerance, passed | 1e-6, yes | 1e-3, yes |
+| Time | 107.36 s | 270.75 s |
+
+[Order one](../reviews/G2-7.naca-1.log) is steady by the diagnostic.
+[Order two](../reviews/G2-7.naca-2.log) is **not**: its forces settle
+but its residual stops falling at about 1/300 of the start and
+oscillates. The likely cause is the Barth–Jespersen limiter, which has
+a corner where it switches. That cause is not tested here. First order
+smears the shocks, so its coefficients are far from those of order two.
+There is no comparison with another code and no mesh refinement, so
+these numbers say nothing about the accuracy on the profile.
