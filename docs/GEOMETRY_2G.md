@@ -505,7 +505,9 @@ Reject a nonpositive determinant or a weight outside finite
 binary64. Round each W_jk once. This operation preserves the mesh
 coordinates and adds four rows per cell. The `rk2` command appends
 16 binary64 weights per cell to the `march` packet in local row
-order. Row and column four are zero for triangles. The executable
+order. Row and column four must be plus or minus zero for triangles.
+The internal march selects order two from a nonempty weight table.
+Only `rk2` supplies one, and zero cells are rejected. The executable
 checks finiteness and padding. It relies on Python for the relation
 of the weights to the mesh. The return format is unchanged.
 

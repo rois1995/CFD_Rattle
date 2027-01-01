@@ -6,10 +6,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
+from unittest.mock import patch
 
-from su2_gas import BINARY, ROW, freestream, marked_packet, sides
+from su2_gas import BINARY, ROW, check_states, freestream, marked_packet, pressure, sides
 from su2_geometry import geometry
 from su2_march import add_projections, march, projections, unpack
 from test_su2_boundaries import BC, FAR, physical
@@ -201,6 +203,27 @@ class Muscl(unittest.TestCase):
             self.assertEqual(sum(a*b for a, b in zip(row, d)), value/2)
             self.assertEqual(sum(float(a)*float(b) for a, b in zip(row, d)), float(value/2))
 
+    def test_bad_geometry(self):
+        mesh = geometry(triangle("0 0", "1 0", "0 1").splitlines()).mesh
+        with self.assertRaisesRegex(ValueError, "determinant"):
+            list(projections(replace(mesh, points=[(0., 0.)]*3)))
+        with self.assertRaisesRegex(ValueError, "singular"):
+            list(projections(replace(mesh, other=list(mesh.owner))))
+        for bad in (math.inf, Fraction(2**1024)):
+            with patch("su2_march.projections", return_value=[[bad, 0, 0, 0]]):
+                with self.assertRaisesRegex(ValueError, "weight"):
+                    add_projections(bytearray(), mesh)
+
+    def test_inadmissible_face(self):
+        states = [(1., 0., 0., .01), (1., 0., 0., .01), (1., 1., 0., .51)]
+        far = (1., -1., 0., .51)
+        check_states(states+[far], 1.4)
+        slots, _ = traces(self.g.mesh, self.w, states, ["profile"], far)
+        self.assertLess(pressure(slots[0], 1.4), 0.)
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            march(self.g, states, 1, order=2, wall=["profile"], farfield=["outside"], far=far)
+        self.assertEqual((error.exception.returncode, error.exception.stdout), (2, b""))
+
     def test_bits_and_limiter(self):
         slots, factors = traces(self.g.mesh, self.w, VARYING, BC["wall"], FAR)
         self.assertTrue(any(0 < f < 1 for f in factors))
@@ -253,8 +276,9 @@ class Muscl(unittest.TestCase):
             bad = buf.copy()
             struct.pack_into("<d", bad, start+32*j+8*k, v)
             reject(bad)
-        with self.assertRaises(subprocess.CalledProcessError):
+        with self.assertRaises(subprocess.CalledProcessError) as error:
             march(self.g, [(1., 0., 0., -1.)]*3, 1, order=2, **BC)
+        self.assertEqual((error.exception.returncode, error.exception.stdout), (2, b""))
         with self.assertRaises(ValueError):
             march(self.g, VARYING, 1, order=3, **BC)
 
