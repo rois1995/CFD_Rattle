@@ -22,7 +22,7 @@
 | **Phase 2B** | Unstructured Euler 2D (triangles) | `Partially proved` | **All milestones closed; report: [`PHASE2B_REPORT.md`](PHASE2B_REPORT.md).** The status stays `Partially proved`: rounding is proved only for one step, and that a run passes its tests is not proved. Before Phase 1D (owner decision 2026-12-28, goals and draft plan below). Zero changes of the solver. `B2-1` (a mesh of triangles from lists as one more mesh, with a proved validator; areas and measures with no rounding error; meshes with one defect are refused; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1014s`, `10.09 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `B2-2` (the gas with Rusanov on triangles, from blocks that exist; `fixed-euler-triangles` with lengths and time step times `1/2`, and an own case with 32 uneven triangles, end with the bits of `CFD_Lean`; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1021s`, `13.87 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `B2-3` (positivity, conservation and rounding of one step on triangles from the theorems of Phase 1R, on two runs with a smaller time step that also end with the bits of `CFD_Lean`; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1019s`, `9.73 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `B2-5` (a whole program on triangles with a contract on code `0`, three runs with the bits of `CFD_Lean`; together with the analysis `B2-4` of MUSCL on triangles, text only (`docs/DESIGN_2B.md`, section 4), `-O3`, `∅` axioms, cold final replay `1033s`, `9.44 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. The work stops here, as the owner asked. |
 | **Phase 2D** | Guarded MUSCL for gas on triangles | `Partially proved` | [D2-1](../reviews/D2-1.md) passed both gates and the cold replay. If the average passes the model test, the selected side has positive density and internal energy. A run may still reject an update. [Phase report](PHASE2D_REPORT.md). All 38 eligible earlier checks passed. D1-1, D1-2 and C2-3 remain pending in full due to four-thread runs. |
 | **Phase 2F** | One guarded reconstruction per triangle and stage | `Partially proved` | [F2-1](../reviews/F2-1.md) passed both gates and the cold replay. The stage table and face lookup agree with the 2D IEEE rule. Equality of final cells across complete runs is tested. [Phase report](PHASE2F_REPORT.md). |
-| **Phase 2G** | Float64 geometry in the original SU2 units | `Partially proved` | [G2-1](../reviews/G2-1.md) passed both gates and the cold replay. Local area and face-vector kernels have proved error bounds. The [importer](GEOMETRY_2G.md) is numerically tested. Coupling to the gas solver remains open. |
+| **Phase 2G** | Float64 geometry in the original SU2 units | `Partially proved` | [G2-1](../reviews/G2-1.md), [G2-2](../reviews/G2-2.md) and [G2-3](../reviews/G2-3.md) passed both gates and cold replays. The [gas step](GEOMETRY_2G.md#g2-3--slip-walls-and-a-prescribed-far-field) supports mixed triangles and quads, slip walls and a prescribed exterior. Local geometry error bounds and the wall formula are proved. The coupled update is numerically tested. |
 | **Phase 3** | MUSCL, limiters, WENO, Roe 3D, median-dual tetrahedra | `Planned` | Individual research milestones. |
 
 ## Milestone Closing Log
@@ -587,10 +587,26 @@ On the original NACA0012 mesh the independent scalar calculation
 matched all 10,216 states and 15,449 face speeds bit for bit in both
 trials. Uniform input was unchanged. For alternating density, 9,137
 cells changed at a maximum CFL of about 0.04626. All markers used
-outflow, including the airfoil. Open work includes an oblique slip
-wall, far-field physics, multi-step integration and a rounding
-bound for the coupled step. The [2E command](PHASE2E_REPORT.md)
+outflow, including the airfoil. The [2E command](PHASE2E_REPORT.md)
 continues to use its lattice.
+
+**G2-3 accepted and cold-replayed** at [`4aaaba9`](../reviews/G2-3.final-replay.log).
+The [marked step](GEOMETRY_2G.md#g2-3--slip-walls-and-a-prescribed-far-field)
+adds oblique slip walls and a uniform prescribed far field at gamma
+1.4. The trace selection and successful binary64 wall result are
+proved. The real pressure flux transmits no mass, energy or
+tangential momentum and matches the Euler flux at zero normal
+momentum. The [four checks](../reviews/G2-3.replay-1.log) passed.
+The clean build and run took 1062 s with zero axioms. All 33 SU2
+tests passed [after cleaning](../reviews/G2-3.post-clean.log).
+
+On the unscaled QuickStart mesh at Mach 0.8 and incidence 1.25°,
+only the 200 cells adjacent to the airfoil changed. The maximum
+CFL was 0.03376644. The [scalar reference](../reviews/G2-3.supplement.log)
+matched all state components, face speeds and fluxes bit for bit.
+Every wall face had zero mass and energy transport. This is one
+first-order step. Open work includes multi-step integration, a
+characteristic far field and a coupled rounding bound.
 
 ## Phase 2C Draft Plan (Second Order on Triangles)
 
