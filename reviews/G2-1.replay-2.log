@@ -1,0 +1,74 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+@@bin programs/geometry:blocks_geometry
+@@neg meshes/float64:blocks_float64.bad_normal | meshes/float64/bad_normal/lib.rt | meshes/float64/src/lib.rt | delta(a.0, b.0) | delta(b.0, a.0) | meshes/float64/proofs/Lib.antt | normal-returns
+BUILD_BAZEL_OK=PASS (79 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/geometry:blocks_geometry (3 packages loaded, 2 targets configured)
+Analyzing: target //blocks/programs/geometry:blocks_geometry (3 packages loaded, 2 targets configured)
+
+Analyzing: target //blocks/programs/geometry:blocks_geometry (44 packages loaded, 2781 targets configured)
+
+INFO: Analyzed target //blocks/programs/geometry:blocks_geometry (103 packages loaded, 6013 targets configured).
+[1 / 1] no actions running
+INFO: Found 1 target...
+Target //blocks/programs/geometry:blocks_geometry up-to-date:
+  bazel-bin/blocks/programs/geometry/blocks_geometry
+INFO: Elapsed time: 3.226s, Critical Path: 0.11s
+INFO: 1 process: 117 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/geometry:blocks_geometry]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=3s peak_combined_rss_kb=551644
+NEGATIVE_TEST[meshes/float64:blocks_float64.bad_normal]=PASS (rc=1, proof normal-returns, meshes/float64/proofs/Lib.antt:20-26)
+error: as printed, the two types differ only where one has `normal known.args.a known.args.b` (expected), right after `pair known.delta.result known.delta-2.result ≡`
+  --> blocks/meshes/float64/proofs/Lib.antt:24:11
+found 1 error
+S1_DISK: free_4tb_start=110509662208 free_4tb_end=110509133824 free_ssd_start=52759482368 free_ssd_end=52759404544
+S1_STATUS[G2-1]=PASS
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.142s
+
+OK
+BUILD_BAZEL_OK=PASS (79 files)
+CONTRACTS_AND_SPECS_OK=PASS (3 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/mixed_gas:blocks_mixed_gas (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/mixed_gas:blocks_mixed_gas (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/mixed_gas:blocks_mixed_gas (24 packages loaded, 417 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/mixed_gas:blocks_mixed_gas up-to-date:
+  bazel-bin/blocks/programs/mixed_gas/blocks_mixed_gas
+INFO: Elapsed time: 1.187s, Critical Path: 0.13s
+INFO: 1 process: 237 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/mixed_gas:blocks_mixed_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=592720
+NEGATIVE_TEST[mixed_traces:blocks_mixed_traces.bad_fourth]=PASS (rc=1, proof cell-loop-k-preserved, mixed_traces/proofs/Lib.antt:60-86)
+error: as printed, the two types differ only where one has `known.four-t.result.2` (expected), right after `at (set known.loop-k.w known.loop-k.k`, and the other has `known.four-t.result.3` (found)
+  --> blocks/mixed_traces/proofs/Lib.antt:84:15
+found 1 error
+S1_DISK: free_4tb_start=110509133824 free_4tb_end=110490038272 free_ssd_start=52759420928 free_ssd_end=52759179264
+S1_STATUS[E2-2]=PASS
+test_affine (__main__.Mixed.test_affine) ... ok
+test_boundaries (__main__.Mixed.test_boundaries) ... ok
+test_cli (__main__.Mixed.test_cli) ... ok
+test_connectivity_errors (__main__.Mixed.test_connectivity_errors) ... ok
+test_fourth_guard (__main__.Mixed.test_fourth_guard) ... ok
+test_import (__main__.Mixed.test_import) ... ok
+test_limiter (__main__.Mixed.test_limiter) ... ok
+test_su2_errors (__main__.Mixed.test_su2_errors) ... ok
+test_triangle (__main__.Mixed.test_triangle) ... ok
+test_validation (__main__.Mixed.test_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.119s
+
+OK

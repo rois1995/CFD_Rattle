@@ -116,12 +116,24 @@ class GeometryTest(unittest.TestCase):
         self.assertEqual(run(triangle("0 0", f"{1<<64} 0", "0 1")).areas, [2.**63])
 
     def test_zone_rejection(self):
-        for old, new in (("NDIME=2", "NDIME=3"), ("NELEM=3", "NELEM=0"), ("3.6 -.2", "nan -.2"),
-                         ("3.6 -.2", "1e999 -.2"), ("3.6 -.2", "1e20 -.2"), ("3.15 1.3", ".25 .01"),
-                         ("5 1 5 2", "5 1 6 2"), ("5 1 5 2", "5 1 0 4"), ("5 1 5 2", "5 0 1 2"),
-                         ("3 4 0", "3 0 1"), ("3 4 0", "3 4 1"), ("outside", "profile"),
-                         ("MARKER_ELEMS=4", "MARKER_ELEMS=3"), ("3 3 0", "3 3 0\nEXTRA=1")):
-            with self.subTest(old=old, new=new), self.assertRaises(ValueError):
+        cases = (
+            ("NDIME=2", "NDIME=3", "only NDIME=2"),
+            ("NELEM=3", "NELEM=0", "NELEM must be in"),
+            ("3.6 -.2", "nan -.2", "invalid decimal"),
+            ("3.6 -.2", "1e999 -.2", "point 1 outside Float64"),
+            ("3.6 -.2", "1e20 -.2", "point 1 outside Float64"),
+            ("3.15 1.3", ".25 .01", "cell 0 must stay strictly convex"),
+            ("5 1 5 2", "5 1 6 2", "cell 2 has invalid vertices"),
+            ("5 1 5 2", "5 1 0 4", "duplicate cell 2"),
+            ("5 1 5 2", "5 0 1 2", "same direction or nonmanifold edge 0 1"),
+            ("3 4 0", "3 0 1", "interior or duplicate marker edge 0 1"),
+            ("3 4 0", "3 4 1", "duplicate marker edge 4 1"),
+            ("outside", "profile", "repeated marker 'profile'"),
+            ("MARKER_ELEMS=4", "MARKER_ELEMS=3", "missing boundary marker"),
+            ("3 3 0", "3 3 0\nEXTRA=1", "extra SU2 data"),
+        )
+        for old, new, message in cases:
+            with self.subTest(old=old, new=new), self.assertRaisesRegex(ValueError, message):
                 run(MIXED.replace(old, new))
         with self.assertRaisesRegex(ValueError, "missing boundary"):
             run(MIXED.replace("MARKER_ELEMS=4", "MARKER_ELEMS=3").replace("3 3 0\n", ""))

@@ -88,7 +88,10 @@ bound, disagreement with the specified arithmetic, nonfinite output
 and mismatched shared normals. It compares normal components up to
 signed zero. It checks the exact sum of rounded components against
 the sum of local subtraction allowances, retaining the actual defect.
-No tolerance is chosen from the mesh.
+The closure and opposite-normal checks are defensive. Once every
+component matches its oriented endpoints within the proved bound
+and connectivity is valid, both checks follow. No tolerance is
+chosen from the mesh.
 
 The report gives two separate maximum absolute differences in area.
 `max_area_conversion_error` compares exact areas before and after
@@ -127,7 +130,10 @@ display). The largest relative arithmetic error in an individual
 area was 2.748e-16 or less, at zero-based cell 1158. The sum of
 the computed areas differed from the exact sum by 5.501e-15 or less.
 
-The checkout supplying this example is optional. The
+The [reproduction command](../reviews/G2-1.md#supplementary-geometry-checks)
+and [log](../reviews/G2-1.supplement.log) cover these measurements
+and the additional mixed meshes below. The checkout supplying the
+three input files is optional. The
 [portable tests](../scripts/test_su2_geometry.py) build their own
 mixed zone.
 

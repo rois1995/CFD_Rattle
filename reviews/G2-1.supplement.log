@@ -1,0 +1,24 @@
+QuickStart/mesh_NACA0012_inv.su2 9094b51c2628d3bb4c865d774b2308dbb59a213ad19c007cfcd7d57e7aaeebeb
+triangles quads contacts 10216 0 0
+boundary {'airfoil': -0.08169250790641326, 'farfield': 1253.3321924947306}
+total error bound 1253.2504999868243 5.500132036899013e-15 8.584288429706606e-13
+max relative error and cell 2.747092908983668e-16 1158
+TestCases/navierstokes/periodic2D/sector.su2 28ec24ed38b1f10a9bc449b1191ec182245edb13aa285f5a042cfadfa1411fbc
+triangles quads contacts 0 1521 0
+boundary {'inlet': -0.024542033667255405, 'per2': 0.0, 'per1': 0.0, 'outlet': 0.09816813466902162}
+total error bound 0.07362610100176621 3.4444834928413535e-19 5.411380833568901e-17
+max relative error and cell 2.3673913180615003e-16 69
+triangles quads contacts 1522 760 2964
+boundary {'per2': 0.0, 'inlet': -0.024542033667255405, 'per1': 0.0, 'outlet': 0.09816813466902162}
+total error bound 0.07362610100176621 2.800738452928085e-19 5.411380833568901e-17
+max relative error and cell 2.462201570696767e-16 2083
+TestCases/fea_topology/quick_start/mesh.su2 dfd730a22e398b9b8d84d0cf8369041aacbf9187bc56cb7bdfaa213aca64dd1b
+triangles quads contacts 0 1600 0
+boundary {'free': 0.2375, 'clamped': 0.0, 'load': 0.012500000000000004}
+total error bound 0.25 3.2526065174565133e-18 1.6653345369377348e-16
+max relative error and cell 8.326672684689012e-17 1599
+triangles quads contacts 1600 800 1580
+boundary {'free': 0.2375, 'clamped': 0.0, 'load': 0.012500000000000004}
+total error bound 0.25 3.2526065174565133e-18 1.6653345369377348e-16
+max relative error and cell 8.326672684689012e-17 2399
+SUPPLEMENTARY_CHECKS=PASS
