@@ -100,7 +100,8 @@ counts cells with any nonzero component of the sum.
 `max_closure_component` is the maximum absolute component in input
 length units. Summary numbers are rounded to binary64 for display,
 so a positive error smaller than half the least subnormal can display
-as zero. All acceptance decisions use the exact fractions.
+as zero. The determinant and area sign checks use binary64 results.
+The error-bound comparisons use exact fractions.
 
 ## Local QuickStart result
 

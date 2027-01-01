@@ -134,12 +134,26 @@ class GeometryTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "nonpositive rounded"):
             run(triangle("0 0", "1e-200 0", "0 1e-200"))
 
+    def test_header_rejected_before_eof(self):
+        for words in ((0,), (262145,), (1, 2), (1, 5)):
+            with self.subTest(header=words), subprocess.Popen(
+                [BINARY, "run"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+            ) as child:
+                # A missing guard would block on the next read while stdin stays open.
+                child.stdin.write(struct.pack(f"<{len(words)}Q", *words))
+                child.stdin.flush()
+                try:
+                    code = child.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    self.fail("invalid header did not stop the reader before EOF")
+                self.assertEqual((code, child.stdout.read()), (2, b""))
+
     def test_packet(self):
         data = struct.pack("<QQ6d", 1, 3, 0, 0, 2, 0, 0, 1)
         ok = subprocess.run([BINARY, "run"], input=data, capture_output=True, check=True)
         self.assertEqual(ok.stdout, ROW.pack(1, 0, -2, 1, 2, -1, 0, 0, 0))
-        for bad in (b"", data[:-1], data+b"x", struct.pack("<Q", 0), struct.pack("<Q", 262145),
-                    struct.pack("<QQ", 1, 5), struct.pack("<QQ6d", 1, 3, 0, 0, 0, 1, 2, 0),
+        for bad in (b"", data[:-1], data+b"x", struct.pack("<QQ6d", 1, 3, 0, 0, 0, 1, 2, 0),
                     struct.pack("<QQ8d", 1, 4, 0, 0, 1, 0, 1, 1, 1, .5),
                     struct.pack("<QQ8d", 1, 4, 0, 0, 0, 1, 1, 0, 0, 2),
                     struct.pack("<QQ6d", 1, 3, 0, 0, 5e-324, 0, 0, 1),
