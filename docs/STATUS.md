@@ -22,6 +22,7 @@
 | **Phase 2B** | Unstructured Euler 2D (triangles) | `Partially proved` | **All milestones closed; report: [`PHASE2B_REPORT.md`](PHASE2B_REPORT.md).** The status stays `Partially proved`: rounding is proved only for one step, and that a run passes its tests is not proved. Before Phase 1D (owner decision 2026-12-28, goals and draft plan below). Zero changes of the solver. `B2-1` (a mesh of triangles from lists as one more mesh, with a proved validator; areas and measures with no rounding error; meshes with one defect are refused; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1014s`, `10.09 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `B2-2` (the gas with Rusanov on triangles, from blocks that exist; `fixed-euler-triangles` with lengths and time step times `1/2`, and an own case with 32 uneven triangles, end with the bits of `CFD_Lean`; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1021s`, `13.87 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `B2-3` (positivity, conservation and rounding of one step on triangles from the theorems of Phase 1R, on two runs with a smaller time step that also end with the bits of `CFD_Lean`; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1019s`, `9.73 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `B2-5` (a whole program on triangles with a contract on code `0`, three runs with the bits of `CFD_Lean`; together with the analysis `B2-4` of MUSCL on triangles, text only (`docs/DESIGN_2B.md`, section 4), `-O3`, `∅` axioms, cold final replay `1033s`, `9.44 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. The work stops here, as the owner asked. |
 | **Phase 2D** | Guarded MUSCL for gas on triangles | `Partially proved` | [D2-1](../reviews/D2-1.md) passed both gates and the cold replay. If the average passes the model test, the selected side has positive density and internal energy. A run may still reject an update. [Phase report](PHASE2D_REPORT.md). All 38 eligible earlier checks passed. D1-1, D1-2 and C2-3 remain pending in full due to four-thread runs. |
 | **Phase 2F** | One guarded reconstruction per triangle and stage | `Partially proved` | [F2-1](../reviews/F2-1.md) passed both gates and the cold replay. The stage table and face lookup agree with the 2D IEEE rule. Equality of final cells across complete runs is tested. [Phase report](PHASE2F_REPORT.md). |
+| **Phase 2G** | Float64 geometry in the original SU2 units | `Partially proved` | [G2-1](../reviews/G2-1.md) passed both gates and the cold replay. Local area and face-vector kernels have proved error bounds. The [importer](GEOMETRY_2G.md) is numerically tested. Coupling to the gas solver remains open. |
 | **Phase 3** | MUSCL, limiters, WENO, Roe 3D, median-dual tetrahedra | `Planned` | Individual research milestones. |
 
 ## Milestone Closing Log
@@ -559,6 +560,17 @@ executions and gives commands to run the mixed program.
 On 2026-12-31 the owner wrote “Vai con la 2G, partiamo dalla geometria in Float64 senza scalare la mesh. Sempre con 2 core in locale. Autorizzo Claude anche per le revisioni della 2G.”
 
 Start with [G2-1](../reviews/G2-1.md) on the original coordinates of mixed SU2 meshes. Keep the two-core local limit. CFDHub and comparisons with other solvers stay deferred.
+
+On 2027-01-01 the owner authorised read-only review by `codex-poli` for 2G when Claude is unavailable. The [first implementation review](../reviews/G2-1.implementation-1.md) used this exception while Claude was at its weekly limit. Claude [accepted the second round](../reviews/G2-1.implementation-2.md) after quota renewal.
+
+**G2-1 accepted and cold-replayed** at [`7e7b8c0`](../reviews/G2-1.final-replay.log).
+The clean build and run took 1005 s with zero axioms. The [geometry
+command](GEOMETRY_2G.md) passed on the 10216 original QuickStart
+NACA0012 cells and on two quadrilateral meshes and their mixed
+variants. The exact sum of the rounded vectors had a nonzero component
+in 645 NACA0012 cells. Every defect was within its local bound. The
+existing solver still needs exact closure and components of magnitude
+at most one. The 2E gas command retains its lattice.
 
 ## Phase 2C Draft Plan (Second Order on Triangles)
 
