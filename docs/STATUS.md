@@ -22,7 +22,7 @@
 | **Phase 2B** | Unstructured Euler 2D (triangles) | `Partially proved` | **All milestones closed; report: [`PHASE2B_REPORT.md`](PHASE2B_REPORT.md).** The status stays `Partially proved`: rounding is proved only for one step, and that a run passes its tests is not proved. Before Phase 1D (owner decision 2026-12-28, goals and draft plan below). Zero changes of the solver. `B2-1` (a mesh of triangles from lists as one more mesh, with a proved validator; areas and measures with no rounding error; meshes with one defect are refused; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1014s`, `10.09 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `B2-2` (the gas with Rusanov on triangles, from blocks that exist; `fixed-euler-triangles` with lengths and time step times `1/2`, and an own case with 32 uneven triangles, end with the bits of `CFD_Lean`; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1021s`, `13.87 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `B2-3` (positivity, conservation and rounding of one step on triangles from the theorems of Phase 1R, on two runs with a smaller time step that also end with the bits of `CFD_Lean`; no line of the interfaces and of the solver changed, `-O3`, `∅` axioms, cold final replay `1019s`, `9.73 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. `B2-5` (a whole program on triangles with a contract on code `0`, three runs with the bits of `CFD_Lean`; together with the analysis `B2-4` of MUSCL on triangles, text only (`docs/DESIGN_2B.md`, section 4), `-O3`, `∅` axioms, cold final replay `1033s`, `9.44 GiB` RSS, `USB_RESETS=0`) **ACCEPTED** & cold-replayed. The work stops here, as the owner asked. |
 | **Phase 2D** | Guarded MUSCL for gas on triangles | `Partially proved` | [D2-1](../reviews/D2-1.md) passed both gates and the cold replay. If the average passes the model test, the selected side has positive density and internal energy. A run may still reject an update. [Phase report](PHASE2D_REPORT.md). All 38 eligible earlier checks passed. D1-1, D1-2 and C2-3 remain pending in full due to four-thread runs. |
 | **Phase 2F** | One guarded reconstruction per triangle and stage | `Partially proved` | [F2-1](../reviews/F2-1.md) passed both gates and the cold replay. The stage table and face lookup agree with the 2D IEEE rule. Equality of final cells across complete runs is tested. [Phase report](PHASE2F_REPORT.md). |
-| **Phase 2G** | Float64 geometry in the original SU2 units | `Partially proved` | [G2-1](../reviews/G2-1.md) through [G2-5](../reviews/G2-5.md) passed both gates and cold replays. Mixed triangles and quads support an adaptive run with first-order Euler or MUSCL and SSP-RK2, slip walls and a prescribed exterior. The coupled updates are numerically tested. [Guide](GEOMETRY_2G.md). |
+| **Phase 2G** | Float64 geometry in the original SU2 units | `Partially proved` | [G2-1](../reviews/G2-1.md) through [G2-6](../reviews/G2-6.md) passed both gates and cold replays. Mixed triangles and quads support adaptive first-order Euler or MUSCL and SSP-RK2, slip walls and a prescribed or characteristic far field. Pressure forces and residuals include the endpoint in characteristic mode. The tested NACA0012 run is transient. [Guide](GEOMETRY_2G.md). |
 | **Phase 3** | MUSCL, limiters, WENO, Roe 3D, median-dual tetrahedra | `Planned` | Individual research milestones. |
 
 ## Milestone Closing Log
@@ -636,6 +636,20 @@ The [original profile](../reviews/G2-5.naca.log) reached t = 0.00965078
 after 1,000 accepted steps at Mach 0.8 and incidence 1.25°.
 All 48 tests passed after cleaning. The run gives no accuracy
 or convergence-rate guarantee.
+
+**G2-6 accepted and cold-replayed** at [`c8d1011`](../reviews/G2-6.final-replay.log).
+The clean build and run took 1071 s with zero axioms. The [gate](../reviews/G2-6.replay-1.log)
+and [post-clean checks](../reviews/G2-6.post-clean.log) passed.
+The [characteristic far field](GEOMETRY_2G.md#g2-6--characteristic-far-field-and-pressure-forces)
+supports both orders. The program measures gauge pressure forces
+and residuals through the endpoint. The 57 tests passed after
+cleaning, including decreasing density errors on three square
+grids for both orders. The [original NACA0012](../reviews/G2-6.naca.log)
+completed 10,000 second-order steps at Mach 0.8 and incidence 1.25°.
+The last 100 samples failed both the residual and force stability
+tests. The endpoint CL = 0.097919 and CD = 0.106178 are transient
+pressure coefficients. These checks do not establish profile
+accuracy or mesh convergence.
 
 ## Phase 2C Draft Plan (Second Order on Triangles)
 
