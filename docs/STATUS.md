@@ -563,6 +563,8 @@ Start with [G2-1](../reviews/G2-1.md) on the original coordinates of mixed SU2 m
 
 On 2027-01-01 the owner authorised read-only review by `codex-poli` for 2G when Claude is unavailable. The [first implementation review](../reviews/G2-1.implementation-1.md) used this exception while Claude was at its weekly limit. Claude [accepted the second round](../reviews/G2-1.implementation-2.md) after quota renewal.
 
+On 2027-01-01 the owner replied “Vai” to the next step, [G2-2](../reviews/G2-2.md), coupling the Float64 geometry to the common gas solver.
+
 **G2-1 accepted and cold-replayed** at [`7e7b8c0`](../reviews/G2-1.final-replay.log).
 The clean build and run took 1005 s with zero axioms. The [geometry
 command](GEOMETRY_2G.md) passed on the 10216 original QuickStart
