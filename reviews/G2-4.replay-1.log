@@ -1,0 +1,122 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+@@bin programs/physical_gas:blocks_physical_gas
+@@neg physical_time:blocks_physical_time.bad_margin | physical_time/bad_margin/lib.rt | physical_time/src/lib.rt | ieee(0.9999999999999964) | ieee(1.0) | physical_time/proofs/Lib.antt | local_dt-returns
+PIN_OUTSIDE_DRIVER[G2-2]=PASS
+PIN_OUTSIDE_DRIVER[G2-3]=PASS
+BUILD_BAZEL_OK=PASS (83 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/geometry:blocks_geometry (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/geometry:blocks_geometry (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/geometry:blocks_geometry (3 packages loaded, 195 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/geometry:blocks_geometry up-to-date:
+  bazel-bin/blocks/programs/geometry/blocks_geometry
+INFO: Elapsed time: 2.113s, Critical Path: 0.41s
+INFO: 1 process: 117 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/geometry:blocks_geometry]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=3s peak_combined_rss_kb=667788
+NEGATIVE_TEST[meshes/float64:blocks_float64.bad_normal]=PASS (rc=1, proof normal-returns, meshes/float64/proofs/Lib.antt:20-26)
+error: as printed, the two types differ only where one has `normal known.args.a known.args.b` (expected), right after `pair known.delta.result known.delta-2.result ≡`
+  --> blocks/meshes/float64/proofs/Lib.antt:24:11
+found 1 error
+S1_DISK: free_4tb_start=109688549376 free_4tb_end=109688549376 free_ssd_start=56919044096 free_ssd_end=56914104320
+S1_STATUS[G2-1]=PASS
+BUILD_BAZEL_OK=PASS (83 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (2 packages loaded, 215 targets configured).
+[1 / 1] no actions running
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 2.063s, Critical Path: 0.29s
+INFO: 1 process: 183 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=2s peak_combined_rss_kb=676780
+NEGATIVE_TEST[meshes/physical:blocks_physical.bad_ratio]=PASS (rc=1, proof impl-Mesh-2-for-Physical-a-advance-returns, meshes/physical/proofs/Methods.antt:61-67)
+error: computed as far as they go, the two types differ only where one has `known.args.dt` (expected) and the other has `(get_or known.args.self.now.ratios.now known.args.c (fin false 0 (pos 0)))` (found)
+  --> blocks/meshes/physical/proofs/Methods.antt:66:12
+found 1 error
+S1_DISK: free_4tb_start=109688549376 free_4tb_end=109688549376 free_ssd_start=56914120704 free_ssd_end=56899125248
+S1_STATUS[G2-2]=PASS
+BUILD_BAZEL_OK=PASS (83 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (2 packages loaded, 215 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 1.902s, Critical Path: 0.21s
+INFO: 1 process: 183 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=2s peak_combined_rss_kb=680440
+NEGATIVE_TEST[boundaries/physical:blocks_physical_bc.bad_leak]=PASS (rc=1, proof slip-returns, boundaries/physical/proofs/Lib.antt:97-105)
+error: list the missing equation with its arguments, or rewrite by `rw` or `simp`
+   --> blocks/boundaries/physical/proofs/Lib.antt:105:5
+found 1 error
+S1_DISK: free_4tb_start=109688549376 free_4tb_end=109688545280 free_ssd_start=56899141632 free_ssd_end=56899043328
+S1_STATUS[G2-3]=PASS
+BUILD_BAZEL_OK=PASS (83 files)
+CONTRACTS_AND_SPECS_OK=PASS (3 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (2 packages loaded, 215 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 1.815s, Critical Path: 0.23s
+INFO: 1 process: 183 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=684168
+NEGATIVE_TEST[physical_time:blocks_physical_time.bad_margin]=PASS (rc=1, proof local_dt-returns, physical_time/proofs/Lib.antt:6-7)
+error: list a hypothesis at its arguments, write the step by hand, or call `grind` — `grind_qf` finds no proof, but the goal may hold
+ --> blocks/physical_time/proofs/Lib.antt:7:26
+found 1 error
+S1_DISK: free_4tb_start=109688545280 free_4tb_end=109688360960 free_ssd_start=56899059712 free_ssd_end=56899104768
+S1_STATUS[G2-4]=PASS
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.118s
+
+OK
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.129s
+
+OK
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.352s
+
+OK
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.138s
+
+OK

@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 
@@ -107,6 +108,17 @@ class March(unittest.TestCase):
         bad = buf.copy()
         struct.pack_into("<Q", bad, -16-8*f, 1)
         reject(bad)
+
+    def test_extreme_packets(self):
+        # Deliberately decouple packet fields from vertices to exercise the numerical guards.
+        tiny = math.ulp(0.)
+        one = geometry(triangle("0 0", "1 0", "0 1").splitlines())
+        far = freestream(0., 0.)
+        for g in (replace(one, normals=[(tiny, 0.)]*3), replace(one, areas=[5*tiny]),
+                  replace(self.g, areas=[2.**-1014, 2.**64, 2.**64])):
+            data, _, _ = marked_packet(g, [far]*g.mesh.cells, None, set(g.mesh.tags.values()), [], far)
+            result = subprocess.run([BINARY, "march"], input=data+struct.pack("<Qd", 1, .4), capture_output=True)
+            self.assertEqual((result.returncode, result.stdout), (2, b""))
 
     def test_output(self):
         data = encoded([FAR], [.1, .3, 1., 2., 3., 4.])
