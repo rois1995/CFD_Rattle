@@ -1,0 +1,121 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+@@bin programs/physical_gas:blocks_physical_gas
+@@neg boundaries/physical:blocks_physical_bc.bad_leak | boundaries/physical/bad_leak/lib.rt | boundaries/physical/src/lib.rt | Some([0.0, x, y, 0.0]) | Some([0.0, x, y, x]) | boundaries/physical/proofs/Lib.antt | slip-returns
+BUILD_BAZEL_OK=PASS (82 files)
+CONTRACTS_AND_SPECS_OK=PASS (16 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/plane_walls:blocks_plane_walls (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/plane_walls:blocks_plane_walls (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/plane_walls:blocks_plane_walls (12 packages loaded, 269 targets configured).
+[188 / 196] Checking the contracts of //blocks/rates:blocks_rates; 0s linux-sandbox
+[190 / 196] Checking the theorem of //blocks/programs/plane_walls:blocks_plane_walls; 0s linux-sandbox ... (2 actions, 1 running)
+[190 / 196] Checking the theorem of //blocks/programs/plane_walls:blocks_plane_walls; 2s linux-sandbox ... (2 actions running)
+[191 / 196] Checking the theorem of //blocks/programs/plane_walls:blocks_plane_walls; 4s linux-sandbox ... (2 actions, 1 running)
+[193 / 196] [Prepa] Checking the verdict of //blocks/programs/plane_walls:blocks_plane_walls
+[193 / 196] Checking the verdict of //blocks/programs/plane_walls:blocks_plane_walls; 1s linux-sandbox
+[194 / 196] [Prepa] RattlePublish blocks/programs/plane_walls/blocks_plane_walls
+INFO: Found 1 target...
+Target //blocks/programs/plane_walls:blocks_plane_walls up-to-date:
+  bazel-bin/blocks/programs/plane_walls/blocks_plane_walls
+INFO: Elapsed time: 14.551s, Critical Path: 13.02s
+INFO: 16 processes: 180 action cache hit, 5 internal, 11 linux-sandbox.
+INFO: Build completed successfully, 16 total actions
+PROGRAM[programs/plane_walls:blocks_plane_walls]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=14s peak_combined_rss_kb=1396164
+NEGATIVE_TEST[boundaries/wall:blocks_wall.bad_turn]=PASS (rc=1, proof impl Boundary<4, 2> for Wall {, boundaries/wall/bad_turn/lib.rt:19-28)
+error: `impl-Boundary-4-2-for-Wall-outside` has goals that its tactic doesn't prove
+  --> blocks/boundaries/wall/bad_turn/lib.rt:24:5
+found 1 error
+S1_DISK: free_4tb_start=110552473600 free_4tb_end=110552473600 free_ssd_start=56832921600 free_ssd_end=56779218944
+S1_STATUS[A2-3]=PASS
+BUILD_BAZEL_OK=PASS (82 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/geometry:blocks_geometry (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/geometry:blocks_geometry (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/geometry:blocks_geometry (3 packages loaded, 195 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/geometry:blocks_geometry up-to-date:
+  bazel-bin/blocks/programs/geometry/blocks_geometry
+INFO: Elapsed time: 0.876s, Critical Path: 0.09s
+INFO: 1 process: 117 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/geometry:blocks_geometry]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=577160
+NEGATIVE_TEST[meshes/float64:blocks_float64.bad_normal]=PASS (rc=1, proof normal-returns, meshes/float64/proofs/Lib.antt:20-26)
+error: as printed, the two types differ only where one has `normal known.args.a known.args.b` (expected), right after `pair known.delta.result known.delta-2.result ≡`
+  --> blocks/meshes/float64/proofs/Lib.antt:24:11
+found 1 error
+S1_DISK: free_4tb_start=110552473600 free_4tb_end=110552473600 free_ssd_start=56779239424 free_ssd_end=56774893568
+S1_STATUS[G2-1]=PASS
+BUILD_BAZEL_OK=PASS (82 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (2 packages loaded, 213 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 0.781s, Critical Path: 0.08s
+INFO: 1 process: 177 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=578132
+NEGATIVE_TEST[meshes/physical:blocks_physical.bad_ratio]=PASS (rc=1, proof impl-Mesh-2-for-Physical-a-advance-returns, meshes/physical/proofs/Methods.antt:61-67)
+error: computed as far as they go, the two types differ only where one has `known.args.dt` (expected) and the other has `(get_or known.args.self.now.ratios.now known.args.c (fin false 0 (pos 0)))` (found)
+  --> blocks/meshes/physical/proofs/Methods.antt:66:12
+found 1 error
+S1_DISK: free_4tb_start=110552473600 free_4tb_end=110552469504 free_ssd_start=56774909952 free_ssd_end=56774774784
+S1_STATUS[G2-2]=PASS
+BUILD_BAZEL_OK=PASS (82 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (2 packages loaded, 213 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 0.812s, Critical Path: 0.10s
+INFO: 1 process: 177 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=582840
+NEGATIVE_TEST[boundaries/physical:blocks_physical_bc.bad_leak]=PASS (rc=1, proof slip-returns, boundaries/physical/proofs/Lib.antt:97-105)
+error: list the missing equation with its arguments, or rewrite by `rw` or `simp`
+   --> blocks/boundaries/physical/proofs/Lib.antt:105:5
+found 1 error
+S1_DISK: free_4tb_start=110552469504 free_4tb_end=110482575360 free_ssd_start=56774791168 free_ssd_end=56774705152
+S1_STATUS[G2-3]=PASS
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.127s
+
+OK
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.159s
+
+OK
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.384s
+
+OK

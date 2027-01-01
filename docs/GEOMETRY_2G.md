@@ -351,7 +351,9 @@ The binary argument `bcs` appends four binary64 exterior values
 and one unsigned 64-bit code per face to the `run` input packet.
 All fields are little-endian. Codes in face index order must be 0
 for an interior face and 1 (wall) or 2 (far field) for a boundary.
-Gamma is fixed by the mode. The executable checks the exterior state
+The binary checks these assignments in `packet`, before calling
+`evaluate`. The latter relies on that check. Gamma is fixed by the
+mode. The executable checks the exterior state
 even for all walls. After the candidate rows and speeds, it returns
 one row of four restored flux components per face in index order,
 oriented out of the owner. Invalid packets and rejected states cause
@@ -370,5 +372,6 @@ The maximum CFL was 0.03376644, minimum density 0.99931058,
 minimum pressure 0.71359630 and largest absolute pressure change
 0.00093616. The [independent calculation](../reviews/G2-3.supplement.log)
 matched every state component, rate and face flux bit for bit.
+The command took 4.89 s on one CPU including import and validation.
 This tests the first response to the wall. It gives no converged
-flow, lift or drag and makes no comparison with SU2.
+flow, lift or drag. No correspondence with CFD_Lean or SU2 is claimed.

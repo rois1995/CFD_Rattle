@@ -112,6 +112,9 @@ class Boundaries(unittest.TestCase):
         data, _ = packet(self.g, VARYING, DT)
         codes = [0, 0, 2, 2, 1, 1, 2, 2]
         buf = data + struct.pack("<4d8Q", *FAR, *codes)
+        good = subprocess.run([BINARY, "bcs"], input=buf, capture_output=True, check=True)
+        self.assertEqual(good.stdout, reference(self.g, VARYING, DT, BC["wall"], FAR))
+
         def run(b, *args):
             result = subprocess.run([BINARY, "bcs", *args], input=b, capture_output=True)
             self.assertEqual((result.returncode, result.stdout), (2, b""))
