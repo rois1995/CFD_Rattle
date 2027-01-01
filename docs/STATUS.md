@@ -570,9 +570,25 @@ The clean build and run took 1005 s with zero axioms. The [geometry
 command](GEOMETRY_2G.md) passed on the 10216 original QuickStart
 NACA0012 cells and on two quadrilateral meshes and their mixed
 variants. The exact sum of the rounded vectors had a nonzero component
-in 645 NACA0012 cells. Every defect was within its local bound. The
-existing solver still needs exact closure and components of magnitude
-at most one. The 2E gas command retains its lattice.
+in 645 NACA0012 cells. Every defect was within its local bound.
+
+**G2-2 accepted and cold-replayed** at [`7dafada`](../reviews/G2-2.final-replay.log).
+The [Float64 gas diagnostic](GEOMETRY_2G.md#g2-2--one-gas-step) uses the
+unchanged solver loops for one first-order Rusanov step with forward
+Euler. The new `Mesh<2>` proves exact closure on the reference shape.
+`area_is` now belongs to `NearMesh`. All four earlier implementations
+retain that law. The [ten checks](../reviews/G2-2.replay-1.log) passed.
+The clean build and run took 1063 s with zero axioms. The [post-clean
+checks](../reviews/G2-2.post-clean.log) passed on the rebuilt programs.
+
+On the original NACA0012 mesh the independent scalar calculation
+matched all 10,216 states and 15,449 face speeds bit for bit in both
+trials. Uniform input was unchanged. For alternating density, 9,137
+cells changed at a maximum CFL of about 0.04626. All markers used
+outflow, including the airfoil. Open work includes an oblique slip
+wall, far-field physics, multi-step integration and a rounding
+bound for the coupled step. The [2E command](PHASE2E_REPORT.md)
+continues to use its lattice.
 
 ## Phase 2C Draft Plan (Second Order on Triangles)
 
