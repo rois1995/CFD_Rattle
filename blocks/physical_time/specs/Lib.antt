@@ -1,0 +1,20 @@
+from RattleIeee.Arithmetic use div, mul
+from RattleIeee.Bits use of_bits
+from RattleIeee.Float use binary64, canonicalize, with_sign
+pub from RattleIeee.Float use Float
+from std.Bool use false
+
+abbrev pub clean : Float → Float
+clean = canonicalize
+
+abbrev pub ratio : Float → Float → Float
+ratio x y = div binary64 (clean x) (clean y)
+
+abbrev pub times : Float → Float → Float
+times x y = mul binary64 (clean x) (clean y)
+
+abbrev pub local_dt : Float → Float → Float
+local_dt area q = mul binary64 (clean area) (times q (of_bits binary64 4607182418800017376))
+
+abbrev pub specific : Float → Float → Float
+specific sum area = with_sign false (ratio sum area)

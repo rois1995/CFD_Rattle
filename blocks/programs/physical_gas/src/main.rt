@@ -10,15 +10,16 @@ use blocks_mixed::Mixed;
 use blocks_physical::{Physical, bounded, restore};
 use blocks_physical_bc::{Marked, slip};
 use blocks_rusanov::Rusanov;
-use blocks_solver::{Scheme, advance, all_ok, fluxes};
+use blocks_solver::{Scheme, advance, all_ok, fluxes, leaves};
+use blocks_physical_time::{finite, ieee, local_dt, product, quotient, residual};
 
 #[total]
 fn evaluate<G: Mesh<2>>(
     it: &Scheme<Rusanov<GasPlane>, Marked<'_>, G>, weights: &[f64], u: &[[f64; 4]],
-    g: &mut [[f64; 4]], rates: &mut [f64], out: &mut [[f64; 4]],
+    g: &mut [[f64; 4]], rates: &mut [f64],
 ) -> bool {
     if weights.len() != it.traces.codes.len() { return false; }
-    if weights.len() != g.len() || weights.len() != rates.len() || u.len() != out.len() { return false; }
+    if weights.len() != g.len() || weights.len() != rates.len() { return false; }
     if !it.mesh.check() || it.mesh.cells() != u.len() || weights.len() != it.mesh.faces() {
         return false;
     }
@@ -44,6 +45,17 @@ fn evaluate<G: Mesh<2>>(
         if !(0.0 <= rate && rate <= 4503599627370496.0) { return false; }
         rates[f] = rate;
     }
+    true
+}
+
+#[total]
+fn gather<G: Mesh<2>>(
+    it: &Scheme<Rusanov<GasPlane>, Marked<'_>, G>, u: &[[f64; 4]], g: &[[f64; 4]], out: &mut [[f64; 4]],
+) -> bool {
+    if !it.mesh.check() || it.mesh.cells() != u.len() || g.len() != it.mesh.faces() || out.len() != u.len() {
+        return false;
+    }
+    if !all_ok::<4, 2, 1, f64, Rusanov<GasPlane>>(&it.flux, u) { return false; }
     if !bounded::<4>(g, true) { return false; }
     advance::<4, 2, G>(&it.mesh, 1.0, u, g, out);
     all_ok::<4, 2, 1, f64, Rusanov<GasPlane>>(&it.flux, out)
@@ -56,10 +68,93 @@ fn run(mesh: Physical<'_>, weights: &[f64], u: &[[f64; 4]], gamma: f64, traces: 
     let mut g = vec![[0.0; 4]; weights.len()];
     let mut rates = vec![0.0; weights.len()];
     let mut out = vec![[0.0; 4]; u.len()];
-    if !evaluate::<Physical<'_>>(&it, weights, u, &mut g, &mut rates, &mut out) {
+    if !evaluate::<Physical<'_>>(&it, weights, u, &mut g, &mut rates) {
+        return None;
+    }
+    if !gather::<Physical<'_>>(&it, u, &g, &mut out) {
         return None;
     }
     Some((out, rates, g))
+}
+
+/// One upward step after a rounded nonnegative sum or product, including underflow to zero.
+#[total]
+fn upper(x: f64) -> Option<f64> {
+    if !(0.0 <= x) { return None; }
+    let y = f64::from_bits(x.abs().to_bits().wrapping_add(1));
+    if !y.is_finite() { return None; }
+    Some(y)
+}
+
+#[total]
+fn measure<G: Mesh<2>>(
+    mesh: &G, areas: &[f64], g: &[[f64; 4]], speeds: &[f64], sums: &mut [f64], target: f64,
+) -> Option<(f64, [f64; 4])> {
+    if !mesh.check() || areas.len() != mesh.cells() || sums.len() != areas.len() { return None; }
+    if g.len() != mesh.faces() || speeds.len() != g.len() || !bounded::<4>(g, true) { return None; }
+    let mut dt = f64::INFINITY;
+    let mut norm = [0.0; 4];
+    for c in 0..areas.len() {
+        let mut sum = 0.0;
+        for j in 0..mesh.sides(c) {
+            let f = mesh.side(c, j).face;
+            sum = upper(finite(ieee(sum) + ieee(speeds[f]))?)?;
+        }
+        sums[c] = sum;
+        let q = finite(quotient(target, sum))?;
+        let limit = finite(local_dt(areas[c], q.min(1024.0)))?;
+        dt = dt.min(limit);
+        let balance = leaves::<4, 2, G>(mesh, g, c);
+        for k in 0..4 {
+            let value = finite(residual(balance[k], areas[c]))?;
+            if value > norm[k] { norm[k] = value; }
+        }
+    }
+    if !dt.is_finite() || !(dt > 0.0) { return None; }
+    Some((dt, norm))
+}
+
+#[total]
+fn coefficients(areas: &[f64], sums: &[f64], ratios: &mut [f64], dt: f64, target: f64) -> Option<f64> {
+    if ratios.len() != areas.len() || sums.len() != areas.len() { return None; }
+    let mut peak = 0.0;
+    for c in 0..areas.len() {
+        let r = finite(quotient(dt, areas[c]))?;
+        if !(0.0 < r && r <= 1024.0) { return None; }
+        let bound = upper(finite(product(r, sums[c]))?)?;
+        if !(bound <= target) { return None; }
+        if bound > peak { peak = bound; }
+        ratios[c] = r;
+    }
+    Some(peak)
+}
+
+#[total]
+fn march(mesh: Physical<'_>, weights: &[f64], mut u: Vec<[f64; 4]>, traces: Marked<'_>, steps: usize, target: f64)
+    -> Option<(Vec<[f64; 4]>, Vec<f64>, Vec<[f64; 4]>)> {
+    if steps == 0 || steps > 1000000 || !(0.0 < target && target <= 0.5) { return None; }
+    let flux = Rusanov { model: GasPlane { gamma: 1.4 } };
+    let mut g = vec![[0.0; 4]; weights.len()];
+    let mut rates = vec![0.0; weights.len()];
+    let mut sums = vec![0.0; u.len()];
+    let mut ratios = vec![0.0; u.len()];
+    let mut out = vec![[0.0; 4]; u.len()];
+    let mut times = Vec::with_capacity(2 * steps);
+    let mut norms = Vec::with_capacity(steps);
+    for _i in 0..steps {
+        if !evaluate::<Physical<'_>>(&Scheme { mesh, flux, traces }, weights, &u, &mut g, &mut rates) {
+            return None;
+        }
+        let (dt, norm) = measure::<Physical<'_>>(&mesh, mesh.volumes, &g, &rates, &mut sums, target)?;
+        let peak = coefficients(mesh.volumes, &sums, &mut ratios, dt, target)?;
+        let step = Physical { links: mesh.links, directions: mesh.directions, volumes: mesh.volumes, ratios: &ratios };
+        if !gather::<Physical<'_>>(&Scheme { mesh: step, flux, traces }, &u, &g, &mut out) { return None; }
+        times.push(dt);
+        times.push(peak);
+        norms.push(norm);
+        std::mem::swap(&mut u, &mut out);
+    }
+    Some((u, times, norms))
 }
 
 #[total]
@@ -106,7 +201,7 @@ fn words(n: usize, points: bool) -> Option<Vec<usize>> {
 }
 
 #[unconfined]
-fn packet(marked: bool) -> Option<(Vec<[f64; 4]>, Vec<f64>, Vec<[f64; 4]>)> {
+fn packet(marked: bool, many: bool) -> Option<(Vec<[f64; 4]>, Vec<f64>, Vec<[f64; 4]>)> {
     let points = word()?;
     let cells = word()?;
     let faces = word()?;
@@ -130,7 +225,9 @@ fn packet(marked: bool) -> Option<(Vec<[f64; 4]>, Vec<f64>, Vec<[f64; 4]>)> {
     let mut ratios = Vec::with_capacity(cells);
     for _j in 0..cells {
         volumes.push(number()?);
-        ratios.push(number()?);
+        let r = number()?;
+        if many && r != 1.0 { return None; }
+        ratios.push(r);
     }
     let mut u = Vec::with_capacity(cells);
     for _k in 0..cells {
@@ -148,9 +245,13 @@ fn packet(marked: bool) -> Option<(Vec<[f64; 4]>, Vec<f64>, Vec<[f64; 4]>)> {
             }
         }
     }
+    let steps = if many { word()? } else { 0 };
+    let target = if many { number()? } else { 0.0 };
     let Ok(0) = io::stdin().read(&mut [0u8; 1]) else { return None; };
     let mesh = Physical { links, directions: &directions, volumes: &volumes, ratios: &ratios };
-    run(mesh, &weights, &u, if marked { 1.4 } else { 2.0 }, Marked { codes: &codes, far })
+    let traces = Marked { codes: &codes, far };
+    if many { return march(mesh, &weights, u, traces, steps, target); }
+    run(mesh, &weights, &u, if marked { 1.4 } else { 2.0 }, traces)
 }
 
 #[unconfined]
@@ -171,13 +272,14 @@ fn main() -> u8 {
     let Some(mode) = args.next_bytes() else {
         return if checks() { 0 } else { 1 };
     };
-    let marked = match mode {
-        b"run" => false,
-        b"bcs" => true,
+    let (marked, many) = match mode {
+        b"run" => (false, false),
+        b"bcs" => (true, false),
+        b"march" => (true, true),
         _ => return 2,
     };
     if args.next_bytes().is_some() { return 2; }
-    let Some((u, rates, g)) = packet(marked) else { return 2; };
+    let Some((u, rates, g)) = packet(marked, many) else { return 2; };
     if !output(&u) { return 2; }
     for f in 0..rates.len() {
         let Ok(()) = io::write_all(1, &rates[f].to_bits().to_le_bytes()) else { return 2; };

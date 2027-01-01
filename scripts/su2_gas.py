@@ -30,11 +30,12 @@ def direction(x, y):
     return a, b, m
 
 
-def packet(g, states, dt):
+def _packet(g, states, dt):
+    """Use placeholder ratios only when the native march computes its own steps."""
     mesh = g.mesh
     if len(states) != mesh.cells or len(g.areas) != mesh.cells or len(g.normals) != len(mesh.owner):
         raise ValueError("inconsistent geometry or state counts")
-    if not (math.isfinite(dt) and dt > 0):
+    if dt is not None and not (math.isfinite(dt) and dt > 0):
         raise ValueError("expected a positive finite time step")
     data = bytearray(struct.pack("<3Q", len(mesh.points), mesh.cells, len(mesh.owner)))
     for column in zip(*mesh.points):
@@ -47,7 +48,7 @@ def packet(g, states, dt):
     for i, area in enumerate(g.areas):
         if not (area > 0 and math.isfinite(area)):
             raise ValueError(f"invalid area in cell {i}")
-        r = dt / area
+        r = 1. if dt is None else dt / area
         if not 0 < r <= 1024:
             raise ValueError(f"dt/area out of range in cell {i}")
         ratios.append(r)
@@ -57,6 +58,12 @@ def packet(g, states, dt):
             raise ValueError(f"state {i} needs four finite components")
         data.extend(ROW.pack(*state))
     return data, ratios
+
+
+def packet(g, states, dt):
+    if dt is None:
+        raise ValueError("expected a positive finite time step")
+    return _packet(g, states, dt)
 
 
 def sides(mesh, i):
@@ -69,16 +76,20 @@ def pressure(state, gamma):
     return (gamma - 1) * (e - (mx*mx + my*my) / (2*rho))
 
 
+def check_states(states, gamma):
+    for i, (rho, mx, my, e) in enumerate(states):
+        if not (1/16 <= rho <= 16 and abs(mx) <= 64 and abs(my) <= 64 and 0 <= e <= 1024
+                and 1/1024 <= pressure(states[i], gamma) <= 65536):
+            raise ValueError(f"invalid gas output in cell {i}")
+
+
 def check_result(mesh, data, ratios, gamma=2.):
     n = ROW.size * mesh.cells
     count = len(mesh.owner)
     if len(data) != n + 8 * count:
         raise ValueError("unexpected gas output length")
     states = list(ROW.iter_unpack(data[:n]))
-    for i, (rho, mx, my, e) in enumerate(states):
-        if not (1/16 <= rho <= 16 and abs(mx) <= 64 and abs(my) <= 64 and 0 <= e <= 1024
-                and 1/1024 <= pressure(states[i], gamma) <= 65536):
-            raise ValueError(f"invalid gas output in cell {i}")
+    check_states(states, gamma)
     rates = struct.unpack_from(f"<{count}d", data, n)
     if not all(0 <= speed <= 2**52 for speed in rates):
         raise ValueError("invalid wave speed")
@@ -127,15 +138,23 @@ def face_codes(mesh, wall, farfield):
     return codes
 
 
-def boundary_step(g, states, dt, *, wall, farfield, far):
-    """Return candidate states, rates, maximum CFL and outward owner fluxes for gamma 1.4."""
+def marked_packet(g, states, dt, wall, farfield, far):
     mesh = g.mesh
     codes = face_codes(mesh, wall, farfield)
     if len(far) != 4 or not all(map(math.isfinite, far)):
         raise ValueError("far state needs four finite components")
-    data, ratios = packet(g, states, dt)
+    data, ratios = _packet(g, states, dt)
     data.extend(ROW.pack(*far))
     data.extend(struct.pack(f"<{len(codes)}Q", *codes))
+    return data, ratios, codes
+
+
+def boundary_step(g, states, dt, *, wall, farfield, far):
+    """Return candidate states, rates, maximum CFL and outward owner fluxes for gamma 1.4."""
+    if dt is None:
+        raise ValueError("expected a positive finite time step")
+    mesh = g.mesh
+    data, ratios, codes = marked_packet(g, states, dt, wall, farfield, far)
     result = subprocess.run([BINARY, "bcs"], input=data, stdout=subprocess.PIPE, check=True)
     split = ROW.size*mesh.cells + 8*len(codes)
     if len(result.stdout) != split + ROW.size*len(codes):

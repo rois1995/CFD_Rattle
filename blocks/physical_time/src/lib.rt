@@ -1,0 +1,44 @@
+//! Arithmetic for global time steps. Inspect every result before it enters the gas solver.
+#![targets("x86_64-linux")]
+#![total]
+
+use std::num::MaybeNan;
+
+pub fn ieee(x: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.clean x }
+{
+    MaybeNan::<f64>::new(x)
+}
+
+pub fn finite(x: MaybeNan<f64>) -> Option<f64>
+    ensures { (v : specs.Float) → result ≡ Some v → specs.clean v ≡ x }
+{
+    let bits = x.to_bits();
+    if (bits >> 52) & 2047 == 2047 { return None; }
+    Some(f64::from_bits(bits))
+}
+
+pub fn quotient(x: f64, y: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.ratio x y }
+{
+    ieee(x) / ieee(y)
+}
+
+pub fn product(x: f64, y: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.times x y }
+{
+    ieee(x) * ieee(y)
+}
+
+/// q is the CFL quotient capped at the admissible ratio 1024.
+pub fn local_dt(area: f64, q: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.local_dt area q }
+{
+    ieee(area) * (ieee(q) * ieee(0.9999999999999964))
+}
+
+pub fn residual(sum: f64, area: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.specific sum area }
+{
+    quotient(sum, area).abs()
+}

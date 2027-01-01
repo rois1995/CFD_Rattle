@@ -1,0 +1,7 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.blocks_physical_time.crate.needs {𝓁} use local_dt-returns-goal
+
+pub local_dt-returns : local_dt-returns-goal
+local_dt-returns known = grind_qf (known.ieee.ensures.value, known.ieee-2.ensures.value, known.ieee-3.ensures.value)

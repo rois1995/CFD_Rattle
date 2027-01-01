@@ -14,7 +14,7 @@ from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use row_seen
 from Rattle.blocks_gas2.specs.Lemmas.Plane use plane_small
 from Rattle.blocks1d_core.specs use Size
 from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of
-from Rattle.blocks_physical_gas.crate.needs {𝓁} use evaluate-fluxes-requires-goal, evaluate-slip-wall-requires-goal, evaluate-advance-requires-goal
+from Rattle.blocks_physical_gas.crate.needs {𝓁} use evaluate-fluxes-requires-goal, evaluate-slip-wall-requires-goal, gather-advance-requires-goal
 
 one_small : Size 1024 (Bits.of_bits binary64 4607182418800017408)
 unfolding val
@@ -37,8 +37,8 @@ evaluate-slip-wall-requires generics known =
      subst (plane_good it.flux.model.gamma) (row_seen u _ known.element-u.is)
           (good _ (inside_of u _ known.element-u.is)))
 
-pub evaluate-advance-requires : evaluate-advance-requires-goal
-evaluate-advance-requires generics known =
+pub gather-advance-requires : gather-advance-requires-goal
+gather-advance-requires generics known =
     let good = known.all_ok.ensures.value known.if-not-all_ok.is in
     (known.check.ensures.value known.if-not-check.is, grind_qf, grind_qf, grind_qf, one_small,
      (λ i inside. plane_small known.args.it.now.flux.model.gamma _ (good i inside)),

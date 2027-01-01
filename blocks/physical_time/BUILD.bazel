@@ -1,0 +1,19 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_physical_time",
+    deps = [
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_physical_time.bad_margin",
+    root = "bad_margin/lib.rt",
+    srcs = ["bad_margin/lib.rt"],
+    proofs = ["proofs/Lib.antt"],
+    specs = ["specs/Lib.antt"],
+    deps = [
+        "@rattle//library/std",
+    ],
+)

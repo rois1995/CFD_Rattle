@@ -375,3 +375,96 @@ matched every state component, rate and face flux bit for bit.
 The command took 4.89 s on one CPU including import and validation.
 This tests the first response to the wall. It gives no converged
 flow, lift or drag. No correspondence with CFD_Lean or SU2 is claimed.
+
+## G2-4 — Adaptive march and residuals
+
+Build G2-1 and then run from the root, using the original SU2 file.
+
+```bash
+~/.local/bin/agent-cpu --two env -u JAVA_HOME -u TR_SIGS JOBS=2 timeout --verbose -k 30 43200 bash scripts/blocks_check.sh G2-4 --warm
+~/.local/bin/agent-cpu python3 -B scripts/test_su2_march.py
+~/.local/bin/agent-cpu python3 -B scripts/su2_march.py --wall airfoil --farfield farfield --mach 0.8 --aoa 1.25 --steps 100 ../SU2_Base/QuickStart/mesh_NACA0012_inv.su2
+```
+
+The Python entry point accepts the G2-3 marker and free stream
+options. Set `--steps` between 1 and 1,000,000. Use `--cfl` for the
+global ceiling (default 0.4, at most 0.5). Add `--history` for one
+JSON entry per step. The Rattle program receives the mesh once,
+reuses work arrays and recomputes face states and speeds at each
+iteration. It stops at the requested count or rejects the batch.
+The bare invocation is still the all-outflow G2-2 smoke test.
+
+```python
+from su2_march import march
+from su2_gas import freestream
+
+far = freestream(.8, 1.25)
+rows, history = march(g, [far]*g.mesh.cells, 100, wall=["airfoil"],
+                      farfield=["farfield"], far=far, cfl=.4)
+print(history[-1].dt, history[-1].cfl_upper, history[-1].residual)
+```
+
+Each entry contains the time increment, an upper bound on the
+accepted CFL and four spatial residuals **before** the update.
+For each component, sum the signed restored fluxes in side order,
+divide by the cell area, take the absolute value and report the
+maximum across cells. This infinity norm measures the rate of
+change of density, x and y momentum and energy density, respectively.
+The last entry describes the state one step before the returned
+rows. Python uses math.fsum on the increments in chronological order.
+Neither a low CFL nor a fixed number of steps establishes convergence.
+
+### Time step
+
+Let fl round one operation to binary64. For each cell start U at +0
+and replace U by nextUp(fl(U+s)) on each active side, where s is
+the restored speed. For each supplied cell area V form
+
+```text
+q    = min(1024, fl(C / U))
+dt_i = fl(V * fl(q * (1 - 2^-48)))
+dt   = min_i dt_i
+r_i  = fl(dt / V)
+B_i  = nextUp(fl(r_i * U))
+```
+
+The cap comes from the coefficient bound of the Physical mesh.
+The margin of 32 unit roundoffs leaves room for rounding before
+the final check. The program requires positive dt, each r_i in
+(0,1024] and each B_i ≤ C. Any nonfinite quotient, including C/U
+before the cap, is rejected. It never silently reduces an accepted
+state or substitutes a different flux. A failed test in this
+first-order mode ends the run without retry.
+
+For nonnegative inputs, the successor of a finite rounded sum
+bounds its exact sum from above. Starting from zero and repeating
+this argument gives U at least the exact sum of the stored speeds.
+The same reasoning for the product gives B_i at least that exact
+sum times the stored r_i, including subnormal results. A nonfinite
+successor causes rejection. This argument concerns the binary64
+speeds and coefficient. It gives no bound on their departure from
+the continuous problem.
+
+### Adaptive packet
+
+The `march` command extends `bcs`. All input ratio slots must be
+1.0. Append a u64 step count and a binary64 CFL target. The output
+contains the final state rows, then one pair (dt, maximum B_i)
+per step, then one four-component residual row per step. All output
+fields are little-endian binary64. Invalid input, a failed gas or
+numerical check, or an I/O failure gives exit 2. A partial response
+is invalid. The [local formulas](../blocks/physical_time/specs/Lib.antt)
+have IEEE contracts. The global time selection, stored histories
+and relation of a successful run to the input are tested. The
+[driver](../blocks/programs/physical_gas/src/main.rt) uses the common
+solver for faces, signed balances and the forward Euler update.
+
+### QuickStart over 1,000 steps
+
+At the default C = 0.4, Mach 0.8 and incidence 1.25° the
+[profile run](../reviews/G2-4.naca.log) reached t = 0.01186574
+with variable dt between 1.12973e-5 and 1.20388e-5. The command
+including mesh import took 6.93 s on one CPU. The density residual
+fell from 981.64 to 44.99. The y momentum residual rose from 17.13
+to 40.27. This short transient gives no steady-state or accuracy
+claim and no correspondence with SU2 or CFD_Lean.
