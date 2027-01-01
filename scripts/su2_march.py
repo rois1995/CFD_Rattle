@@ -23,6 +23,68 @@ class Step(NamedTuple):
     residual: tuple
 
 
+class Sample(NamedTuple):
+    residual: tuple
+    fx: float
+    fy: float
+    cl: float | None
+    cd: float | None
+
+
+def normalization(far, chord, has_wall):
+    if not (math.isfinite(chord) and chord > 0):
+        raise ValueError("expected a positive finite chord")
+    check_states([far], GAMMA)
+    rho, mx, my, _ = far
+    if not has_wall or (mx == 0 and my == 0):
+        return None
+    u, v = mx/rho, my/rho
+    speed = math.hypot(u, v)
+    scale = .5*rho*(speed*speed)*chord
+    if not 0 < scale < math.inf:
+        raise ValueError("invalid dynamic pressure or force scale")
+    return u/speed, v/speed, scale
+
+
+def sample(norm, fx, fy, reference):
+    if not (math.isfinite(fx) and math.isfinite(fy)):
+        raise ValueError("invalid pressure force")
+    if reference is None:
+        return Sample(norm, fx, fy, None, None)
+    x, y, scale = reference
+    cl, cd = (fy*x-fx*y)/scale, (fx*x+fy*y)/scale
+    if not (math.isfinite(cl) and math.isfinite(cd)):
+        raise ValueError("invalid force coefficient")
+    return Sample(norm, fx, fy, cl, cd)
+
+
+def check_criteria(count, window, residual_tol, force_tol):
+    if type(window) is not int or not 2 <= window <= count:
+        raise ValueError("expected 2 <= window <= steps + 1")
+    if not (0 < residual_tol < 1 and 0 < force_tol < math.inf):
+        raise ValueError("expected 0 < residual tolerance < 1 and a positive finite force tolerance")
+
+
+def convergence(samples, window, residual_tol, force_tol):
+    """Test the trailing window through the final state, using exact comparisons of stored values."""
+    check_criteria(len(samples), window, residual_tol, force_tol)
+    tail = samples[-window:]
+    if any(s.cl is None or s.cd is None for s in tail):
+        raise ValueError("convergence requires wall faces and nonzero free-stream velocity")
+    initial = max(samples[0].residual)
+    peak = max(max(s.residual) for s in tail)
+    residual_ok = Fraction(peak) <= Fraction(residual_tol)*Fraction(initial)
+
+    def span(values):
+        return Fraction(max(values))-Fraction(min(values))
+
+    lift, drag = span([s.cl for s in tail]), span([s.cd for s in tail])
+    force_ok = max(lift, drag) <= Fraction(force_tol)
+    return dict(window=window, residual_tol=residual_tol, force_tol=force_tol,
+                initial_max=initial, window_max=peak, cl_range=float(lift), cd_range=float(drag),
+                residual_ok=residual_ok, force_ok=force_ok, converged=residual_ok and force_ok)
+
+
 def centroid(points, corners):
     """Area centroid of a convex quad or a triangle padded by its first corner."""
     p, q, r, t = (points[k] for k in corners)
@@ -75,37 +137,49 @@ def add_projections(data, mesh):
         raise ValueError("least-squares weight exceeds binary64 range") from error
 
 
-def unpack(data, cells, steps, cfl):
+def unpack(data, cells, steps, cfl, *, characteristic=False, reference=None):
     end = ROW.size*cells
-    split = end + PAIR.size*steps
-    if len(data) != split + ROW.size*steps:
+    record = ROW if characteristic else PAIR
+    split = end + record.size*steps
+    offset = split + (PAIR.size if characteristic else 0)
+    if len(data) != offset + ROW.size*(steps+int(characteristic)):
         raise ValueError("unexpected march output length")
     rows = list(ROW.iter_unpack(data[:end]))
     check_states(rows, GAMMA)
-    history = []
-    for (dt, peak), norm in zip(PAIR.iter_unpack(data[end:split]), ROW.iter_unpack(data[split:])):
+    history, samples = [], []
+    norms = ROW.iter_unpack(data[offset:])
+    for dt, peak, *force in record.iter_unpack(data[end:split]):
         if not (math.isfinite(dt) and dt > 0 and 0 < peak <= cfl):
             raise ValueError("invalid step or CFL bound")
-        if not all(math.isfinite(x) and x >= 0 for x in norm):
-            raise ValueError("invalid residual")
+        norm = next(norms)
         history.append(Step(dt, peak, norm))
+        if characteristic:
+            samples.append(sample(norm, *force, reference))
+    if characteristic:
+        samples.append(sample(next(norms), *PAIR.unpack_from(data, split), reference))
+    if any(not (0 <= x < math.inf) for s in (samples or history) for x in s.residual):
+        raise ValueError("invalid residual")
+    if characteristic:
+        return rows, history, samples
     return rows, history
 
 
-def march(g, states, steps, *, wall, farfield, far, cfl=.4, order=1):
-    """Return final conservative states and the diagnostics at the start of each step."""
+def march(g, states, steps, *, wall, farfield, far, cfl=.4, order=1, characteristic=False, chord=1.):
+    """Return states and step history. Characteristic runs also return samples through the endpoint."""
     if type(order) is not int or order not in (1, 2):
         raise ValueError("expected order 1 or 2")
     if type(steps) is not int or not 1 <= steps <= 1_000_000:
         raise ValueError("expected 1 to 1000000 steps")
     if not 0 < cfl <= .5:
         raise ValueError("expected 0 < CFL <= 0.5")
-    data, _, _ = marked_packet(g, states, None, wall, farfield, far)
+    data, _, codes = marked_packet(g, states, None, wall, farfield, far)
+    reference = normalization(far, chord, 1 in codes) if characteristic else None
     data.extend(struct.pack("<Qd", steps, cfl))
     if order == 2:
         add_projections(data, g.mesh)
-    result = subprocess.run([BINARY, "rk2" if order == 2 else "march"], input=data, stdout=subprocess.PIPE, check=True)
-    return unpack(result.stdout, g.mesh.cells, steps, cfl)
+    mode = ("char", "rk2-char") if characteristic else ("march", "rk2")
+    result = subprocess.run([BINARY, mode[order-1]], input=data, stdout=subprocess.PIPE, check=True)
+    return unpack(result.stdout, g.mesh.cells, steps, cfl, characteristic=characteristic, reference=reference)
 
 
 def main():
@@ -119,13 +193,30 @@ def main():
     parser.add_argument("--steps", type=int, required=True)
     parser.add_argument("--cfl", type=float, default=.4, help="global CFL ceiling up to 0.5")
     parser.add_argument("--history", action="store_true", help="include every dt, CFL bound and residual in JSON")
+    parser.add_argument("--characteristic", action="store_true", help="use normal characteristics and report forces")
+    parser.add_argument("--chord", type=float, help="reference chord in mesh units (default 1)")
+    parser.add_argument("--window", type=int, help="trailing sample count including the endpoint")
+    parser.add_argument("--residual-tol", type=float, help="fraction of the initial maximum residual")
+    parser.add_argument("--force-tol", type=float, help="maximum range of each force coefficient")
     args = parser.parse_args()
+    criteria = (args.window, args.residual_tol, args.force_tol)
+    monitor = any(x is not None for x in criteria)
+    if not args.characteristic and (monitor or args.chord is not None):
+        parser.error("chord and convergence options require --characteristic")
+    if monitor and None in criteria:
+        parser.error("set --window, --residual-tol and --force-tol together")
+    chord = 1. if args.chord is None else args.chord
     try:
         far = freestream(args.mach, args.aoa)
+        if monitor:
+            check_criteria(args.steps+1, *criteria)
+            if not args.wall or args.mach == 0:
+                raise ValueError("convergence requires wall faces and nonzero free-stream velocity")
         with args.mesh.open(encoding="ascii") as source:
             g = geometry(source)
-        rows, history = march(g, [far]*g.mesh.cells, args.steps, wall=args.wall, farfield=args.farfield,
-                              far=far, cfl=args.cfl, order=args.order)
+        rows, history, *extra = march(g, [far]*g.mesh.cells, args.steps, wall=args.wall, farfield=args.farfield,
+                                      far=far, cfl=args.cfl, order=args.order,
+                                      characteristic=args.characteristic, chord=chord)
         dt = [h.dt for h in history]
         report = dict(g.report, wall=args.wall, farfield=args.farfield, gamma=GAMMA, mach=args.mach,
                       aoa_degrees=args.aoa, steps=len(history), time=math.fsum(dt), cfl_target=args.cfl,
@@ -137,8 +228,16 @@ def main():
             report["order"] = 2
         if args.history:
             report["history"] = [h._asdict() for h in history]
+        if args.characteristic:
+            samples = extra[0]
+            report.update(characteristic=True, chord=chord, initial=samples[0]._asdict(), final=samples[-1]._asdict())
+            if monitor:
+                report["convergence"] = convergence(samples, *criteria)
+            if args.history:
+                for h, s in zip(report["history"], samples):
+                    h.update(s._asdict())
         print(json.dumps(report, indent=2, allow_nan=False))
-    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+    except (ValueError, OverflowError, OSError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
 
 

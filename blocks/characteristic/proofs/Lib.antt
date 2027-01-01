@@ -1,0 +1,23 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.blocks_characteristic.crate.needs {𝓁} use outgoing-returns-goal, checked_pressure-pressure-p-requires-goal
+from Rattle.blocks_characteristic.specs use Float
+from Rattle.blocks_gas2.specs use PlaneBox
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use at_seen
+from std.Path use subst, sym, ◌≡◌
+
+pub outgoing-returns : outgoing-returns-goal
+outgoing-returns known = grind_qf (known.ieee.ensures.value, known.product.ensures.value)
+
+four : (Q : Float → Float → Float → Float → Type 0) {a b c d x y z w : Float} → a ≡ x → b ≡ y → c ≡ z → d ≡ w → Q x y z w → Q a b c d
+four Q {a = a} {b = b} {c = c} {y = y} {z = z} {w = w} a_is b_is c_is d_is here =
+    subst (λ t. Q a b c t) (sym d_is) (subst (λ t. Q a b t w) (sym c_is) (subst (λ t. Q a t z w) (sym b_is) (subst (λ t. Q t y z w) (sym a_is) here)))
+
+pub checked_pressure-pressure-p-requires : checked_pressure-pressure-p-requires-goal
+checked_pressure-pressure-p-requires known k lt =
+    let u = known.args.u.now in
+    let good = known.all_ok.ensures.value known.if-not-all_ok.is 0 omega in
+    (good.0, four PlaneBox
+        (sym (at_seen u 0 known.element-u.is)) (sym (at_seen u 1 known.element-u-2.is))
+        (sym (at_seen u 2 known.element-u-3.is)) (sym (at_seen u 3 known.element-u-4.is)) good.1.0)

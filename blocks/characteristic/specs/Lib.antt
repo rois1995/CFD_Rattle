@@ -1,0 +1,28 @@
+from RattleIeee.Arithmetic use add, sub, mul, div
+from RattleIeee.Bits use of_bits
+from RattleIeee.Float use binary64
+pub from RattleIeee.Float use Float
+from Rattle.blocks_physical_time.specs use clean, times
+
+abbrev five : Float
+five = of_bits binary64 4617315517961601024
+
+abbrev pub outgoing : Float → Float → Float
+outgoing q a = add binary64 (clean q) (times five a)
+
+abbrev pub incoming : Float → Float → Float
+incoming q a = sub binary64 (clean q) (times five a)
+
+abbrev pub speed : Float → Float → Float
+speed p m = div binary64 (add binary64 (clean p) (clean m)) (of_bits binary64 4611686018427387904)
+
+abbrev pub sound : Float → Float → Float
+sound p m = div binary64 (sub binary64 (clean p) (clean m)) (of_bits binary64 4621819117588971520)
+
+abbrev pub density : Float → Float → Float
+density base r =
+    let s = times r r in
+    mul binary64 (clean base) (mul binary64 (mul binary64 s s) (clean r))
+
+abbrev pub gauge : Float → Float → Float → Float → Float
+gauge flux p b weight = sub binary64 (clean flux) (mul binary64 (times p b) (clean weight))

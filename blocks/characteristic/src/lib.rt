@@ -1,0 +1,115 @@
+//! Normal characteristics of the gas with gamma 7/5 and pressure loads on slip walls.
+#![targets("x86_64-linux")]
+#![total]
+
+use std::num::MaybeNan;
+use blocks_gas2::{GasPlane, pressure};
+use blocks_physical_time::{finite, ieee, product, quotient};
+use blocks_rusanov::Rusanov;
+use blocks_solver::all_ok;
+
+fn outgoing(q: f64, a: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.outgoing q a }
+{
+    ieee(q) + product(5.0, a)
+}
+
+fn incoming(q: f64, a: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.incoming q a }
+{
+    ieee(q) - product(5.0, a)
+}
+
+fn speed(p: f64, m: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.speed p m }
+{
+    (ieee(p) + ieee(m)) / ieee(2.0)
+}
+
+fn sound(p: f64, m: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.sound p m }
+{
+    (ieee(p) - ieee(m)) / ieee(10.0)
+}
+
+fn density(base: f64, r: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.density base r }
+{
+    let s = product(r, r);
+    ieee(base) * ((s * s) * ieee(r))
+}
+
+fn gauge(flux: f64, p: f64, b: f64, weight: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.gauge flux p b weight }
+{
+    ieee(flux) - product(p, b) * ieee(weight)
+}
+
+fn checked_pressure(u: &[f64; 4]) -> Option<f64> {
+    let flux = Rusanov { model: GasPlane { gamma: 1.4 } };
+    if !all_ok::<4, 2, 1, f64, Rusanov<GasPlane>>(&flux, &[*u]) { return None; }
+    let p = pressure::<1, f64>(1.4, u[0], u[1], u[2], u[3]);
+    Some(p)
+}
+
+fn normal(b: &[f64; 2]) -> Option<(f64, f64)> {
+    let scale = b[0].abs().max(b[1].abs());
+    if !(scale > 0.0) { return None; }
+    let x = finite(quotient(b[0], scale))?;
+    let y = finite(quotient(b[1], scale))?;
+    let length = finite((product(x, x) + product(y, y)).sqrt())?;
+    Some((finite(quotient(x, length))?, finite(quotient(y, length))?))
+}
+
+fn primitive(u: &[f64; 4], p: f64, nx: f64, ny: f64) -> Option<(f64, f64, f64, f64)> {
+    let x = finite(quotient(u[1], u[0]))?;
+    let y = finite(quotient(u[2], u[0]))?;
+    let q = finite(product(x, nx) + product(y, ny))?;
+    let a = finite((product(1.4, p) / ieee(u[0])).sqrt())?;
+    if !(a > 0.0) { return None; }
+    Some((x, y, q, a))
+}
+
+pub fn exterior(b: &[f64; 2], u: &[f64; 4], far: &[f64; 4]) -> Option<[f64; 4]> {
+    let (nx, ny) = normal(b)?;
+    let pi = checked_pressure(u)?;
+    let pf = checked_pressure(far)?;
+    if u[0] == far[0] && u[1] == far[1] && u[2] == far[2] && u[3] == far[3] { return Some(*u); }
+    let (xi, yi, qi, ai) = primitive(u, pi, nx, ny)?;
+    if qi >= ai { return Some(*u); }
+    if qi <= -ai { return Some(*far); }
+    let (xf, yf, qf, af) = primitive(far, pf, nx, ny)?;
+    let plus = finite(outgoing(qi, ai))?;
+    let minus = finite(incoming(qf, af))?;
+    let q = finite(speed(plus, minus))?;
+    let a = finite(sound(plus, minus))?;
+    if !(a > 0.0) { return None; }
+    let (base, x, y, qd, ad) = if q >= 0.0 { (u[0], xi, yi, qi, ai) } else { (far[0], xf, yf, qf, af) };
+    let delta = finite(ieee(q) - ieee(qd))?;
+    let rho = finite(density(base, finite(quotient(a, ad))?))?;
+    let p = finite(ieee(rho) * product(a, a) / ieee(1.4))?;
+    let mx = finite(ieee(rho) * (ieee(x) + product(delta, nx)))?;
+    let my = finite(ieee(rho) * (ieee(y) + product(delta, ny)))?;
+    let kin = finite((product(mx, mx) + product(my, my)) / product(2.0, rho))?;
+    let e = finite(ieee(p) / (ieee(1.4) - ieee(1.0)) + ieee(kin))?;
+    let state = [rho, mx, my, e];
+    let _pressure = checked_pressure(&state)?;
+    Some(state)
+}
+
+pub fn loads(
+    codes: &[usize], far: &[f64; 4], directions: &[[f64; 2]], weights: &[f64], g: &[[f64; 4]],
+) -> Option<[f64; 2]> {
+    if codes.len() != directions.len() || codes.len() != weights.len() || codes.len() != g.len() { return None; }
+    let pf = checked_pressure(far)?;
+    let mut force = [0.0; 2];
+    for f in 0..codes.len() {
+        if codes[f] == 1 {
+            for k in 0..2 {
+                let v = finite(gauge(g[f][k+1], pf, directions[f][k], weights[f]))?;
+                force[k] = finite(ieee(force[k]) + ieee(v))?;
+            }
+        }
+    }
+    Some(force)
+}

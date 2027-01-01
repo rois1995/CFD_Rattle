@@ -1,0 +1,29 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_characteristic",
+    deps = [
+        "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks/physical_time:blocks_physical_time",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_characteristic.bad_acoustic",
+    root = "bad_acoustic/lib.rt",
+    srcs = ["bad_acoustic/lib.rt"],
+    proofs = ["proofs/Lib.antt"],
+    specs = ["specs/Lib.antt"],
+    deps = [
+        "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks/physical_time:blocks_physical_time",
+        "//blocks/solver:blocks_solver",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)

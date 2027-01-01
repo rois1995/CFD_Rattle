@@ -507,7 +507,7 @@ coordinates and adds four rows per cell. The `rk2` command appends
 16 binary64 weights per cell to the `march` packet in local row
 order. Row and column four must be plus or minus zero for triangles.
 The internal march selects order two from a nonempty weight table.
-Only `rk2` supplies one, and zero cells are rejected. The executable
+Both `rk2` and the G2-6 `rk2-char` supply one. Zero cells are rejected. The executable
 checks finiteness and padding. It relies on Python for the relation
 of the weights to the mesh. The return format is unchanged.
 
@@ -529,7 +529,8 @@ inadmissible face state. No average is substituted on failure.
 Each interior flux uses both side values. The wall speed takes
 two copies of the inside face state. Its pressure supplies the
 wall flux. At the far field the left state is reconstructed and the
-right state is prescribed. Every stage uses the same face and
+right state is prescribed unless G2-6 characteristics are selected.
+Every stage uses the same face and
 gather loops as G2-3.
 
 ### Two-stage acceptance
@@ -551,3 +552,173 @@ The last pre-step density residual was 299.45. G2-4 reached a
 different time at the same step count. The two values do not
 measure relative accuracy. No steady flow or correspondence with
 CFD_Lean or SU2 is inferred.
+
+## G2-6 — Characteristic far field and pressure forces
+
+Build G2-1 first. Run the following from the root, with the
+QuickStart mesh in its original coordinates.
+
+```bash
+~/.local/bin/agent-cpu --two env -u JAVA_HOME -u TR_SIGS JOBS=2 timeout --verbose -k 30 43200 bash scripts/blocks_check.sh G2-6 --warm
+~/.local/bin/agent-cpu python3 -B scripts/test_su2_characteristic.py
+~/.local/bin/agent-cpu python3 -B scripts/su2_march.py --wall airfoil --farfield farfield --mach 0.8 --aoa 1.25 --steps 10000 --order 2 --characteristic --chord 1 --window 100 --residual-tol 0.001 --force-tol 0.0001 ../SU2_Base/QuickStart/mesh_NACA0012_inv.su2
+```
+
+The example uses Rusanov, Mach 0.8, incidence 1.25° and a unit
+reference chord. Set the chord in mesh units. Order 1 and order 2
+both support `--characteristic`. Omitting the flag keeps the G2-4
+or G2-5 boundary and output. In Python, with the mesh g and
+free stream far from the G2-4 example, use
+
+```python
+from su2_march import march, convergence
+
+rows, history, samples = march(g, [far]*g.mesh.cells, 10000, wall=["airfoil"],
+                               farfield=["farfield"], far=far, order=2,
+                               characteristic=True, chord=1.)
+print(samples[-1])
+print(convergence(samples, 100, .001, .0001))
+```
+
+### How the exterior state is formed
+
+At every stage use the inside trace I and free stream F. The
+G2-5 stencil still samples F. At a far face divide the bounded
+area vector by its largest absolute component and then by its
+new Euclidean length to obtain the outward unit normal n.
+Apply the gas tests to both states. If all components compare
+equal, including opposite signed zeros, return I with its bits
+unchanged. Otherwise compute each velocity component as momentum
+divided by density, q = vx nx + vy ny and a = sqrt(g p / rho)
+with g = 1.4 and gas pressure p. For q_I ≥ a_I use I. For
+q_I ≤ −a_I use F. In the remaining case use the normal acoustic
+invariants for gamma 7/5.
+
+```text
+P = q_I + 5 a_I          M = q_F − 5 a_F
+q = (P + M) / 2          a = (P − M) / 10
+D = I if q ≥ 0, F otherwise
+v = v_D + (q − q_D) n
+r = a / a_D              r2 = r*r            r4 = r2*r2
+rho = rho_D*(r4*r)       p = (rho*(a*a))/g
+mx = rho*vx              my = rho*vy
+E = p/(g−1) + (mx*mx + my*my)/(2*rho)
+```
+
+Round each operation in binary64, including g−1. Use literals 5 and
+10 in the characteristic formulas. A zero normal, nonpositive
+sound speed, nonfinite result or invalid gas state rejects the
+batch. The resulting exterior trace and I supply the Rusanov
+flux and speed. This local condition can still reflect disturbances.
+
+### Interpreting the samples
+
+The `char` and `rk2-char` arguments take the `march` and `rk2`
+inputs respectively. The reply is little-endian binary64 in
+the following order.
+
+1. Final cell rows.
+2. One (dt, CFL upper bound, Fx, Fy) per accepted step.
+3. Endpoint Fx and Fy.
+4. N+1 G2-4 residual rows, including the endpoint.
+
+Each sample uses the spatial operator at the start of the step
+(stage one in order two). At the final state the program evaluates
+that operator once more without advancing. JSON includes `initial`
+and `final`. Add `--history` for the N step records. Rejected
+packets, numerical failures or I/O errors give exit 2. Discard
+any partial output.
+
+For a wall with bounded direction b and multiplier m, subtract
+(p_F b_k)m from the restored momentum flux in direction k. Add
+these contributions in face order starting at +0, for all wall
+tags together. This gives the gauge pressure force exerted on
+the body per unit span. With (x,y) the free-stream velocity
+divided by its speed, use
+
+```text
+S  = 0.5 rho_F |v_F|² chord
+CL = (Fy x − Fx y) / S
+CD = (Fx x + Fy y) / S
+```
+
+The reference chord defaults to 1 and must be finite and positive.
+A section coefficient requires a closed profile and the correct
+chord. A zero free-stream velocity or no wall faces leaves raw
+loads available with both coefficients set to JSON null. This
+inviscid calculation includes no shear or moment.
+
+### Testing for steady flow
+
+Supply all three monitoring options together. They require
+characteristic mode and defined coefficients. The chord option
+also requires characteristic mode. The check runs after all N
+steps. Use 2 through N+1 trailing samples including the endpoint.
+With 0 < tau < 1 and epsilon > 0, require both of these tests.
+
+* The largest residual over all equations and samples in the
+  window is at most tau times the initial maximum. An initial
+  zero requires exact zeros in the window. Including all N+1
+  samples prevents a pass when the initial maximum is nonzero.
+* The ranges of CL and CD within the window are each at most
+  epsilon.
+
+Compare exact fractions of the stored binary64 values, including
+the multiplication and both subtractions. The JSON reports
+`residual_ok`, `force_ok` and their conjunction `converged`.
+A valid run exits 0 even if a test is false. These thresholds
+are case choices. Passing them would only show stationarity by
+this diagnostic.
+
+### Smooth refinement check
+
+The [test](../scripts/test_su2_characteristic.py) advects density
+1 + 0.2 max(0, 1 − 16 d²)⁴, where d is distance to (0.375 + 0.5 t, 0.5).
+Pressure is 1/1.4 and velocity (0.5, 0). The support stays inside
+the unit square with uniform characteristic far field. Use the
+tensor product of five-point Gauss–Legendre rules for initial and
+translated cell averages. The polynomial inside the support has
+degree at most eight in each coordinate. Integration in cells cut
+by the support boundary is approximate.
+
+The [measured errors](../reviews/G2-6.tests.log) are the sums of
+absolute density errors weighted by area, on a domain of area one.
+The rate is log2 of the preceding error divided by the current
+error, separately for each method.
+
+| Quads | Euler time | Euler error | Rate | MUSCL + RK2 time | MUSCL + RK2 error | Rate |
+|---|---:|---:|---:|---:|---:|---:|
+| 32² | 0.079999999493 | 2.52608e-3 | — | 0.080000000000 | 2.08289e-4 | — |
+| 64² | 0.079999999999 | 1.42236e-3 | 0.829 | 0.080000000000 | 4.32740e-5 | 2.267 |
+| 128² | 0.080000000000 | 7.57135e-4 | 0.910 | 0.080000000000 | 8.35054e-6 | 2.374 |
+
+Run n steps per n by n grid at CFL 0.4, except for 132 steps
+for the finest RK2 run to account for half-step retries. Each
+case uses its actual time, within 1e-8 of 0.08. The test
+requires decreasing errors. These observations establish no
+general order or convergence rate on a profile.
+
+### Original NACA0012 after 10,000 steps
+
+The [original mesh run](../reviews/G2-6.naca.log) took 86.29 s on
+one CPU including import, setup and diagnostics. It reached
+t = 0.10345791 with maximum CFL upper bound 0.39999999999999875.
+At the endpoint the pressure coefficients were CL = 0.097919 and
+CD = 0.106178. The spatial residuals were 13.283, 7.590, 9.016
+and 41.624. Using the last 100 samples with tau = 0.001 and
+epsilon = 0.0001 gives the following results.
+
+| Quantity | Observed | Limit | Pass |
+|---|---:|---:|---|
+| Maximum residual | 46.7938 | 2.76822 | No |
+| CL range | 5.373e-6 | 1e-4 | Yes |
+| CD range | 3.133e-4 | 1e-4 | No |
+
+**The flow is still transient by these criteria.** No comparison
+to other codes or physical validation of these coefficients has
+been performed. The [IEEE contracts](../blocks/characteristic/specs/Lib.antt)
+cover the local invariant, speed, density and gauge formulas.
+The choice of regime and donor, full boundary mapping, reduction,
+history and convergence decisions have numerical tests. The
+whole-program verdict on the executable has no semantic contract
+on `main`.

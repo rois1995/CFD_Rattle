@@ -1,0 +1,26 @@
+BUILD_BAZEL_OK=PASS (85 files)
+CONTRACTS_AND_SPECS_OK=PASS (3 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (3 packages loaded, 2 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (3 packages loaded, 2 targets configured)
+
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (83 packages loaded, 2949 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (115 packages loaded, 6142 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 2.801s, Critical Path: 0.12s
+INFO: 1 process: 195 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=3s peak_combined_rss_kb=560336
+NEGATIVE_TEST[characteristic:blocks_characteristic.bad_acoustic]=PASS (rc=1, proof outgoing-returns, characteristic/proofs/Lib.antt:10-12)
+error: list a hypothesis at its arguments, write the step by hand, or call `grind` — `grind_qf` finds no proof, but the goal may hold
+  --> blocks/characteristic/proofs/Lib.antt:11:26
+found 1 error
+S1_DISK: free_4tb_start=109292785664 free_4tb_end=109292765184 free_ssd_start=56768094208 free_ssd_end=56758738944
+S1_STATUS[G2-6]=PASS
