@@ -798,8 +798,8 @@ Mach 0.8, incidence 1.25°, 40,000 steps, C = 0.4, one CPU.
 
 [Order one](../reviews/G2-7.naca-1.log) is steady by the diagnostic.
 [Order two](../reviews/G2-7.naca-2.log) is **not**: its forces settle
-but its residual stops falling at about 1/300 of the start and
-oscillates. The likely cause is the Barth–Jespersen limiter, which has
+but its residual stops falling and oscillates: at the end it is 1/346
+of the start, and the largest in the window is 15.98, 1/173 of it. The likely cause is the Barth–Jespersen limiter, which has
 a corner where it switches. That cause is not tested here. First order
 smears the shocks, so its coefficients are far from those of order two.
 There is no comparison with another code and no mesh refinement, so
