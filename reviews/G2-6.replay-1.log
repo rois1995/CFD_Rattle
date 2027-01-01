@@ -1,0 +1,187 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+@@bin programs/physical_gas:blocks_physical_gas
+@@neg characteristic:blocks_characteristic.bad_acoustic | characteristic/bad_acoustic/lib.rt | characteristic/src/lib.rt | ieee(q) + product(5.0, a) | ieee(q) - product(5.0, a) | characteristic/proofs/Lib.antt | outgoing-returns
+PIN_OUTSIDE_DRIVER[G2-2]=PASS
+PIN_OUTSIDE_DRIVER[G2-3]=PASS
+PIN_OUTSIDE_DRIVER[G2-4]=PASS
+PIN_OUTSIDE_DRIVER[G2-5]=PASS
+BUILD_BAZEL_OK=PASS (85 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/geometry:blocks_geometry (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/geometry:blocks_geometry (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/geometry:blocks_geometry (3 packages loaded, 195 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/geometry:blocks_geometry up-to-date:
+  bazel-bin/blocks/programs/geometry/blocks_geometry
+INFO: Elapsed time: 1.048s, Critical Path: 0.10s
+INFO: 1 process: 117 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/geometry:blocks_geometry]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=574252
+NEGATIVE_TEST[meshes/float64:blocks_float64.bad_normal]=PASS (rc=1, proof normal-returns, meshes/float64/proofs/Lib.antt:20-26)
+error: as printed, the two types differ only where one has `normal known.args.a known.args.b` (expected), right after `pair known.delta.result known.delta-2.result ≡`
+  --> blocks/meshes/float64/proofs/Lib.antt:24:11
+found 1 error
+S1_DISK: free_4tb_start=109292433408 free_4tb_end=109292347392 free_ssd_start=56758751232 free_ssd_end=56754200576
+S1_STATUS[G2-1]=PASS
+BUILD_BAZEL_OK=PASS (85 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (2 packages loaded, 219 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 0.920s, Critical Path: 0.09s
+INFO: 1 process: 195 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=570824
+NEGATIVE_TEST[meshes/physical:blocks_physical.bad_ratio]=PASS (rc=1, proof impl-Mesh-2-for-Physical-a-advance-returns, meshes/physical/proofs/Methods.antt:61-67)
+error: computed as far as they go, the two types differ only where one has `known.args.dt` (expected) and the other has `(get_or known.args.self.now.ratios.now known.args.c (fin false 0 (pos 0)))` (found)
+  --> blocks/meshes/physical/proofs/Methods.antt:66:12
+found 1 error
+S1_DISK: free_4tb_start=109292347392 free_4tb_end=109292347392 free_ssd_start=56754216960 free_ssd_end=56739172352
+S1_STATUS[G2-2]=PASS
+BUILD_BAZEL_OK=PASS (85 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (2 packages loaded, 219 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 1.201s, Critical Path: 0.13s
+INFO: 1 process: 195 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=2s peak_combined_rss_kb=582952
+NEGATIVE_TEST[boundaries/physical:blocks_physical_bc.bad_leak]=PASS (rc=1, proof slip-returns, boundaries/physical/proofs/Lib.antt:97-105)
+error: list the missing equation with its arguments, or rewrite by `rw` or `simp`
+   --> blocks/boundaries/physical/proofs/Lib.antt:105:5
+found 1 error
+S1_DISK: free_4tb_start=109292347392 free_4tb_end=109292343296 free_ssd_start=56739188736 free_ssd_end=56729169920
+S1_STATUS[G2-3]=PASS
+BUILD_BAZEL_OK=PASS (85 files)
+CONTRACTS_AND_SPECS_OK=PASS (3 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (2 packages loaded, 219 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 0.873s, Critical Path: 0.09s
+INFO: 1 process: 195 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=607760
+NEGATIVE_TEST[physical_time:blocks_physical_time.bad_margin]=PASS (rc=1, proof local_dt-returns, physical_time/proofs/Lib.antt:6-7)
+error: list a hypothesis at its arguments, write the step by hand, or call `grind` — `grind_qf` finds no proof, but the goal may hold
+ --> blocks/physical_time/proofs/Lib.antt:7:26
+found 1 error
+S1_DISK: free_4tb_start=109292343296 free_4tb_end=109292347392 free_ssd_start=56729186304 free_ssd_end=56728162304
+S1_STATUS[G2-4]=PASS
+BUILD_BAZEL_OK=PASS (85 files)
+CONTRACTS_AND_SPECS_OK=PASS (3 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (2 packages loaded, 219 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 0.928s, Critical Path: 0.08s
+INFO: 1 process: 195 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=1s peak_combined_rss_kb=612684
+NEGATIVE_TEST[physical_muscl:blocks_physical_muscl.bad_slope]=PASS (rc=1, proof extrapolate-returns, physical_muscl/proofs/Lib.antt:24-25)
+error: list a hypothesis at its arguments, write the step by hand, or call `grind` — `grind_qf` finds no proof, but the goal may hold
+  --> blocks/physical_muscl/proofs/Lib.antt:25:29
+found 1 error
+S1_DISK: free_4tb_start=109292347392 free_4tb_end=109292163072 free_ssd_start=56728178688 free_ssd_end=56727982080
+S1_STATUS[G2-5]=PASS
+BUILD_BAZEL_OK=PASS (85 files)
+CONTRACTS_AND_SPECS_OK=PASS (3 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (2 packages loaded, 219 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 0.726s, Critical Path: 0.09s
+INFO: 1 process: 195 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=0s peak_combined_rss_kb=614528
+NEGATIVE_TEST[characteristic:blocks_characteristic.bad_acoustic]=PASS (rc=1, proof outgoing-returns, characteristic/proofs/Lib.antt:10-12)
+error: list a hypothesis at its arguments, write the step by hand, or call `grind` — `grind_qf` finds no proof, but the goal may hold
+  --> blocks/characteristic/proofs/Lib.antt:11:26
+found 1 error
+S1_DISK: free_4tb_start=109292163072 free_4tb_end=109292158976 free_ssd_start=56727998464 free_ssd_end=56727822336
+S1_STATUS[G2-6]=PASS
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.130s
+
+OK
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.142s
+
+OK
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.361s
+
+OK
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.140s
+
+OK
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.135s
+
+OK
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 12.528s
+
+OK
+REFINEMENT {"n": 32, "order": 1, "steps": 32, "time": 0.07999999949259642, "error": 0.0025260822795484575, "rate": null}
+REFINEMENT {"n": 32, "order": 2, "steps": 32, "time": 0.0799999999999997, "error": 0.00020828876057680146, "rate": null}
+REFINEMENT {"n": 64, "order": 1, "steps": 64, "time": 0.07999999999914607, "error": 0.0014223578368875469, "rate": 0.8286171674079279}
+REFINEMENT {"n": 64, "order": 2, "steps": 64, "time": 0.07999999999999968, "error": 4.3274019235801855e-05, "rate": 2.267011964760841}
+REFINEMENT {"n": 128, "order": 1, "steps": 128, "time": 0.07999999999999967, "error": 0.0007571352819671108, "rate": 0.9096614604881234}
+REFINEMENT {"n": 128, "order": 2, "steps": 132, "time": 0.07999999999999916, "error": 8.35054096814696e-06, "rate": 2.3735595556764806}

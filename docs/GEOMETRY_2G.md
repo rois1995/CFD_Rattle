@@ -645,8 +645,10 @@ CD = (Fx x + Fy y) / S
 The reference chord defaults to 1 and must be finite and positive.
 A section coefficient requires a closed profile and the correct
 chord. A zero free-stream velocity or no wall faces leaves raw
-loads available with both coefficients set to JSON null. This
-inviscid calculation includes no shear or moment.
+loads available with both coefficients set to JSON null. With a
+wall and nonzero free-stream velocity, a scale that rounds to zero
+or becomes nonfinite, even for a very small chord, rejects the run.
+This inviscid calculation includes no shear or moment.
 
 ### Testing for steady flow
 
