@@ -567,6 +567,12 @@ On 2027-01-01 the owner replied “Vai” to the next step, [G2-2](../reviews/G2
 
 On 2027-01-01 the owner requested oblique slip walls and far-field conditions in [G2-3](../reviews/G2-3.md). “Vai con la G2-3, sempre con 2 core in locale.”
 
+On 2027-01-01 the owner wrote “Vai con tutte e 3 gli step” for
+[G2-4](../reviews/G2-4.md) (adaptive stepping and residuals),
+G2-5 (MUSCL, Barth–Jespersen and SSP-RK2) and G2-6 (characteristic
+far field, aerodynamic coefficients and convergence checks).
+The local two-core limit continues.
+
 **G2-1 accepted and cold-replayed** at [`7e7b8c0`](../reviews/G2-1.final-replay.log).
 The clean build and run took 1005 s with zero axioms. The [geometry
 command](GEOMETRY_2G.md) passed on the 10216 original QuickStart
