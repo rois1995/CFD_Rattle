@@ -1,0 +1,27 @@
+BUILD_BAZEL_OK=PASS (84 files)
+CONTRACTS_AND_SPECS_OK=PASS (3 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (3 packages loaded, 2 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (3 packages loaded, 2 targets configured)
+
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (39 packages loaded, 2892 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (114 packages loaded, 6137 targets configured).
+[1 / 1] no actions running
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 3.636s, Critical Path: 0.16s
+INFO: 1 process: 189 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=4s peak_combined_rss_kb=555168
+NEGATIVE_TEST[physical_muscl:blocks_physical_muscl.bad_slope]=PASS (rc=1, proof extrapolate-returns, physical_muscl/proofs/Lib.antt:24-25)
+error: list a hypothesis at its arguments, write the step by hand, or call `grind` — `grind_qf` finds no proof, but the goal may hold
+  --> blocks/physical_muscl/proofs/Lib.antt:25:29
+found 1 error
+S1_DISK: free_4tb_start=109745573888 free_4tb_end=109745561600 free_ssd_start=56804433920 free_ssd_end=56790151168
+S1_STATUS[G2-5]=PASS

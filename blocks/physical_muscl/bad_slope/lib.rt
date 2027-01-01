@@ -1,0 +1,124 @@
+//! MUSCL on physical cells. Geometry supplies the projection from neighbour differences to face increments.
+#![targets("x86_64-linux")]
+#![total]
+
+use std::num::MaybeNan;
+use blocks_interfaces::{Mesh, Pair, Traces};
+use blocks_mixed::Mixed;
+use blocks_physical_bc::Marked;
+use blocks_physical_time::{finite, ieee, product, quotient};
+
+#[derive(Clone, Copy)]
+pub struct Table<'a> {
+    pub left: &'a [[f64; 4]],
+    pub right: &'a [[f64; 4]],
+}
+
+fn lookup(xs: &[[f64; 4]], f: usize) -> [f64; 4]
+    ensures { result ≡ specs.lookup xs.now f }
+{
+    if f < xs.len() { xs[f] } else { [0.0; 4] }
+}
+
+impl<'a, G: Mesh<2>> Traces<4, 2, G> for Table<'a> {
+    ghost left_ieee = { λ it _ _ f. specs.lookup it.left.now f };
+    ghost right_ieee = { λ it _ _ f. specs.lookup it.right.now f };
+
+    fn pair(&self, _mesh: &G, _u: &[[f64; 4]], f: usize) -> Pair<4> {
+        Pair { left: lookup(self.left, f), right: lookup(self.right, f) }
+    }
+}
+
+fn dot(a: f64, b: f64, c: f64, d: f64, x: f64, y: f64, z: f64, t: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.dot a b c d x y z t }
+{
+    ieee(0.0) + product(a, x) + product(b, y) + product(c, z) + product(d, t)
+}
+
+fn factor(z: f64, lo: f64, hi: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.factor z lo hi }
+{
+    if hi < z { quotient(hi, z) } else if z < lo { quotient(lo, z) } else { ieee(1.0) }
+}
+
+fn extrapolate(u: f64, alpha: f64, z: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.extrapolate u alpha z }
+{
+    ieee(u) + product(alpha, u)
+}
+
+pub fn blend(u: f64, b: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.blend u b }
+{
+    product(0.5, u) + product(0.5, b)
+}
+
+// The fourth slot of a triangle contributes a zero difference and no face.
+fn cell(
+    mesh: &Mixed<'_>, bc: &Marked<'_>, w: &[[f64; 4]], u: &[[f64; 4]], i: usize,
+) -> Option<[[f64; 4]; 4]> {
+    if i >= u.len() || i >= 262144 || w.len() != mesh.face.len() || 4*i + 3 >= w.len() { return None; }
+    let base = 4*i;
+    let n = if mesh.face[base + 3] < mesh.owner.len() { 4 } else { 3 };
+    let mut sample = [u[i]; 4];
+    for j in 0..n {
+        let s = base + j;
+        let f = mesh.face[s];
+        if f >= mesh.owner.len() || f >= mesh.other.len() || f >= bc.codes.len() { return None; }
+        let t = if mesh.owner[f] == s { mesh.other[f] } else { mesh.owner[f] };
+        if t / 4 < u.len() { sample[j] = u[t / 4]; }
+        else if bc.codes[f] == 2 { sample[j] = bc.far; }
+    }
+    let mut rows = [[0.0; 4]; 4];
+    for k in 0..4 {
+        let v = u[i][k];
+        let mut d = [0.0; 4];
+        let mut low = 0.0;
+        let mut high = 0.0;
+        for l in 0..4 {
+            d[l] = finite(ieee(sample[l][k]) - ieee(v))?;
+            if d[l] < low { low = d[l]; }
+            if d[l] > high { high = d[l]; }
+        }
+        let mut z = [0.0; 4];
+        let mut alpha = 1.0;
+        for a in 0..n {
+            let r = w[base + a];
+            z[a] = finite(dot(r[0], r[1], r[2], r[3], d[0], d[1], d[2], d[3]))?;
+            let limit = finite(factor(z[a], low, high))?;
+            if limit < alpha { alpha = limit; }
+        }
+        for b in 0..n {
+            rows[b][k] = finite(extrapolate(v, alpha, z[b]))?;
+        }
+    }
+    Some(rows)
+}
+
+/// Write each directed trace once. A wall uses two copies of the inside trace for the speed.
+pub fn reconstruct(
+    mesh: &Mixed<'_>, bc: &Marked<'_>, w: &[[f64; 4]], u: &[[f64; 4]],
+    left: &mut [[f64; 4]], right: &mut [[f64; 4]],
+) -> bool {
+    if left.len() != mesh.owner.len() || right.len() != left.len() || bc.codes.len() != left.len() { return false; }
+    if u.len() > 262144 || mesh.face.len() != 4*u.len() || w.len() != mesh.face.len() { return false; }
+    for i in 0..u.len() {
+        let Some(rows) = cell(mesh, bc, w, u, i) else { return false; };
+        for j in 0..4 {
+            let s = 4*i + j;
+            let f = mesh.face[s];
+            if f < left.len() {
+                if mesh.owner[f] == s {
+                    left[f] = rows[j];
+                    if bc.codes[f] == 1 { right[f] = rows[j]; }
+                    if bc.codes[f] == 2 { right[f] = bc.far; }
+                } else {
+                    right[f] = rows[j];
+                }
+            } else if j != 3 {
+                return false;
+            }
+        }
+    }
+    true
+}

@@ -1,0 +1,27 @@
+from native.Bool use ltb
+from native.List use length
+from std.Bool use cond
+from std.List use [], ◌∷◌
+from RattleIeee.Arithmetic use add
+from RattleIeee.Compare use lt
+from RattleIeee.Float use binary64
+pub from Rattle.blocks_interfaces.specs use Float, List, row, zero_f, ℕ
+from Rattle.blocks1d_core.specs use half_f
+from RattleIeee.Bits use of_bits
+from Rattle.blocks_physical_time.specs use clean, ratio, times
+
+abbrev pub lookup : List (List Float) → ℕ → List Float
+lookup xs f = cond (ltb f (length xs)) (row xs f) (zero_f ∷ zero_f ∷ zero_f ∷ zero_f ∷ [])
+
+abbrev pub dot : Float → Float → Float → Float → Float → Float → Float → Float → Float
+dot a b c d x y z t = add binary64 (add binary64 (add binary64 (add binary64 (clean zero_f)
+    (times a x)) (times b y)) (times c z)) (times d t)
+
+abbrev pub factor : Float → Float → Float → Float
+factor z lo hi = cond (lt hi z) (ratio hi z) (cond (lt z lo) (ratio lo z) (clean (of_bits binary64 4607182418800017408)))
+
+abbrev pub extrapolate : Float → Float → Float → Float
+extrapolate u alpha z = add binary64 (clean u) (times alpha z)
+
+abbrev pub blend : Float → Float → Float
+blend u b = add binary64 (times half_f u) (times half_f b)

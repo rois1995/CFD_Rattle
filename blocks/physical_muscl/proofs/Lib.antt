@@ -1,0 +1,25 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.blocks_physical_muscl.crate.needs {𝓁} use extrapolate-returns-goal, lookup-returns-goal
+from native.Bool use ltb-eq-true_iff, ltb-eq-false_iff
+from native.List use length, replicate
+from std.Logic use inl, inr
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use row_seen
+
+pub lookup-returns : lookup-returns-goal
+unfolding replicate
+lookup-returns known =
+    let f = known.args.f in
+    let xs = known.args.xs.now in
+    elim known.if-f-len.branch [
+    | inl w ↦
+        let yes = (ltb-eq-true_iff f (length xs)).1 (omega (known.len.ensures.value, w.if-f-len.is)) in
+        grind_qf (w.value-is, yes, row_seen xs f w.element-xs.is)
+    | inr w ↦
+        let no = (ltb-eq-false_iff f (length xs)).1 (omega (known.len.ensures.value, w.if-f-len.is)) in
+        grind_qf (w.value-is, no)
+    ]
+
+pub extrapolate-returns : extrapolate-returns-goal
+extrapolate-returns known = grind_qf (known.ieee.ensures.value, known.product.ensures.value)

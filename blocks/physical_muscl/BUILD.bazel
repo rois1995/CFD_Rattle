@@ -1,0 +1,31 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_physical_muscl",
+    deps = [
+        "//blocks/boundaries/physical:blocks_physical_bc",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/mixed:blocks_mixed",
+        "//blocks/physical_time:blocks_physical_time",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_physical_muscl.bad_slope",
+    root = "bad_slope/lib.rt",
+    srcs = ["bad_slope/lib.rt"],
+    proofs = ["proofs/Lib.antt"],
+    specs = ["specs/Lib.antt"],
+    deps = [
+        "//blocks/boundaries/physical:blocks_physical_bc",
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/mixed:blocks_mixed",
+        "//blocks/physical_time:blocks_physical_time",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)

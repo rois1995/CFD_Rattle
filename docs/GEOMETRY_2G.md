@@ -468,3 +468,84 @@ including mesh import took 6.93 s on one CPU. The density residual
 fell from 981.64 to 44.99. The y momentum residual rose from 17.13
 to 40.27. This short transient gives no steady-state or accuracy
 claim and no correspondence with SU2 or CFD_Lean.
+
+## G2-5 — MUSCL and SSP-RK2
+
+Build the geometry program first. From the repository root run
+
+```bash
+~/.local/bin/agent-cpu --two env -u JAVA_HOME -u TR_SIGS JOBS=2 timeout --verbose -k 30 43200 bash scripts/blocks_check.sh G2-5 --warm
+~/.local/bin/agent-cpu python3 -B scripts/test_su2_muscl.py
+~/.local/bin/agent-cpu python3 -B scripts/su2_march.py --wall airfoil --farfield farfield --mach 0.8 --aoa 1.25 --steps 1000 --order 2 ../SU2_Base/QuickStart/mesh_NACA0012_inv.su2
+```
+
+Set `order=2` in the [Python call above](#g2-4--adaptive-march-and-residuals).
+Order 1 is the default. Order 2 selects MUSCL in space and SSP-RK2
+in time. Both use Rusanov and gamma 1.4. This names the nominal
+method. The limiter can reduce the local order near extrema,
+discontinuities or boundaries. A run on one mesh cannot establish
+a convergence rate.
+
+### Cell geometry and states
+
+The [front end](../scripts/su2_march.py) uses exact fractions of
+the binary64 vertices and the area centroid of each cell. For
+corners p,q,r,t let A and B be the areas of pqr and prt. Put t=p
+on a triangle. The centroid is (p+q+r+B/(A+B)(t−q))/3.
+Define e_j from that centroid to midpoint j. Let d_k point to
+the neighbouring centroid on side k, or take d_k = 2 e_k on the
+boundary. For the least-squares fit through the cell average,
+
+```text
+M    = sum_k d_k d_k^T
+W_jk = e_j^T M^-1 d_k
+```
+
+Reject a nonpositive determinant or a weight outside finite
+binary64. Round each W_jk once. This operation preserves the mesh
+coordinates and adds four rows per cell. The `rk2` command appends
+16 binary64 weights per cell to the `march` packet in local row
+order. Row and column four are zero for triangles. The executable
+checks finiteness and padding. It relies on Python for the relation
+of the weights to the mesh. The return format is unchanged.
+
+At every stage the [reconstruction](../blocks/physical_muscl/src/lib.rt)
+uses neighbouring cell averages, owner copies at walls and the
+prescribed exterior at far-field faces. For each conservative
+component subtract the cell average u to get four differences,
+padding with zero. Compute each face increment z_j by adding the
+four products W_jk times the differences in order starting at +0,
+rounding after each operation. Let lo and hi bound the differences
+and zero. The Barth–Jespersen factor starts at one. Reduce it to
+the smallest hi/z_j for z_j > hi or lo/z_j for z_j < lo, keeping
+the current value on ties. Use the same factor for every face of
+that cell and component. Reconstruct u + factor z_j. Extrema in
+the reconstruction keep the first value on a tie, including
+signed zero. Rejection follows nonfinite arithmetic or an
+inadmissible face state. No average is substituted on failure.
+
+Each interior flux uses both side values. The wall speed takes
+two copies of the inside face state. Its pressure supplies the
+wall flux. At the far field the left state is reconstructed and the
+right state is prescribed. Every stage uses the same face and
+gather loops as G2-3.
+
+### Two-stage acceptance
+
+Use the G2-4 rule on stage one's reconstructed states. For a common
+increment dt let A be one Euler update of U and B one Euler update
+of A. Reconstruct again at A. Require the CFL bound at each stage,
+gas tests on both candidates, and a final gas test on 0.5 U + 0.5 B.
+Only an excessive second-stage CFL triggers one retry, from U,
+with fl(dt/2). Recompute both stages. A repeated violation or
+any other error rejects the batch. The history gives only the
+accepted dt, the larger bound and the residual at U. It contains
+no retry flag.
+
+The [profile run](../reviews/G2-5.naca.log) took 16.87 s including
+import and setup on one CPU. At 1,000 accepted steps it reached
+t = 0.00965078 with a maximum bound of 0.4 rounded for display.
+The last pre-step density residual was 299.45. G2-4 reached a
+different time at the same step count. The two values do not
+measure relative accuracy. No steady flow or correspondence with
+CFD_Lean or SU2 is inferred.
