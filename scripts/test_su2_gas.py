@@ -148,6 +148,20 @@ class Gas(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, msg):
                 check_result(mesh, data, [DT]*3)
 
+    def test_point_cap(self):
+        # Pad both coordinate columns with unused points. The rest of the valid packet stays intact.
+        data, _ = packet(self.g, VARYING, DT)
+        expected = encoded(*reference(self.g.mesh, VARYING, DT))
+        start = 24
+        middle = start + 8*len(self.g.mesh.points)
+        end = middle + 8*len(self.g.mesh.points)
+        for count, code in ((262144, 0), (262145, 2)):
+            pad = bytes(8*(count - len(self.g.mesh.points)))
+            buf = struct.pack("<Q", count) + data[8:middle] + pad + data[middle:end] + pad + data[end:]
+            with self.subTest(count=count):
+                result = subprocess.run([BINARY, "run"], input=buf, capture_output=True)
+                self.assertEqual((result.returncode, result.stdout), (code, expected if code == 0 else b""))
+
     def test_packet(self):
         g = self.g
         data, _ = packet(g, VARYING, DT)
@@ -169,6 +183,7 @@ class Gas(unittest.TestCase):
         volume = normal + 3*f
         state = volume + 2*c
         self.assertEqual(struct.unpack_from("<2d", data, volume*8), (g.areas[0], DT/g.areas[0]))
+        # Count-only corruptions also give inconsistent lengths. test_point_cap isolates the point limit.
         for i, value in [(0, 0), (1, 262145), (2, 13), (3, math.inf), (3, 2.**65), (corner, n),
                          (corner+7, 5), (face, f), (owner, 12), (other, 0), (other, 13),
                          (normal, math.nan), (normal, 1.01), (normal+1, 0.), (normal+2, .5),

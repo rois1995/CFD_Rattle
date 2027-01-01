@@ -173,6 +173,10 @@ After building `blocks_geometry` above, run these from the root.
 ~/.local/bin/agent-cpu python3 -B scripts/su2_gas.py --all-outflow mesh.su2
 ```
 
+Invoking the gas binary with no arguments runs a smoke test on one
+uniform triangle and checks two of its three speeds. The Python
+suite compares every component and speed, including changing data.
+
 The optional `--dt` sets the physical time step, default 2^-20.
 The command uses velocity (1/4, −1/8), pressure 2 and density 1 in
 the first trial. In the second trial density alternates between 1
@@ -208,6 +212,12 @@ reference shape and the incidence counts. The G2-1 front end relates
 the numerical data to that mesh. No theorem connects arbitrary
 received packet fields to each other or proves the file parser.
 
+The driver checks finite vertex words. The adapter checks nonzero
+directions and positive ratios. These three run-time checks are
+outside the `Valid` predicate. That predicate retains topology,
+array dimensions, direction component bounds, positivity of the
+supplied volumes and the magnitude bound on the ratios.
+
 A generic `Mesh` now separates the exact area vector in `shape` from
 the bounded input to the face kernel in `area_ieee`. Only `NearMesh`
 requires equality under real interpretation. Clients that need
@@ -241,7 +251,9 @@ nonzero directions with components of magnitude at most 1, m a
 power of two in [1, 1024], and volumes in (0, 2^64]. The volume
 cap is ample for triangles and convex quads with edge components
 bounded by 1024. The driver requires restored speeds in [0, 2^52]
-and restored flux magnitudes at most 2^60. For every cell Python
+and restored flux magnitudes at most 2^60. The upper speed check
+is defensive. The kernel speed is at most 2^42 and multiplication
+by a power of two at most 2^10 gives at most 2^52. For every cell Python
 checks r times the sum of the restored speeds ≤ 1/2 using exact
 fractions of those binary64 values. The reported CFL is rounded
 for display. These are acceptance tests. The earlier theorem for

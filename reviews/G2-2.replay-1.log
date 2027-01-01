@@ -1,0 +1,446 @@
+OK: .toolchain -> /media/rausa/cfdrattle_tc/toolchain (ext4 at /media/rausa/cfdrattle_tc)
+@@bin programs/physical_gas:blocks_physical_gas
+@@neg meshes/physical:blocks_physical.bad_ratio | meshes/physical/bad_ratio/lib.rt | meshes/physical/src/lib.rt | specs.next dt (specs.at it.ratios.now c) | specs.next dt dt | meshes/physical/proofs/Methods.antt | impl-Mesh-2-for-Physical-a-advance-returns
+BUILD_BAZEL_OK=PASS (81 files)
+CONTRACTS_AND_SPECS_OK=PASS (68 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/line_run:blocks_line_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/line_run:blocks_line_run (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/line_run:blocks_line_run (4 packages loaded, 212 targets configured).
+[1 / 1] no actions running
+[140 / 148] Checking the contracts of //blocks/models/burgers:blocks_burgers; 0s linux-sandbox
+[141 / 148] [Prepa] Checking the theorem of //blocks/programs/line_run:blocks_line_run
+[141 / 148] Checking the theorem of //blocks/programs/line_run:blocks_line_run; 1s linux-sandbox ... (2 actions, 1 running)
+[141 / 148] Checking the theorem of //blocks/programs/line_run:blocks_line_run; 5s linux-sandbox ... (2 actions running)
+[143 / 148] Checking the theorem of //blocks/models/burgers:blocks_burgers; 1s linux-sandbox
+[144 / 148] [Prepa] Checking the typing of //blocks/models/burgers:blocks_burgers
+[145 / 148] [Prepa] Checking the verdict of //blocks/programs/line_run:blocks_line_run
+[145 / 148] Checking the verdict of //blocks/programs/line_run:blocks_line_run; 1s linux-sandbox
+[146 / 148] [Prepa] RattlePublish blocks/programs/line_run/blocks_line_run
+INFO: Found 1 target...
+Target //blocks/programs/line_run:blocks_line_run up-to-date:
+  bazel-bin/blocks/programs/line_run/blocks_line_run
+INFO: Elapsed time: 27.533s, Critical Path: 20.05s
+INFO: 16 processes: 132 action cache hit, 5 internal, 11 linux-sandbox.
+INFO: Build completed successfully, 16 total actions
+PROGRAM[programs/line_run:blocks_line_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=28s peak_combined_rss_kb=1425324
+NEGATIVE_TEST[meshes/line:blocks_line.bad_sign]=PASS (rc=1, proof impl-Mesh-1-for-Line-S-area-returns, meshes/line/proofs/Faces.antt:29-34)
+error: `record {if-f-n : record {is : Equal Natural known.args.f known.args.self.now.n}}` has no field `value-is` — its fields are `if-f-n`
+  --> blocks/meshes/line/proofs/Faces.antt:31:14
+found 1 error
+NEGATIVE_TEST[meshes/line:blocks_line.bad_left]=PASS (rc=1, proof impl-Mesh-1-for-Line-S-side-returns, meshes/line/proofs/Faces.antt:80-108)
+error: expected type `true ≡ ?0 this_target generics known w v`, but this has type `false ≡ line_away known.args.self.now.ring known.args.c known.args.j`
+  --> blocks/meshes/line/proofs/Faces.antt:94:111
+found 1 error
+NEGATIVE_TEST[boundaries:blocks_boundaries.bad_edge]=PASS (rc=1, proof impl-Traces-C-D-G-for-Constant-E-pair-returns, boundaries/proofs/Lib.antt:12-30)
+error: `record {in-None : record {is : Equal (option-Option-Value ℕ) known.neighbor.result (option-Option-make-None {𝓁} ℕ)}; right-is : Equal (ListOf Float) known.match-neighbor.right known.element-u.value}`
+  --> blocks/boundaries/proofs/Lib.antt:27:25
+found 1 error
+NEGATIVE_TEST[solver:blocks_solver.bad_enter]=PASS (rc=1, proof leaves-loop-j-preserved, solver/proofs/Cells.antt:107-127)
+error: as printed, the two types first differ where one has `true` (expected), right after `signed_ieee`, and the other has `known.side-side.result.away` (found)
+   --> blocks/solver/proofs/Cells.antt:125:18
+found 1 error
+S1_DISK: free_4tb_start=110211706880 free_4tb_end=110211702784 free_ssd_start=56900935680 free_ssd_end=56794640384
+S1_STATUS[R1-2]=PASS
+BUILD_BAZEL_OK=PASS (81 files)
+CONTRACTS_AND_SPECS_OK=PASS (64 blocks)
+NEGATIVE_DIFF_OK=PASS (5 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/near_run:blocks_near_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/near_run:blocks_near_run (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/near_run:blocks_near_run (4 packages loaded, 223 targets configured).
+[56 / 160] [Prepa] Running the bodies step of //blocks/programs/near_run:blocks_near_run
+[156 / 160] Checking the theorem of //blocks/programs/near_run:blocks_near_run; 1s linux-sandbox
+[157 / 160] [Prepa] Checking the verdict of //blocks/programs/near_run:blocks_near_run
+[157 / 160] Checking the verdict of //blocks/programs/near_run:blocks_near_run; 1s linux-sandbox
+[158 / 160] [Prepa] RattlePublish blocks/programs/near_run/blocks_near_run
+INFO: Found 1 target...
+Target //blocks/programs/near_run:blocks_near_run up-to-date:
+  bazel-bin/blocks/programs/near_run/blocks_near_run
+INFO: Elapsed time: 17.453s, Critical Path: 15.73s
+INFO: 10 processes: 150 action cache hit, 5 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 10 total actions
+PROGRAM[programs/near_run:blocks_near_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=18s peak_combined_rss_kb=1404164
+NEGATIVE_TEST[near:blocks_near.bad_first]=PASS (rc=1, proof fits-loop-c-init, near/proofs/Tests.antt:157-159)
+error: expected type `(fits generics).loop-c record {this-call = known.this-call; args = known.args; flux = known.args.flux; mesh = known.args.mesh; dt = known.args.dt; s = known.args.s; limit = known.limit-limit.result; c = 1; c-initial = 1; c-end = known.cells.result; target = known.target}`
+   --> blocks/near/proofs/Tests.antt:158:35
+found 1 error
+NEGATIVE_TEST[models/gas:blocks_gas.bad_limit]=PASS (rc=1, proof impl-NearModel-3-1-for-GasLine-limit-returns, models/gas/proofs/Lib.antt:83-85)
+error: computed as far as they go, the two types first differ where one has `1` (expected) and the other has `9007198354021067` (found)
+  --> blocks/models/gas/proofs/Lib.antt:84:50
+found 1 error
+NEGATIVE_TEST[models/burgers:blocks_burgers.bad_goal]=PASS (rc=1, proof impl NearModel<1, 1> for Burgers {, models/burgers/bad_goal/lib.rt:50-61)
+error: as printed, the two types first differ where one has `Burgers-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_burgers.types.Burgers` (found)
+  --> blocks/models/burgers/bad_goal/lib.rt:50:1
+found 1 error
+NEGATIVE_TEST[fluxes/rusanov:blocks_rusanov.bad_error]=PASS (rc=1, proof impl<const C: usize, const D: usize, M: NearModel<C, D>> NearFlux<C, D> for Rusanov<M> {, fluxes/rusanov/bad_error/lib.rt:54-67)
+error: as printed, the two types first differ where one has `Rusanov-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_rusanov.types.Rusanov` (found)
+  --> blocks/fluxes/rusanov/bad_error/lib.rt:54:1
+found 1 error
+NEGATIVE_TEST[meshes/line:blocks_line.bad_measure]=PASS (rc=1, proof impl<S: NearSizes> NearMesh<1> for Line<S> {, meshes/line/bad_measure/lib.rt:206-218)
+error: `impl-NearMesh-1-for-Line-S-measure` has goals that its tactic doesn't prove
+   --> blocks/meshes/line/bad_measure/lib.rt:211:5
+found 1 error
+S1_DISK: free_4tb_start=110211702784 free_4tb_end=110211698688 free_ssd_start=56794656768 free_ssd_end=56724652032
+S1_STATUS[R1-4]=PASS
+BUILD_BAZEL_OK=PASS (81 files)
+CONTRACTS_AND_SPECS_OK=PASS (63 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/plane_run:blocks_plane_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/plane_run:blocks_plane_run (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/plane_run:blocks_plane_run (11 packages loaded, 262 targets configured).
+[1 / 1] no actions running
+[131 / 190] Checking the contracts of //blocks/cases2:blocks_cases2; 0s linux-sandbox ... (2 actions, 1 running)
+[137 / 190] Checking the theorem of //blocks/cases2:blocks_cases2; 0s linux-sandbox ... (2 actions, 1 running)
+[137 / 190] Checking the theorem of //blocks/cases2:blocks_cases2; 3s linux-sandbox ... (2 actions running)
+[138 / 190] Checking the contracts of //blocks/clocks:blocks_clocks; 1s linux-sandbox ... (2 actions, 1 running)
+[138 / 190] Checking the contracts of //blocks/clocks:blocks_clocks; 2s linux-sandbox ... (2 actions running)
+[139 / 190] Checking the typing of //blocks/cases2:blocks_cases2; 1s linux-sandbox ... (2 actions running)
+[140 / 190] Checking the theorem of //blocks/clocks:blocks_clocks; 1s linux-sandbox ... (2 actions, 1 running)
+[140 / 190] Checking the theorem of //blocks/clocks:blocks_clocks; 3s linux-sandbox ... (2 actions running)
+[148 / 190] Checking the typing of //blocks/clocks:blocks_clocks; 0s linux-sandbox ... (2 actions, 1 running)
+[162 / 190] Checking the theorem of //blocks/clocks:blocks_clocks.tests; 0s linux-sandbox ... (2 actions, 1 running)
+[166 / 190] Checking the contracts of //blocks/march:blocks_march; 1s linux-sandbox ... (2 actions, 1 running)
+[167 / 190] Checking the contracts of //blocks/methods:blocks_methods; 0s linux-sandbox ... (2 actions, 1 running)
+[167 / 190] Checking the contracts of //blocks/methods:blocks_methods; 2s linux-sandbox ... (2 actions running)
+[168 / 190] Checking the theorem of //blocks/march:blocks_march; 1s linux-sandbox ... (2 actions, 1 running)
+[168 / 190] Checking the theorem of //blocks/march:blocks_march; 4s linux-sandbox ... (2 actions running)
+[169 / 190] Checking the theorem of //blocks/methods:blocks_methods; 1s linux-sandbox ... (2 actions, 1 running)
+[169 / 190] Checking the theorem of //blocks/methods:blocks_methods; 3s linux-sandbox ... (2 actions running)
+[170 / 190] Checking the typing of //blocks/march:blocks_march; 1s linux-sandbox ... (2 actions, 1 running)
+[171 / 190] Checking the typing of //blocks/methods:blocks_methods; 1s linux-sandbox ... (2 actions running)
+[179 / 190] Checking the contracts of //blocks/rates:blocks_rates; 1s linux-sandbox ... (2 actions, 1 running)
+[180 / 190] Checking the contracts of //blocks/models/burgers2:blocks_burgers2; 0s linux-sandbox ... (2 actions, 1 running)
+[180 / 190] Checking the contracts of //blocks/models/burgers2:blocks_burgers2; 2s linux-sandbox ... (2 actions running)
+[181 / 190] Checking the theorem of //blocks/rates:blocks_rates; 1s linux-sandbox ... (2 actions, 1 running)
+[181 / 190] Checking the theorem of //blocks/rates:blocks_rates; 3s linux-sandbox ... (2 actions running)
+[183 / 190] Checking the typing of //blocks/rates:blocks_rates; 1s linux-sandbox ... (2 actions, 1 running)
+[184 / 190] Checking the theorem of //blocks/models/burgers2:blocks_burgers2; 0s linux-sandbox ... (2 actions, 1 running)
+[184 / 190] Checking the theorem of //blocks/models/burgers2:blocks_burgers2; 3s linux-sandbox ... (2 actions running)
+[185 / 190] Checking the theorem of //blocks/programs/plane_run:blocks_plane_run; 1s linux-sandbox ... (2 actions, 1 running)
+[185 / 190] Checking the theorem of //blocks/programs/plane_run:blocks_plane_run; 4s linux-sandbox ... (2 actions running)
+[186 / 190] Checking the typing of //blocks/models/burgers2:blocks_burgers2; 1s linux-sandbox
+[187 / 190] Checking the verdict of //blocks/programs/plane_run:blocks_plane_run; 0s linux-sandbox
+[188 / 190] [Prepa] RattlePublish blocks/programs/plane_run/blocks_plane_run
+INFO: Found 1 target...
+Target //blocks/programs/plane_run:blocks_plane_run up-to-date:
+  bazel-bin/blocks/programs/plane_run/blocks_plane_run
+INFO: Elapsed time: 61.319s, Critical Path: 26.36s
+INFO: 40 processes: 150 action cache hit, 5 internal, 35 linux-sandbox.
+INFO: Build completed successfully, 40 total actions
+PROGRAM[programs/plane_run:blocks_plane_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=61s peak_combined_rss_kb=1933908
+NEGATIVE_TEST[meshes/grid:blocks_grid.bad_owner]=PASS (rc=1, proof impl<O: Order> Mesh<2> for Grid<O> {, meshes/grid/bad_owner/lib.rt:119-235)
+error: `impl-Mesh-2-for-Grid-O-owner` has goals that its tactic doesn't prove
+   --> blocks/meshes/grid/bad_owner/lib.rt:171:5
+found 1 error
+NEGATIVE_TEST[meshes/grid:blocks_grid.bad_turn]=PASS (rc=1, proof impl<O: Order> Mesh<2> for Grid<O> {, meshes/grid/bad_turn/lib.rt:119-235)
+error: `impl-Mesh-2-for-Grid-O-area` has goals that its tactic doesn't prove
+   --> blocks/meshes/grid/bad_turn/lib.rt:199:5
+found 1 error
+NEGATIVE_TEST[rates:blocks_rates.bad_most]=PASS (rc=1, proof impl-Pace-D-G-for-CellRates-pace-loop-c-preserved, rates/proofs/Lib.antt:117-131)
+error: as printed, the two types first differ where one has `of_bits binary64 4607182418800017408` (expected), at the start, and the other has `known.cell_rate-rate.result` (found)
+   --> blocks/rates/proofs/Lib.antt:128:33
+found 1 error
+NEGATIVE_TEST[models/burgers2:blocks_burgers2.bad_test]=PASS (rc=1, proof impl-ModelCode-1-2-W-V-for-Burgers2-tests-returns, models/burgers2/proofs/Lib.antt:32-49)
+error: as printed, the two types differ only where one has `known.args.self.now.low` (expected), right after `le`, and the other has `(of_bits binary64 13875590451928498176)` (found)
+  --> blocks/models/burgers2/proofs/Lib.antt:46:47
+found 1 error
+S1_DISK: free_4tb_start=110211698688 free_4tb_end=110211690496 free_ssd_start=56724668416 free_ssd_end=56608403456
+S1_STATUS[A2-1]=PASS
+BUILD_BAZEL_OK=PASS (81 files)
+CONTRACTS_AND_SPECS_OK=PASS (22 blocks)
+NEGATIVE_DIFF_OK=PASS (2 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/near_plane:blocks_near_plane (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/near_plane:blocks_near_plane (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/near_plane:blocks_near_plane (5 packages loaded, 232 targets configured).
+[148 / 190] [Prepa] Checking the theorem of //blocks/fluxes/hll:blocks_hll.tests
+[178 / 190] Checking the contracts of //blocks/fluxes/hll:blocks_hll; 1s linux-sandbox
+[179 / 190] Checking the theorem of //blocks/boundaries/wall:blocks_wall.tests; 0s linux-sandbox ... (2 actions running)
+[180 / 190] Checking the contracts of //blocks/boundaries/wall:blocks_wall; 2s linux-sandbox ... (2 actions, 1 running)
+[181 / 190] Checking the theorem of //blocks/fluxes/hll:blocks_hll; 1s linux-sandbox ... (2 actions, 1 running)
+[181 / 190] Checking the theorem of //blocks/fluxes/hll:blocks_hll; 3s linux-sandbox ... (2 actions running)
+[183 / 190] Checking the typing of //blocks/fluxes/hll:blocks_hll; 1s linux-sandbox ... (2 actions running)
+[184 / 190] Checking the theorem of //blocks/boundaries/wall:blocks_wall; 1s linux-sandbox ... (2 actions, 1 running)
+[184 / 190] Checking the theorem of //blocks/boundaries/wall:blocks_wall; 3s linux-sandbox ... (2 actions running)
+[185 / 190] Checking the theorem of //blocks/programs/near_plane:blocks_near_plane; 1s linux-sandbox ... (2 actions, 1 running)
+[185 / 190] Checking the theorem of //blocks/programs/near_plane:blocks_near_plane; 5s linux-sandbox ... (2 actions running)
+[187 / 190] [Prepa] Checking the verdict of //blocks/programs/near_plane:blocks_near_plane
+[187 / 190] Checking the verdict of //blocks/programs/near_plane:blocks_near_plane; 1s linux-sandbox
+[187 / 190] Checking the verdict of //blocks/programs/near_plane:blocks_near_plane; 10s linux-sandbox
+[188 / 190] [Prepa] RattlePublish blocks/programs/near_plane/blocks_near_plane
+INFO: Found 1 target...
+Target //blocks/programs/near_plane:blocks_near_plane up-to-date:
+  bazel-bin/blocks/programs/near_plane/blocks_near_plane
+INFO: Elapsed time: 33.303s, Critical Path: 28.15s
+INFO: 18 processes: 172 action cache hit, 5 internal, 13 linux-sandbox.
+INFO: Build completed successfully, 18 total actions
+PROGRAM[programs/near_plane:blocks_near_plane]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=34s peak_combined_rss_kb=1817788
+NEGATIVE_TEST[models/gas2:blocks_gas2.bad_limit]=PASS (rc=1, proof impl-NearModel-4-2-for-GasPlane-limit-returns, models/gas2/proofs/Lib.antt:297-298)
+error: computed as far as they go, the two types first differ where one has `1` (expected) and the other has `9007198354021067` (found)
+   --> blocks/models/gas2/proofs/Lib.antt:298:51
+found 1 error
+NEGATIVE_TEST[models/burgers2:blocks_burgers2.bad_goal]=PASS (rc=1, proof impl NearModel<1, 2> for Burgers2 {, models/burgers2/bad_goal/lib.rt:51-62)
+error: as printed, the two types first differ where one has `Burgers2-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_burgers2.types.Burgers2` (found)
+  --> blocks/models/burgers2/bad_goal/lib.rt:51:1
+found 1 error
+S1_DISK: free_4tb_start=110211690496 free_4tb_end=110211686400 free_ssd_start=56608419840 free_ssd_end=56565047296
+S1_STATUS[A2-4]=PASS
+BUILD_BAZEL_OK=PASS (81 files)
+CONTRACTS_AND_SPECS_OK=PASS (59 blocks)
+NEGATIVE_DIFF_OK=PASS (4 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/triangles_run:blocks_triangles_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/triangles_run:blocks_triangles_run (1 packages loaded, 1 target configured)
+
+INFO: Analyzed target //blocks/programs/triangles_run:blocks_triangles_run (3 packages loaded, 217 targets configured).
+[178 / 184] [Prepa] Checking the theorem of //blocks/programs/triangles_run:blocks_triangles_run.tests
+[180 / 184] Checking the theorem of //blocks/programs/triangles_run:blocks_triangles_run; 1s linux-sandbox
+[181 / 184] [Prepa] Checking the verdict of //blocks/programs/triangles_run:blocks_triangles_run
+[181 / 184] Checking the verdict of //blocks/programs/triangles_run:blocks_triangles_run; 1s linux-sandbox
+[182 / 184] [Prepa] RattlePublish blocks/programs/triangles_run/blocks_triangles_run
+INFO: Found 1 target...
+Target //blocks/programs/triangles_run:blocks_triangles_run up-to-date:
+  bazel-bin/blocks/programs/triangles_run/blocks_triangles_run
+INFO: Elapsed time: 15.934s, Critical Path: 14.78s
+INFO: 10 processes: 174 action cache hit, 5 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 10 total actions
+PROGRAM[programs/triangles_run:blocks_triangles_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=16s peak_combined_rss_kb=1575660
+NEGATIVE_TEST[meshes/triangles:blocks_triangles.bad_turn]=PASS (rc=1, proof impl-Triangles-a-face_joined-returns, meshes/triangles/proofs/Code.antt:123-146)
+error: as printed, the two types differ only where one has `eqb` (expected), at the start, and the other has `leb` (found)
+   --> blocks/meshes/triangles/proofs/Code.antt:142:130
+found 1 error
+NEGATIVE_TEST[meshes/triangles:blocks_triangles.bad_known]=PASS (rc=1, proof impl-Triangles-a-side_known-returns, meshes/triangles/proofs/Code.antt:88-95)
+error: computed as far as they go, the two types differ only where one has `is_eq` (expected) and the other has `is_le` (found)
+  --> blocks/meshes/triangles/proofs/Code.antt:94:145
+found 1 error
+NEGATIVE_TEST[meshes/triangles:blocks_triangles.bad_after]=PASS (rc=1, proof after-returns, meshes/triangles/proofs/Code.antt:41-46)
+error: expected type `known.args.s - 1 ≡ ?0 this_target known w`, but this has type `known.args.s - 2 ≡ after known.args.s`
+  --> blocks/meshes/triangles/proofs/Code.antt:43:26
+found 1 error
+NEGATIVE_TEST[meshes/triangles:blocks_triangles.bad_wide]=PASS (rc=1, proof impl<'a> Triangles<'a> {, meshes/triangles/bad_wide/lib.rt:59-271)
+error: `impl-Triangles-a-all_wide` has goals that its tactic doesn't prove
+   --> blocks/meshes/triangles/bad_wide/lib.rt:255:5
+found 1 error
+S1_DISK: free_4tb_start=110211686400 free_4tb_end=110211686400 free_ssd_start=56565067776 free_ssd_end=56475103232
+S1_STATUS[B2-1]=PASS
+BUILD_BAZEL_OK=PASS (81 files)
+CONTRACTS_AND_SPECS_OK=PASS (9 blocks)
+NEGATIVE_DIFF_OK=PASS (3 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/near_triangles:blocks_near_triangles (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/near_triangles:blocks_near_triangles (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/near_triangles:blocks_near_triangles (4 packages loaded, 224 targets configured).
+[124 / 190] [Prepa] Checking the contracts of //blocks/cases2_triangles:blocks_cases2_triangles
+[181 / 190] Checking the contracts of //blocks/cases2_triangles:blocks_cases2_triangles; 1s linux-sandbox ... (2 actions running)
+[183 / 190] Checking the theorem of //blocks/cases2_triangles:blocks_cases2_triangles; 1s linux-sandbox ... (2 actions, 1 running)
+[183 / 190] Checking the theorem of //blocks/cases2_triangles:blocks_cases2_triangles; 3s linux-sandbox ... (2 actions running)
+[185 / 190] Checking the typing of //blocks/cases2_triangles:blocks_cases2_triangles; 0s linux-sandbox ... (2 actions, 1 running)
+[186 / 190] Checking the theorem of //blocks/programs/near_triangles:blocks_near_triangles; 1s linux-sandbox
+[187 / 190] [Prepa] Checking the verdict of //blocks/programs/near_triangles:blocks_near_triangles
+[187 / 190] Checking the verdict of //blocks/programs/near_triangles:blocks_near_triangles; 1s linux-sandbox
+[188 / 190] [Prepa] RattlePublish blocks/programs/near_triangles/blocks_near_triangles
+INFO: Found 1 target...
+Target //blocks/programs/near_triangles:blocks_near_triangles up-to-date:
+  bazel-bin/blocks/programs/near_triangles/blocks_near_triangles
+INFO: Elapsed time: 23.278s, Critical Path: 18.71s
+INFO: 16 processes: 174 action cache hit, 5 internal, 11 linux-sandbox.
+INFO: Build completed successfully, 16 total actions
+PROGRAM[programs/near_triangles:blocks_near_triangles]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=23s peak_combined_rss_kb=1818640
+NEGATIVE_TEST[programs/near_triangles:blocks_near_triangles.bad_all]=PASS (rc=1, proof gas_step-safe_step-requires, programs/near_triangles/proofs/Lib.antt:74-78)
+error: record `Rattle.blocks_near_triangles.crate.needs.gas_step-known-3` has no field `if-not-all_ok`
+  --> blocks/programs/near_triangles/proofs/Lib.antt:77:73
+found 1 error
+NEGATIVE_TEST[programs/near_triangles:blocks_near_triangles.bad_dt]=PASS (rc=1, proof lands-gas_step-requires, programs/near_triangles/proofs/Lib.antt:82-89)
+error: computed as far as they go, the two types differ only where one has `0` (expected) and the other has `11` (found), in 2 places
+  --> blocks/programs/near_triangles/proofs/Lib.antt:88:48
+found 1 error
+NEGATIVE_TEST[programs/near_triangles:blocks_near_triangles.bad_end]=PASS (rc=1, proof lands-returns, programs/near_triangles/proofs/Lib.antt:93-98)
+error: computed as far as they go, the two types differ only where one has `known.args.end.now` (expected) and the other has `known.loop-s.next` (found), in 7 places
+  --> blocks/programs/near_triangles/proofs/Lib.antt:96:5
+found 1 error
+S1_DISK: free_4tb_start=110211686400 free_4tb_end=110211678208 free_ssd_start=56475123712 free_ssd_end=56412327936
+S1_STATUS[B2-3]=PASS
+BUILD_BAZEL_OK=PASS (81 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/mixed_run:blocks_mixed_run (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/mixed_run:blocks_mixed_run (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/mixed_run:blocks_mixed_run (3 packages loaded, 225 targets configured).
+[201 / 208] [Prepa] Checking the theorem of //blocks/programs/mixed_run:blocks_mixed_run.tests
+[204 / 208] Checking the theorem of //blocks/programs/mixed_run:blocks_mixed_run; 1s linux-sandbox
+[205 / 208] [Prepa] Checking the verdict of //blocks/programs/mixed_run:blocks_mixed_run
+[205 / 208] Checking the verdict of //blocks/programs/mixed_run:blocks_mixed_run; 1s linux-sandbox
+[206 / 208] [Prepa] RattlePublish blocks/programs/mixed_run/blocks_mixed_run
+INFO: Found 1 target...
+Target //blocks/programs/mixed_run:blocks_mixed_run up-to-date:
+  bazel-bin/blocks/programs/mixed_run/blocks_mixed_run
+INFO: Elapsed time: 17.092s, Critical Path: 15.79s
+INFO: 10 processes: 198 action cache hit, 5 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 10 total actions
+PROGRAM[programs/mixed_run:blocks_mixed_run]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=18s peak_combined_rss_kb=1548424
+NEGATIVE_TEST[meshes/mixed:blocks_mixed.bad_turn]=PASS (rc=1, proof impl-Mixed-a-face_joined-returns, meshes/mixed/proofs/Code.antt:111-134)
+error: as printed, the two types differ only where one has `eqb` (expected), at the start, and the other has `leb` (found)
+   --> blocks/meshes/mixed/proofs/Code.antt:130:130
+found 1 error
+S1_DISK: free_4tb_start=110211678208 free_4tb_end=110211670016 free_ssd_start=56412344320 free_ssd_end=56370663424
+S1_STATUS[E2-1]=PASS
+BUILD_BAZEL_OK=PASS (81 files)
+CONTRACTS_AND_SPECS_OK=PASS (3 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/mixed_gas:blocks_mixed_gas (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/mixed_gas:blocks_mixed_gas (1 packages loaded, 1 target configured)
+
+INFO: Analyzed target //blocks/programs/mixed_gas:blocks_mixed_gas (8 packages loaded, 279 targets configured).
+[213 / 238] [Prepa] Checking the contracts of //blocks/reconstructions:blocks_reconstructions
+[213 / 238] Checking the contracts of //blocks/reconstructions:blocks_reconstructions; 1s linux-sandbox ... (2 actions, 1 running)
+[214 / 238] Checking the contracts of //blocks/splits:blocks_splits; 0s linux-sandbox ... (2 actions, 1 running)
+[214 / 238] Checking the contracts of //blocks/splits:blocks_splits; 2s linux-sandbox ... (2 actions running)
+[216 / 238] Checking the theorem of //blocks/splits:blocks_splits; 1s linux-sandbox ... (2 actions, 1 running)
+[218 / 238] Checking the typing of //blocks/splits:blocks_splits; 0s linux-sandbox ... (2 actions, 1 running)
+[218 / 238] Checking the typing of //blocks/splits:blocks_splits; 1s linux-sandbox ... (2 actions running)
+[219 / 238] Checking the theorem of //blocks/reconstructions:blocks_reconstructions; 1s linux-sandbox ... (2 actions, 1 running)
+[219 / 238] Checking the theorem of //blocks/reconstructions:blocks_reconstructions; 4s linux-sandbox ... (2 actions running)
+[221 / 238] Checking the typing of //blocks/reconstructions:blocks_reconstructions; 1s linux-sandbox ... (2 actions running)
+[222 / 238] Checking the contracts of //blocks/tilts:blocks_tilts; 1s linux-sandbox
+[223 / 238] [Prepa] Checking the contracts of //blocks/guard:blocks_guard
+[223 / 238] Checking the contracts of //blocks/guard:blocks_guard; 1s linux-sandbox ... (2 actions, 1 running)
+[223 / 238] Checking the contracts of //blocks/guard:blocks_guard; 2s linux-sandbox ... (2 actions running)
+[224 / 238] Checking the theorem of //blocks/tilts:blocks_tilts; 1s linux-sandbox ... (2 actions, 1 running)
+[224 / 238] Checking the theorem of //blocks/tilts:blocks_tilts; 11s linux-sandbox ... (2 actions, 1 running)
+[224 / 238] Checking the theorem of //blocks/tilts:blocks_tilts; 12s linux-sandbox ... (2 actions running)
+[225 / 238] Checking the theorem of //blocks/guard:blocks_guard; 1s linux-sandbox ... (2 actions, 1 running)
+[225 / 238] Checking the theorem of //blocks/guard:blocks_guard; 3s linux-sandbox ... (2 actions running)
+[226 / 238] Checking the typing of //blocks/tilts:blocks_tilts; 1s linux-sandbox ... (2 actions running)
+[227 / 238] Checking the typing of //blocks/guard:blocks_guard; 1s linux-sandbox ... (2 actions, 1 running)
+[230 / 238] Checking the contracts of //blocks/mixed_traces:blocks_mixed_traces; 0s linux-sandbox
+[231 / 238] [Prepa] Checking the theorem of //blocks/programs/mixed_gas:blocks_mixed_gas.tests
+[232 / 238] Checking the theorem of //blocks/mixed_traces:blocks_mixed_traces; 1s linux-sandbox ... (2 actions, 1 running)
+[232 / 238] Checking the theorem of //blocks/mixed_traces:blocks_mixed_traces; 11s linux-sandbox ... (2 actions, 1 running)
+[232 / 238] Checking the theorem of //blocks/mixed_traces:blocks_mixed_traces; 26s linux-sandbox ... (2 actions running)
+[233 / 238] Checking the theorem of //blocks/programs/mixed_gas:blocks_mixed_gas; 1s linux-sandbox ... (2 actions, 1 running)
+[233 / 238] Checking the theorem of //blocks/programs/mixed_gas:blocks_mixed_gas; 6s linux-sandbox ... (2 actions running)
+[235 / 238] [Prepa] Checking the verdict of //blocks/programs/mixed_gas:blocks_mixed_gas
+[235 / 238] Checking the verdict of //blocks/programs/mixed_gas:blocks_mixed_gas; 0s linux-sandbox
+[235 / 238] Checking the verdict of //blocks/programs/mixed_gas:blocks_mixed_gas; 10s linux-sandbox
+INFO: Found 1 target...
+Target //blocks/programs/mixed_gas:blocks_mixed_gas up-to-date:
+  bazel-bin/blocks/programs/mixed_gas/blocks_mixed_gas
+INFO: Elapsed time: 90.162s, Critical Path: 61.25s
+INFO: 24 processes: 214 action cache hit, 1 internal, 23 linux-sandbox.
+INFO: Build completed successfully, 24 total actions
+PROGRAM[programs/mixed_gas:blocks_mixed_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=90s peak_combined_rss_kb=1945564
+NEGATIVE_TEST[mixed_traces:blocks_mixed_traces.bad_fourth]=PASS (rc=1, proof cell-loop-k-preserved, mixed_traces/proofs/Lib.antt:60-86)
+error: as printed, the two types differ only where one has `known.four-t.result.2` (expected), right after `at (set known.loop-k.w known.loop-k.k`, and the other has `known.four-t.result.3` (found)
+  --> blocks/mixed_traces/proofs/Lib.antt:84:15
+found 1 error
+S1_DISK: free_4tb_start=110211670016 free_4tb_end=110208663552 free_ssd_start=56370679808 free_ssd_end=56370061312
+S1_STATUS[E2-2]=PASS
+BUILD_BAZEL_OK=PASS (81 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/geometry:blocks_geometry (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/geometry:blocks_geometry (1 packages loaded, 2 targets configured)
+
+INFO: Analyzed target //blocks/programs/geometry:blocks_geometry (3 packages loaded, 195 targets configured).
+[115 / 118] Checking the verdict of //blocks/programs/geometry:blocks_geometry; 1s linux-sandbox
+INFO: Found 1 target...
+Target //blocks/programs/geometry:blocks_geometry up-to-date:
+  bazel-bin/blocks/programs/geometry/blocks_geometry
+INFO: Elapsed time: 11.515s, Critical Path: 10.70s
+INFO: 2 processes: 116 action cache hit, 1 internal, 1 linux-sandbox.
+INFO: Build completed successfully, 2 total actions
+PROGRAM[programs/geometry:blocks_geometry]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=12s peak_combined_rss_kb=1978880
+NEGATIVE_TEST[meshes/float64:blocks_float64.bad_normal]=PASS (rc=1, proof normal-returns, meshes/float64/proofs/Lib.antt:20-26)
+error: as printed, the two types differ only where one has `normal known.args.a known.args.b` (expected), right after `pair known.delta.result known.delta-2.result ≡`
+  --> blocks/meshes/float64/proofs/Lib.antt:24:11
+found 1 error
+S1_DISK: free_4tb_start=110208663552 free_4tb_end=110208663552 free_ssd_start=56370077696 free_ssd_end=56370556928
+S1_STATUS[G2-1]=PASS
+BUILD_BAZEL_OK=PASS (81 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (0 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (2 packages loaded, 213 targets configured).
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 1.222s, Critical Path: 0.16s
+INFO: 1 process: 177 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=2s peak_combined_rss_kb=706524
+NEGATIVE_TEST[meshes/physical:blocks_physical.bad_ratio]=PASS (rc=1, proof impl-Mesh-2-for-Physical-a-advance-returns, meshes/physical/proofs/Methods.antt:61-67)
+error: computed as far as they go, the two types differ only where one has `known.args.dt` (expected) and the other has `(get_or known.args.self.now.ratios.now known.args.c (fin false 0 (pos 0)))` (found)
+  --> blocks/meshes/physical/proofs/Methods.antt:66:12
+found 1 error
+S1_DISK: free_4tb_start=110208663552 free_4tb_end=110208659456 free_ssd_start=56370573312 free_ssd_end=56370454528
+S1_STATUS[G2-2]=PASS
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.123s
+
+OK
+test_affine (__main__.Mixed.test_affine) ... ok
+test_boundaries (__main__.Mixed.test_boundaries) ... ok
+test_cli (__main__.Mixed.test_cli) ... ok
+test_connectivity_errors (__main__.Mixed.test_connectivity_errors) ... ok
+test_fourth_guard (__main__.Mixed.test_fourth_guard) ... ok
+test_import (__main__.Mixed.test_import) ... ok
+test_limiter (__main__.Mixed.test_limiter) ... ok
+test_su2_errors (__main__.Mixed.test_su2_errors) ... ok
+test_triangle (__main__.Mixed.test_triangle) ... ok
+test_validation (__main__.Mixed.test_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.109s
+
+OK
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.114s
+
+OK
