@@ -1,0 +1,31 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_physical_bc",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/physical:blocks_physical",
+        "//blocks/models/gas:blocks_gas",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_physical_bc.bad_leak",
+    root = "bad_leak/lib.rt",
+    srcs = ["bad_leak/lib.rt"],
+    proofs = ["proofs/Lib.antt"],
+    specs = ["specs/Exact.antt", "specs/Lib.antt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/physical:blocks_physical",
+        "//blocks/models/gas:blocks_gas",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)

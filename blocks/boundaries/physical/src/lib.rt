@@ -1,0 +1,52 @@
+//! First-order traces and the pressure flux of a stationary slip wall.
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_gas2::pressure;
+use blocks_interfaces::{Mesh, Pair, Traces};
+use blocks_physical::restore;
+
+#[derive(Clone, Copy)]
+pub struct Marked<'a> {
+    pub codes: &'a [usize],
+    pub far: [f64; 4],
+}
+
+impl<'a> Marked<'a> {
+    /// The batch validates the full list. Traces must also be total for short lists.
+    fn exterior(&self, f: usize, left: &[f64; 4]) -> [f64; 4]
+        ensures { result ≡ specs.exterior self.now.codes.now self.now.far f left.now }
+    {
+        if f < self.codes.len() && self.codes[f] == 2 { self.far } else { *left }
+    }
+}
+
+impl<'a, G: Mesh<2>> Traces<4, 2, G> for Marked<'a> {
+    ghost left_ieee = { λ _ mesh u f. specs.row u (specs.owner_of (G-Mesh.shape mesh) f) };
+    ghost right_ieee = {
+        λ it mesh u f.
+          specs.other_cell
+            (specs.exterior it.codes.now it.far f (specs.row u (specs.owner_of (G-Mesh.shape mesh) f)))
+            u (specs.neighbor_of (G-Mesh.shape mesh) f)
+    };
+
+    fn pair(&self, mesh: &G, u: &[[f64; 4]], f: usize) -> Pair<4> {
+        let left = u[mesh.owner(f)];
+        let right = match mesh.neighbor(f) {
+            Some(c) => u[c],
+            None => self.exterior(f, &left),
+        };
+        Pair { left, right }
+    }
+}
+
+/// The wall transports only pressure. Apply the face weight after the two pressure products.
+pub fn slip(gamma: f64, b: &[f64; 2], u: &[f64; 4], weight: f64) -> Option<[f64; 4]>
+    requires { specs.AreaOk 2 b.now × specs.plane_good gamma u.now }
+    ensures { (v : specs.List specs.Float) → result ≡ Some v → v ≡ specs.slip_ieee gamma b.now u.now weight }
+{
+    let p = pressure::<1, f64>(gamma, u[0], u[1], u[2], u[3]);
+    let Some(x) = restore(p * b[0], weight) else { return None; };
+    let Some(y) = restore(p * b[1], weight) else { return None; };
+    Some([0.0, x, y, 0.0])
+}

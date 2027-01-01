@@ -5,7 +5,7 @@ rattle_binary(
     fallback = False,
     o3 = True,
     deps = [
-        "//blocks/boundaries:blocks_boundaries",
+        "//blocks/boundaries/physical:blocks_physical_bc",
         "//blocks/fluxes/rusanov:blocks_rusanov",
         "//blocks/interfaces:blocks_interfaces",
         "//blocks/meshes/float64:blocks_float64",
@@ -14,6 +14,7 @@ rattle_binary(
         "//blocks/models/gas2:blocks_gas2",
         "//blocks/solver:blocks_solver",
         "//blocks1d/core:blocks1d_core",
+        "//blocks1d/lanes:blocks1d_lanes",
         "@rattle//library/std",
     ],
 )

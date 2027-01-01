@@ -159,7 +159,7 @@ the local error bounds. These were geometry checks only.
 
 ## G2-2 — One gas step
 
-[The scalar diagnostic](../scripts/su2_gas.py) takes one forward Euler
+The [scalar diagnostic](../scripts/su2_gas.py) in `--all-outflow` mode takes one forward Euler
 step with the common solver, the 2D ideal gas at gamma 2, constant
 reconstruction and Rusanov flux. **Every boundary copies the owner
 state.** This includes the airfoil if you explicitly select this mode.
@@ -223,8 +223,8 @@ the bounded input to the face kernel in `area_ieee`. Only `NearMesh`
 requires equality under real interpretation. Clients that need
 `area_is` must use that trait. The line, grid, triangle and mixed
 lattice meshes retain the law. This new adapter implements `Mesh<2>`
-only. Its input to the first-order traces is appropriate here because
-outflow ignores the normal. It has no general-purpose wall treatment.
+only. In this diagnostic the outflow traces ignore the normal.
+The G2-3 driver handles the wall flux separately.
 
 For an owner vector a, the front end chooses the least power of two
 m ≥ max(1, |aₓ|, |aᵧ|). It checks that m ≤ 1024 and multiplying
@@ -281,6 +281,94 @@ exact arithmetic. Maximum contribution and maximum bound were
 about 1.376e-18 and 3.708e-18. This isolates geometry at fixed
 r. It excludes flux arithmetic, accumulation and final update
 roundoff. Observed uniform drift was zero across all four components.
-This observation gives no general free-stream guarantee. The next
-physical test needs an oblique slip wall and a far-field condition.
+This observation gives no general free-stream guarantee.
 The [2E command](PHASE2E_REPORT.md) still uses the original lattice.
+
+## G2-3 — Slip walls and a prescribed far field
+
+Use this mode to treat the airfoil as a stationary impermeable
+boundary. It performs one forward Euler step
+with first-order traces and the same scalar Rusanov solver. Build
+`blocks_geometry` [as above](#run-locally), then run from the root.
+
+```bash
+~/.local/bin/agent-cpu --two env -u JAVA_HOME -u TR_SIGS JOBS=2 timeout --verbose -k 30 43200 bash scripts/blocks_check.sh G2-3 --warm
+~/.local/bin/agent-cpu python3 -B scripts/test_su2_boundaries.py
+~/.local/bin/agent-cpu python3 -B scripts/su2_gas.py --wall airfoil --farfield farfield --mach 0.8 --aoa 1.25 ../SU2_Base/QuickStart/mesh_NACA0012_inv.su2
+```
+
+Replace the file and tag names for a different grid. Give each
+boundary tag exactly one rule. Repeat either flag for additional
+tags. All-wall and all-far-field cases are allowed. The old
+`--all-outflow` diagnostic is a separate choice. The bare binary
+smoke test covers only that diagnostic.
+
+This command uses gamma 1.4, density 1, pressure 1/gamma, and
+velocity Mach times (cos α, sin α) everywhere including the exterior.
+Default Mach is 0.8, α is 1.25 degrees and dt is 2^-20.
+These are nondimensional states on the original coordinates. The
+command does not read a solver configuration. Supply your own cell
+states and one exterior conservative state in Python as follows.
+
+```python
+from su2_gas import boundary_step, freestream
+
+far = freestream(.8, 1.25)
+states = [far] * g.mesh.cells
+updated, rates, cfl, fluxes = boundary_step(
+    g, states, 2**-20, wall=["airfoil"], farfield=["farfield"], far=far)
+```
+
+### Face rules
+
+Each face uses its owner on the left. On an interior face, the
+neighbour always supplies the right state. On a far-field face, the
+prescribed state enters the Rusanov flux and speed on the right.
+This weak condition has no characteristic selection or guarantee
+against reflected waves.
+
+A wall uses the speed for two copies of the owner, with the
+existing gas length estimate. The driver replaces the face flux
+before the gather. With p the owner pressure and a the area vector
+pointing out of the fluid, the real flux is (0, p aₓ, p aᵧ, 0).
+It transmits no mass, energy or tangential momentum. It agrees with
+the Euler flux at zero normal momentum. This pressure prescription
+also applies if the initial velocity points into the wall. It
+leaves the cell velocity free. There is no viscous stress.
+
+For a = m b as above, each momentum component is computed as
+fl(fl(p bᵢ) m). The [wall kernel](../blocks/boundaries/physical/src/lib.rt)
+uses the gas pressure routine. The [real identities](../blocks/boundaries/physical/specs/Exact.antt)
+and the [IEEE proofs](../blocks/boundaries/physical/proofs/Lib.antt)
+cover the local formula and trace selection. The Python front end
+checks the returned wall components and the CFL as in G2-2.
+The reported wall leakage is zero by construction. If there are
+no wall faces the two maxima are reported as zero as well.
+
+### Packet and checks
+
+The binary argument `bcs` appends four binary64 exterior values
+and one unsigned 64-bit code per face to the `run` input packet.
+All fields are little-endian. Codes in face index order must be 0
+for an interior face and 1 (wall) or 2 (far field) for a boundary.
+Gamma is fixed by the mode. The executable checks the exterior state
+even for all walls. After the candidate rows and speeds, it returns
+one row of four restored flux components per face in index order,
+oriented out of the owner. Invalid packets and rejected states cause
+exit 2. Only Python tests the CFL limit with exact fractions.
+
+A successful step gives no guarantee that a later step passes
+the gas or CFL tests. There is no proof connecting a file to the
+output arrays, no coupled rounding bound and no time loop here.
+
+### Original NACA0012
+
+The [local step](../reviews/G2-3.naca.log) used all 10,216 triangles
+and 15,449 faces in QuickStart, including 200 wall edges and 50
+far-field edges. Only the 200 cells touching the airfoil changed.
+The maximum CFL was 0.03376644, minimum density 0.99931058,
+minimum pressure 0.71359630 and largest absolute pressure change
+0.00093616. The [independent calculation](../reviews/G2-3.supplement.log)
+matched every state component, rate and face flux bit for bit.
+This tests the first response to the wall. It gives no converged
+flow, lift or drag and makes no comparison with SU2.

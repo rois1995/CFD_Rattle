@@ -1,0 +1,38 @@
+-- Euler slip condition on the outward area vector of the fluid.
+from Prim.Native.Nat use zero, suc, ℕ
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use 𝟘, ◌+◌, ◌-◌, ◌*◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_gas.specs.Exact.Half use pressure
+from Rattle.blocks_gas2.specs.Exact.Plane use Gas2, flux2, over2
+from Rattle.blocks_interfaces.specs use State
+
+unfoldable pub slip : ℝ → State → State
+slip p a zero = 𝟘
+slip p a (suc zero) = p * a 0
+slip p a (suc (suc zero)) = p * a 1
+slip p a (suc (suc (suc _))) = 𝟘
+
+pub impermeable : (p : ℝ) (a : State) → (slip p a 0 ≡ 𝟘) × (slip p a 3 ≡ 𝟘)
+    × (a 1 * slip p a 1 - a 0 * slip p a 2 ≡ 𝟘)
+unfolding slip
+impermeable p a = (refl, refl, RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+no_advection : (x through j force : ℝ) → through ≡ 𝟘 → x * (through * j) + force ≡ force
+no_advection x through j force still =
+    ap (λ z. x * (z * j) + force) still ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+mod _ (g : ℝ) (a u : State) (h : Gas2 u) (still : u 1 * a 0 + u 2 * a 1 ≡ 𝟘) where
+  abbrev p : ℝ
+  p = pressure g (over2 u h) (u 1) (u 2) (u 3)
+
+  pub consistent : (k : ℕ) → flux2 g a u h k ≡ slip p a k
+  unfolding flux2 slip
+  consistent zero = still
+  consistent (suc zero) = no_advection (u 1) _ (over2 u h) (p * a 0) still
+  consistent (suc (suc zero)) = no_advection (u 2) _ (over2 u h) (p * a 1) still
+  consistent (suc (suc (suc zero))) =
+      ap (λ z. (u 3 + p) * (z * over2 u h)) still ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+  consistent (suc (suc (suc (suc k)))) = refl

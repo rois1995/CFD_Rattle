@@ -259,52 +259,63 @@ impl<'a> Mesh<2> for Physical<'a> {
 #![never_panics]
 
 use std::io::{self, Read};
-use blocks_boundaries::{Constant, Outflow};
 use blocks_float64::coordinate;
 use blocks_gas2::GasPlane;
-use blocks_interfaces::{FluxCode, Mesh};
+use blocks_interfaces::Mesh;
 use blocks_mixed::Mixed;
 use blocks_physical::{Physical, bounded, restore};
+use blocks_physical_bc::{Marked, slip};
 use blocks_rusanov::Rusanov;
 use blocks_solver::{Scheme, advance, all_ok, fluxes};
 
 #[total]
-fn evaluate<F: FluxCode<4, 2, 1, f64>>(
-    it: &Scheme<F, Constant<Outflow>, Physical<'_>>, weights: &[f64], u: &[[f64; 4]],
+fn evaluate<G: Mesh<2>>(
+    it: &Scheme<Rusanov<GasPlane>, Marked<'_>, G>, weights: &[f64], u: &[[f64; 4]],
     g: &mut [[f64; 4]], rates: &mut [f64], out: &mut [[f64; 4]],
 ) -> bool {
+    if weights.len() != it.traces.codes.len() { return false; }
     if weights.len() != g.len() || weights.len() != rates.len() || u.len() != out.len() { return false; }
     if !it.mesh.check() || it.mesh.cells() != u.len() || weights.len() != it.mesh.faces() {
         return false;
     }
-    if !all_ok::<4, 2, 1, f64, F>(&it.flux, u) { return false; }
-    if !fluxes::<4, 2, 1, f64, F, Physical<'_>, Constant<Outflow>>(it, u, g, rates) {
+    if !all_ok::<4, 2, 1, f64, Rusanov<GasPlane>>(&it.flux, u) { return false; }
+    if !all_ok::<4, 2, 1, f64, Rusanov<GasPlane>>(&it.flux, &[it.traces.far]) { return false; }
+    if !fluxes::<4, 2, 1, f64, Rusanov<GasPlane>, G, Marked<'_>>(it, u, g, rates) {
         return false;
     }
     for f in 0..weights.len() {
         let w = weights[f];
-        for k in 0..4 {
-            let Some(value) = restore(g[f][k], w) else { return false; };
-            g[f][k] = value;
+        if it.traces.codes[f] == 1 {
+            let c = it.mesh.owner(f);
+            let b = it.mesh.area(f);
+            let Some(wall) = slip(it.flux.model.gamma, &b, &u[c], w) else { return false; };
+            g[f] = wall;
+        } else {
+            for k in 0..4 {
+                let Some(value) = restore(g[f][k], w) else { return false; };
+                g[f][k] = value;
+            }
         }
         let Some(rate) = restore(rates[f], w) else { return false; };
         if !(0.0 <= rate && rate <= 4503599627370496.0) { return false; }
         rates[f] = rate;
     }
     if !bounded::<4>(g, true) { return false; }
-    advance::<4, 2, Physical<'_>>(&it.mesh, 1.0, u, g, out);
-    all_ok::<4, 2, 1, f64, F>(&it.flux, out)
+    advance::<4, 2, G>(&it.mesh, 1.0, u, g, out);
+    all_ok::<4, 2, 1, f64, Rusanov<GasPlane>>(&it.flux, out)
 }
 
 #[total]
-fn run(mesh: Physical<'_>, weights: &[f64], u: &[[f64; 4]]) -> Option<(Vec<[f64; 4]>, Vec<f64>)> {
-    let it = Scheme { mesh, flux: Rusanov { model: GasPlane { gamma: 2.0 } }, traces: Constant { edge: Outflow {} } };
+fn run(mesh: Physical<'_>, weights: &[f64], u: &[[f64; 4]], gamma: f64, traces: Marked<'_>)
+    -> Option<(Vec<[f64; 4]>, Vec<f64>, Vec<[f64; 4]>)> {
+    let it = Scheme { mesh, flux: Rusanov { model: GasPlane { gamma } }, traces };
+    let mut g = vec![[0.0; 4]; weights.len()];
     let mut rates = vec![0.0; weights.len()];
     let mut out = vec![[0.0; 4]; u.len()];
-    if !evaluate::<Rusanov<GasPlane>>(&it, weights, u, &mut vec![[0.0; 4]; weights.len()], &mut rates, &mut out) {
+    if !evaluate::<Physical<'_>>(&it, weights, u, &mut g, &mut rates, &mut out) {
         return None;
     }
-    Some((out, rates))
+    Some((out, rates, g))
 }
 
 #[total]
@@ -317,7 +328,8 @@ fn checks() -> bool {
     let mesh = Physical {
         links, volumes: &[1.0], ratios: &[0.015625], directions: &[[0.0, -1.0], [0.5, 1.0], [-1.0, 0.0]],
     };
-    let Some((u, rates)) = run(mesh, &[2.0, 2.0, 1.0], &[[1.0, 0.0, 0.0, 2.0]]) else { return false; };
+    let traces = Marked { codes: &[0, 0, 0], far: [1.0, 0.0, 0.0, 2.0] };
+    let Some((u, rates, _)) = run(mesh, &[2.0, 2.0, 1.0], &[traces.far], 2.0, traces) else { return false; };
     u.len() == 1 && rates.len() == 3 && u[0][0] == 1.0 && u[0][1] == 0.0 && u[0][2] == 0.0 && u[0][3] == 2.0
         && rates[0] == 4.0 && rates[2] == 2.0
 }
@@ -350,7 +362,7 @@ fn words(n: usize, points: bool) -> Option<Vec<usize>> {
 }
 
 #[unconfined]
-fn packet() -> Option<(Vec<[f64; 4]>, Vec<f64>)> {
+fn packet(marked: bool) -> Option<(Vec<[f64; 4]>, Vec<f64>, Vec<[f64; 4]>)> {
     let points = word()?;
     let cells = word()?;
     let faces = word()?;
@@ -380,9 +392,31 @@ fn packet() -> Option<(Vec<[f64; 4]>, Vec<f64>)> {
     for _k in 0..cells {
         u.push([number()?, number()?, number()?, number()?]);
     }
+    let far = if marked { [number()?, number()?, number()?, number()?] } else { [1.0, 0.0, 0.0, 2.0] };
+    let codes = if marked { words(faces, false)? } else { vec![0; faces] };
+    if marked {
+        if other.len() != faces || codes.len() != faces { return None; }
+        for f in 0..faces {
+            if other[f] == 4 * cells {
+                if codes[f] != 1 && codes[f] != 2 { return None; }
+            } else if codes[f] != 0 {
+                return None;
+            }
+        }
+    }
     let Ok(0) = io::stdin().read(&mut [0u8; 1]) else { return None; };
     let mesh = Physical { links, directions: &directions, volumes: &volumes, ratios: &ratios };
-    run(mesh, &weights, &u)
+    run(mesh, &weights, &u, if marked { 1.4 } else { 2.0 }, Marked { codes: &codes, far })
+}
+
+#[unconfined]
+fn output(rows: &[[f64; 4]]) -> bool {
+    for i in 0..rows.len() {
+        for k in 0..4 {
+            let Ok(()) = io::write_all(1, &rows[i][k].to_bits().to_le_bytes()) else { return false; };
+        }
+    }
+    true
 }
 
 #[unconfined]
@@ -393,16 +427,18 @@ fn main() -> u8 {
     let Some(mode) = args.next_bytes() else {
         return if checks() { 0 } else { 1 };
     };
-    if mode != b"run" || args.next_bytes().is_some() { return 2; }
-    let Some((u, rates)) = packet() else { return 2; };
-    for i in 0..u.len() {
-        for k in 0..4 {
-            let Ok(()) = io::write_all(1, &u[i][k].to_bits().to_le_bytes()) else { return 2; };
-        }
-    }
+    let marked = match mode {
+        b"run" => false,
+        b"bcs" => true,
+        _ => return 2,
+    };
+    if args.next_bytes().is_some() { return 2; }
+    let Some((u, rates, g)) = packet(marked) else { return 2; };
+    if !output(&u) { return 2; }
     for f in 0..rates.len() {
         let Ok(()) = io::write_all(1, &rates[f].to_bits().to_le_bytes()) else { return 2; };
     }
+    if marked && !output(&g) { return 2; }
     0
 }
 

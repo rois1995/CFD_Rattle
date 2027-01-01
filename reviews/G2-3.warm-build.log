@@ -1,0 +1,27 @@
+BUILD_BAZEL_OK=PASS (82 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (3 packages loaded, 2 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (3 packages loaded, 2 targets configured)
+
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (41 packages loaded, 2886 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (112 packages loaded, 6127 targets configured).
+[1 / 1] no actions running
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 3.228s, Critical Path: 0.13s
+INFO: 1 process: 177 action cache hit, 1 internal.
+INFO: Build completed successfully, 1 total action
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=3s peak_combined_rss_kb=557200
+NEGATIVE_TEST[boundaries/physical:blocks_physical_bc.bad_leak]=PASS (rc=1, proof slip-returns, boundaries/physical/proofs/Lib.antt:97-105)
+error: list the missing equation with its arguments, or rewrite by `rw` or `simp`
+   --> blocks/boundaries/physical/proofs/Lib.antt:105:5
+found 1 error
+S1_DISK: free_4tb_start=110552776704 free_4tb_end=110552764416 free_ssd_start=56842686464 free_ssd_end=56832909312
+S1_STATUS[G2-3]=PASS

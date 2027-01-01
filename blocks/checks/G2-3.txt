@@ -1,0 +1,297 @@
+@@ boundaries/physical/specs/Lib.antt | Lib.antt
+pub mod Exact
+from native.Bool use eqb, ltb
+from native.List use get_or, length
+from std.Bool use cond, ◌&&◌
+from std.List use [], ◌∷◌
+pub from Rattle.blocks_interfaces.specs use AreaOk, Float, List, at, mul_ieee, neighbor_of, other_cell, owner_of, row, zero_f, ℕ
+pub from Rattle.blocks_gas2.specs use plane_good, press_of
+
+abbrev pub exterior : List ℕ → List Float → ℕ → List Float → List Float
+exterior codes far f left = cond (ltb f (length codes) && eqb (get_or codes f 0) 2) far left
+
+abbrev pub slip_ieee : Float → List Float → List Float → Float → List Float
+slip_ieee gamma b u weight =
+    zero_f ∷ mul_ieee (mul_ieee (press_of gamma u) (at b 0)) weight
+           ∷ mul_ieee (mul_ieee (press_of gamma u) (at b 1)) weight ∷ zero_f ∷ []
+
+@@ boundaries/physical/specs/Exact.antt | Exact.antt
+from Prim.Native.Nat use zero, suc, ℕ
+use RattleFloats.Solve.Real as RS
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use 𝟘, ◌+◌, ◌-◌, ◌*◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks_gas.specs.Exact.Half use pressure
+from Rattle.blocks_gas2.specs.Exact.Plane use Gas2, flux2, over2
+from Rattle.blocks_interfaces.specs use State
+
+unfoldable pub slip : ℝ → State → State
+slip p a zero = 𝟘
+slip p a (suc zero) = p * a 0
+slip p a (suc (suc zero)) = p * a 1
+slip p a (suc (suc (suc _))) = 𝟘
+
+pub impermeable : (p : ℝ) (a : State) → (slip p a 0 ≡ 𝟘) × (slip p a 3 ≡ 𝟘)
+    × (a 1 * slip p a 1 - a 0 * slip p a 2 ≡ 𝟘)
+unfolding slip
+impermeable p a = (refl, refl, RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+no_advection : (x through j force : ℝ) → through ≡ 𝟘 → x * (through * j) + force ≡ force
+no_advection x through j force still =
+    ap (λ z. x * (z * j) + force) still ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+
+mod _ (g : ℝ) (a u : State) (h : Gas2 u) (still : u 1 * a 0 + u 2 * a 1 ≡ 𝟘) where
+  abbrev p : ℝ
+  p = pressure g (over2 u h) (u 1) (u 2) (u 3)
+
+  pub consistent : (k : ℕ) → flux2 g a u h k ≡ slip p a k
+  unfolding flux2 slip
+  consistent zero = still
+  consistent (suc zero) = no_advection (u 1) _ (over2 u h) (p * a 0) still
+  consistent (suc (suc zero)) = no_advection (u 2) _ (over2 u h) (p * a 1) still
+  consistent (suc (suc (suc zero))) =
+      ap (λ z. (u 3 + p) * (z * over2 u h)) still ∙ (RS.ring (reify RS.atom) unfold RS.alike in tt)
+  consistent (suc (suc (suc (suc k)))) = refl
+
+@@ boundaries/physical/src/lib.rt | lib.rt
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_gas2::pressure;
+use blocks_interfaces::{Mesh, Pair, Traces};
+use blocks_physical::restore;
+
+#[derive(Clone, Copy)]
+pub struct Marked<'a> {
+    pub codes: &'a [usize],
+    pub far: [f64; 4],
+}
+
+impl<'a> Marked<'a> {
+    fn exterior(&self, f: usize, left: &[f64; 4]) -> [f64; 4]
+        ensures { result ≡ specs.exterior self.now.codes.now self.now.far f left.now }
+    {
+        if f < self.codes.len() && self.codes[f] == 2 { self.far } else { *left }
+    }
+}
+
+impl<'a, G: Mesh<2>> Traces<4, 2, G> for Marked<'a> {
+    ghost left_ieee = { λ _ mesh u f. specs.row u (specs.owner_of (G-Mesh.shape mesh) f) };
+    ghost right_ieee = {
+        λ it mesh u f.
+          specs.other_cell
+            (specs.exterior it.codes.now it.far f (specs.row u (specs.owner_of (G-Mesh.shape mesh) f)))
+            u (specs.neighbor_of (G-Mesh.shape mesh) f)
+    };
+
+    fn pair(&self, mesh: &G, u: &[[f64; 4]], f: usize) -> Pair<4> {
+        let left = u[mesh.owner(f)];
+        let right = match mesh.neighbor(f) {
+            Some(c) => u[c],
+            None => self.exterior(f, &left),
+        };
+        Pair { left, right }
+    }
+}
+
+pub fn slip(gamma: f64, b: &[f64; 2], u: &[f64; 4], weight: f64) -> Option<[f64; 4]>
+    requires { specs.AreaOk 2 b.now × specs.plane_good gamma u.now }
+    ensures { (v : specs.List specs.Float) → result ≡ Some v → v ≡ specs.slip_ieee gamma b.now u.now weight }
+{
+    let p = pressure::<1, f64>(gamma, u[0], u[1], u[2], u[3]);
+    let Some(x) = restore(p * b[0], weight) else { return None; };
+    let Some(y) = restore(p * b[1], weight) else { return None; };
+    Some([0.0, x, y, 0.0])
+}
+
+@@ programs/physical_gas/src/main.rt | main.rt
+#![targets("x86_64-linux")]
+#![never_panics]
+
+use std::io::{self, Read};
+use blocks_float64::coordinate;
+use blocks_gas2::GasPlane;
+use blocks_interfaces::Mesh;
+use blocks_mixed::Mixed;
+use blocks_physical::{Physical, bounded, restore};
+use blocks_physical_bc::{Marked, slip};
+use blocks_rusanov::Rusanov;
+use blocks_solver::{Scheme, advance, all_ok, fluxes};
+
+#[total]
+fn evaluate<G: Mesh<2>>(
+    it: &Scheme<Rusanov<GasPlane>, Marked<'_>, G>, weights: &[f64], u: &[[f64; 4]],
+    g: &mut [[f64; 4]], rates: &mut [f64], out: &mut [[f64; 4]],
+) -> bool {
+    if weights.len() != it.traces.codes.len() { return false; }
+    if weights.len() != g.len() || weights.len() != rates.len() || u.len() != out.len() { return false; }
+    if !it.mesh.check() || it.mesh.cells() != u.len() || weights.len() != it.mesh.faces() {
+        return false;
+    }
+    if !all_ok::<4, 2, 1, f64, Rusanov<GasPlane>>(&it.flux, u) { return false; }
+    if !all_ok::<4, 2, 1, f64, Rusanov<GasPlane>>(&it.flux, &[it.traces.far]) { return false; }
+    if !fluxes::<4, 2, 1, f64, Rusanov<GasPlane>, G, Marked<'_>>(it, u, g, rates) {
+        return false;
+    }
+    for f in 0..weights.len() {
+        let w = weights[f];
+        if it.traces.codes[f] == 1 {
+            let c = it.mesh.owner(f);
+            let b = it.mesh.area(f);
+            let Some(wall) = slip(it.flux.model.gamma, &b, &u[c], w) else { return false; };
+            g[f] = wall;
+        } else {
+            for k in 0..4 {
+                let Some(value) = restore(g[f][k], w) else { return false; };
+                g[f][k] = value;
+            }
+        }
+        let Some(rate) = restore(rates[f], w) else { return false; };
+        if !(0.0 <= rate && rate <= 4503599627370496.0) { return false; }
+        rates[f] = rate;
+    }
+    if !bounded::<4>(g, true) { return false; }
+    advance::<4, 2, G>(&it.mesh, 1.0, u, g, out);
+    all_ok::<4, 2, 1, f64, Rusanov<GasPlane>>(&it.flux, out)
+}
+
+#[total]
+fn run(mesh: Physical<'_>, weights: &[f64], u: &[[f64; 4]], gamma: f64, traces: Marked<'_>)
+    -> Option<(Vec<[f64; 4]>, Vec<f64>, Vec<[f64; 4]>)> {
+    let it = Scheme { mesh, flux: Rusanov { model: GasPlane { gamma } }, traces };
+    let mut g = vec![[0.0; 4]; weights.len()];
+    let mut rates = vec![0.0; weights.len()];
+    let mut out = vec![[0.0; 4]; u.len()];
+    if !evaluate::<Physical<'_>>(&it, weights, u, &mut g, &mut rates, &mut out) {
+        return None;
+    }
+    Some((out, rates, g))
+}
+
+#[total]
+fn checks() -> bool {
+    let links = Mixed {
+        x: &[0, 4611686018427387904, 0],
+        y: &[0, 0, 4607182418800017408],
+        corner: &[0, 1, 2, 0], face: &[0, 1, 2, 4], owner: &[0, 1, 2], other: &[4, 4, 4],
+    };
+    let mesh = Physical {
+        links, volumes: &[1.0], ratios: &[0.015625], directions: &[[0.0, -1.0], [0.5, 1.0], [-1.0, 0.0]],
+    };
+    let traces = Marked { codes: &[0, 0, 0], far: [1.0, 0.0, 0.0, 2.0] };
+    let Some((u, rates, _)) = run(mesh, &[2.0, 2.0, 1.0], &[traces.far], 2.0, traces) else { return false; };
+    u.len() == 1 && rates.len() == 3 && u[0][0] == 1.0 && u[0][1] == 0.0 && u[0][2] == 0.0 && u[0][3] == 2.0
+        && rates[0] == 4.0 && rates[2] == 2.0
+}
+
+#[unconfined]
+fn word() -> Option<usize> {
+    let mut bytes = [0u8; 8];
+    let Ok(()) = io::stdin().read_exact(&mut bytes) else { return None; };
+    Some(usize::from_le_bytes(bytes))
+}
+
+#[unconfined]
+fn number() -> Option<f64> {
+    let bits = word()?;
+    if (bits >> 52) & 2047 == 2047 { return None; }
+    Some(f64::from_bits(bits as u64))
+}
+
+#[unconfined]
+fn words(n: usize, points: bool) -> Option<Vec<usize>> {
+    let mut v = Vec::with_capacity(n);
+    for _i in 0..n {
+        let x = word()?;
+        if points {
+            if (x >> 52) & 2047 == 2047 || !coordinate(f64::from_bits(x as u64)) { return None; }
+        }
+        v.push(x);
+    }
+    Some(v)
+}
+
+#[unconfined]
+fn packet(marked: bool) -> Option<(Vec<[f64; 4]>, Vec<f64>, Vec<[f64; 4]>)> {
+    let points = word()?;
+    let cells = word()?;
+    let faces = word()?;
+    if points == 0 || points > 262144 || cells == 0 || cells > 262144 || faces == 0 || faces > 4 * cells {
+        return None;
+    }
+    let x = words(points, true)?;
+    let y = words(points, true)?;
+    let corner = words(4 * cells, false)?;
+    let face = words(4 * cells, false)?;
+    let owner = words(faces, false)?;
+    let other = words(faces, false)?;
+    let links = Mixed { x: &x, y: &y, corner: &corner, face: &face, owner: &owner, other: &other };
+    let mut directions = Vec::with_capacity(faces);
+    let mut weights = Vec::with_capacity(faces);
+    for _i in 0..faces {
+        directions.push([number()?, number()?]);
+        weights.push(number()?);
+    }
+    let mut volumes = Vec::with_capacity(cells);
+    let mut ratios = Vec::with_capacity(cells);
+    for _j in 0..cells {
+        volumes.push(number()?);
+        ratios.push(number()?);
+    }
+    let mut u = Vec::with_capacity(cells);
+    for _k in 0..cells {
+        u.push([number()?, number()?, number()?, number()?]);
+    }
+    let far = if marked { [number()?, number()?, number()?, number()?] } else { [1.0, 0.0, 0.0, 2.0] };
+    let codes = if marked { words(faces, false)? } else { vec![0; faces] };
+    if marked {
+        if other.len() != faces || codes.len() != faces { return None; }
+        for f in 0..faces {
+            if other[f] == 4 * cells {
+                if codes[f] != 1 && codes[f] != 2 { return None; }
+            } else if codes[f] != 0 {
+                return None;
+            }
+        }
+    }
+    let Ok(0) = io::stdin().read(&mut [0u8; 1]) else { return None; };
+    let mesh = Physical { links, directions: &directions, volumes: &volumes, ratios: &ratios };
+    run(mesh, &weights, &u, if marked { 1.4 } else { 2.0 }, Marked { codes: &codes, far })
+}
+
+#[unconfined]
+fn output(rows: &[[f64; 4]]) -> bool {
+    for i in 0..rows.len() {
+        for k in 0..4 {
+            let Ok(()) = io::write_all(1, &rows[i][k].to_bits().to_le_bytes()) else { return false; };
+        }
+    }
+    true
+}
+
+#[unconfined]
+#[never_panics]
+fn main() -> u8 {
+    let mut args = std::env::args();
+    let _path = args.next_bytes();
+    let Some(mode) = args.next_bytes() else {
+        return if checks() { 0 } else { 1 };
+    };
+    let marked = match mode {
+        b"run" => false,
+        b"bcs" => true,
+        _ => return 2,
+    };
+    if args.next_bytes().is_some() { return 2; }
+    let Some((u, rates, g)) = packet(marked) else { return 2; };
+    if !output(&u) { return 2; }
+    for f in 0..rates.len() {
+        let Ok(()) = io::write_all(1, &rates[f].to_bits().to_le_bytes()) else { return 2; };
+    }
+    if marked && !output(&g) { return 2; }
+    0
+}
+
+@@bin programs/physical_gas:blocks_physical_gas
+@@neg boundaries/physical:blocks_physical_bc.bad_leak | boundaries/physical/bad_leak/lib.rt | boundaries/physical/src/lib.rt | Some([0.0, x, y, 0.0]) | Some([0.0, x, y, x]) | boundaries/physical/proofs/Lib.antt | slip-returns

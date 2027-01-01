@@ -1,0 +1,105 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌<◌
+from native.Bool use ltb-eq-true_iff, ltb-eq-false_iff
+from native.List use get_elem?, get_elem?-eq-get_or, length
+from std.Logic use inl, inr
+from std.Option use some
+from std.Path use ap, ap₂, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_lanes.specs.Lemmas.Lanes use at_seen, row_seen
+from Rattle.blocks1d_core.specs.Lemmas.Numbers use not_nan_T
+from Rattle.blocks_gas2.specs use IsFinite, PlaneBox, press2
+from Rattle.blocks_gas2.specs.Lemmas.Sizes use cell_steps
+from Rattle.blocks_interfaces.specs.Blocks use other_cell
+from Rattle.blocks_physical_bc.specs use Float, List, at, exterior, mul_ieee, owner_of, press_of, row
+from Rattle.blocks_physical_bc.crate.needs {𝓁} use
+    impl-Marked-a-exterior-returns-goal, impl-Traces-4-2-G-for-Marked-a-pair-returns-goal,
+    slip-pressure-p-requires-goal, slip-not_nan_mul-x-goal, slip-not_nan_mul-y-goal, slip-returns-goal
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub impl-Marked-a-exterior-returns : impl-Marked-a-exterior-returns-goal
+impl-Marked-a-exterior-returns known =
+    let codes = known.args.self.now.codes.now in
+    let f = known.args.f in
+    elim known.after-if-f-len.branch [
+    | inl w ↦
+        let inside : f < length codes = omega (w.if-f-len.is, known.len.ensures.value) in
+        let yes = (ltb-eq-true_iff f (length codes)).1 inside in
+        grind_qf (w.value-is, yes, get_elem?-eq-get_or codes 0 inside, w.element-self-codes.is, w.if-codes-eq2.is)
+    | inr w ↦
+        elim w.not-then-f-len.branch [
+        | inl v ↦
+            let no = (ltb-eq-false_iff f (length codes)).1 (omega (v.if-f-len.is, known.len.ensures.value)) in
+            grind_qf (w.value-is, no)
+        | inr v ↦
+            let inside : f < length codes = omega (v.if-f-len.is, known.len.ensures.value) in
+            let yes = (ltb-eq-true_iff f (length codes)).1 inside in
+            grind_qf (w.value-is, yes, get_elem?-eq-get_or codes 0 inside, v.element-self-codes.is, v.if-codes-eq2.is)
+        ]
+    ]
+
+pub impl-Traces-4-2-G-for-Marked-a-pair-returns : impl-Traces-4-2-G-for-Marked-a-pair-returns-goal
+unfolding other_cell
+impl-Traces-4-2-G-for-Marked-a-pair-returns generics known =
+    let u = known.args.u.now in
+    let left = sym (row_seen u _ known.element-u.is) ∙ ap (row u) known.owner.ensures.value in
+    let bc = known.args.self.now in
+    let mesh = known.args.mesh.now in
+    let out = exterior bc.codes.now bc.far known.args.f in
+    ( left,
+      elim known.match-neighbor.branch [
+      | inl w ↦
+          w.right-is ∙ sym (row_seen u _ w.element-u-2.is)
+          ∙ ap (other_cell (out (row u (owner_of (generics.G-Mesh.shape mesh) known.args.f))) u)
+              (sym w.in-Some.is ∙ known.neighbor.ensures.value)
+      | inr w ↦
+          w.right-is ∙ w.exterior-right.ensures.value ∙ ap out left
+          ∙ ap (other_cell (out (row u (owner_of (generics.G-Mesh.shape mesh) known.args.f))) u)
+              (sym w.in-None.is ∙ known.neighbor.ensures.value)
+      ] )
+
+four : (Q : Float → Float → Float → Float → Type 0) {a b c d x y z w : Float} → a ≡ x → b ≡ y → c ≡ z → d ≡ w → Q x y z w → Q a b c d
+four Q {a = a} {b = b} {c = c} {y = y} {z = z} {w = w} a_is b_is c_is d_is here =
+    subst (λ t. Q a b c t) (sym d_is) (subst (λ t. Q a b t w) (sym c_is) (subst (λ t. Q a t z w) (sym b_is) (subst (λ t. Q t y z w) (sym a_is) here)))
+
+pub slip-pressure-p-requires : slip-pressure-p-requires-goal
+slip-pressure-p-requires known k lt =
+    let u = known.args.u.now in
+    (known.requires.1.0, four PlaneBox
+        (sym (at_seen u 0 known.element-u.is)) (sym (at_seen u 1 known.element-u-2.is))
+        (sym (at_seen u 2 known.element-u-3.is)) (sym (at_seen u 3 known.element-u-4.is)) known.requires.1.1.0)
+
+pressure_seen : (g : Float) (u : List Float) {r m n e : Float} →
+    get_elem? u 0 ≡ some r → get_elem? u 1 ≡ some m → get_elem? u 2 ≡ some n → get_elem? u 3 ≡ some e →
+    press2 g r m n e ≡ press_of g u
+pressure_seen g u r m n e = cc (at_seen u 0 r, at_seen u 1 m, at_seen u 2 n, at_seen u 3 e)
+
+pub slip-not_nan_mul-x : slip-not_nan_mul-x-goal
+slip-not_nan_mul-x known =
+    let u = known.args.u.now in
+    let b = known.args.b.now in
+    let p = known.pressure-p.ensures.value 0 omega ∙ pressure_seen known.args.gamma u
+          known.element-u.is known.element-u-2.is known.element-u-3.is known.element-u-4.is in
+    let same = ap₂ mul_ieee p (sym (at_seen b 0 known.element-b.is)) in
+    let steps = cell_steps known.args.gamma b u known.requires.0 known.requires.1 in
+    not_nan_T _ (subst IsFinite (sym same) steps.wall_m)
+
+pub slip-not_nan_mul-y : slip-not_nan_mul-y-goal
+slip-not_nan_mul-y known =
+    let u = known.args.u.now in
+    let b = known.args.b.now in
+    let p = known.pressure-p.ensures.value 0 omega ∙ pressure_seen known.args.gamma u
+          known.element-u.is known.element-u-2.is known.element-u-3.is known.element-u-4.is in
+    let same = ap₂ mul_ieee p (sym (at_seen b 1 known.element-b-2.is)) in
+    let steps = cell_steps known.args.gamma b u known.requires.0 known.requires.1 in
+    not_nan_T _ (subst IsFinite (sym same) steps.wall_n)
+
+pub slip-returns : slip-returns-goal
+slip-returns known v is =
+    let u = known.args.u.now in
+    let b = known.args.b.now in
+    let p = known.pressure-p.ensures.value 0 omega ∙ pressure_seen known.args.gamma u
+          known.element-u.is known.element-u-2.is known.element-u-3.is known.element-u-4.is in
+    let x = known.restore-x.ensures.value _ known.in-Some.is in
+    let y = known.restore-y.ensures.value _ known.in-Some-restore.is in
+    cc (is, p, x, y, at_seen b 0 known.element-b.is, at_seen b 1 known.element-b-2.is)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise one scalar Euler gas step in the original SU2 units, treating all markers as outflow."""
+"""Exercise one scalar Euler gas step on unscaled SU2 coordinates."""
 
 import argparse
 import json
@@ -12,6 +12,7 @@ from pathlib import Path
 from su2_geometry import geometry, roundoff
 from su2_mixed import ROW
 
+GAMMA = 1.4
 BINARY = Path(__file__).resolve().parents[1] / "bazel-bin/blocks/programs/physical_gas/blocks_physical_gas"
 
 
@@ -63,7 +64,12 @@ def sides(mesh, i):
     return range(s, s + (3 if mesh.corner[s] == mesh.corner[s+3] else 4))
 
 
-def check_result(mesh, data, ratios):
+def pressure(state, gamma):
+    rho, mx, my, e = state
+    return (gamma - 1) * (e - (mx*mx + my*my) / (2*rho))
+
+
+def check_result(mesh, data, ratios, gamma=2.):
     n = ROW.size * mesh.cells
     count = len(mesh.owner)
     if len(data) != n + 8 * count:
@@ -71,7 +77,7 @@ def check_result(mesh, data, ratios):
     states = list(ROW.iter_unpack(data[:n]))
     for i, (rho, mx, my, e) in enumerate(states):
         if not (1/16 <= rho <= 16 and abs(mx) <= 64 and abs(my) <= 64 and 0 <= e <= 1024
-                and 1/1024 <= e - (mx*mx + my*my) / (2*rho) <= 65536):
+                and 1/1024 <= pressure(states[i], gamma) <= 65536):
             raise ValueError(f"invalid gas output in cell {i}")
     rates = struct.unpack_from(f"<{count}d", data, n)
     if not all(0 <= speed <= 2**52 for speed in rates):
@@ -93,6 +99,73 @@ def step(g, states, dt, *, all_outflow):
     data, ratios = packet(g, states, dt)
     result = subprocess.run([BINARY, "run"], input=data, stdout=subprocess.PIPE, check=True)
     return check_result(g.mesh, result.stdout, ratios)
+
+
+def freestream(mach, aoa):
+    """Nondimensional density and sound speed are both one. The angle is in degrees."""
+    if not (math.isfinite(mach) and mach >= 0 and math.isfinite(aoa)):
+        raise ValueError("expected finite Mach >= 0 and a finite incidence")
+    angle = math.radians(aoa)
+    u, v = mach * math.cos(angle), mach * math.sin(angle)
+    return 1., u, v, (1/GAMMA)/(GAMMA-1) + .5*(u*u + v*v)
+
+
+def face_codes(mesh, wall, farfield):
+    rules = {}
+    for code, tags in ((1, wall), (2, farfield)):
+        for tag in tags:
+            if tag in rules:
+                raise ValueError(f"repeated boundary assignment for {tag!r}")
+            rules[tag] = code
+    expected = set(mesh.tags.values())
+    if rules.keys() != expected:
+        raise ValueError(f"missing markers {sorted(expected - rules.keys())}, "
+                         f"extra markers {sorted(rules.keys() - expected)}")
+    codes = [0]*len(mesh.owner)
+    for f, tag in mesh.tags.items():
+        codes[f] = rules[tag]
+    return codes
+
+
+def boundary_step(g, states, dt, *, wall, farfield, far):
+    """Return candidate states, rates, maximum CFL and outward owner fluxes for gamma 1.4."""
+    mesh = g.mesh
+    codes = face_codes(mesh, wall, farfield)
+    if len(far) != 4 or not all(map(math.isfinite, far)):
+        raise ValueError("far state needs four finite components")
+    data, ratios = packet(g, states, dt)
+    data.extend(ROW.pack(*far))
+    data.extend(struct.pack(f"<{len(codes)}Q", *codes))
+    result = subprocess.run([BINARY, "bcs"], input=data, stdout=subprocess.PIPE, check=True)
+    split = ROW.size*mesh.cells + 8*len(codes)
+    if len(result.stdout) != split + ROW.size*len(codes):
+        raise ValueError("unexpected boundary output length")
+    rows, rates, cfl = check_result(mesh, result.stdout[:split], ratios, GAMMA)
+    fluxes = list(ROW.iter_unpack(result.stdout[split:]))
+    for f, flux in enumerate(fluxes):
+        if not all(abs(v) <= 2**60 for v in flux):
+            raise ValueError(f"invalid flux on face {f}")
+        if codes[f] == 1:
+            p = pressure(states[mesh.owner[f]//4], GAMMA)
+            x, y, m = direction(*g.normals[f])
+            if flux != (0., (p*x)*m, (p*y)*m, 0.):
+                raise ValueError(f"invalid wall flux on face {f}")
+    return rows, rates, cfl, fluxes
+
+
+def marked_diagnostic(g, dt, wall, farfield, mach, aoa):
+    far = freestream(mach, aoa)
+    rows, _, cfl, fluxes = boundary_step(g, [far]*g.mesh.cells, dt, wall=wall, farfield=farfield, far=far)
+    wall_tags = set(wall)
+    walls = [f for f, tag in g.mesh.tags.items() if tag in wall_tags]
+    p0 = pressure(far, GAMMA)
+    pressures = [pressure(row, GAMMA) for row in rows]
+    return dict(g.report, dt=dt, wall=wall, farfield=farfield, gamma=GAMMA, mach=mach, aoa_degrees=aoa,
+                max_cfl=cfl, changed_cells=sum(row != far for row in rows),
+                min_density=min(row[0] for row in rows), min_pressure=min(pressures),
+                max_pressure_change=max(abs(p-p0) for p in pressures),
+                max_wall_mass_flux=max((abs(fluxes[f][0]) for f in walls), default=0.),
+                max_wall_energy_flux=max((abs(fluxes[f][3]) for f in walls), default=0.))
 
 
 def closure_effect(g, dt, state):
@@ -148,14 +221,29 @@ def diagnostic(g, dt, *, all_outflow):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mesh", type=Path)
-    parser.add_argument("--all-outflow", action="store_true", required=True,
+    parser.add_argument("--all-outflow", action="store_true",
                         help="copy the owner state outside every boundary, including any profile")
+    parser.add_argument("--wall", action="append", default=[], metavar="TAG", help="impermeable slip wall")
+    parser.add_argument("--farfield", action="append", default=[], metavar="TAG", help="prescribed exterior state")
+    parser.add_argument("--mach", type=float, help="free-stream Mach number (default 0.8)")
+    parser.add_argument("--aoa", type=float, help="free-stream angle in degrees (default 1.25)")
     parser.add_argument("--dt", type=float, default=2**-20)
     args = parser.parse_args()
+    if args.all_outflow:
+        if args.wall or args.farfield or args.mach is not None or args.aoa is not None:
+            parser.error("--all-outflow cannot be combined with marker or free-stream options")
+    elif not (args.wall or args.farfield):
+        parser.error("assign each marker with --wall or --farfield, or select --all-outflow")
     try:
         with args.mesh.open(encoding="ascii") as source:
             g = geometry(source)
-        print(json.dumps(diagnostic(g, args.dt, all_outflow=args.all_outflow), indent=2))
+        if args.all_outflow:
+            report = diagnostic(g, args.dt, all_outflow=True)
+        else:
+            report = marked_diagnostic(g, args.dt, args.wall, args.farfield,
+                                       .8 if args.mach is None else args.mach,
+                                       1.25 if args.aoa is None else args.aoa)
+        print(json.dumps(report, indent=2))
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
 

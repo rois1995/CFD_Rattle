@@ -1,0 +1,15 @@
+pub mod Exact
+from native.Bool use eqb, ltb
+from native.List use get_or, length
+from std.Bool use cond, ◌&&◌
+from std.List use [], ◌∷◌
+pub from Rattle.blocks_interfaces.specs use AreaOk, Float, List, at, mul_ieee, neighbor_of, other_cell, owner_of, row, zero_f, ℕ
+pub from Rattle.blocks_gas2.specs use plane_good, press_of
+
+abbrev pub exterior : List ℕ → List Float → ℕ → List Float → List Float
+exterior codes far f left = cond (ltb f (length codes) && eqb (get_or codes f 0) 2) far left
+
+abbrev pub slip_ieee : Float → List Float → List Float → Float → List Float
+slip_ieee gamma b u weight =
+    zero_f ∷ mul_ieee (mul_ieee (press_of gamma u) (at b 0)) weight
+           ∷ mul_ieee (mul_ieee (press_of gamma u) (at b 1)) weight ∷ zero_f ∷ []
