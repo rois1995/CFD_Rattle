@@ -7,7 +7,9 @@ rattle_binary(
     deps = [
         "//blocks/boundaries/physical:blocks_physical_bc",
         "//blocks/characteristic:blocks_characteristic",
+        "//blocks/fluxes/hll:blocks_hll",
         "//blocks/fluxes/rusanov:blocks_rusanov",
+        "//blocks/guard:blocks_guard",
         "//blocks/interfaces:blocks_interfaces",
         "//blocks/local_time:blocks_local_time",
         "//blocks/meshes/float64:blocks_float64",

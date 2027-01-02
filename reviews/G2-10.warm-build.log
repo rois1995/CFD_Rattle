@@ -1,0 +1,28 @@
+BUILD_BAZEL_OK=PASS (88 files)
+CONTRACTS_AND_SPECS_OK=PASS (3 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (1 packages loaded, 0 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (1 packages loaded, 20 targets configured).
+[54 / 58] Checking the theorem of //blocks/programs/physical_gas:blocks_physical_gas; 1s linux-sandbox
+[55 / 58] [Prepa] Checking the verdict of //blocks/programs/physical_gas:blocks_physical_gas
+[55 / 58] Checking the verdict of //blocks/programs/physical_gas:blocks_physical_gas; 1s linux-sandbox
+[56 / 58] [Prepa] RattlePublish blocks/programs/physical_gas/blocks_physical_gas
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 17.732s, Critical Path: 17.10s
+INFO: 8 processes: 50 action cache hit, 3 internal, 5 linux-sandbox.
+INFO: Build completed successfully, 8 total actions
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=18s peak_combined_rss_kb=1446388
+NEGATIVE_TEST[fluxes/hll:blocks_hll.bad_ends]=PASS (rc=1, proof impl<const C: usize, const D: usize, M: Signals<C, D>> Flux<C, D> for Hll<M> {, fluxes/hll/bad_ends/lib.rt:17-40)
+error: as printed, the two types first differ where one has `Hll-Value` (expected), right after `(self :`, and the other has `Rattle.blocks_hll.types.Hll` (found)
+  --> blocks/fluxes/hll/bad_ends/lib.rt:17:1
+found 1 error
+S1_DISK: free_4tb_start=108480217088 free_4tb_end=108476932096 free_ssd_start=56236765184 free_ssd_end=56233762816
+S1_STATUS[G2-10]=PASS

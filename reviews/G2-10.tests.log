@@ -1,0 +1,160 @@
+test_binary64 (__main__.GeometryTest.test_binary64) ... ok
+test_bound (__main__.GeometryTest.test_bound) ... ok
+test_cli (__main__.GeometryTest.test_cli) ... ok
+test_corrupted_output (__main__.GeometryTest.test_corrupted_output) ... ok
+test_header_rejected_before_eof (__main__.GeometryTest.test_header_rejected_before_eof) ... ok
+test_mixed (__main__.GeometryTest.test_mixed) ... ok
+test_packet (__main__.GeometryTest.test_packet) ... ok
+test_zone_rejection (__main__.GeometryTest.test_zone_rejection) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.124s
+
+OK
+test_bits (__main__.Gas.test_bits) ... ok
+test_candidate_state_guard (__main__.Gas.test_candidate_state_guard) ... ok
+test_cfl (__main__.Gas.test_cfl) ... ok
+test_corrupt_output (__main__.Gas.test_corrupt_output) ... ok
+test_limits (__main__.Gas.test_limits) ... ok
+test_original_file_cli (__main__.Gas.test_original_file_cli) ... ok
+test_packet (__main__.Gas.test_packet) ... ok
+test_point_cap (__main__.Gas.test_point_cap) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.160s
+
+OK
+test_bad_output (__main__.Boundaries.test_bad_output) ... ok
+test_bits (__main__.Boundaries.test_bits) ... ok
+test_cli (__main__.Boundaries.test_cli) ... ok
+test_markers_and_far (__main__.Boundaries.test_markers_and_far) ... ok
+test_oblique_wall (__main__.Boundaries.test_oblique_wall) ... ok
+test_packet (__main__.Boundaries.test_packet) ... ok
+test_stationary_and_cfl (__main__.Boundaries.test_stationary_and_cfl) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.385s
+
+OK
+test_affine (__main__.Mixed.test_affine) ... ok
+test_boundaries (__main__.Mixed.test_boundaries) ... ok
+test_cli (__main__.Mixed.test_cli) ... ok
+test_connectivity_errors (__main__.Mixed.test_connectivity_errors) ... ok
+test_fourth_guard (__main__.Mixed.test_fourth_guard) ... ok
+test_import (__main__.Mixed.test_import) ... ok
+test_limiter (__main__.Mixed.test_limiter) ... ok
+test_su2_errors (__main__.Mixed.test_su2_errors) ... ok
+test_triangle (__main__.Mixed.test_triangle) ... ok
+test_validation (__main__.Mixed.test_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.151s
+
+OK
+test_cli (__main__.March.test_cli) ... ok
+test_extreme_packets (__main__.March.test_extreme_packets) ... ok
+test_invalid_controls (__main__.March.test_invalid_controls) ... ok
+test_output (__main__.March.test_output) ... ok
+test_packet (__main__.March.test_packet) ... ok
+test_reference (__main__.March.test_reference) ... ok
+test_stationary_and_cap (__main__.March.test_stationary_and_cap) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.166s
+
+OK
+test_bad_geometry (__main__.Muscl.test_bad_geometry) ... ok
+test_bits_and_limiter (__main__.Muscl.test_bits_and_limiter) ... ok
+test_cli (__main__.Muscl.test_cli) ... ok
+test_geometry (__main__.Muscl.test_geometry) ... ok
+test_inadmissible_face (__main__.Muscl.test_inadmissible_face) ... ok
+test_packet (__main__.Muscl.test_packet) ... ok
+test_retry_and_fourth_wall (__main__.Muscl.test_retry_and_fourth_wall) ... ok
+test_stationary (__main__.Muscl.test_stationary) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.139s
+
+OK
+test_cli (__main__.Characteristic.test_cli) ... ok
+test_convergence (__main__.Characteristic.test_convergence) ... ok
+test_equilibrium (__main__.Characteristic.test_equilibrium) ... ok
+test_mixed_and_endpoint_bits (__main__.Characteristic.test_mixed_and_endpoint_bits) ... ok
+test_packet (__main__.Characteristic.test_packet) ... ok
+test_pressure_force (__main__.Characteristic.test_pressure_force) ... ok
+test_refinement (__main__.Characteristic.test_refinement) ... ok
+test_regimes (__main__.Characteristic.test_regimes) ... ok
+test_rejected_states (__main__.Characteristic.test_rejected_states) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 12.857s
+
+OK
+REFINEMENT {"n": 32, "order": 1, "steps": 32, "time": 0.07999999949259642, "error": 0.0025260822795484575, "rate": null}
+REFINEMENT {"n": 32, "order": 2, "steps": 32, "time": 0.0799999999999997, "error": 0.00020828876057680146, "rate": null}
+REFINEMENT {"n": 64, "order": 1, "steps": 64, "time": 0.07999999999914607, "error": 0.0014223578368875469, "rate": 0.8286171674079279}
+REFINEMENT {"n": 64, "order": 2, "steps": 64, "time": 0.07999999999999968, "error": 4.3274019235801855e-05, "rate": 2.267011964760841}
+REFINEMENT {"n": 128, "order": 1, "steps": 128, "time": 0.07999999999999967, "error": 0.0007571352819671108, "rate": 0.9096614604881234}
+REFINEMENT {"n": 128, "order": 2, "steps": 132, "time": 0.07999999999999916, "error": 8.35054096814696e-06, "rate": 2.3735595556764806}
+test_cli (__main__.Local.test_cli) ... ok
+test_equilibrium (__main__.Local.test_equilibrium) ... ok
+test_halved_step (__main__.Local.test_halved_step) ... ok
+test_mixed_bits (__main__.Local.test_mixed_bits) ... ok
+test_one_cell_is_global (__main__.Local.test_one_cell_is_global) ... ok
+test_packet (__main__.Local.test_packet) ... ok
+test_second_violation (__main__.Local.test_second_violation)
+Both tries exceed 1/2 at stage two. The reference and the binary refuse. ... ok
+test_steady_state (__main__.Local.test_steady_state)
+The smallest cell slows the global run. The state that the local run reaches stays under global steps. ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.220s
+
+OK
+test_bad_average (__main__.Guard.test_bad_average) ... ok
+test_cli (__main__.Guard.test_cli) ... ok
+test_continues (__main__.Guard.test_continues) ... ok
+test_every_side (__main__.Guard.test_every_side)
+Random jumps with good averages. A bad state occurs on each side of a triangle and of a quadrilateral. ... ok
+test_idle (__main__.Guard.test_idle)
+Without a bad state the guard changes no bit. ... ok
+test_packet (__main__.Guard.test_packet) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.394s
+
+OK
+test_bytes (__main__.Smooth.test_bytes) ... ok
+test_cli (__main__.Smooth.test_cli) ... ok
+test_guard (__main__.Smooth.test_guard)
+The guard sees the states of the smooth limiter. ... ok
+test_overflow (__main__.Smooth.test_overflow)
+Changes so small that the quotient is infinite: the factor is one and no run is refused. ... ok
+test_packet (__main__.Smooth.test_packet) ... ok
+test_random (__main__.Smooth.test_random)
+Small random jumps on triangles and quadrilaterals, and a mesh of triangles. Every branch of the factor occurs. ... ok
+test_steady (__main__.Smooth.test_steady)
+Uniform flow stays up to rounding. A disturbed start comes to rest. ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.102s
+
+OK
+test_bytes (__main__.Flux.test_bytes)
+Every flux with both time step rules, both orders, both limiters and the guard. ... ok
+test_cli (__main__.Flux.test_cli) ... ok
+test_driver (__main__.Flux.test_driver)
+Only the list in main and the self-check name a flux. ... ok
+test_list (__main__.Flux.test_list) ... ok
+test_older_modes (__main__.Flux.test_older_modes)
+The modes without the characteristic far field also take the flux. ... ok
+test_packet (__main__.Flux.test_packet) ... ok
+test_random (__main__.Flux.test_random)
+Random jumps, also supersonic. Each side of the fan occurs. ... ok
+test_single_step (__main__.Flux.test_single_step)
+The mode bcs at gamma 1.4: states, speeds and fluxes. ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 2.388s
+
+OK

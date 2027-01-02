@@ -6,12 +6,26 @@ from RattleFloats.Solve.Rat use atom, follows, lin
 from RattleFloats.Value use val
 use RattleIeee.Bits as Bits
 from reals.Field.RatField use ℚ_field
-from std.Path use subst, sym
-from Rattle.blocks_interfaces.specs use AreaOk
-from Rattle.blocks_gas2.specs.Lemmas.Plane use plane_small
+from std.Bool use true
+from std.List use List
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
 from Rattle.blocks1d_core.specs use Size
 from Rattle.blocks1d_core.specs.Lemmas.Numbers use size_of
+from Rattle.blocks1d_lanes.specs.Lemmas.Gas use gamma_tested
+from Rattle.blocks_gas2.specs use Float, GammaDomain, PlaneState, press2
+from Rattle.blocks_gas2.specs.Lemmas.Plane use plane_tested, press_tested
+from Rattle.blocks_guard.specs use accepts, at, box, passes, plane_good
+from Rattle.blocks_interfaces.specs use AreaOk
 from Rattle.blocks_physical_gas.crate.needs {𝓁} use evaluate-fluxes-requires-goal, evaluate-pair-pair-requires-goal, evaluate-slip-wall-requires-goal, gather-advance-requires-goal
+
+-- The run-time test of the guard gives the gas test of the model
+accepted : (g r m n e : Float) → accepts g r m n e ≡ true → GammaDomain g × PlaneState g r m n e
+accepted g r m n e ok =
+    (gamma_tested g grind_qf grind_qf,
+     (plane_tested r m n e grind_qf grind_qf grind_qf grind_qf, press_tested _ (press2 g r m n e) refl grind_qf))
+
+passes_good : (g : Float) (v : List Float) → passes g v ≡ true → plane_good g v
+passes_good g v = accepted g (at v 0) (at v 1) (at v 2) (at v 3)
 
 one_small : Size 1024 (Bits.of_bits binary64 4607182418800017408)
 unfolding val
@@ -21,26 +35,26 @@ pub evaluate-fluxes-requires : evaluate-fluxes-requires-goal
 evaluate-fluxes-requires generics known =
     let good = known.all_ok.ensures.value known.if-not-all_ok.is in
     (known.check.ensures.value known.if-not-check.is, grind_qf, grind_qf, grind_qf,
-     λ i inside. plane_small known.args.it.now.flux.model.gamma _ (good i inside))
+     λ i inside. generics.F-Flux.small known.args.it.now.flux _ (good i inside))
 
 pub evaluate-pair-pair-requires : evaluate-pair-pair-requires-goal
 evaluate-pair-pair-requires generics known =
     let good = known.all_ok.ensures.value known.if-not-all_ok.is in
     (known.check.ensures.value known.if-not-check.is, grind_qf, grind_qf,
-     λ i inside. plane_small known.args.it.now.flux.model.gamma _ (good i inside))
+     λ i inside. generics.F-Flux.small known.args.it.now.flux _ (good i inside))
 
 pub evaluate-slip-wall-requires : evaluate-slip-wall-requires-goal
 evaluate-slip-wall-requires generics known =
     let it = known.args.it.now in
     let valid = known.check.ensures.value known.if-not-check.is in
-    let good = known.all_ok-then-codes-eq1.ensures.value known.if-not-all_ok-then-codes-eq1.is in
+    let good = passes_good known.args.gamma known.pair-pair.result.left (sym known.passes.ensures.value ∙ known.if-not-passes.is) in
     let b_ok = generics.G-Mesh.area_ok it.mesh known.loop-f.f valid in
     (subst (AreaOk 2) (sym known.area-b.ensures.value) b_ok,
-     good 0 omega)
+     good)
 
 pub gather-advance-requires : gather-advance-requires-goal
 gather-advance-requires generics known =
     let good = known.all_ok.ensures.value known.if-not-all_ok.is in
     (known.check.ensures.value known.if-not-check.is, grind_qf, grind_qf, grind_qf, one_small,
-     (λ i inside. plane_small known.args.it.now.flux.model.gamma _ (good i inside)),
+     (λ i inside. generics.F-Flux.small known.args.it.now.flux _ (good i inside)),
      known.bounded.ensures.value known.if-not-bounded.is)

@@ -29,6 +29,8 @@ class Sample(NamedTuple):
     fy: float
     cl: float | None
     cd: float | None
+# The second argument of the program. The first one is its default.
+FLUXES = ("rusanov", "hll")
 
 
 def normalization(far, chord, has_wall):
@@ -171,13 +173,16 @@ def unpack(data, cells, steps, cfl, *, characteristic=False, reference=None, gua
 
 
 def march(g, states, steps, *, wall, farfield, far, cfl=.4, order=1, characteristic=False, chord=1.,
-          local=False, guard=False, smooth=False):
+          local=False, guard=False, smooth=False, flux="rusanov"):
     """Return states and step history. Characteristic runs also return samples through the endpoint.
 
     With local=True each cell has its own increment. The states have no common time and each dt is the least of its step.
     With guard=True a cell with a bad side state uses its average on all its sides for that stage. The reply then also has
     the number of such cells for each step (both stages) and for the endpoint.
-    With smooth=True the smooth limiter takes the place of that of Barth and Jespersen."""
+    With smooth=True the smooth limiter takes the place of that of Barth and Jespersen.
+    flux is one of FLUXES."""
+    if flux not in FLUXES:
+        raise ValueError(f"expected a flux of {FLUXES}")
     if guard and not (characteristic and order == 2):
         raise ValueError("the guard requires order 2 and the characteristic far field")
     if smooth and not (characteristic and order == 2):
@@ -198,7 +203,7 @@ def march(g, states, steps, *, wall, farfield, far, cfl=.4, order=1, characteris
     mode = ("char", "rk2-char") if characteristic else ("march", "rk2")
     name = mode[order-1] + ("-local" if local else "") + ("-smooth" if smooth else "") + ("-guard" if guard else "")
     ceiling = .5 if local and order == 2 else cfl
-    result = subprocess.run([BINARY, name], input=data, stdout=subprocess.PIPE, check=True)
+    result = subprocess.run([BINARY, name] + ([flux] if flux != FLUXES[0] else []), input=data, stdout=subprocess.PIPE, check=True)
     return unpack(result.stdout, g.mesh.cells, steps, ceiling, characteristic=characteristic, reference=reference, guard=guard)
 
 
@@ -221,6 +226,7 @@ def main():
     parser.add_argument("--residual-tol", type=float, help="fraction of the initial maximum residual")
     parser.add_argument("--force-tol", type=float, help="maximum range of each force coefficient")
     parser.add_argument("--smooth", action="store_true", help="use the smooth limiter, so that the residual can fall in steady flow")
+    parser.add_argument("--flux", choices=FLUXES, default=FLUXES[0], help="the flux between two cells")
     args = parser.parse_args()
     criteria = (args.window, args.residual_tol, args.force_tol)
     monitor = any(x is not None for x in criteria)
@@ -243,7 +249,7 @@ def main():
             g = geometry(source)
         rows, history, *extra = march(g, [far]*g.mesh.cells, args.steps, wall=args.wall, farfield=args.farfield,
                                       far=far, cfl=args.cfl, order=args.order,
-                                      characteristic=args.characteristic, chord=chord, local=args.local_time, guard=args.guard, smooth=args.smooth)
+                                      characteristic=args.characteristic, chord=chord, local=args.local_time, guard=args.guard, smooth=args.smooth, flux=args.flux)
         dt = [h.dt for h in history]
         report = dict(g.report, wall=args.wall, farfield=args.farfield, gamma=GAMMA, mach=args.mach,
                       aoa_degrees=args.aoa, steps=len(history), time=math.fsum(dt), cfl_target=args.cfl,
@@ -260,6 +266,8 @@ def main():
             report["order"] = 2
         if args.smooth:
             report["smooth"] = True
+        if args.flux != FLUXES[0]:
+            report["flux"] = args.flux
         if args.history:
             report["history"] = [h._asdict() for h in history]
         if args.characteristic:

@@ -956,3 +956,82 @@ To repeat a run, from the repository root:
 R=$PWD; T=$(mktemp -d); cp docs/su2_compare/roe.cfg ../SU2_Base/QuickStart/mesh_NACA0012_inv.su2 "$T"; cd "$T"
 OMPI_MCA_osc=pt2pt ~/.local/bin/agent-cpu --mpi "$R/../SU2_v850_Develop/bin/SU2_CFD" roe.cfg
 ```
+
+## G2-10 — Choose the flux
+
+The driver works with every flux of the common interface. Today there are
+two: `rusanov` (the default) and `hll`. Build G2-1 first.
+
+```bash
+~/.local/bin/agent-cpu --two env -u JAVA_HOME -u TR_SIGS JOBS=2 timeout --verbose -k 30 43200 bash scripts/blocks_check.sh G2-10 --warm
+~/.local/bin/agent-cpu python3 -B scripts/test_su2_flux.py
+~/.local/bin/agent-cpu python3 -B scripts/su2_march.py --wall airfoil --farfield farfield --mach 0.8 --aoa 1.25 --characteristic --chord 1 --local-time --order 2 --smooth --flux hll --steps 40000 --window 1000 --residual-tol 0.0001 --force-tol 0.0001 ../SU2_Base/QuickStart/mesh_NACA0012_inv.su2
+```
+
+`--flux` works with every other option. In Python pass `flux="hll"`. In
+the program the flux is an optional second argument after the mode.
+
+### To add a flux
+
+1. Write a library that implements `Flux` and `FluxCode` of [`blocks/interfaces`](../blocks/interfaces/src/lib.rt) with their laws.
+2. Add one line to the list in `main` of the [driver](../blocks/programs/physical_gas/src/main.rt) and its name to `FLUXES` in `scripts/su2_march.py`.
+3. Add its scalar formula to `SCALAR` in `scripts/test_su2_flux.py`. The suite then tests it with all options.
+
+One law, `FluxContract`, says that a flux keeps density and pressure
+positive under a CFL condition. Rusanov and HLL have it. The flux of Roe
+does not have it in general.
+
+### What is proved
+
+The proofs of the driver hold for every flux of the interface. For both
+fluxes the program has no panic and no undefined behaviour. In real
+numbers one first-order Euler step stays in K, for meshes and boundaries
+with their contracts. The wall flux and the characteristic far field of
+this program have no such contract, so there is no such statement on a
+run. Gamma 1.4 is still fixed in the characteristic library.
+
+### Mesh refinement on the NACA0012
+
+Measured on 2027-01-02. [`split.py`](refinement/split.py) cuts each
+triangle into four and puts new boundary points on the exact profile and
+circle. [`steady.py`](refinement/steady.py) starts each mesh from the
+result of the one before. Mach 0.8, 1.25°, order two. This program: local
+time steps and the smooth limiter. SU2 8.5.0: as in the comparison above.
+
+| CL | 10,216 triangles | 40,864 | 163,456 |
+|---|---|---|---|
+| This program, Rusanov | 0.3266 | 0.3312 | not run |
+| This program, HLL | 0.3333 | 0.3322 (1) | not run |
+| SU2, JST | 0.3285 | 0.3332 | 0.3325 |
+| SU2, Roe, MUSCL | 0.3356 | 0.3348 (2) | 0.3337 (3) |
+
+| CD | 10,216 triangles | 40,864 | 163,456 |
+|---|---|---|---|
+| This program, Rusanov | 0.02277 | 0.02194 | not run |
+| This program, HLL | 0.02245 | 0.02176 (1) | not run |
+| SU2, JST | 0.02148 | 0.02159 | 0.02149 |
+| SU2, Roe, MUSCL | 0.02322 | 0.02248 (2) | 0.02203 (3) |
+
+* (1) Stopped while CL still moved by about 1e-4 in 5,000 steps.
+* (2) Its residual stalls at 10^-4.5, with constant forces.
+* (3) Stopped after 1,500 iterations while CL still moved by about 1e-4.
+
+The four CL lie within 0.0090 on the first mesh and within 0.0036 on the
+second one. On both meshes HLL gives a CL nearer to that of SU2 with Roe
+than Rusanov does. Three meshes of SU2 and two of this program are no
+proof of a limit, and no order of accuracy is measured.
+
+On the finer mesh the residual of this program does not go to zero: with
+Rusanov it stays near 0.12, with constant CL to 1e-5
+([log](../reviews/G2-10.naca-rusanov.log)). With HLL it stays near 0.03 on
+the first mesh already ([log](../reviews/G2-10.naca-hll.log)).
+
+With order one SU2 (Lax–Friedrichs) gives CL 0.1886, 0.2392 and 0.2804 on
+the three meshes. Settings and logs of SU2 are in
+[`refinement/su2`](refinement/su2).
+
+```bash
+T=$(mktemp -d); M=../SU2_Base/QuickStart/mesh_NACA0012_inv.su2
+python3 docs/refinement/split.py $M $T/fine.su2 --curve airfoil=naca:0.12 --curve farfield=circle:0,0,20 --tolerance 1e-5
+~/.local/bin/agent-cpu python3 -B docs/refinement/steady.py $T/hll.json $M $T/fine.su2 --wall airfoil --farfield farfield --mach 0.8 --aoa 1.25 --set order=2 --set smooth=True --set flux=hll --residual-tol 2e-5
+```
