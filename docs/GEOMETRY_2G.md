@@ -973,7 +973,7 @@ the program the flux is an optional second argument after the mode.
 
 ### To add a flux
 
-1. Write a library that implements `Flux` and `FluxCode` of [`blocks/interfaces`](../blocks/interfaces/src/lib.rt) with their laws.
+1. Write a library that implements `Flux` and `FluxCode` of [`blocks/interfaces`](../blocks/interfaces/src/lib.rt) with their laws. Its type must be `Copy`.
 2. Add one line to the list in `main` of the [driver](../blocks/programs/physical_gas/src/main.rt) and its name to `FLUXES` in `scripts/su2_march.py`.
 3. Add its scalar formula to `SCALAR` in `scripts/test_su2_flux.py`. The suite then tests it with all options.
 
@@ -985,8 +985,8 @@ does not have it in general.
 
 The proofs of the driver hold for every flux of the interface. For both
 fluxes the program has no panic and no undefined behaviour. In real
-numbers one first-order Euler step stays in K, for meshes and boundaries
-with their contracts. The wall flux and the characteristic far field of
+numbers one first-order Euler step stays in K under its CFL condition,
+for meshes and boundaries with their contracts. The wall flux and the characteristic far field of
 this program have no such contract, so there is no such statement on a
 run. Gamma 1.4 is still fixed in the characteristic library.
 
@@ -1023,8 +1023,9 @@ proof of a limit, and no order of accuracy is measured.
 
 On the finer mesh the residual of this program does not go to zero: with
 Rusanov it stays near 0.12, with constant CL to 1e-5
-([log](../reviews/G2-10.naca-rusanov.log)). With HLL it stays near 0.03 on
-the first mesh already ([log](../reviews/G2-10.naca-hll.log)).
+([log](../reviews/G2-10.naca-rusanov.log)). With HLL it stayed near 0.03 on
+the first mesh already, in a run of 100,000 steps whose log is not kept.
+The run in the table is in this [log](../reviews/G2-10.naca-hll.log).
 
 With order one SU2 (Lax–Friedrichs) gives CL 0.1886, 0.2392 and 0.2804 on
 the three meshes. Settings and logs of SU2 are in
