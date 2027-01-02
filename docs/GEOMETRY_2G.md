@@ -924,3 +924,35 @@ mesh refinement, so neither is known to be better.
 At Mach 3 with the guard, [20,000 steps](../reviews/G2-9.naca-mach3.log)
 do **not** converge: the largest residual ends at 1211. The guard acts on
 3,501 cells in total, against 39,283 with the old limiter.
+
+## Comparison with SU2 on the original NACA0012
+
+Measured on 2027-01-02, after G2-9. It is a measurement and not a
+milestone: no gate reviewed it, and it changes no status. SU2 is 8.5.0
+(`54ccbeb5ef`), one process. Same mesh file, Mach 0.8, incidence 1.25°,
+inviscid, slip wall, far field, unit chord. All SU2 runs reached
+`rms[Rho]` below 1e-11. Settings and logs are in
+[`su2_compare`](su2_compare).
+
+| Run | CL | CD |
+|---|---|---|
+| **Order two**: this program, Rusanov, `--smooth` ([log](../reviews/G2-9.naca-long.log)) | 0.32658 | 0.02278 |
+| SU2, JST ([log](su2_compare/jst.log)) | 0.32849 | 0.02148 |
+| SU2, Roe, MUSCL, Venkatakrishnan ([log](su2_compare/roe.log)) | 0.33562 | 0.02322 |
+| SU2, Roe, MUSCL, Venkatakrishnan–Wang ([log](su2_compare/roe_wang.log)) | 0.33649 | 0.02345 |
+| **Order one**: this program, Rusanov ([log](../reviews/G2-7.naca-1.log)) | 0.18997 | 0.05316 |
+| SU2, Lax–Friedrichs ([log](su2_compare/lax1.log)) | 0.18864 | 0.04699 |
+
+The schemes are not the same. This program keeps one state per cell
+(10,216). SU2 keeps one state per mesh point, with other fluxes and other
+wall and limiter details. So equal digits are not expected. At order two
+CD lies inside the range of the three SU2 runs and CL is 0.6% below the
+lowest. No mesh refinement was done, so this does not show which value is
+nearest to the exact one, and it proves nothing about the order.
+
+To repeat a run, from the repository root:
+
+```bash
+R=$PWD; T=$(mktemp -d); cp docs/su2_compare/roe.cfg ../SU2_Base/QuickStart/mesh_NACA0012_inv.su2 "$T"; cd "$T"
+OMPI_MCA_osc=pt2pt ~/.local/bin/agent-cpu --mpi "$R/../SU2_v850_Develop/bin/SU2_CFD" roe.cfg
+```
