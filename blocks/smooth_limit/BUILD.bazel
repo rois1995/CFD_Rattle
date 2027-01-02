@@ -1,0 +1,27 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_smooth_limit",
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/physical_time:blocks_physical_time",
+        "//blocks/splits:blocks_splits",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_smooth_limit.bad_sign",
+    root = "bad_sign/lib.rt",
+    srcs = ["bad_sign/lib.rt"],
+    proofs = ["proofs/Lib.antt"],
+    specs = ["specs/Exact.antt", "specs/Lib.antt"],
+    deps = [
+        "//blocks/interfaces:blocks_interfaces",
+        "//blocks/meshes/triangles:blocks_triangles",
+        "//blocks/physical_time:blocks_physical_time",
+        "//blocks/splits:blocks_splits",
+        "@rattle//library/std",
+    ],
+)

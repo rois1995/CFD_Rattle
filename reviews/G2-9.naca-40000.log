@@ -1,0 +1,90 @@
+{
+  "points": 5233,
+  "cells": 10216,
+  "triangles": 10216,
+  "quads": 0,
+  "faces": 15449,
+  "boundary_edges": {
+    "airfoil": 200,
+    "farfield": 50
+  },
+  "min_area": 4.140438085621157e-08,
+  "max_area": 4.102672015670207,
+  "max_area_conversion_error": 3.0639009847352975e-15,
+  "max_area_roundoff": 5.265231146351202e-16,
+  "max_bound_over_area": 1.1016542236830485e-15,
+  "nonzero_closures": 645,
+  "max_closure_component": 2.220446049250313e-16,
+  "wall": [
+    "airfoil"
+  ],
+  "farfield": [
+    "farfield"
+  ],
+  "gamma": 1.4,
+  "mach": 0.8,
+  "aoa_degrees": 1.25,
+  "steps": 40000,
+  "time": null,
+  "cfl_target": 0.4,
+  "min_dt": 1.1297304550374283e-05,
+  "max_dt": 1.2910894330518447e-05,
+  "max_cfl_upper": 0.4033908613253808,
+  "initial_residual": [
+    981.6400268848764,
+    785.1251385129605,
+    17.1314914654538,
+    2768.2248758153523
+  ],
+  "last_pre_step_residual": [
+    0.003058942433181558,
+    0.0024701497762390583,
+    0.00023125704307248645,
+    0.006555620500437425
+  ],
+  "min_density": 0.6091994639467696,
+  "min_pressure": 0.35801358708648284,
+  "changed_cells": 10216,
+  "local_time": true,
+  "order": 2,
+  "smooth": true,
+  "characteristic": true,
+  "chord": 1.0,
+  "initial": {
+    "residual": [
+      981.6400268848764,
+      785.1251385129605,
+      17.1314914654538,
+      2768.2248758153523
+    ],
+    "fx": 0.0,
+    "fy": 0.0,
+    "cl": 0.0,
+    "cd": 0.0
+  },
+  "final": {
+    "residual": [
+      0.0030599089373710624,
+      0.0024717041686845662,
+      0.0002320580284518866,
+      0.006539881454264823
+    ],
+    "fx": 0.005009167884705146,
+    "fy": 0.10462141811352299,
+    "cl": 0.3265226457113337,
+    "cd": 0.0227821251459239
+  },
+  "convergence": {
+    "window": 1000,
+    "residual_tol": 1e-05,
+    "force_tol": 0.0001,
+    "initial_max": 2768.2248758153523,
+    "window_max": 0.015702331230473168,
+    "cl_range": 1.7351348542082867e-05,
+    "cd_range": 4.293881441758823e-06,
+    "residual_ok": true,
+    "force_ok": true,
+    "converged": true
+  }
+}
+WALL=390.15

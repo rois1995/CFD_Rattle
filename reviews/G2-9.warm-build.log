@@ -1,0 +1,56 @@
+BUILD_BAZEL_OK=PASS (88 files)
+CONTRACTS_AND_SPECS_OK=PASS (4 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Starting local Bazel server (9.3.1) and connecting to it...
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (1 packages loaded)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (5 packages loaded, 6 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (5 packages loaded, 6 targets configured)
+
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (31 packages loaded, 665 targets configured)
+
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (89 packages loaded, 4810 targets configured)
+
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (109 packages loaded, 4812 targets configured)
+
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (169 packages loaded, 5404 targets configured)
+
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (209 packages loaded, 8479 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (210 packages loaded, 8681 targets configured).
+[1 / 1] no actions running
+[8 / 275] checking cached actions
+[97 / 275] checking cached actions
+[225 / 275] [Prepa] Checking the theorem of //blocks/smooth_limit:blocks_smooth_limit.tests
+[255 / 275] Checking the contracts of //blocks/smooth_limit:blocks_smooth_limit; 0s linux-sandbox
+[264 / 275] Checking the theorem of //blocks/smooth_limit:blocks_smooth_limit; 0s linux-sandbox ... (2 actions running)
+[265 / 275] Checking the theorem of //blocks/smooth_limit:blocks_smooth_limit; 3s linux-sandbox ... (2 actions, 1 running)
+[267 / 275] Checking the theorem of //blocks/physical_muscl:blocks_physical_muscl; 0s linux-sandbox ... (2 actions running)
+[268 / 275] Checking the theorem of //blocks/physical_muscl:blocks_physical_muscl; 3s linux-sandbox ... (2 actions, 1 running)
+[269 / 275] Checking the theorem of //blocks/programs/physical_gas:blocks_physical_gas; 1s linux-sandbox ... (2 actions, 1 running)
+[269 / 275] Checking the theorem of //blocks/programs/physical_gas:blocks_physical_gas; 2s linux-sandbox ... (2 actions running)
+[271 / 275] Checking the theorem of //blocks/programs/physical_gas:blocks_physical_gas; 3s linux-sandbox
+[272 / 275] [Prepa] Checking the verdict of //blocks/programs/physical_gas:blocks_physical_gas
+[272 / 275] Checking the verdict of //blocks/programs/physical_gas:blocks_physical_gas; 1s linux-sandbox
+[273 / 275] [Prepa] RattlePublish blocks/programs/physical_gas/blocks_physical_gas
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 64.464s, Critical Path: 34.89s
+INFO: 20 processes: 255 action cache hit, 3 internal, 17 linux-sandbox.
+INFO: Build completed successfully, 20 total actions
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=65s peak_combined_rss_kb=2365996
+NEGATIVE_TEST[smooth_limit:blocks_smooth_limit.bad_sign]=PASS (rc=1, proof room-returns, smooth_limit/proofs/Lib.antt:6-7)
+error: list a hypothesis at its arguments, write the step by hand, or call `grind` — `grind_qf` finds no proof, but the goal may hold
+ --> blocks/smooth_limit/proofs/Lib.antt:7:22
+found 1 error
+S1_DISK: free_4tb_start=108526809088 free_4tb_end=108526780416 free_ssd_start=56248758272 free_ssd_end=56289382400
+S1_STATUS[G2-9]=PASS

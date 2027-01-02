@@ -1,0 +1,123 @@
+-- The smooth limiter in real numbers: a limited state stays between the limits of its neighbours.
+use Prim.Native.Nat as N
+from Prim.Native.Nat use ℕ, ◌<◌ as ◌<ℕ◌
+use RattleFloats.Solve.Real as RS
+from RattleFloats.Solve.Real use ◌&◌, ◌✕◌
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+use reals.Field.CompleteField as Real
+from reals.Field.CompleteField use 𝟘, 𝟙, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from reals.Field.FieldLaws use mul-pos, not-lt_of_≤, ≤_of_<, ≤_of_not-lt
+from reals.Field.Strict use sub-pos, zero-lt-one, <_of_same_gap
+from std.List use List
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ◌≡◌
+from Rattle.blocks_interfaces.specs.Exact.Sum use State
+from Rattle.blocks_splits.specs.Exact.Slope use Fits
+from Rattle.blocks_splits.specs.Exact.Fields use BarthLaw, CellLimits
+from Rattle.blocks_splits.specs.Exact.Tilt use change
+from Rattle.blocks_triangles.specs.Shape use triangles
+
+-- m is 1 from y = 2 on, and (y² + 2 y) / (y² + y + 2) below
+abbrev pub Bend : (y m : ℝ) → Type 1
+Bend y m = ((𝟙 + 𝟙 ≤ y) × (m ≡ 𝟙)) ⊎ ((y ≤ 𝟙 + 𝟙) × (m * (y * y + y + 𝟙 + 𝟙) ≡ y * y + y + y))
+
+-- The factor of one side. d is the change at the side without a factor; y is the quotient.
+pub record Smooth (lo u hi d m : ℝ) : Type 1 where
+  pub up : 𝟘 < d → (y : ℝ) × (y * d ≡ hi - u) × Bend y m
+  pub down : d < 𝟘 → (y : ℝ) × (y * d ≡ lo - u) × Bend y m
+  pub level : d ≡ 𝟘 → m ≡ 𝟙
+
+less_of_scaled : (r a b : ℝ) → 𝟘 < r → r * a ≤ r * b → a ≤ b
+less_of_scaled r a b r_pos h = ≤_of_not-lt a b λ less.
+    not-lt_of_≤ _ _ h (<_of_same_gap 𝟘 _ (r * b) (r * a) (mul-pos r (a - b) r_pos (sub-pos b a less)) (RS.lin tt (reify RS.atom) unfold RS.follows in tt))
+
+-- The curve is not below 0, and not above 1 or y
+pub bend_small : (y m : ℝ) → 𝟘 ≤ y → Bend y m → (𝟘 ≤ m) × (m ≤ 𝟙) × (m ≤ y)
+bend_small y m y0 (inl (big, one)) =
+    ( RS.lin (RS.of_≡ one) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (RS.of_≡ one) (reify RS.atom) unfold RS.follows in tt,
+      RS.lin (RS.of_≡ one & big) (reify RS.atom) unfold RS.follows in tt )
+bend_small y m y0 (inr (small, is)) =
+    let y2 : 𝟘 ≤ y * y = RS.lin (y0 ✕ y0) (reify RS.atom) unfold RS.follows in tt in
+    let y3 : 𝟘 ≤ y * y * y = RS.lin (y2 ✕ y0) (reify RS.atom) unfold RS.follows in tt in
+    let q = y * y + y + 𝟙 + 𝟙 in
+    let q_pos : 𝟘 < q = <_of_same_gap 𝟘 𝟙 𝟘 q (zero-lt-one ℝ) (RS.lin (y2 & y0) (reify RS.atom) unfold RS.follows in tt) in
+    ( less_of_scaled q 𝟘 m q_pos (RS.lin (RS.of_≡ is & y2 & y0) (reify RS.atom) unfold RS.follows in tt),
+      less_of_scaled q m 𝟙 q_pos (RS.lin (RS.of_≡ is & small) (reify RS.atom) unfold RS.follows in tt),
+      less_of_scaled q m y q_pos (RS.lin (RS.of_≡ is & y3) (reify RS.atom) unfold RS.follows in tt) )
+
+-- An inequality that holds for each sign of d
+each_sign : (d a b : ℝ) → (𝟘 < d → a ≤ b) → (d < 𝟘 → a ≤ b) → (d ≡ 𝟘 → a ≤ b) → a ≤ b
+each_sign d a b up down level =
+    ≤_of_not-lt a b λ less.
+      let high : d ≤ 𝟘 = ≤_of_not-lt d 𝟘 λ pos. not-lt_of_≤ _ _ (up pos) less in
+      let low : 𝟘 ≤ d = ≤_of_not-lt 𝟘 d λ neg. not-lt_of_≤ _ _ (down neg) less in
+      not-lt_of_≤ _ _ (level (RS.to_≡ (RS.lin (high & low) (reify RS.atom) unfold RS.follows in tt))) less
+
+-- The factor is between 0 and 1, and with it the state at the side is between lo and hi
+pub smooth_fits : (lo u hi d m : ℝ) → (lo ≤ u) × (u ≤ hi) → Smooth lo u hi d m → (𝟘 ≤ m) × (m ≤ 𝟙) × Fits lo u hi d m
+smooth_fits lo u hi d m (lo_u, u_hi) it = (m0, m1, (low, high))
+  where
+    above : (pos : 𝟘 < d) → (𝟘 ≤ m) × (m ≤ 𝟙) × (m * d ≤ hi - u)
+    above pos =
+        let (y, is, curve) = it.up pos in
+        let y0 = less_of_scaled d 𝟘 y pos (RS.lin (RS.of_≡ is & u_hi) (reify RS.atom) unfold RS.follows in tt) in
+        let (a, b, c) = bend_small y m y0 curve in
+        (a, b, RS.lin (RS.of_≡ is & c ✕ ≤_of_< _ _ pos) (reify RS.atom) unfold RS.follows in tt)
+
+    under : (neg : d < 𝟘) → (𝟘 ≤ m) × (m ≤ 𝟙) × (lo - u ≤ m * d)
+    under neg =
+        let (y, is, curve) = it.down neg in
+        let y0 = less_of_scaled (𝟘 - d) 𝟘 y (sub-pos d 𝟘 neg) (RS.lin (RS.of_≡ is & lo_u) (reify RS.atom) unfold RS.follows in tt) in
+        let (a, b, c) = bend_small y m y0 curve in
+        (a, b, RS.lin (RS.of_≡ is & c ✕ ≤_of_< _ _ neg) (reify RS.atom) unfold RS.follows in tt)
+
+    m0 : 𝟘 ≤ m
+    m0 = each_sign d 𝟘 m (λ pos. (above pos).0) (λ neg. (under neg).0)
+          (λ flat. RS.lin (RS.of_≡ (it.level flat)) (reify RS.atom) unfold RS.follows in tt)
+
+    m1 : m ≤ 𝟙
+    m1 = each_sign d m 𝟙 (λ pos. (above pos).1) (λ neg. (under neg).1)
+          (λ flat. RS.lin (RS.of_≡ (it.level flat)) (reify RS.atom) unfold RS.follows in tt)
+
+    low : lo ≤ u + m * d
+    low = each_sign d lo (u + m * d)
+          (λ pos. RS.lin (lo_u & m0 ✕ ≤_of_< _ _ pos) (reify RS.atom) unfold RS.follows in tt)
+          (λ neg. RS.lin ((under neg).2) (reify RS.atom) unfold RS.follows in tt)
+          (λ flat. RS.lin (lo_u & RS.multiple m (RS.of_≡ flat)) (reify RS.atom) unfold RS.follows in tt)
+
+    high : u + m * d ≤ hi
+    high = each_sign d (u + m * d) hi
+          (λ pos. RS.lin ((above pos).2) (reify RS.atom) unfold RS.follows in tt)
+          (λ neg. RS.lin (u_hi & m0 ✕ ≤_of_< _ _ neg) (reify RS.atom) unfold RS.follows in tt)
+          (λ flat. RS.lin (u_hi & RS.multiple m (RS.of_≡ flat)) (reify RS.atom) unfold RS.follows in tt)
+
+-- The factor of a triangle: the smallest one of the numbers m c 0, m c 1 and m c 2 of the three sides
+pub record SmoothFactor (x y corner face owner other : List ℕ) (outside : ℕ → State → State) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ)
+    (u : ℕ → State) (k : ℕ) : Type 1 where
+  pub low : ℕ → ℝ
+  pub high : ℕ → ℝ
+  pub m : ℕ → ℕ → ℝ
+  pub limits : CellLimits (triangles x y corner face owner other) outside u k low high
+  pub numbers : (c j : ℕ) → c <ℕ (triangles x y corner face owner other).cells → j <ℕ 3
+      → Smooth (low c) (u c k) (high c) (change x y corner grad (N.◌+◌ (N.◌*◌ 3 c) j) k) (m c j)
+  pub not_above : (c j : ℕ) → c <ℕ (triangles x y corner face owner other).cells → j <ℕ 3 → factor c k ≤ m c j
+  pub one_of : (c : ℕ) → c <ℕ (triangles x y corner face owner other).cells → (j : ℕ) × (j <ℕ 3) × (factor c k ≡ m c j)
+
+-- It has the law of Phase 2C, so every theorem there that needs only the law holds for the smooth factor also
+pub smooth_law : (x y corner face owner other : List ℕ) (outside : ℕ → State → State) (grad : ℕ → ℕ → ℕ → ℝ) (factor : ℕ → ℕ → ℝ)
+    (u : ℕ → State) (k : ℕ) → SmoothFactor x y corner face owner other outside grad factor u k → BarthLaw x y corner face owner other outside grad factor u k
+smooth_law x y corner face owner other outside grad factor u k it = record {
+  low = λ c c_in.
+    let (j, j_in, is) = it.one_of c c_in in
+    let m0 = (smooth_fits _ _ _ _ _ (it.limits.here c c_in) (it.numbers c j c_in j_in)).0 in
+    RS.lin (RS.of_≡ is & m0) (reify RS.atom) unfold RS.follows in tt;
+  below = λ c j lo hi c_in j_in here all.
+    let (_, _, (down, up)) = smooth_fits _ _ _ _ _ (it.limits.here c c_in) (it.numbers c j c_in j_in) in
+    let top = it.limits.largest c hi c_in here.1 (λ i i_in. (all i i_in).1) in
+    let bottom = it.limits.smallest c lo c_in here.0 (λ i i_in. (all i i_in).0) in
+    ( it.m c j, it.not_above c j c_in j_in,
+      ( RS.lin (bottom & down) (reify RS.atom) unfold RS.follows in tt,
+        RS.lin (top & up) (reify RS.atom) unfold RS.follows in tt ) );
+}

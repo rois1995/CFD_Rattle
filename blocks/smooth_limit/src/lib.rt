@@ -1,0 +1,27 @@
+//! The smooth limiter of Venkatakrishnan without its threshold, cut at one, for one side of a cell.
+#![targets("x86_64-linux")]
+#![total]
+
+use std::num::MaybeNan;
+use blocks_physical_time::{ieee, product, quotient};
+
+fn room(z: f64, lo: f64, hi: f64) -> f64
+    ensures { result ≡ specs.room z lo hi }
+{
+    if z > 0.0 { hi } else { lo }
+}
+
+fn bend(y: MaybeNan<f64>) -> MaybeNan<f64>
+    ensures { result ≡ specs.bend y }
+{
+    y * (y + ieee(2.0)) / (y * (y + ieee(1.0)) + ieee(2.0))
+}
+
+/// z is the change at the side without a limiter, lo and hi the least and the largest change to a neighbour.
+pub fn smooth(z: f64, lo: f64, hi: f64) -> MaybeNan<f64>
+    ensures { result ≡ specs.smooth z lo hi }
+{
+    if z == 0.0 { return ieee(1.0); }
+    let y = quotient(room(z, lo, hi), z);
+    if y >= ieee(2.0) { ieee(1.0) } else { bend(y) }
+}

@@ -36,6 +36,7 @@ use blocks_interfaces::{Mesh, Pair, Traces};
 use blocks_mixed::Mixed;
 use blocks_physical_bc::Marked;
 use blocks_physical_time::{finite, ieee, product, quotient};
+use blocks_smooth_limit::smooth;
 
 #[derive(Clone, Copy)]
 pub struct Table<'a> {
@@ -83,7 +84,7 @@ pub fn blend(u: f64, b: f64) -> MaybeNan<f64>
 }
 
 fn cell(
-    mesh: &Mixed<'_>, bc: &Marked<'_>, w: &[[f64; 4]], u: &[[f64; 4]], i: usize,
+    gentle: bool, mesh: &Mixed<'_>, bc: &Marked<'_>, w: &[[f64; 4]], u: &[[f64; 4]], i: usize,
 ) -> Option<[[f64; 4]; 4]> {
     if i >= u.len() || i >= 262144 || w.len() != mesh.face.len() || 4*i + 3 >= w.len() { return None; }
     let base = 4*i;
@@ -113,7 +114,7 @@ fn cell(
         for a in 0..n {
             let r = w[base + a];
             z[a] = finite(dot(r[0], r[1], r[2], r[3], d[0], d[1], d[2], d[3]))?;
-            let limit = finite(factor(z[a], low, high))?;
+            let limit = finite(if gentle { smooth(z[a], low, high) } else { factor(z[a], low, high) })?;
             if limit < alpha { alpha = limit; }
         }
         for b in 0..n {
@@ -124,13 +125,13 @@ fn cell(
 }
 
 pub fn reconstruct(
-    mesh: &Mixed<'_>, bc: &Marked<'_>, w: &[[f64; 4]], u: &[[f64; 4]],
+    gentle: bool, mesh: &Mixed<'_>, bc: &Marked<'_>, w: &[[f64; 4]], u: &[[f64; 4]],
     left: &mut [[f64; 4]], right: &mut [[f64; 4]],
 ) -> bool {
     if left.len() != mesh.owner.len() || right.len() != left.len() || bc.codes.len() != left.len() { return false; }
     if u.len() > 262144 || mesh.face.len() != 4*u.len() || w.len() != mesh.face.len() { return false; }
     for i in 0..u.len() {
-        let Some(rows) = cell(mesh, bc, w, u, i) else { return false; };
+        let Some(rows) = cell(gentle, mesh, bc, w, u, i) else { return false; };
         for j in 0..4 {
             let s = 4*i + j;
             let f = mesh.face[s];
@@ -149,7 +150,6 @@ pub fn reconstruct(
     }
     true
 }
-
 @@ programs/physical_gas/src/main.rt | main.rt
 #![targets("x86_64-linux")]
 #![never_panics]
@@ -278,7 +278,7 @@ fn coefficients(areas: &[f64], sums: &[f64], ratios: &mut [f64], dt: f64) -> Opt
 
 #[total]
 fn stage(
-    characteristic: bool, guarded: bool, mesh: Physical<'_>, bc: Marked<'_>, weights: &[f64], w: &[[f64; 4]], u: &[[f64; 4]],
+    characteristic: bool, gentle: bool, guarded: bool, mesh: Physical<'_>, bc: Marked<'_>, weights: &[f64], w: &[[f64; 4]], u: &[[f64; 4]],
     left: &mut [[f64; 4]], right: &mut [[f64; 4]], g: &mut [[f64; 4]], rates: &mut [f64],
 ) -> Option<usize> {
     let mut count = 0;
@@ -298,7 +298,7 @@ fn stage(
             right[f] = if j < u.len() { u[j] } else { u[i] };
         }
     } else {
-        if !reconstruct(&mesh.links, &bc, w, u, left, right) { return None; }
+        if !reconstruct(gentle, &mesh.links, &bc, w, u, left, right) { return None; }
         if guarded { count = guard(flux.model.gamma, &mesh.links, &bc, u, left, right)?; }
     }
     if characteristic {
@@ -336,7 +336,7 @@ fn combine(u: &[[f64; 4]], b: &[[f64; 4]], out: &mut [[f64; 4]]) -> bool {
 }
 
 #[total]
-fn march(characteristic: bool, local: bool, guarded: bool, mesh: Physical<'_>, weights: &[f64], mut u: Vec<[f64; 4]>, traces: Marked<'_>, steps: usize, target: f64, w: &[[f64; 4]])
+fn march(characteristic: bool, local: bool, gentle: bool, guarded: bool, mesh: Physical<'_>, weights: &[f64], mut u: Vec<[f64; 4]>, traces: Marked<'_>, steps: usize, target: f64, w: &[[f64; 4]])
     -> Option<(Vec<[f64; 4]>, Vec<f64>, Vec<[f64; 4]>)> {
     if steps == 0 || steps > 1000000 || !(0.0 < target && target <= 0.5) { return None; }
     let flux = Rusanov { model: GasPlane { gamma: 1.4 } };
@@ -356,7 +356,7 @@ fn march(characteristic: bool, local: bool, guarded: bool, mesh: Physical<'_>, w
     let mut b = vec![[0.0; 4]; if rk2 { u.len() } else { 0 }];
     for _i in 0..steps {
         for attempt in 0..2 {
-            let mut count = stage(characteristic, guarded, mesh, traces, weights, w, &u, &mut left, &mut right, &mut g, &mut rates)?;
+            let mut count = stage(characteristic, gentle, guarded, mesh, traces, weights, w, &u, &mut left, &mut right, &mut g, &mut rates)?;
             let (limit, norm) = measure::<Physical<'_>>(&mesh, mesh.volumes, &g, &rates, &mut sums, target)?;
             let force = if characteristic {
                 loads(traces.codes, &traces.far, mesh.directions, weights, &g)?
@@ -370,7 +370,7 @@ fn march(characteristic: bool, local: bool, guarded: bool, mesh: Physical<'_>, w
             let it = Scheme { mesh: step, flux, traces };
             if !gather::<Physical<'_>>(&it, &u, &g, &mut out) { return None; }
             if rk2 {
-                count = count.saturating_add(stage(characteristic, guarded, mesh, traces, weights, w, &out, &mut left, &mut right, &mut g, &mut rates)?);
+                count = count.saturating_add(stage(characteristic, gentle, guarded, mesh, traces, weights, w, &out, &mut left, &mut right, &mut g, &mut rates)?);
                 let _second = measure::<Physical<'_>>(&mesh, mesh.volumes, &g, &rates, &mut sums, target)?;
                 let bound = if local { most(&sums, &ratios)? } else { coefficients(mesh.volumes, &sums, &mut ratios, dt)? };
                 if bound > ceiling {
@@ -397,7 +397,7 @@ fn march(characteristic: bool, local: bool, guarded: bool, mesh: Physical<'_>, w
         }
     }
     if characteristic {
-        let last = stage(true, guarded, mesh, traces, weights, w, &u, &mut left, &mut right, &mut g, &mut rates)?;
+        let last = stage(true, gentle, guarded, mesh, traces, weights, w, &u, &mut left, &mut right, &mut g, &mut rates)?;
         let (_, norm) = measure::<Physical<'_>>(&mesh, mesh.volumes, &g, &rates, &mut sums, target)?;
         let force = loads(traces.codes, &traces.far, mesh.directions, weights, &g)?;
         times.push(force[0]);
@@ -455,7 +455,7 @@ fn words(n: usize, points: bool) -> Option<Vec<usize>> {
 }
 
 #[unconfined]
-fn packet(marked: bool, many: bool, rk2: bool, characteristic: bool, local: bool, guarded: bool) -> Option<(Vec<[f64; 4]>, Vec<f64>, Vec<[f64; 4]>)> {
+fn packet(marked: bool, many: bool, rk2: bool, characteristic: bool, local: bool, gentle: bool, guarded: bool) -> Option<(Vec<[f64; 4]>, Vec<f64>, Vec<[f64; 4]>)> {
     let points = word()?;
     let cells = word()?;
     let faces = word()?;
@@ -520,7 +520,7 @@ fn packet(marked: bool, many: bool, rk2: bool, characteristic: bool, local: bool
     let Ok(0) = io::stdin().read(&mut [0u8; 1]) else { return None; };
     let mesh = Physical { links, directions: &directions, volumes: &volumes, ratios: &ratios };
     let traces = Marked { codes: &codes, far };
-    if many { return march(characteristic, local, guarded, mesh, &weights, u, traces, steps, target, &w); }
+    if many { return march(characteristic, local, gentle, guarded, mesh, &weights, u, traces, steps, target, &w); }
     run(mesh, &weights, &u, if marked { 1.4 } else { 2.0 }, traces)
 }
 
@@ -542,21 +542,25 @@ fn main() -> u8 {
     let Some(mode) = args.next_bytes() else {
         return if checks() { 0 } else { 1 };
     };
-    let (marked, many, rk2, characteristic, local, guarded) = match mode {
-        b"run" => (false, false, false, false, false, false),
-        b"bcs" => (true, false, false, false, false, false),
-        b"march" => (true, true, false, false, false, false),
-        b"rk2" => (true, true, true, false, false, false),
-        b"char" => (true, true, false, true, false, false),
-        b"rk2-char" => (true, true, true, true, false, false),
-        b"char-local" => (true, true, false, true, true, false),
-        b"rk2-char-local" => (true, true, true, true, true, false),
-        b"rk2-char-guard" => (true, true, true, true, false, true),
-        b"rk2-char-local-guard" => (true, true, true, true, true, true),
+    let (marked, many, rk2, characteristic, local, gentle, guarded) = match mode {
+        b"run" => (false, false, false, false, false, false, false),
+        b"bcs" => (true, false, false, false, false, false, false),
+        b"march" => (true, true, false, false, false, false, false),
+        b"rk2" => (true, true, true, false, false, false, false),
+        b"char" => (true, true, false, true, false, false, false),
+        b"rk2-char" => (true, true, true, true, false, false, false),
+        b"char-local" => (true, true, false, true, true, false, false),
+        b"rk2-char-local" => (true, true, true, true, true, false, false),
+        b"rk2-char-guard" => (true, true, true, true, false, false, true),
+        b"rk2-char-local-guard" => (true, true, true, true, true, false, true),
+        b"rk2-char-smooth" => (true, true, true, true, false, true, false),
+        b"rk2-char-smooth-guard" => (true, true, true, true, false, true, true),
+        b"rk2-char-local-smooth" => (true, true, true, true, true, true, false),
+        b"rk2-char-local-smooth-guard" => (true, true, true, true, true, true, true),
         _ => return 2,
     };
     if args.next_bytes().is_some() { return 2; }
-    let Some((u, rates, g)) = packet(marked, many, rk2, characteristic, local, guarded) else { return 2; };
+    let Some((u, rates, g)) = packet(marked, many, rk2, characteristic, local, gentle, guarded) else { return 2; };
     if !output(&u) { return 2; }
     for f in 0..rates.len() {
         let Ok(()) = io::write_all(1, &rates[f].to_bits().to_le_bytes()) else { return 2; };

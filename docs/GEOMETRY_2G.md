@@ -866,3 +866,61 @@ Incidence 1.25°, order two, local time steps, C = 0.4.
 So the guard lets the run go on. It does not make it steady, and its
 CL and CD are no result. At Mach 0.8 the guard was never used in 2,000
 steps and [all numbers are the same](../reviews/G2-8.naca-same.log).
+
+## G2-9 — Smooth limiter
+
+With the limiter of Barth and Jespersen the order-two residual stops
+falling. `--smooth` selects a continuous factor. Build G2-1 first.
+
+```bash
+~/.local/bin/agent-cpu --two env -u JAVA_HOME -u TR_SIGS JOBS=2 timeout --verbose -k 30 43200 bash scripts/blocks_check.sh G2-9 --warm
+~/.local/bin/agent-cpu python3 -B scripts/test_su2_smooth.py
+~/.local/bin/agent-cpu python3 -B scripts/su2_march.py --wall airfoil --farfield farfield --mach 0.8 --aoa 1.25 --characteristic --chord 1 --local-time --order 2 --smooth --steps 40000 --window 1000 --residual-tol 0.00001 --force-tol 0.0001 ../SU2_Base/QuickStart/mesh_NACA0012_inv.su2
+```
+
+The option needs `--characteristic` and `--order 2`. It works with and
+without `--local-time` and `--guard`. In Python pass `smooth=True`. The
+program arguments are `rk2-char-smooth`, `rk2-char-local-smooth`,
+`rk2-char-smooth-guard` and `rk2-char-local-smooth-guard`.
+
+### Rule
+
+Let z be the change at a side without a limiter, and D the largest
+change to a neighbour in the direction of z. If z = 0 the factor is 1.
+Else with y = D/z the factor is 1 for y >= 2, and
+
+```text
+y (y + 2) / (y (y + 1) + 2)
+```
+
+below. The cell takes the least factor of its sides, for each component.
+This is the function of Venkatakrishnan without his threshold, cut at
+one. It has no parameter. It is continuous, with a kink at y = 2. It
+limits smooth extrema also, as the old limiter does.
+
+### What is proved
+
+In [real numbers](../blocks/smooth_limit/specs/Exact.antt): the factor is
+in [0, 1], and the limited state stays between the limits of the
+neighbours. On triangles it satisfies the law `BarthLaw` of Phase 2C, so
+the theorems that need only this law hold for it. In
+[binary64](../blocks/smooth_limit/specs/Lib.antt): the code computes the
+written formula. Not proved: a rounding bound, the law on quadrilaterals,
+the loops, that a run converges, or that CL and CD are right.
+
+### Original NACA0012, order two, local time steps
+
+| Mach 0.8, 1.25° | Steps | Largest residual, start to end | CL | CD |
+|---|---|---|---|---|
+| Barth and Jespersen ([G2-7](../reviews/G2-7.naca-2.log)) | 40,000 | 2768 to 8.0 | 0.3295 | 0.0219 |
+| smooth ([log](../reviews/G2-9.naca-40000.log)) | 40,000 | 2768 to 6.5e-3 | 0.32652 | 0.02278 |
+| smooth ([log](../reviews/G2-9.naca-long.log)) | 100,000 | 2768 to 2.6e-8 | 0.326580 | 0.022776 |
+
+The last run has `converged: true` with both tolerances 1e-9. It took
+838.61 s on one CPU. The two limiters give different coefficients: about
+1% in CL and 4% in CD. There is no comparison with another code and no
+mesh refinement, so neither is known to be better.
+
+At Mach 3 with the guard, [20,000 steps](../reviews/G2-9.naca-mach3.log)
+do **not** converge: the largest residual ends at 1211. The guard acts on
+3,501 cells in total, against 39,283 with the old limiter.

@@ -171,14 +171,17 @@ def unpack(data, cells, steps, cfl, *, characteristic=False, reference=None, gua
 
 
 def march(g, states, steps, *, wall, farfield, far, cfl=.4, order=1, characteristic=False, chord=1.,
-          local=False, guard=False):
+          local=False, guard=False, smooth=False):
     """Return states and step history. Characteristic runs also return samples through the endpoint.
 
     With local=True each cell has its own increment. The states have no common time and each dt is the least of its step.
     With guard=True a cell with a bad side state uses its average on all its sides for that stage. The reply then also has
-    the number of such cells for each step (both stages) and for the endpoint."""
+    the number of such cells for each step (both stages) and for the endpoint.
+    With smooth=True the smooth limiter takes the place of that of Barth and Jespersen."""
     if guard and not (characteristic and order == 2):
         raise ValueError("the guard requires order 2 and the characteristic far field")
+    if smooth and not (characteristic and order == 2):
+        raise ValueError("the smooth limiter requires order 2 and the characteristic far field")
     if local and not characteristic:
         raise ValueError("local time steps require the characteristic far field")
     if type(order) is not int or order not in (1, 2):
@@ -193,7 +196,7 @@ def march(g, states, steps, *, wall, farfield, far, cfl=.4, order=1, characteris
     if order == 2:
         add_projections(data, g.mesh)
     mode = ("char", "rk2-char") if characteristic else ("march", "rk2")
-    name = mode[order-1] + ("-local" if local else "") + ("-guard" if guard else "")
+    name = mode[order-1] + ("-local" if local else "") + ("-smooth" if smooth else "") + ("-guard" if guard else "")
     ceiling = .5 if local and order == 2 else cfl
     result = subprocess.run([BINARY, name], input=data, stdout=subprocess.PIPE, check=True)
     return unpack(result.stdout, g.mesh.cells, steps, ceiling, characteristic=characteristic, reference=reference, guard=guard)
@@ -217,11 +220,14 @@ def main():
     parser.add_argument("--window", type=int, help="trailing sample count including the endpoint")
     parser.add_argument("--residual-tol", type=float, help="fraction of the initial maximum residual")
     parser.add_argument("--force-tol", type=float, help="maximum range of each force coefficient")
+    parser.add_argument("--smooth", action="store_true", help="use the smooth limiter, so that the residual can fall in steady flow")
     args = parser.parse_args()
     criteria = (args.window, args.residual_tol, args.force_tol)
     monitor = any(x is not None for x in criteria)
     if not args.characteristic and (monitor or args.chord is not None or args.local_time):
         parser.error("chord, convergence and local time options require --characteristic")
+    if args.smooth and not (args.characteristic and args.order == 2):
+        parser.error("--smooth requires --characteristic and --order 2")
     if args.guard and not (args.characteristic and args.order == 2):
         parser.error("--guard requires --characteristic and --order 2")
     if monitor and None in criteria:
@@ -237,7 +243,7 @@ def main():
             g = geometry(source)
         rows, history, *extra = march(g, [far]*g.mesh.cells, args.steps, wall=args.wall, farfield=args.farfield,
                                       far=far, cfl=args.cfl, order=args.order,
-                                      characteristic=args.characteristic, chord=chord, local=args.local_time, guard=args.guard)
+                                      characteristic=args.characteristic, chord=chord, local=args.local_time, guard=args.guard, smooth=args.smooth)
         dt = [h.dt for h in history]
         report = dict(g.report, wall=args.wall, farfield=args.farfield, gamma=GAMMA, mach=args.mach,
                       aoa_degrees=args.aoa, steps=len(history), time=math.fsum(dt), cfl_target=args.cfl,
@@ -252,6 +258,8 @@ def main():
             report["guard"] = dict(cells=sum(counts[:-1]), steps=sum(n > 0 for n in counts[:-1]), final=counts[-1])
         if args.order == 2:
             report["order"] = 2
+        if args.smooth:
+            report["smooth"] = True
         if args.history:
             report["history"] = [h._asdict() for h in history]
         if args.characteristic:

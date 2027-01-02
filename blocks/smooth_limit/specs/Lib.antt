@@ -1,0 +1,27 @@
+pub mod Exact
+from RattleIeee.Arithmetic use add, div, mul
+from RattleIeee.Bits use of_bits
+from RattleIeee.Compare use eq, le, lt
+from RattleIeee.Float use binary64
+pub from std.Bool use cond
+pub from Rattle.blocks_physical_time.specs use Float, clean, ratio
+
+abbrev pub one_f : Float
+one_f = clean (of_bits binary64 4607182418800017408)
+
+abbrev pub two_f : Float
+two_f = clean (of_bits binary64 4611686018427387904)
+
+-- y (y + 2) / (y (y + 1) + 2)
+abbrev pub bend : Float → Float
+bend y = div binary64 (mul binary64 y (add binary64 y two_f)) (add binary64 (mul binary64 y (add binary64 y one_f)) two_f)
+
+abbrev pub limit : Float → Float
+limit y = cond (le two_f y) one_f (bend y)
+
+-- What the neighbours allow in the direction of z
+abbrev pub room : Float → Float → Float → Float
+room z lo hi = cond (lt (of_bits binary64 0) z) hi lo
+
+abbrev pub smooth : Float → Float → Float → Float
+smooth z lo hi = cond (eq z (of_bits binary64 0)) one_f (limit (ratio (room z lo hi) z))
