@@ -1,0 +1,31 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "blocks_physical_guard",
+    deps = [
+        "//blocks/boundaries/physical:blocks_physical_bc",
+        "//blocks/guard:blocks_guard",
+        "//blocks/meshes/mixed:blocks_mixed",
+        "//blocks/mixed_traces:blocks_mixed_traces",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_library(
+    name = "blocks_physical_guard.bad_fourth",
+    root = "bad_fourth/lib.rt",
+    srcs = ["bad_fourth/lib.rt"],
+    proofs = ["proofs/Lib.antt"],
+    specs = ["specs/Lib.antt"],
+    deps = [
+        "//blocks/boundaries/physical:blocks_physical_bc",
+        "//blocks/guard:blocks_guard",
+        "//blocks/meshes/mixed:blocks_mixed",
+        "//blocks/mixed_traces:blocks_mixed_traces",
+        "//blocks/models/gas2:blocks_gas2",
+        "//blocks1d/lanes:blocks1d_lanes",
+        "@rattle//library/std",
+    ],
+)

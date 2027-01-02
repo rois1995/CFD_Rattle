@@ -1,0 +1,94 @@
+{
+  "points": 5233,
+  "cells": 10216,
+  "triangles": 10216,
+  "quads": 0,
+  "faces": 15449,
+  "boundary_edges": {
+    "airfoil": 200,
+    "farfield": 50
+  },
+  "min_area": 4.140438085621157e-08,
+  "max_area": 4.102672015670207,
+  "max_area_conversion_error": 3.0639009847352975e-15,
+  "max_area_roundoff": 5.265231146351202e-16,
+  "max_bound_over_area": 1.1016542236830485e-15,
+  "nonzero_closures": 645,
+  "max_closure_component": 2.220446049250313e-16,
+  "wall": [
+    "airfoil"
+  ],
+  "farfield": [
+    "farfield"
+  ],
+  "gamma": 1.4,
+  "mach": 3.0,
+  "aoa_degrees": 1.25,
+  "steps": 20000,
+  "time": null,
+  "cfl_target": 0.4,
+  "min_dt": 5.246011056748871e-06,
+  "max_dt": 5.962320675652287e-06,
+  "max_cfl_upper": 0.48236331902786894,
+  "initial_residual": [
+    3681.1501008182872,
+    11040.82226033851,
+    240.9115987329418,
+    25768.050705728016
+  ],
+  "last_pre_step_residual": [
+    306.21904855121824,
+    585.4218369352171,
+    229.6685034188618,
+    1979.1853774490487
+  ],
+  "min_density": 0.4729269986503919,
+  "min_pressure": 0.3676061023683249,
+  "changed_cells": 8845,
+  "local_time": true,
+  "guard": {
+    "cells": 39283,
+    "steps": 17394,
+    "final": 1
+  },
+  "order": 2,
+  "characteristic": true,
+  "chord": 1.0,
+  "initial": {
+    "residual": [
+      3681.1501008182872,
+      11040.82226033851,
+      240.9115987329418,
+      25768.050705728016
+    ],
+    "fx": 0.0,
+    "fy": 0.0,
+    "cl": 0.0,
+    "cd": 0.0
+  },
+  "final": {
+    "residual": [
+      309.7951187969494,
+      615.4330009686126,
+      227.2184309550271,
+      1953.620931346701
+    ],
+    "fx": 0.3545591472899494,
+    "fy": 0.14433803547593269,
+    "cl": 0.030348671088015103,
+    "cd": 0.07947188654763236
+  },
+  "convergence": {
+    "window": 1000,
+    "residual_tol": 0.001,
+    "force_tol": 0.001,
+    "initial_max": 25768.050705728016,
+    "window_max": 3313.5543464036728,
+    "cl_range": 0.0023930308295263096,
+    "cd_range": 0.005893982145930773,
+    "residual_ok": false,
+    "force_ok": false,
+    "converged": false
+  }
+}
+WALL=168.90 CPU=168.65+0.15 RSS_KB=45952

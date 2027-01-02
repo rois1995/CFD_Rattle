@@ -1,0 +1,72 @@
+//! One decision for all the side states of a physical cell, after the reconstruction.
+#![targets("x86_64-linux")]
+#![total]
+
+use blocks_guard::{keep, passes};
+use blocks_mixed::Mixed;
+use blocks_physical_bc::Marked;
+
+/// All four states if each one passes the gas test, or else four copies of the average v.
+fn select(g: f64, v: [f64; 4], a: [f64; 4], b: [f64; 4], c: [f64; 4], d: [f64; 4]) -> ([f64; 4], [f64; 4], [f64; 4], [f64; 4])
+    ensures {
+        (result.0 ≡ specs.choose g v a b c d 0) × (result.1 ≡ specs.choose g v a b c d 1)
+          × (result.2 ≡ specs.choose g v a b c d 2) × (result.3 ≡ specs.choose g v a b c d 3)
+          × (specs.plane_good g v → specs.FourGood g result.0 result.1 result.2 result.3)
+    }
+{
+    if keep(g, &a, &b, &c) & passes(g, &d) { (a, b, c, d) } else { (v, v, v, v) }
+}
+
+fn same(a: &[f64; 4], b: &[f64; 4]) -> bool {
+    let mut equal = true;
+    for k in 0..4 {
+        if a[k].to_bits() != b[k].to_bits() { equal = false; }
+    }
+    equal
+}
+
+fn load(mesh: &Mixed<'_>, left: &[[f64; 4]], right: &[[f64; 4]], s: usize, v: [f64; 4]) -> Option<[f64; 4]> {
+    if s >= mesh.face.len() { return None; }
+    let f = mesh.face[s];
+    // A triangle has no fourth face. The average stands in for it.
+    if f >= left.len() { return Some(v); }
+    if f >= mesh.owner.len() || f >= right.len() { return None; }
+    Some(if mesh.owner[f] == s { left[f] } else { right[f] })
+}
+
+fn store(mesh: &Mixed<'_>, bc: &Marked<'_>, left: &mut [[f64; 4]], right: &mut [[f64; 4]], s: usize, x: [f64; 4]) -> bool {
+    if s >= mesh.face.len() { return false; }
+    let f = mesh.face[s];
+    if f >= left.len() { return true; }
+    if f >= mesh.owner.len() || f >= right.len() || f >= bc.codes.len() { return false; }
+    if mesh.owner[f] == s {
+        left[f] = x;
+        if bc.codes[f] == 1 { right[f] = x; }
+    } else {
+        right[f] = x;
+    }
+    true
+}
+
+/// Apply the decision to the two tables of a stage. Return the number of cells that it changed.
+pub fn guard(
+    g: f64, mesh: &Mixed<'_>, bc: &Marked<'_>, u: &[[f64; 4]], left: &mut [[f64; 4]], right: &mut [[f64; 4]],
+) -> Option<usize> {
+    if u.len() > 262144 || mesh.face.len() != 4*u.len() || right.len() != left.len() { return None; }
+    let mut count = 0;
+    for i in 0..u.len() {
+        let v = u[i];
+        let s = 4*i;
+        let a = load(mesh, left, right, s, v)?;
+        let b = load(mesh, left, right, s + 1, v)?;
+        let c = load(mesh, left, right, s + 2, v)?;
+        let d = load(mesh, left, right, s + 3, v)?;
+        let r = select(g, v, a, b, c, d);
+        if !(same(&a, &r.0) & same(&b, &r.1) & same(&c, &r.2) & same(&d, &r.3)) {
+            if !store(mesh, bc, left, right, s, r.0) || !store(mesh, bc, left, right, s + 1, r.1) { return None; }
+            if !store(mesh, bc, left, right, s + 2, r.2) || !store(mesh, bc, left, right, s + 3, r.3) { return None; }
+            if count < 262144 { count += 1; }
+        }
+    }
+    Some(count)
+}

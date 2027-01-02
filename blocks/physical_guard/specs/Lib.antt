@@ -1,0 +1,6 @@
+pub from Rattle.blocks_gas2.specs use plane_good
+pub from Rattle.blocks_guard.specs use Float, List, keep, passes
+pub from Rattle.blocks_mixed_traces.specs use choose
+
+abbrev pub FourGood : (g : Float) (a b c d : List Float) → Type 0
+FourGood g a b c d = plane_good g a × plane_good g b × plane_good g c × plane_good g d

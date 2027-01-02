@@ -804,3 +804,65 @@ a corner where it switches. That cause is not tested here. First order
 smears the shocks, so its coefficients are far from those of order two.
 There is no comparison with another code and no mesh refinement, so
 these numbers say nothing about the accuracy on the profile.
+
+## G2-8 — Gas guard
+
+Without the guard, one bad state from MUSCL stops the run. With
+`--guard`, a cell with a bad side state uses its average on all its
+sides for that stage, so it is first order there. Build G2-1 first.
+
+```bash
+~/.local/bin/agent-cpu --two env -u JAVA_HOME -u TR_SIGS JOBS=2 timeout --verbose -k 30 43200 bash scripts/blocks_check.sh G2-8 --warm
+~/.local/bin/agent-cpu python3 -B scripts/test_su2_guard.py
+~/.local/bin/agent-cpu python3 -B scripts/su2_march.py --wall airfoil --farfield farfield --mach 3 --aoa 1.25 --characteristic --chord 1 --local-time --order 2 --guard --steps 20000 --window 1000 --residual-tol 0.001 --force-tol 0.001 ../SU2_Base/QuickStart/mesh_NACA0012_inv.su2
+```
+
+The option needs `--characteristic` and `--order 2`. It works with and
+without `--local-time`. In Python pass `guard=True` to `march`. The
+reply then has a fourth item, the list of counts. The program arguments
+are `rk2-char-guard` and `rk2-char-local-guard`.
+
+### Rule
+
+The test is that of [D2-1](PHASE2D_REPORT.md): density in [1/16, 16],
+momenta in [−64, 64], energy in [0, 1024], pressure in [1/1024, 65536],
+at gamma 1.4. If all sides of a cell pass, they stay bit for bit. If one
+fails, all sides take the average. At a wall the second trace copies the
+new inside state. The characteristic exterior state is made afterwards,
+from the new inside state. An interior face still has one flux for its
+two cells, and the averages are not changed.
+
+**The run still stops** if an average fails the test, if a number is not
+finite, if an exterior state fails, or if the CFL rule refuses.
+
+### Counts
+
+N+1 binary64 counts stand between the endpoint force and the residual
+rows. A count is the number of cells that went back to the average, over
+both stages of the accepted step. The last one is for the endpoint. In
+the JSON `guard` has their sum without the endpoint (`cells`), the number
+of steps with a count above zero (`steps`) and the endpoint count
+(`final`). Look at them: a cell in the count was first order.
+
+### What is proved
+
+The [contract](../blocks/physical_guard/src/lib.rt) of `select`: the four
+results equal the rule of E2-2 bit for bit, and if the average satisfies
+the model test, all four results satisfy it. The reading and writing of
+the tables and the counts are tested, not proved.
+
+### Original NACA0012 at Mach 3
+
+Incidence 1.25°, order two, local time steps, C = 0.4.
+
+| | Without the guard | With the guard |
+|---|---|---|
+| Result | [stops](../reviews/G2-8.naca-plain.log) before 400 steps | [20,000 steps](../reviews/G2-8.naca-guard.log) in 168.90 s |
+| Steps with a guarded cell | | 17,394 |
+| Sum of the counts | | 39,283, about 2 per step, of 10,216 cells |
+| Largest residual, start to end | | 25768 to 1954 |
+| `converged` (both tolerances 1e-3) | | **false** |
+
+So the guard lets the run go on. It does not make it steady, and its
+CL and CD are no result. At Mach 0.8 the guard was never used in 2,000
+steps and [all numbers are the same](../reviews/G2-8.naca-same.log).

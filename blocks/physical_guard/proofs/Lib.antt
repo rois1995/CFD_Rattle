@@ -1,0 +1,34 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+from std.Bool use Bool, cond, true, false, ◌&&◌
+from std.Path use ap₂, refl, subst, sym, ◌∙◌, ◌≡◌
+from Rattle.blocks1d_lanes.specs.Lemmas.Gas use gamma_tested
+from Rattle.blocks_gas2.specs use GammaDomain, PlaneBox, PlaneState, press2
+from Rattle.blocks_gas2.specs.Lemmas.Plane use plane_tested, press_tested
+from Rattle.blocks_guard.specs use accepts, at, box
+from Rattle.blocks_physical_guard.crate.needs {𝓁} use select-returns-goal
+from Rattle.blocks_physical_guard.specs use Float, FourGood, List, choose, keep, passes, plane_good
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+accepted : (g r m n e : Float) → accepts g r m n e ≡ true → GammaDomain g × PlaneState g r m n e
+accepted g r m n e ok =
+    (gamma_tested g grind_qf grind_qf,
+     (plane_tested r m n e grind_qf grind_qf grind_qf grind_qf, press_tested _ (press2 g r m n e) refl grind_qf))
+
+good_of : (g : Float) (v : List Float) → passes g v ≡ true → plane_good g v
+good_of g v = accepted g (at v 0) (at v 1) (at v 2) (at v 3)
+
+four : (g : Float) (v a b c d : List Float) → plane_good g v
+    → FourGood g (choose g v a b c d 0) (choose g v a b c d 1) (choose g v a b c d 2) (choose g v a b c d 3)
+four g v a b c d good = decide (keep g a b c && passes g d) refl
+  where
+    decide : (b' : Bool) → (keep g a b c && passes g d) ≡ b' → FourGood g (cond b' a v) (cond b' b v) (cond b' c v) (cond b' d v)
+    decide true ok = (good_of g a grind_qf, good_of g b grind_qf, good_of g c grind_qf, good_of g d grind_qf)
+    decide false _ = (good, good, good, good)
+
+pub select-returns : select-returns-goal
+select-returns known =
+    let w = known.args in
+    let agree : (known.keep.result && known.passes.result) ≡ (keep w.g w.a w.b w.c && passes w.g w.d) =
+          ap₂ ◌&&◌ known.keep.ensures.value known.passes.ensures.value in
+    grind_qf (agree, four w.g w.v w.a w.b w.c w.d)

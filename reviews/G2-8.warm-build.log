@@ -1,0 +1,32 @@
+BUILD_BAZEL_OK=PASS (87 files)
+CONTRACTS_AND_SPECS_OK=PASS (3 blocks)
+NEGATIVE_DIFF_OK=PASS (1 sources)
+Computing main repo mapping: 
+Loading: 
+Loading: 0 packages loaded
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (1 packages loaded, 0 targets configured)
+Analyzing: target //blocks/programs/physical_gas:blocks_physical_gas (1 packages loaded, 2 targets configured)
+
+INFO: Analyzed target //blocks/programs/physical_gas:blocks_physical_gas (2 packages loaded, 21 targets configured).
+[44 / 52] Checking the contracts of //blocks/physical_guard:blocks_physical_guard; 1s linux-sandbox
+[46 / 52] Checking the theorem of //blocks/physical_guard:blocks_physical_guard; 0s linux-sandbox ... (2 actions running)
+[47 / 52] Checking the theorem of //blocks/programs/physical_gas:blocks_physical_gas; 5s linux-sandbox ... (2 actions, 1 running)
+[47 / 52] Checking the theorem of //blocks/programs/physical_gas:blocks_physical_gas; 6s linux-sandbox ... (2 actions running)
+[48 / 52] Checking the theorem of //blocks/programs/physical_gas:blocks_physical_gas; 7s linux-sandbox
+[49 / 52] [Prepa] Checking the verdict of //blocks/programs/physical_gas:blocks_physical_gas
+[49 / 52] Checking the verdict of //blocks/programs/physical_gas:blocks_physical_gas; 1s linux-sandbox
+[50 / 52] [Prepa] RattlePublish blocks/programs/physical_gas/blocks_physical_gas
+INFO: Found 1 target...
+Target //blocks/programs/physical_gas:blocks_physical_gas up-to-date:
+  bazel-bin/blocks/programs/physical_gas/blocks_physical_gas
+INFO: Elapsed time: 21.481s, Critical Path: 20.56s
+INFO: 14 processes: 38 action cache hit, 3 internal, 11 linux-sandbox.
+INFO: Build completed successfully, 14 total actions
+PROGRAM[programs/physical_gas:blocks_physical_gas]=PASS (whole-program verdict, zero axioms, exit code 0)
+METRIC[blocks_build]: elapsed=21s peak_combined_rss_kb=2545280
+NEGATIVE_TEST[physical_guard:blocks_physical_guard.bad_fourth]=PASS (rc=1, proof select-returns, physical_guard/proofs/Lib.antt:29-34)
+error: computed as far as they go, the two types differ only where one has `known.args.d` (expected) and the other has `known.args.c` (found), in 40 places
+  --> blocks/physical_guard/proofs/Lib.antt:33:11
+found 1 error
+S1_DISK: free_4tb_start=109177135104 free_4tb_end=109177131008 free_ssd_start=56304267264 free_ssd_end=56251535360
+S1_STATUS[G2-8]=PASS
