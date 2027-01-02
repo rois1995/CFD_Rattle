@@ -704,6 +704,29 @@ The driver is generic in the flux, and `--flux hll` selects HLL. A
 with SU2. The run with HLL on the finer mesh was stopped before its forces
 were steady, and no order of accuracy is measured.
 
+### Open proof gaps of Phase 2G
+
+The owner said on 2027-01-02 that a theorem that does not cover the real
+run is not good enough: “non mi piace”, and “la cosa delle dimostrazioni
+devi segnartela”. So this list stays current, and each final report names
+what is open. Today the program tests every new state at run time and
+stops on a bad one. That is a test, not a proof.
+
+The theorem that exists (R1-3, R1-5, G2-7): in real numbers, one
+first-order Euler step keeps density and pressure positive under the CFL
+condition, if each face obeys the law of its flux.
+
+| Gap | What is missing | Order |
+|---|---|---|
+| Wall | The wall uses a flux of pressure only. Its law is not proved. | 1 |
+| Characteristic far field | No proof that the outside state is good, or a theorem under the test that the program already does. | 1 |
+| Second order | The theorem is for first order. The runs of the mesh study are of order two. | after HLLC |
+| Rounding | The theorem is in real numbers. The program uses `f64`. | after HLLC |
+| Loops of the driver | No theorem says that the faces, the time step and the update of the run are those of the theorem. | after HLLC |
+
+Order agreed with the owner: wall and far field, then the flux HLLC, then
+Roe. JST and WENO need a design note first.
+
 ## Phase 2C Draft Plan (Second Order on Triangles)
 
 **Owner decision 2026-12-29:** option 1 after Phase 1D: "Secondo ordine (MUSCL) sui triangoli", with the same rules as in Phase 1D; at most two cores. The owner answered "1". The work stops after `docs/PHASE2C_REPORT.md`.
