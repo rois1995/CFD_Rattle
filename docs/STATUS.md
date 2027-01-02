@@ -582,6 +582,12 @@ On 2027-01-02 the owner chose option 1, a smooth limiter, with a doubt:
 freezare il limitatore dopo un po'”. A prototype compared both
 ([G2-9](../reviews/G2-9.md)). Implementer: Claude, `claude-opus-5-6`.
 
+On 2027-01-02 the owner chose mesh refinement and then better fluxes:
+“1. Poi 2 e magari anche Roe, WENO, JST”, and added: “Cerchiamo di fare
+le cose fatte bene, tutto verificato e niente hardcoded, rispettando
+l'approccio modulare”. First milestone: [G2-10](../reviews/G2-10.md),
+the driver for any flux, with HLL. Implementer: Claude, `claude-opus-5-6`.
+
 **G2-1 accepted and cold-replayed** at [`7e7b8c0`](../reviews/G2-1.final-replay.log).
 The clean build and run took 1005 s with zero axioms. The [geometry
 command](GEOMETRY_2G.md) passed on the 10216 original QuickStart
