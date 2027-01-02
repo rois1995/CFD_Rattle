@@ -577,6 +577,11 @@ On 2027-01-02 the owner wrote “Pusha tutto. Poi sia 1 che 2” for local
 time stepping ([G2-7](../reviews/G2-7.md)) and then the gas guard on
 physical meshes (G2-8). Implementer of both: Claude, `claude-opus-5-6`.
 
+On 2027-01-02 the owner chose option 1, a smooth limiter, with a doubt:
+“1 anche se non sono sicuro che un limitatore liscio aiuti e sia meglio
+freezare il limitatore dopo un po'”. A prototype compared both
+([G2-9](../reviews/G2-9.md)). Implementer: Claude, `claude-opus-5-6`.
+
 **G2-1 accepted and cold-replayed** at [`7e7b8c0`](../reviews/G2-1.final-replay.log).
 The clean build and run took 1005 s with zero axioms. The [geometry
 command](GEOMETRY_2G.md) passed on the 10216 original QuickStart
